@@ -853,7 +853,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "a4de34b849272325b6fa706783e5bf00335324cb9a92a50e87a360911e7a0ab0",
+      "sha256": "522e842ed10343ba6dcf79e21671b093bcd550a9330afae5c803d60fdeb2dc8d",
       "executable": false
     },
     "CLAIMS.md": {
@@ -885,7 +885,7 @@
       "executable": false
     },
     "deploy.json": {
-      "sha256": "09c67c5b4087793fac0aed7c1c756797f29f71ea9d0f226c2edf633ce3ce95e1",
+      "sha256": "eddf688a6ccb2e26cddc7e8063293d522dfcde4cc3aed0e2556c7e3d00b3177b",
       "executable": false
     },
     "deploy/wrangler.template.toml": {
@@ -1477,7 +1477,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "341d62c90c5883bb68cdab6d286178493fbed8a0d749b55a07a47d6622e60fba",
+      "sha256": "6ffa25f71385893aa584f7f66b3b4635d0f49ad9c52e5df09352217214831585",
       "executable": false
     },
     "playwright.admission.config.ts": {
@@ -1497,7 +1497,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "d41be792dedacff1500edd55a73b997a5d004af95900218a72a4169c686a4abf",
+      "sha256": "86a91aa94894871d82faff23a8537aa8a2b1f1dc3d51d3a8326809d571af5acf",
       "executable": false
     },
     "public/brand/band.svg": {
@@ -1537,7 +1537,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "17fa148732f7617faf3cfe03793d2150ded1038973c4b32c5ade9626fb3535f2",
+      "sha256": "35dce9000ceb0d3ab19cb2beedd9c21f160dfe33d3d62c1de75d9d2aaa0fab1c",
       "executable": false
     },
     "rer-project.json": {
@@ -1857,7 +1857,7 @@
       "executable": false
     },
     "scripts/deployment-data-pre-device-proof.mjs": {
-      "sha256": "f38a7365d121f182710256322054a06b66764c2cde60ec73467dcfd2e6d19ea1",
+      "sha256": "0bdb8a5cf0cc3e0c406810906d2c6c202ae717edb2f8441423465b1440adb17e",
       "executable": false
     },
     "scripts/deployment-data-provider.mjs": {
@@ -2597,7 +2597,7 @@
       "executable": false
     },
     "scripts/release-upgrade-inputs.mjs": {
-      "sha256": "7b9147f5ff1c2eb6e42a68c4ebb9c4a48724855c81d9f99001c10444ed3006f9",
+      "sha256": "703620467dc88600810a6976a8675e92b1c194b836ab9f0844f7f1504eca1c90",
       "executable": false
     },
     "scripts/run-browser-checks.mjs": {
@@ -9814,6 +9814,14 @@
     },
     "tests/runtime/upgrades.worker.test.ts": {
       "sha256": "1b234b154aef410b34542fe0f31141fbce46b51493d0b76f55f897d94c2a780c",
+      "executable": false
+    },
+    "tests/runtime/upgrades/0.7.0.json": {
+      "sha256": "18b3793aadac95c53f9239358e831f081c79fffca73bd7f318d19b62a460ced0",
+      "executable": false
+    },
+    "tests/runtime/upgrades/0.7.0.sql": {
+      "sha256": "e94d41d67f87e91f48300aba5a055b8bd31a4dda95e9998ead79f45eac77b265",
       "executable": false
     },
     "tests/runtime/upgrades/0.7.1.json": {

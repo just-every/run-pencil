@@ -43,8 +43,9 @@ function git(repository, ...args) {
   return result.stdout;
 }
 
-// Resolve the declared release exactly as the native upgrade gate does. Never
-// manufacture a predecessor by removing migrations from the current controller.
+// Resolve the last release before device_class (0.7.0) exactly as the native upgrade gate
+// resolves a declared one. Never manufacture a predecessor by removing migrations from the
+// current controller.
 export async function preDeviceArchiveProof() {
   return withReleaseUpgradeInputs(root, async upgrade => {
     assert.equal(upgrade.firstRelease, undefined, 'Pre-device recovery needs a declared predecessor');
@@ -148,5 +149,5 @@ export async function preDeviceArchiveProof() {
         responses: beforeResponses.length, answers: beforeAnswers.length, retainedLinks: beforeLinks.length,
         currentMigrations: migrations().length, historicalDeviceClasses: [null, null], currentImportRefused: true }));
     } finally { rmSync(directory, { recursive: true, force: true }); }
-  });
+  }, { released: '0.7.0' });
 }

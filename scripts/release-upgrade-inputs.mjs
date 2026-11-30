@@ -96,7 +96,10 @@ function upgradeChecks(value) {
 }
 
 // Fresh inputs belong to this invocation and are removed even if the child fails.
-export async function withReleaseUpgradeInputs(root, run) {
+// `released` names an earlier published release in place of RELEASE.json's previousVersion,
+// for a proof that is about that release's data (such as the last one before a column existed).
+export async function withReleaseUpgradeInputs(root, run, { released } = {}) {
+  if (released !== undefined) return withPredecessor(root, released, run)
   let release
   try {
     release = JSON.parse(await readFile(resolve(root, 'RELEASE.json'), 'utf8'))
@@ -123,6 +126,10 @@ export async function withReleaseUpgradeInputs(root, run) {
   const previous = release.previousVersion
   if (typeof previous !== 'string' || !versionPattern.test(previous)) throw new Error('RELEASE.json needs a valid previousVersion.')
   if (release.version === previous) throw new Error('RELEASE.json version and previousVersion must differ.')
+  return withPredecessor(root, previous, run)
+}
+
+async function withPredecessor(root, previous, run) {
   const candidates = [previous, `v${previous}`]
   let previousTag
   for (const candidate of candidates) {

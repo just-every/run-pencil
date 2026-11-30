@@ -64,6 +64,7 @@
   "vars": {
     "PENCIL_LOCAL_DEVELOPMENT": "false",
     "SEED_SAMPLE_DATA": "false",
+    "MAIL_RELAY_URL": "",
     "MAIL_RECIPIENTS": "owner"
   }
 }
