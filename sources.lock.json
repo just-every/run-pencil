@@ -1057,7 +1057,7 @@
       "executable": false
     },
     "docs/guide/hosting.md": {
-      "sha256": "f86e444d17c5e8114a92e776eb440847f9c37493ef2255ab72f47346f6e20984",
+      "sha256": "5c0f73f6f2ba0a3650c088cf9e0fa3fa5b7b196ed8c7bea12d788ad655c96c2c",
       "executable": false
     },
     "docs/guide/install.md": {
@@ -1089,7 +1089,7 @@
       "executable": false
     },
     "docs/HOSTING.md": {
-      "sha256": "d1eb439f1eff0ead986ea22a0491cd36e728e957895508ef9c536eaed16a24eb",
+      "sha256": "3b2920e37a14d092d742de43569fab51a445d826116c585fb2e813f84f3546d6",
       "executable": false
     },
     "docs/IMMUTABLE-MIGRATIONS.json": {
@@ -5477,7 +5477,7 @@
       "executable": false
     },
     "src/core/features/auth/mailDelivery.ts": {
-      "sha256": "51dc374fae1b458f8f721b93b0f5e29308ac7c4e87ba4ae637205f7f52f987cb",
+      "sha256": "eef052a589fbacc0b5d9d4475db74449fb1af9f15df66021e1452db28c828778",
       "executable": false
     },
     "src/core/features/auth/native-config.ts": {

@@ -8,6 +8,8 @@ const diagnosticCodes = new Set([
   'transport_uncertain', 'provider_rejected', 'provider_redirected', 'provider_rate_limited', 'provider_uncertain',
   'transport_error', 'idempotency_conflict', 'idempotency_in_progress', 'idempotency_unknown_conflict',
   'rate_limited', 'unexpected_response', 'invalid_provider_response',
+  // A Business relay (MAIL_RECIPIENTS=owner) refuses every address but the owner's.
+  'rer_owner_recipient_required', 'invalid_owner_relay_input',
 ])
 type DeliveryContext = {
   audit: Pick<AuditService, 'record'>
