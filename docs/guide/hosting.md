@@ -29,9 +29,10 @@ For `--environment staging`, it is `https://pencil-staging.<workers-subdomain>.w
 |---|---|
 | `APP_ORIGIN` | Set automatically by rer to the account's generated `workers.dev` HTTPS origin. Sign-in links, reports and public links point here. Do not copy a local `.dev.vars` origin into production. |
 | `OWNER_EMAIL` | Set this to the hosted owner’s email. The deploy commands below pass it as `SEED_ADMIN_EMAIL`, the owner input in Pencil’s current declaration. |
-| `PENCIL_MAIL_PROVIDER` | `sendgrid` (the default) or `resend`. `rer deploy` binds the choice as the Worker’s `MAIL_PROVIDER`. The earlier `MAIL_PROVIDER` environment setting is also accepted; if both are set, they must agree. |
+| `PENCIL_MAIL_PROVIDER` | `sendgrid` (the default), `resend`, `rer` (a Run Edit Run Business's relay) or `none` (mail off). `rer deploy` binds the choice as the Worker’s `MAIL_PROVIDER`. The earlier `MAIL_PROVIDER` environment setting is also accepted; if both are set, they must agree. |
 | `MAIL_FROM` | Your provider-verified sender email. Use a plain `noreply@` or `no-reply@` address, with no display name, to enable response notifications and Daily digests. A different verified sender can send sign-in email, but Results explains that response notification mail is off. |
 | `MAIL_API_KEY` | Your mail provider's API key. A secret. |
+| `MAIL_RELAY_URL` | With `rer` only: the relay URL your Business assigned. A public setting, with `MAIL_FROM` the sender it assigned and `MAIL_API_KEY` its private key. |
 | `SESSION_SECRET` | A secret used to sign people in. rer generates a fresh hosted value when omitted; you may supply a random string of at least 32 characters. Keep the deployed value stable for the life of the installation. |
 | `SETUP_TOKEN` | A one-time secret for the first owner. rer generates it when omitted, uses it to claim the hosted owner and removes it after a successful claim. Do not retain it on the Worker. |
 | `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` | The account to deploy into and its token. The token is a secret. |
@@ -101,6 +102,8 @@ Enter your email at `/signin` and choose **Send magic link**. The link in the em
 ## Set up email
 
 Pencil sends sign-in links, invitations and reminders, and new-response notices and Daily digests to operators. Managed hosting through RER supplies the RER mail relay without a separate provider account or API key. The following setup applies to direct Cloudflare hosting, including Free and Assisted installations: SendGrid is the default, or choose Resend by setting `PENCIL_MAIL_PROVIDER=resend` before the first deploy.
+
+A Run Edit Run Business supplies its own relay: deploy with `MAIL_PROVIDER=rer`, the `MAIL_FROM` and `MAIL_RELAY_URL` it assigned, and its `MAIL_API_KEY`. That relay mails the Business owner alone (`SEED_ADMIN_EMAIL`), so the owner's sign-in links, response notices and Daily digests arrive. Mail to anyone else, such as invitations, reminders, respondent confirmations and other operators' sign-in links, is refused before it is sent and shows as failed, exactly as a provider rejection does. Send those through SendGrid or Resend instead.
 
 - Choose the provider before the first deploy. A fresh installation defaults to SendGrid. Released installations stored `MAIL_PROVIDER=resend` as a plain variable: on their first transition, deploy reads that existing setting and preserves Resend as a secret while inheriting the existing `MAIL_API_KEY`. An explicit conflicting provider is refused before deployment. Once both bindings are secrets, later deployments inherit them; changing your terminal setting does not rotate either one. This preserves provider configuration only; older installations can require a separately supported database upgrade.
 - Verify your sender with the provider, and set `MAIL_FROM` to that address. A plain `noreply@` or `no-reply@` address enables new-response notices and Daily digests. With a different verified sender, sign-in still works and each flow's Results page explains why response notification mail is off.

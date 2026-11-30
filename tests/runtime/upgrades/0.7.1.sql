@@ -1,4 +1,4 @@
--- Synthetic populated Pencil 0.7.0 data on its released 0000 through 0052 schema.
+-- Synthetic populated Pencil 0.7.1 data: the 0.7.0 rows, applied on the released 0.7.1 schema (0000 through 0079).
 INSERT INTO workspaces (id,name,time_zone,sending_window_start,sending_window_end,setup_operator_initialized_at,embed_allowed_origins_json,created_at,updated_at) VALUES ('upgrade-workspace','Cedar Studio','Australia/Brisbane','08:30','18:00','2026-10-01T12:00:00.000Z','["https://example.org"]','2026-10-01T12:00:00.000Z','2026-10-01T12:00:00.000Z');
 INSERT INTO operators (id,workspace_id,email,display_name,is_setup_operator,created_at,updated_at) VALUES ('upgrade-operator-1','upgrade-workspace','operator1@example.com','Operator 1',1,'2026-10-01T12:00:00.000Z','2026-10-01T12:00:00.000Z');
 INSERT INTO operators (id,workspace_id,email,display_name,is_setup_operator,created_at,updated_at) VALUES ('upgrade-operator-2','upgrade-workspace','operator2@example.com','Operator 2',0,'2026-10-01T12:00:00.000Z','2026-10-01T12:00:00.000Z');

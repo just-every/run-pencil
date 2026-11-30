@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.7.2 — 2026-12-01
+
+Pencil 0.7.2 takes Run Edit Run's Business relay mail. Deploy with `MAIL_PROVIDER=rer`, the `MAIL_FROM` and `MAIL_RELAY_URL` the Business assigned and its `MAIL_API_KEY`: the owner's sign-in links, response notices and Daily digests go through Base's owner relay sender, and mail to anyone else is refused before it is sent and shows as failed. SendGrid, Resend and mail off (`none`) are unchanged.
+
+Back up Pencil 0.7.1 before updating in place. 0.7.2 adds no migration and keeps the pinned rer 0.2.105.
+
 ## 0.7.1 — 2026-11-25
 
 Pencil 0.7.1 supports hosted setup with mail off and owner sign-in through rer. It pins rer 0.2.105.

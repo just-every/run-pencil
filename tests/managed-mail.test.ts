@@ -129,4 +129,38 @@ contract(['OPER-003', 'NOTIFY-002', 'NOTIFY-003', 'NOTIFY-004', 'BASE-SECRET-001
     expect((await state()).deliveries).toContainEqual(expect.objectContaining({ status: 'sent', attempts: 1, day: expect.any(String) }))
     console.log(`Emitted Worker mail: MAIL_PROVIDER=rer; configured sender=${bindings.MAIL_FROM}; senderError=null; immediate sent after 429 due retry; daily digest sent; relay owns From (no from override); sign-in POST + exact relay payload; redirect=manual; 302 rejected/provider_redirected (0 followed); 401 owner-visible rejection; private details excluded.`)
   } finally { await runtime.dispose() }
-}, 30_000)
+
+  // A Business relay (rer deploy's MAIL_RECIPIENTS=owner) mails the owner alone: an invitation
+  // to anyone else is refused before any request and recorded as a permanent failure.
+  const business = await emittedWorker({ ...bindings, MAIL_RECIPIENTS: 'owner' }, async (request: Request) => {
+    sends.push({ url: request.url, method: request.method, headers: request.headers, body: await request.text() })
+    return new Response(null, { status: 202 })
+  })
+  try {
+    const db = await business.getD1Database('DB')
+    sends.length = 0
+    cookie = ''
+    const call = (path: string, body?: unknown) => business.dispatchFetch(origin + path, {
+      redirect: 'manual', method: body === undefined ? 'GET' : 'POST', headers: { Host: new URL(origin).host, Origin: origin, Cookie: cookie,
+        'Content-Type': 'application/json', 'CF-Connecting-IP': `192.0.2.${++serial}` }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
+    const send = async <T,>(path: string, body?: unknown) => { const response = await call(path, body); expect(response.status, path).toBeLessThan(300); return response.json() as Promise<T> }
+    const bootstrap = await call('/auth/bootstrap', { token: bindings.SETUP_TOKEN, displayName: 'Studio owner' })
+    expect(bootstrap.status).toBe(303)
+    cookie = bootstrap.headers.get('set-cookie')!.split(';')[0]
+    expect((await call('/auth/magic-link', { email: bindings.SEED_ADMIN_EMAIL })).status).toBe(202)
+    expect(sends).toHaveLength(1)
+    expect(JSON.parse(sends[0].body)).toMatchObject({ to: bindings.SEED_ADMIN_EMAIL, text: expect.stringContaining('/auth/confirm?token=') })
+    const flow = await send<{ id: string }>('/api/app/flows', { title: 'Customer survey', slug: 'business-survey' })
+    const path = `/api/app/flows/${flow.id}`, draft = () => send<BuilderDraft>(`${path}/draft`)
+    for (const step of [{ kind: 'question', questionType: 'short_text', prompt: 'What would help?', required: true },
+      { kind: 'completion', questionType: null, prompt: 'Thank you' }]) {
+      await send(`${path}/draft/steps`, { expectedVersion: (await draft()).flow.draftVersion, step })
+    }
+    await send(`${path}/publish`, { expectedVersion: (await draft()).flow.draftVersion })
+    const contact = await send<{ id: string }>('/api/app/distribution/contacts', { name: 'A customer', email: 'customer@example.test' })
+    await send(`${path}/distribution`, { contactIds: [contact.id], commandKey: 'business-relay-invitation' })
+    await (await business.getWorker()).scheduled({ scheduledTime: Date.now() })
+    expect(sends).toHaveLength(1)
+    expect(await db.prepare('SELECT status,reason FROM mail_deliveries').all()).toMatchObject({ results: [{ status: 'failed', reason: expect.stringContaining('rer_owner_recipient_required') }] })
+  } finally { await business.dispose() }
+}, 90_000)

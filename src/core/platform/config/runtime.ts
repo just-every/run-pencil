@@ -84,6 +84,7 @@ export function deploymentConfigurationErrors(requestUrl: string, environment: W
   if (!demo && environment.MAIL_PROVIDER && !['rer','resend','sendgrid','none'].includes(environment.MAIL_PROVIDER)) {
     errors.push('MAIL_PROVIDER must be rer, resend, sendgrid or none outside explicit loopback development')
   }
+  if (environment.MAIL_RECIPIENTS?.trim() && environment.MAIL_RECIPIENTS !== 'owner') errors.push('MAIL_RECIPIENTS must be owner or empty')
   if (environment.MAIL_PROVIDER === 'rer') {
     if (!environment.MAIL_RELAY_URL?.trim()) errors.push('MAIL_RELAY_URL is required')
     else {
@@ -155,7 +156,9 @@ export function readRuntimeConfiguration(requestUrl: string, environment: Worker
     mail: environment.MAIL_PROVIDER === 'none'
       ? { kind: 'none', from: environment.MAIL_FROM?.trim() || '' }
       : environment.MAIL_PROVIDER === 'rer'
-      ? { kind: 'rer', apiKey: environment.MAIL_API_KEY!.trim(), from: environment.MAIL_FROM!.trim(), relayUrl: environment.MAIL_RELAY_URL! }
+      ? { kind: 'rer', apiKey: environment.MAIL_API_KEY!.trim(), from: environment.MAIL_FROM!.trim(), relayUrl: environment.MAIL_RELAY_URL!,
+        // MAIL_RECIPIENTS=owner: the relay is a Business's, which mails its owner alone (the deployed SEED_ADMIN_EMAIL).
+        owner: environment.MAIL_RECIPIENTS === 'owner' ? environment.SEED_ADMIN_EMAIL!.trim().toLowerCase() : null }
       : { kind: environment.MAIL_PROVIDER as 'resend' | 'sendgrid', apiKey: environment.MAIL_API_KEY!.trim(), from: environment.MAIL_FROM!.trim() },
     task: readTaskDestination(environment, false),
     isLocalDevelopment: false,

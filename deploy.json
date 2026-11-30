@@ -42,7 +42,16 @@
       "binding": "MAIL_API_KEY",
       "environment": "MAIL_API_KEY",
       "optional": true
+    },
+    {
+      "binding": "MAIL_RELAY_URL",
+      "environment": "MAIL_RELAY_URL",
+      "optional": true
     }
+  ],
+  "publicSettings": [
+    "MAIL_FROM",
+    "MAIL_RELAY_URL"
   ],
   "crons": [
     "* * * * *"
@@ -55,6 +64,6 @@
   "vars": {
     "PENCIL_LOCAL_DEVELOPMENT": "false",
     "SEED_SAMPLE_DATA": "false",
-    "MAIL_RELAY_URL": ""
+    "MAIL_RECIPIENTS": "owner"
   }
 }
