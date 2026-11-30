@@ -853,7 +853,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "522e842ed10343ba6dcf79e21671b093bcd550a9330afae5c803d60fdeb2dc8d",
+      "sha256": "b6b467b66d9603d0dee783ab7a172942e7e81c724bb2435b29f435968be251c4",
       "executable": false
     },
     "CLAIMS.md": {
@@ -1477,7 +1477,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "6ffa25f71385893aa584f7f66b3b4635d0f49ad9c52e5df09352217214831585",
+      "sha256": "5713d9dccb94ec87456e1e2b3a240ce63d51fb761c11bfd5d15368c9f6f0ba91",
       "executable": false
     },
     "playwright.admission.config.ts": {
@@ -1497,7 +1497,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "86a91aa94894871d82faff23a8537aa8a2b1f1dc3d51d3a8326809d571af5acf",
+      "sha256": "60e3746822e73e25996ab46b1d0a271659d81fd36d043724abeb1677d26984a9",
       "executable": false
     },
     "public/brand/band.svg": {
@@ -1537,7 +1537,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "35dce9000ceb0d3ab19cb2beedd9c21f160dfe33d3d62c1de75d9d2aaa0fab1c",
+      "sha256": "75c7e1eebc500455bfaa108c740c5e3fc0dbe4e781f7f423d298d83b9ef868f6",
       "executable": false
     },
     "rer-project.json": {
