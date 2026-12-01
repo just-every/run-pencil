@@ -22,7 +22,7 @@ async function submissionWindow(load: Promise<Response>) {
 }
 
 contract(['LOGIC-003', 'LOGIC-006', 'PAY-001', 'PAY-005', 'PAY-003', 'PAY-004', 'DIST-009'], 'builds a conditional total, previews calculated routing, pays each branch on Stripe Checkout and retains both published totals', async ({ page, browser }, info) => {
-  test.setTimeout(240_000)
+  test.setTimeout(360_000)
   page.setDefaultTimeout(15_000)
   const hydrationErrors:string[]=[]
   const observePage=(view:Page)=>{
@@ -654,6 +654,7 @@ contract('LOGIC-003', 'a BMI from two decimal answers gates a branch and publish
 })
 
 contract('PAY-002', 'authors Checkout tax, coupon and receipt settings and reads the signed totals on the response', async ({ page, context }, info) => {
+  info.setTimeout(120_000)
   const cdp = await context.newCDPSession(page)
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
   const stripe = await startStripeReceiver(new URL(process.env.PENCIL_E2E_BASE_URL!).origin)

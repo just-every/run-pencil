@@ -9245,7 +9245,7 @@
       "executable": false
     },
     "tests/e2e/calculations.spec.ts": {
-      "sha256": "ea87c9eef3b36dc48f0dfd20883bd98e7ef72eabae5ac706ec39c36099c92e9e",
+      "sha256": "06f1ed8b70780590482555d722b0a6963c155ac1bcbed5cee3ce8d46cd9959c3",
       "executable": false
     },
     "tests/e2e/chat-settings-proof.ts": {
@@ -9469,7 +9469,7 @@
       "executable": false
     },
     "tests/e2e/public-flow.spec.ts": {
-      "sha256": "2de9173ab2a52d5beea491a60e7db27519bdc42669fddada97a39f2f043aae77",
+      "sha256": "b308be52faaaccb4dee735822fdc03b86488b0a2ff098b20b3e25461c99939c0",
       "executable": false
     },
     "tests/e2e/public-rate.spec.ts": {

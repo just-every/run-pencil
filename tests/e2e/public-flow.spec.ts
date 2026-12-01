@@ -63,9 +63,16 @@ contract(["DIST-001","RESP-001","RESP-011","DIST-002"], "direct and embedded res
     await verifyHealth(page)
     await page.goto(`/f/${slug}`)
     const source = new URL(`/embed/${slug}`, page.url()).toString()
-    await request.post('/auth/magic-link', { headers: appHeaders, data: { email: operatorEmail() } })
-    const inbox = await developmentInbox(path => request.get(path, { headers: devKeyHeaders }), operatorEmail())
-    await request.post('/auth/confirm', { headers: { Origin: new URL(process.env.PENCIL_E2E_BASE_URL!).origin }, data: { token: inbox.messages[0].magicLinkToken }, maxRedirects: 0 })
+    const email = operatorEmail()
+    const issued = await request.post('/auth/magic-link', { headers: appHeaders, data: { email } })
+    expect(issued.ok()).toBe(true)
+    let inbox: Awaited<ReturnType<typeof developmentInbox>>
+    await expect.poll(async () => {
+      inbox = await developmentInbox(path => request.get(path, { headers: devKeyHeaders }), email)
+      return inbox.messages.length
+    }).toBeGreaterThan(0)
+    const confirmed = await request.post('/auth/confirm', { headers: { Origin: new URL(process.env.PENCIL_E2E_BASE_URL!).origin }, data: { token: inbox!.messages[0].magicLinkToken }, maxRedirects: 0 })
+    expect(confirmed.status()).toBe(303)
     const workspace = await request.get('/api/app/workspace').then((response) => response.json())
     const configured = await request.put('/api/app/workspace', { headers: { ...appHeaders, origin: new URL(page.url()).origin }, data: { timeZone: workspace.timeZone, sendingWindowStart: workspace.sendingWindowStart, sendingWindowEnd: workspace.sendingWindowEnd, embedAllowedOrigins: [new URL(page.url()).origin] } })
     expect(configured.status()).toBe(200)
