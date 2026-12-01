@@ -45,7 +45,7 @@ contract(['INTEG-010', 'INTEG-015', 'INTEG-006'], 'an owner adds a response webh
     // INTEG-015: five responses collected while the receiver is down are five failed deliveries with an alert; repairing the receiver and replaying confirms each once.
     const revision = db.prepare('SELECT id, flow_id AS flowId FROM flow_revisions WHERE flow_id = ? LIMIT 1').get(flow.id) as { id: string; flowId: string }
     const workspace = db.prepare('SELECT workspace_id AS id FROM flows WHERE id = ?').get(flow.id) as { id: string }
-    const stamp = new Date().toISOString(), responses = Array.from({ length: 5 }, (_, index) => `synthetic-pencil-response-${info.project.name}-${index}`)
+    const stamp = new Date().toISOString(), responses = Array.from({ length: 5 }, (_, index) => `synthetic-pencil-response-${flow.id}-${index}`)
     for (const id of responses) db.prepare("INSERT INTO responses(id,workspace_id,flow_id,revision_id,session_id,session_token_hash,idempotency_key,state,completed_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'released',?,?,?)").run(id, workspace.id, flow.id, revision.id, `${id}-session`, `${id}-hash`, `${id}-key`, stamp, stamp, stamp)
     const mine = `event_type = 'response.created' AND endpoint_id IN (SELECT id FROM response_webhook_endpoints WHERE workspace_id = '${workspace.id}')`
     expect(db.prepare(`SELECT count(*) AS n FROM response_event_deliveries WHERE ${mine}`).get()).toEqual({ n: 5 })

@@ -1,5 +1,5 @@
 .flow-share-panel { position: relative; }
-.flow-share-panel > h2 { padding-right: 116px; }
+#flow-share-panel > h2 { padding-right: 116px; }
 .pencil-canvas .flow-share-panel .flow-link-preview { margin: 0; padding: 0; border: 0; }
 .pencil-canvas .flow-share-panel .flow-link-preview[open] { margin-top: 16px; }
 .flow-link-preview > summary { position: absolute; top: 17px; right: 24px; min-height: 44px; padding: 10px 0; font-size: 14px; font-weight: 500; }

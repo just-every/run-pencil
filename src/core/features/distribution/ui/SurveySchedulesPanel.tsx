@@ -53,7 +53,7 @@ export function SurveySchedulesPanel({ flowId }: { flowId: string }) {
     {error && <p role="alert" className="status-note" data-tone="error">{error}</p>}
     {status && <p role="status" className="status-note">{status}</p>}
     {data && <form onSubmit={event => void submit(event)}>
-      <div className="ledger-filters">
+      <div className="ledger-filters survey-schedule-fields">
         <label className="inspector-field">Schedule name<input className="text-input" required maxLength={80} value={name} onChange={event => setName(event.target.value)} /></label>
         <label className="inspector-field">Repeat<select className="text-input" value={cadence} onChange={event => setCadence(event.target.value as SurveyScheduleInput['cadence'])}>
           <option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="cron">Custom cron</option>
