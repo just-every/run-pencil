@@ -8,7 +8,11 @@ import { conditionTests, remapCondition, type Condition } from './conditions'
 import { hiddenOperands } from './hiddenFields'
 
 export const responseEmailLimits = manifest.limits.responseEmails
-export const responseEmailMailbox = z.string().max(200).regex(/^[^\s\p{Cc}]+$/u).pipe(z.email())
+export const responseEmailMailbox = z.string().max(200).regex(/^[^\s\p{Cc}]+$/u).pipe(z.email()).refine(address => {
+  const [local, domain] = address.split('@')
+  // Keep the accepted mailbox within the mail sender's local-part and DNS limits.
+  return local.length <= 64 && domain.split('.').every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label))
+})
 
 export type ResponseEmailRule = {
   id: string

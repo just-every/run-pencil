@@ -70,10 +70,12 @@ export async function materializeResponseEmails(db: D1Database, now: string) {
           AND s.rule_id=json_extract(m.value,'$.ruleId') AND s.email=json_extract(m.value,'$.email')
         WHERE ${unevaluated} AND s.nonce IS NOT NULL AND s.unsubscribed_at IS NULL AND ${subscriptionCurrent}`)
         .bind(expires, expires, now, now, matched, response.id, response.updatedAt),
-      db.prepare(`INSERT OR IGNORE INTO response_email_deliveries(id,subscription_id,status,available_at)
+      db.prepare(`INSERT INTO response_email_deliveries(id,subscription_id,status,available_at)
         SELECT 'response-email:consent:'||s.id,s.id,'pending',? FROM response_email_deliveries d
           JOIN response_email_subscriptions s ON s.id=d.subscription_id JOIN responses r ON r.id=d.response_id
-        WHERE ${unevaluated} AND d.status='pending' AND s.confirmed_at IS NULL AND s.unsubscribed_at IS NULL`)
+        WHERE ${unevaluated} AND d.status='pending' AND s.confirmed_at IS NULL AND s.unsubscribed_at IS NULL
+        ON CONFLICT(subscription_id) WHERE response_id IS NULL DO UPDATE SET status='pending',available_at=excluded.available_at
+        WHERE response_email_deliveries.status='cancelled'`)
         .bind(now, response.id, response.updatedAt),
       db.prepare(`INSERT OR IGNORE INTO response_email_evaluations(response_id) SELECT r.id FROM responses r WHERE ${unevaluated}`)
         .bind(response.id, response.updatedAt),

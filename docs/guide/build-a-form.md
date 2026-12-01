@@ -146,7 +146,9 @@ The preview uses the same rules as the live form, so what you see is what people
 
 Select a **Completion** screen and open **Conditional response emails**. Add a rule, enter up to five recipient addresses separated by commas and write the email subject and message. Use **Recall value** to insert an answer, a non-identifying hidden value or a calculation. Use **Withhold answers from this email** to keep selected values in the signed-in ledger. Enable **Send only when conditions match** to route different responses to different recipients. Save the rules and publish the form.
 
-The first matching released response triggers a confirmation request for each address. Matching responses wait up to seven days for confirmation. Each later message includes an unsubscribe link for that rule. Use **Refresh recipient status** in the builder to see confirmations, expired responses and unsuccessful deliveries.
+The first matching released response triggers a confirmation request for each address. Matching responses wait up to seven days for confirmation. The confirmation request and each response email include an unsubscribe link for that rule. Use **Refresh recipient status** in the builder to see confirmations, expired responses and unsuccessful deliveries.
+
+Publish a rule with additional withheld answers to keep them out of response emails still waiting to send. Archiving the form stops delivery of queued response emails while it is archived.
 
 On SendGrid and Resend, choose an email question in **Reply-To** to let recipients reply directly to the respondent. Pencil uses the validated address the respondent entered on their path. One-click unsubscribe in the inbox requires the installation’s HTTPS address.
 

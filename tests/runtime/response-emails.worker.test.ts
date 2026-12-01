@@ -3,6 +3,7 @@ import { beforeAll, expect } from 'vitest'
 import type { BuilderDraft } from '../../src/core/app/api'
 import { createWorkerApp } from '../../src/core/app/worker'
 import { createPencilServices } from '../../src/core/app/services'
+import { materializeResponseEmails } from '../../src/core/features/notifications/response-email-data'
 import { issueLoadTime } from '../../src/core/features/traffic/loadTime'
 import { createPencilPlatform } from '../../src/core/platform/runtime'
 import { contract } from '../../src/test/contract'
@@ -40,6 +41,7 @@ contract(['NOTIFY-006', 'LOGIC-001', 'FIELD-015'], 'confirms each rule recipient
   const basic = authored.choices.find(choice => choice.value === 'basic')!.id
   const sales = 'sales-receive@example.test', leads = 'leads-receive@example.test', delayed = 'delayed-receive@example.test'
   const declined = 'declined-receive@example.test', archived = 'archived-receive@example.test'
+  const masked = 'masked-receive@example.test', restarted = 'restored-rule@example.test'
   const settings: NonNullable<BuilderDraft['formSettings']> = {
     ...authored.formSettings!,
     hiddenFields: [{ id: 'campaign', name: 'campaign', type: 'text', category: 'plain' }],
@@ -60,12 +62,20 @@ contract(['NOTIFY-006', 'LOGIC-001', 'FIELD-015'], 'confirms each rule recipient
         condition: { kind: 'test', stepId: size.id, operator: 'equals', value: 23 } },
       { id: 'archived', name: 'Archived rule', recipients: [archived], subject: 'Archived response', body: 'An answer arrived.',
         condition: { kind: 'test', stepId: size.id, operator: 'equals', value: 33 } },
+      { id: 'masked', name: 'Later withholding', recipients: [masked], replyToStepId: email.id,
+        subject: `Lead {{${feedback.id}}}`, body: `Contact {{${email.id}}}`,
+        condition: { kind: 'test', stepId: size.id, operator: 'equals', value: 43 } },
+      { id: 'restart', name: 'Restored rule', recipients: [restarted], subject: 'Restored rule response', body: 'An answer arrived.',
+        condition: { kind: 'test', stepId: size.id, operator: 'equals', value: 53 } },
     ],
   }
   const save = (value: typeof settings, expectedVersion: number) => f.call(`${base}/draft/settings`, { settings: value, expectedVersion }, { method: 'PUT' })
+  const publish = async () => expect((await f.call(`${base}/publish`, { expectedVersion: (await draft()).flow.draftVersion })).status).toBe(201)
+  const oversizedMailbox = `${'x'.repeat(65)}@example.test`
   expect((await save({ ...settings, responseEmails: [{ ...settings.responseEmails![0], recipients: ['a@example.test\r\nBcc: b@example.test'] }] }, authored.flow.draftVersion)).status).toBe(400)
+  expect((await save({ ...settings, responseEmails: [{ ...settings.responseEmails![0], recipients: [oversizedMailbox] }] }, authored.flow.draftVersion)).status).toBe(400)
   expect((await save(settings, authored.flow.draftVersion)).status).toBe(200)
-  expect((await f.call(`${base}/publish`, { expectedVersion: (await draft()).flow.draftVersion })).status).toBe(201)
+  await publish()
   const publicFlow = await f.call(publicBase, undefined, { auth: false })
   expect(await publicFlow.text()).not.toContain(sales)
   const otherCompany = await googleHttp()
@@ -151,9 +161,11 @@ contract(['NOTIFY-006', 'LOGIC-001', 'FIELD-015'], 'confirms each rule recipient
   const unsubscribe = mail.headers['List-Unsubscribe'].slice(1, -1)
   expect(unsubscribe).toMatch(/^https:\/\/localhost\/api\/public\/response-email\/unsubscribe\//)
   expect((await consentApp.request(unsubscribe)).status).toBe(200)
-  await submit(enterprise, 'person@different.test', 3)
+  await submit(enterprise, oversizedMailbox, 3)
   await dispatcher.run()
-  expect(await messages(sales)).toHaveLength(3)
+  const afterUnsupportedReply = await messages(sales)
+  expect(afterUnsupportedReply).toHaveLength(3)
+  expect(afterUnsupportedReply[0].replyTo).toBeUndefined()
   const optOut = () => consentApp.request(unsubscribe, { method: 'POST', body: new URLSearchParams({ 'List-Unsubscribe': 'One-Click' }) })
   expect((await optOut()).status).toBe(204)
   expect((await optOut()).status).toBe(204)
@@ -164,6 +176,7 @@ contract(['NOTIFY-006', 'LOGIC-001', 'FIELD-015'], 'confirms each rule recipient
   const status = await (await f.call(`${base}/response-emails`)).json()
   expect(status).toMatchObject({ recipients: [{ email: sales, consent: 'Unsubscribed' }] })
 
+  const heldLead = await submit(basic, 'held@different.test', 50, true)
   await submit(basic, 'small@different.test', 50)
   await submit(basic, 'small@EXAMPLE.COM', 3)
   await dispatcher.run()
@@ -172,6 +185,9 @@ contract(['NOTIFY-006', 'LOGIC-001', 'FIELD-015'], 'confirms each rule recipient
   expect((await (await confirm(matching[0]))()).status).toBe(200)
   await dispatcher.run()
   expect((await messages(leads)).map(message => message.subject)).toEqual(['Qualified lead', 'Qualified lead', 'Confirm response emails'])
+  expect((await f.call(`/api/app/responses/${heldLead.responseId}/release`, {})).status).toBe(204)
+  await dispatcher.run()
+  expect((await messages(leads)).map(message => message.subject)).toEqual(['Qualified lead', 'Qualified lead', 'Qualified lead', 'Confirm response emails'])
   expect(await messages(sales)).toHaveLength(3)
   expect((await f.call(`/api/app/responses/${first.responseId}`, {}, { method: 'DELETE' })).status).toBe(204)
   expect((await messages(sales)).map(message => message.id)).not.toContain(mail.id)
@@ -196,6 +212,36 @@ contract(['NOTIFY-006', 'LOGIC-001', 'FIELD-015'], 'confirms each rule recipient
   await submit(basic, 'decline-again@different.test', 23)
   await dispatcher.run()
   expect(await messages(declined)).toHaveLength(1)
+
+  await submit(basic, 'hidden-contact@different.test', 43)
+  await dispatcher.run()
+  const [maskedInvitation] = await messages(masked)
+  const maskedConsent = await confirm(maskedInvitation)
+  const saferRules = settings.responseEmails!.map(rule => rule.id === 'masked'
+    ? { ...rule, withheldStepIds: [feedback.id, email.id], replyToStepId: undefined } : rule)
+  await submit(basic, 'paused@different.test', 53)
+  await materializeResponseEmails(env.DB, new Date().toISOString())
+  expect((await messages(restarted))).toHaveLength(0)
+  expect((await save({ ...settings, responseEmails: saferRules.filter(rule => rule.id !== 'restart') }, (await draft()).flow.draftVersion)).status).toBe(200)
+  await publish()
+  await dispatcher.run()
+  expect((await maskedConsent()).status).toBe(200)
+  await dispatcher.run()
+  const [maskedMail] = await messages(masked)
+  expect(maskedMail.subject).toBe('Lead withheld, sign in to view')
+  expect(maskedMail.html).toContain('Contact withheld, sign in to view')
+  expect(maskedMail.replyTo).toBeUndefined()
+  expect(JSON.stringify(maskedMail)).not.toContain('hidden-contact@different.test')
+
+  expect((await save({ ...settings, responseEmails: saferRules }, (await draft()).flow.draftVersion)).status).toBe(200)
+  await publish()
+  await submit(basic, 'resumed@different.test', 53)
+  await dispatcher.run()
+  const resumed = await messages(restarted)
+  expect(resumed).toHaveLength(1)
+  expect((await (await confirm(resumed[0]))()).status).toBe(200)
+  await dispatcher.run()
+  expect((await messages(restarted)).map(message => message.subject)).toEqual(['Restored rule response', 'Confirm response emails'])
 
   await submit(basic, 'archive@different.test', 33)
   await dispatcher.run()

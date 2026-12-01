@@ -17,7 +17,8 @@ export const responseEmailDeliveryLive = `s.nonce IS NOT NULL AND s.unsubscribed
   )) OR (d.response_id IS NOT NULL AND s.confirmed_at<=d.expires_at AND EXISTS (SELECT 1 FROM responses r WHERE ${unchangedResponse}))
 )`
 type Due = ConsentSubscription & { id: string; flowId: string; workspaceId: string; ruleId: string; email: string; attempts: number; firstAttempt: string | null;
-  responseId: string | null; revisionId: string; settingsJson: string; contextJson: string; policyJson: string | null; flowTitle: string; submittedAt: string; timeZone: string }
+  responseId: string | null; revisionId: string; settingsJson: string; contextJson: string; policyJson: string | null; flowTitle: string; submittedAt: string; timeZone: string;
+  currentRevisionId: string; currentWithheldJson: string | null }
 
 export class ResponseEmailDispatcher {
   constructor(private db: D1Database, private sender: MailSender, private options: {
@@ -48,9 +49,12 @@ export class ResponseEmailDispatcher {
     await this.retireDeliveries(now)
     const { results } = await this.db.prepare(`SELECT d.id,d.attempts,d.first_attempt_at AS firstAttempt,s.id AS subscriptionId,s.nonce,s.rule_id AS ruleId,s.email,
         f.id AS flowId,w.id AS workspaceId,w.time_zone AS timeZone,d.response_id AS responseId,r.revision_id AS revisionId,
-        r.response_context_json AS contextJson,v.form_settings_json AS settingsJson,v.policy_snapshot_json AS policyJson,v.title AS flowTitle,r.completed_at AS submittedAt
+        r.response_context_json AS contextJson,v.form_settings_json AS settingsJson,v.policy_snapshot_json AS policyJson,v.title AS flowTitle,r.completed_at AS submittedAt,
+        cv.id AS currentRevisionId,(SELECT json_extract(rule.value,'$.withheldStepIds') FROM json_each(cv.form_settings_json,'$.responseEmails') rule
+          WHERE json_extract(rule.value,'$.id')=s.rule_id) AS currentWithheldJson
       FROM response_email_deliveries d JOIN response_email_subscriptions s ON s.id=d.subscription_id JOIN flows f ON f.id=s.flow_id
         JOIN workspaces w ON w.id=f.workspace_id LEFT JOIN responses r ON r.id=d.response_id LEFT JOIN flow_revisions v ON v.id=r.revision_id
+        JOIN flow_revisions cv ON cv.flow_id=f.id AND cv.is_current=1 AND cv.state='published'
       WHERE d.status='pending' AND d.available_at<=? AND ${responseEmailDeliveryLive} ORDER BY d.available_at,d.id LIMIT 50`).bind(now).all<Due>()
     for (const row of results) {
       const claim = crypto.randomUUID()
@@ -103,7 +107,9 @@ export class ResponseEmailDispatcher {
     }
     const rule = formSettings(row.settingsJson).responseEmails?.find(rule => rule.id === row.ruleId)
     if (!rule) throw new Error('Response email rule is missing from its published revision.')
-    const details = await renderResponseEmail(this.db, { ...row, responseId: row.responseId }, rule)
+    const currentWithheld = JSON.parse(row.currentWithheldJson ?? '[]') as string[]
+    const withheldStepIds = [...(rule.withheldStepIds ?? []), ...currentWithheld]
+    const details = await renderResponseEmail(this.db, { ...row, responseId: row.responseId }, { ...rule, withheldStepIds })
     const replyTo = provider === 'rer' ? undefined : details.replyTo
     const message = composeResponseNotification({ ...brand, ...(provider === 'rer' ? { logo: undefined } : {}),
       flowTitle: row.flowTitle, submittedAt: row.submittedAt, timeZone: row.timeZone,
@@ -117,7 +123,9 @@ export class ResponseEmailDispatcher {
       if (notificationSenderError(this.options.from, this.options.provider) ?? this.options.configurationFailure) throw new Error('Mail configuration is unavailable.')
       const message = await this.message(row, claim)
       const live = await this.db.prepare(`SELECT 1 FROM response_email_deliveries d JOIN response_email_subscriptions s ON s.id=d.subscription_id
-        WHERE d.id=? AND d.status='sending' AND d.attempts=? AND ${responseEmailDeliveryLive}`).bind(row.id, row.attempts).first()
+        WHERE d.id=? AND d.status='sending' AND d.attempts=? AND ${responseEmailDeliveryLive}
+        AND (d.response_id IS NULL OR EXISTS(SELECT 1 FROM flow_revisions cv WHERE cv.id=? AND cv.flow_id=s.flow_id AND cv.is_current=1))`)
+        .bind(row.id, row.attempts, row.currentRevisionId).first()
       if (!live) outcome = 'cancelled'
       else {
         outcome = 'unknown'

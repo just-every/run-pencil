@@ -825,7 +825,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "5631f951a160e7f8210194e5ed9f8afbabaaf5325feaeb1e5990e6addb6d2139",
+      "sha256": "b2dfc9ca0a8f9f014f14087287bcf6eb06a5d0f90bc8070c308a5d600056b03a",
       "executable": false
     },
     "agent-surface.json": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "e2c2d2827908cd7452174fe4f609839564720804b9cf7b3e9567dd6347485da7",
+      "sha256": "b02abb4440f0ebd92ab6ace5c9d49b7bdd942f1ec0e7d89dca25bbdd46a14bde",
       "executable": false
     },
     "DEMO.md": {
@@ -1049,7 +1049,7 @@
       "executable": false
     },
     "docs/guide/build-a-form.md": {
-      "sha256": "f2cf8cdc1bbdf9b70c40c87e9b34f4704db4cf67b2604d5f16e1eada7ada8a2f",
+      "sha256": "d7826543107069da8f0e815a715c343f2b46d05f2e75584767a57571f63980d6",
       "executable": false
     },
     "docs/guide/getting-started.md": {
@@ -1781,7 +1781,7 @@
       "executable": false
     },
     "scripts/deployment-data-custody-replay.check.mjs": {
-      "sha256": "d55fa60d9673cfc5699a40e6d41b7083096fd9bddddf32ddb052e1eeca9bfd4f",
+      "sha256": "449beef8948c993d4a13534b069b4d693ddd41203ee64646bda762cb2028d44b",
       "executable": false
     },
     "scripts/deployment-data-dev.check.mjs": {
@@ -6953,11 +6953,11 @@
       "executable": false
     },
     "src/core/features/notifications/response-email-data.ts": {
-      "sha256": "75c7cbb3d6b840fe92c0caebca33b06eb8ac3316a032ae42f681839938abc764",
+      "sha256": "d58a31218777e415aab03c519fabb55e88829ec419c28c78f19f271a5e17b034",
       "executable": false
     },
     "src/core/features/notifications/response-email-dispatcher.ts": {
-      "sha256": "09e875cd5efd6ff059be29c810c69d5cdfffde4dd135122874d1e3b3f760ae26",
+      "sha256": "8443cd99392d6fc58a29808b6c68c1a0be1ed23100f33d567c502cb38f9ea214",
       "executable": false
     },
     "src/core/features/notifications/response-email-routes.ts": {
@@ -8049,7 +8049,7 @@
       "executable": false
     },
     "src/core/platform/mail/production.server.ts": {
-      "sha256": "008640ab2852d7d0f4d6b75bd993d6d1e4f7b225a4ed7046400cb605b5aee8b8",
+      "sha256": "ddf6d6d01d70c0f09c4d54ff1763368b68649bbffbcc48ef011b2fca87748ba3",
       "executable": false
     },
     "src/core/platform/management.ts": {
@@ -8261,7 +8261,7 @@
       "executable": false
     },
     "src/core/shared/responseEmails.ts": {
-      "sha256": "adb0f4a9d4f91ee4b870ffd6f3256fa693ffb27b86e3ada0f3a731e0b2501ce6",
+      "sha256": "0117bdaad14ff6c513ab8938acc0d452d0769d2aa9b875f64d3960ed905c1d44",
       "executable": false
     },
     "src/core/shared/responseQuality.ts": {
@@ -9781,7 +9781,7 @@
       "executable": false
     },
     "tests/runtime/response-emails.worker.test.ts": {
-      "sha256": "d3c5cda57408353b42f4ec85e10ab06e8e2d2bb6157981840746d4d8e9eaa7ad",
+      "sha256": "f95b6fa72bb2b1d1d696080b7c1dff00b11f90dfc123da6c8a03112cc105f102",
       "executable": false
     },
     "tests/runtime/response-paid-edit-proof.ts": {

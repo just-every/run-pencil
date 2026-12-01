@@ -10,10 +10,11 @@ export function productionMailSender(configuration: Exclude<MailConfiguration, {
     ? createOwnerRelaySender({ ownerEmail: configuration.owner, relayUrl: configuration.relayUrl, apiKey: configuration.apiKey })
     : createMailSender({ provider: configuration.kind, mode: 'production', apiKey: configuration.apiKey,
       ...(configuration.kind === 'rer' ? { relayUrl: configuration.relayUrl } : {}) })
-  // Queue claims are used by the test outbox and stay inside Pencil.
+  // The response email test outbox's claim never leaves Pencil.
   return { send(message) {
     const headers = Object.fromEntries(Object.entries(message.headers ?? {}).filter(([name]) =>
-      !/^X-Pencil-(?:Notification-(?:Attempt|Claim)|Digest-(?:Attempt|Claim|Count)|Response-Email-Claim)$/i.test(name)))
+      !/^X-Pencil-Response-Email-Claim$/i.test(name) &&
+      (configuration.kind !== 'rer' || !/^X-Pencil-(?:Notification-(?:Attempt|Claim)|Digest-(?:Attempt|Claim|Count))$/i.test(name))))
     return sender.send({ ...message, headers })
   } }
 }

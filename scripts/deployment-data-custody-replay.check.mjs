@@ -220,7 +220,10 @@ test('[DATA-001,BASE-DATA-001,IMPORT-004,BASE-OPS-003,LEDG-006,PAY-001] whole-da
           initialize(db)
           insert('workspaces', { id: 'w', name: 'Synthetic archive', time_zone: 'UTC', created_at: stamp, updated_at: stamp })
           insert('flows', { id: 'f', workspace_id: 'w', title: 'Archive flow', slug: 'archive-flow', status: 'open', draft_version: 1, last_activity_at: stamp, created_at: stamp, updated_at: stamp })
-          const formSettings=JSON.stringify({access:{id:'access-rule',mode:'password'},identityMode:'anonymous',calculations:[{id:'label',name:'Campaign label',type:'text',expression:{kind:'hidden',fieldId:'campaign'}}],hiddenFields:[{id:'campaign',name:'utm_campaign',type:'text',category:'campaign'}]})
+          const responseEmailRule = { id: 'response-rule', name: 'Route feedback', recipients: ['confirmed@example.test', 'unsubscribed@example.test'],
+            subject: 'New response', body: '{{stable-question}} {{hidden:campaign}} {{variable:label}}', withheldStepIds: ['stable-question'],
+            condition: { kind: 'test', stepId: 'hidden:campaign', operator: 'equals', value: 'spring' } }
+          const formSettings=JSON.stringify({access:{id:'access-rule',mode:'password'},identityMode:'anonymous',calculations:[{id:'label',name:'Campaign label',type:'text',expression:{kind:'hidden',fieldId:'campaign'}}],hiddenFields:[{id:'campaign',name:'utm_campaign',type:'text',category:'campaign'}],responseEmails:[responseEmailRule]})
           const responseContext=JSON.stringify({hidden:{campaign:'spring'},calculations:{label:'spring'},discarded:1,identityMode:'anonymous'})
           insert('flow_revisions', { form_settings_json:formSettings, id: 'r', flow_id: 'f', number: 1, state: 'published', title: 'Archive flow', is_current: 1, created_at: stamp, updated_at: stamp })
           const prompt = 'Exact\u0000 text 😀'
@@ -236,6 +239,15 @@ test('[DATA-001,BASE-DATA-001,IMPORT-004,BASE-OPS-003,LEDG-006,PAY-001] whole-da
           for (const event of ['started', 'unknown']) insert('mail_delivery_attempts', { id: `attempt-${event}`, delivery_id: 'd', ordinal: 1, event, reason: event === 'unknown' ? 'Synthetic timeout' : null, created_at: stamp })
           insert('contact_consent_events', { id: 'consent', contact_id: 'c', workspace_id: 'w', consent: 'renewed', actor: 'historical-actor', source: 'Explicit synthetic permission', created_at: stamp })
           insert('responses', {notification_eligible:0,response_context_json:responseContext, id: 'response', workspace_id: 'w', flow_id: 'f', revision_id: 'r', session_id: 'removed-session', session_token_hash: 'synthetic-hash', idempotency_key: 'synthetic-response-key', state: 'quarantined', quarantine_reason: 'minimum-fill-time', completed_at: stamp, created_at: stamp, updated_at: stamp, source: 'invitation', started_at: stamp, participant_id: 'p' })
+          for (const [id, email, unsubscribed_at] of [['confirmed', 'confirmed@example.test', null], ['opt-out', 'unsubscribed@example.test', stamp]]) {
+            insert('response_email_subscriptions', { id, flow_id: 'f', rule_id: responseEmailRule.id, email, confirmed_at: stamp,
+              unsubscribed_at, nonce: `synthetic-response-email-nonce-${id}` })
+          }
+          insert('response_email_evaluations', { response_id: 'response' })
+          insert('response_email_deliveries', { id: 'response-email:history', subscription_id: 'confirmed', response_id: 'response',
+            response_updated_at: stamp, expires_at: '2026-10-13T00:00:00.000Z', status: 'sending', available_at: stamp,
+            attempts: 1, first_attempt_at: stamp, last_attempt_at: stamp })
+          insert('response_email_attempts', { id: 'response-email-attempt', delivery_id: 'response-email:history', ordinal: 1, event: 'started', created_at: stamp })
           const savedAnswers = JSON.stringify([{stepId:'stable-question',value:'A private saved answer'}])
           insert('respondent_saves', {response_context_json:responseContext,session_id:'saved-session',revision_id:'r',token_hash:'synthetic-resume-hash',command_key:'save-command',delivery_id:'resume:saved-session:save-command',delivery_email:'resume-only@example.test',delivery_state:'sending',current_step_id:'stable-question',answers_json:savedAnswers,expires_at:'2026-11-06T00:00:00.000Z',created_at:stamp,updated_at:stamp})
           insert('form_retention',{flow_id:'f',days:30,legal_hold:1,version:1,change_id:'retention-change',created_at:stamp,updated_at:stamp})
@@ -269,6 +281,15 @@ test('[DATA-001,BASE-DATA-001,IMPORT-004,BASE-OPS-003,LEDG-006,PAY-001] whole-da
             assert.equal(restored.prepare('SELECT count(*) AS n FROM access_challenges').get().n,0)
             assert.equal(restored.prepare('SELECT email FROM response_access').get().email,'verified@example.test')
             assert.equal(restored.prepare('SELECT form_settings_json FROM flow_revisions').get().form_settings_json,formSettings)
+            assert.deepEqual(restored.prepare('SELECT email,confirmed_at,unsubscribed_at,nonce FROM response_email_subscriptions ORDER BY id').all().map(row => ({ ...row })), [
+              { email: 'confirmed@example.test', confirmed_at: stamp, unsubscribed_at: null, nonce: null },
+              { email: 'unsubscribed@example.test', confirmed_at: stamp, unsubscribed_at: stamp, nonce: null },
+            ])
+            assert.deepEqual({ ...restored.prepare(`SELECT e.response_id,d.subscription_id,d.status,a.ordinal,a.event
+              FROM response_email_evaluations e JOIN response_email_deliveries d ON d.response_id=e.response_id
+              JOIN response_email_attempts a ON a.delivery_id=d.id`).get() },
+            { response_id: 'response', subscription_id: 'confirmed', status: 'sending', ordinal: 1, event: 'started' })
+            assert.equal(readFileSync(archive, 'utf8').includes('synthetic-response-email-nonce'), false)
             assert.equal(restored.prepare('SELECT response_context_json FROM responses').get().response_context_json,responseContext)
             assert.equal(restored.prepare('SELECT response_context_json FROM respondent_saves').get().response_context_json,responseContext)
             assert.deepEqual(JSON.parse(restored.prepare('SELECT condition_json FROM flow_branch_rules WHERE id=\'condition-rule\'').get().condition_json),conditionTree)
