@@ -48,7 +48,7 @@ Keep the exact source commit alongside the archive. An adapted copy can have a d
 ## Back up a deployed database
 
 1. Sign in as the installation owner and choose **Backup**, or open `/app/backup` on your copy.
-2. Choose **Download backup**. Your forms can stay open. No Cloudflare dashboard changes or account token are needed.
+2. Choose **Download backup**. Your forms can stay open. Ask your hosting maintainer for the deployed source commit and keep it with the archive. No Cloudflare dashboard changes or account token are needed.
 3. Under **Check the saved file**, choose the downloaded `.rer` file and press **Check backup**.
 4. Wait for **Backup contents checked**. Pencil shows its record count and checksum. It checks the checksum, version, complete table inventory, privacy rules and linked records.
 5. Choose **Test restoration**. Pencil restores the saved file into a new browser database, checks its constraints and linked records, and compares the re-exported contents with your archive. Wait for **Restoration passed** before relying on this backup. The test database is discarded afterwards; your running workspace is unchanged.
@@ -122,7 +122,7 @@ rer dev
 
 Use the archived owner’s email. Open the private `RER_OPEN` link that dev prints. For a previously used destination, stop dev and preview, export anything you need, and `rer reset --yes` before importing. Reset removes existing local data.
 
-A different migration history is refused before local migrations are applied. Open the source recorded with the backup and retry there. If local import identifies a hosted migration controller, use **Test restoration** on the Backup page or the restore-test command above.
+Local import stops before applying destination migrations if the archive declares a different source history. Retry from the commit recorded with that backup. If the newer `--journal` backup declares a different history, use the newer backup with its own source commit to retain later erasures. If local import identifies a hosted migration controller, use **Test restoration** on the Backup page or the restore-test command above.
 
 ### To a deployed database
 

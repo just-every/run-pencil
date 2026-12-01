@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { databasePath } from './state.mjs';
 import { metadata, readTable } from '../deployment-data-core.mjs';
 import { checkedLedger, kitLedger, platformLedger, validateLedger } from '../deployment-data-ledger.mjs';
+import { privateArchivePath } from '../deployment-data-paths.mjs';
 
 async function platformSchemaApplied(root) {
  const path = await databasePath(root);
@@ -26,12 +27,14 @@ async function transfer({ root, path, journal, store, signal, operationToken }, 
   // again under the same operation lock before its atomic write transaction.
   let archive, controller;
   try {
-   archive = readStore(path, { checkMigrationHistory: true });
+   archive = readStore(privateArchivePath(path), { checkMigrationHistory: true });
    controller = archive.payload.d1Migrations.name;
-   if (journal) readStore(journal, { checkMigrationHistory: true }).close();
+   if (journal) readStore(privateArchivePath(journal), { checkMigrationHistory: true }).close();
   }
   catch (error) {
-   if (error?.recoveryCode === 'MIGRATION_MISMATCH') throw new RerError('archive_source_mismatch', 'The archive or journal has a different migration history. Restore using the exact Pencil source commit that exported it, then upgrade the restored database. No destination was created or migrated.', 1);
+   if (error?.recoveryCode === 'SOURCE_MIGRATION_MISMATCH') throw new RerError('archive_source_mismatch', archive
+    ? 'The journal declares a different migration history. Restore the newer backup using the exact Pencil source commit that exported it. No destination was created or migrated.'
+    : 'The archive declares a different migration history. Restore using the exact Pencil source commit that exported it, then upgrade the restored database. No destination was created or migrated.', 1);
    throw new RerError('invalid_archive', 'Pencil refused the archive before creating a destination. Preserve it and inspect its private source.', 1);
   }
   finally { archive?.close(); }

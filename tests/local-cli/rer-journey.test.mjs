@@ -6,10 +6,10 @@ import { request as httpRequest } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { installation } from '../helpers/rer-installation.mjs';
 import { hash, initialize } from '../../scripts/deployment-data-core.mjs';
-import { kitLedger } from '../../scripts/deployment-data-ledger.mjs';
+import { kitLedger, ledger } from '../../scripts/deployment-data-ledger.mjs';
 import { exportData } from '../../scripts/deployment-data-local.mjs';
 
-test('local import distinguishes migration history and hosted archives before touching the destination', { timeout: 60_000 }, async () => {
+test('local import distinguishes source history, invalid archives and hosted controllers before touching the destination', { timeout: 60_000 }, async () => {
  const app = await installation();
  try {
   const exports = join(app.root, 'exports');
@@ -19,25 +19,39 @@ test('local import distinguishes migration history and hosted archives before to
   try { initialize(db, kitLedger); } finally { db.close(); }
   const hosted = join(exports, 'hosted.rer');
   exportData(source, hosted);
-  const { payload } = JSON.parse(await readFile(hosted, 'utf8'));
-  const dated = join(exports, 'different-version.rer');
+  const { payload, sha256 } = JSON.parse(await readFile(hosted, 'utf8'));
+  const writeArchive = (file, changed, digest = hash(JSON.stringify(changed))) =>
+   writeFile(join(exports, file), JSON.stringify({ payload: changed, sha256: digest }), { mode: 0o600 });
+  const assertRefused = async (file, reason, options = []) => {
+   const refused = await app.run(['import', '--input', `exports/${file}`, '--yes', ...options]);
+   assert.notEqual(refused.code, 0);
+   assert.match(refused.output, reason);
+   await assert.rejects(stat(join(app.root, '.wrangler/state/v3')), { code: 'ENOENT' });
+  };
   const [first, ...remaining] = payload.migrations;
   for (const migrations of [
    payload.migrations.slice(0, -1),
    [...payload.migrations, { name: 'later.sql', sha256: hash('later') }],
    [{ ...first, sha256: hash('changed') }, ...remaining],
   ]) {
-   const changed = { ...payload, migrations };
-   await writeFile(dated, JSON.stringify({ payload: changed, sha256: hash(JSON.stringify(changed)) }), { mode: 0o600 });
-   const refused = await app.run(['import', '--input', 'exports/different-version.rer', '--yes']);
-   assert.notEqual(refused.code, 0);
-   assert.match(refused.output, /different migration history.*exact Pencil source commit/);
-   await assert.rejects(stat(join(app.root, '.wrangler/state/v3')), { code: 'ENOENT' });
+   await writeArchive('different-version.rer', { ...payload, migrations });
+   await assertRefused('different-version.rer', /archive declares a different migration history.*exact Pencil source commit/);
   }
-  const refused = await app.run(['import', '--input', 'exports/hosted.rer', '--yes']);
-  assert.notEqual(refused.code, 0);
-  assert.match(refused.output, /hosted migration controller.*Test restoration/);
-  await assert.rejects(stat(join(app.root, '.wrangler/state/v3')), { code: 'ENOENT' });
+  for (const invalid of [
+   { ...payload, migrations: [{ ...first, sha256: 'invalid digest' }, ...remaining] },
+   { ...payload, d1Migrations: { ...payload.d1Migrations, rows: payload.d1Migrations.rows.slice(1) } },
+  ]) {
+   await writeArchive('invalid.rer', invalid);
+   await assertRefused('invalid.rer', /Pencil refused the archive before creating a destination/);
+  }
+  await writeArchive('invalid.rer', { ...payload, schema: 'altered without updating the checksum' }, sha256);
+  await assertRefused('invalid.rer', /Pencil refused the archive before creating a destination/);
+  await assertRefused('hosted.rer', /hosted migration controller.*Test restoration/);
+  const localSource = join(exports, 'local.sqlite');
+  const local = new DatabaseSync(localSource);
+  try { initialize(local, ledger); } finally { local.close(); }
+  exportData(localSource, join(exports, 'local.rer'));
+  await assertRefused('local.rer', /journal declares a different migration history.*Restore the newer backup/, ['--journal', 'exports/different-version.rer']);
  } finally { await app.close(); }
 });
 

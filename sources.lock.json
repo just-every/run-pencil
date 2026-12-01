@@ -1041,7 +1041,7 @@
       "executable": false
     },
     "docs/guide/backup.md": {
-      "sha256": "7ba9ebfa0c23153f55a65ec5e29c16d4a2bb977f348bf3b470d508097faa56f4",
+      "sha256": "d805d2055f5f72094e33bba1491514b047b86b7fc372418ac51d57037af83671",
       "executable": false
     },
     "docs/guide/branching.md": {
@@ -1061,7 +1061,7 @@
       "executable": false
     },
     "docs/guide/install.md": {
-      "sha256": "5e447e3c2e467a2858702d3438dda923c71fcba016970fbe121ff1ac13a520f2",
+      "sha256": "b4175cf228075dafc224047e39f823daf23a7c548a906e2bd19d02413c09a307",
       "executable": false
     },
     "docs/guide/invitations.md": {
@@ -1085,7 +1085,7 @@
       "executable": false
     },
     "docs/guide/results.md": {
-      "sha256": "0c20612f26a2e35f267c5caa64d8cb86040d0221b92cf4fca092be9b7973d247",
+      "sha256": "8ddc298d4a2afde85f9f68c249d1a916efe416a740d7aca11e0d9d54f83f30a5",
       "executable": false
     },
     "docs/HOSTING.md": {
@@ -1121,7 +1121,7 @@
       "executable": false
     },
     "examples/fernleaf-field-services/README.md": {
-      "sha256": "aef81eb8089642511ec806bb47080c120a0bf17e776bf977f399426fc4e26874",
+      "sha256": "32eeb529bb88140e409c5208f6bcfeacb4f4a310a65a06e511f446ac36d55f84",
       "executable": false
     },
     "HANDOVER.md": {
@@ -1781,7 +1781,7 @@
       "executable": false
     },
     "scripts/deployment-data-core.mjs": {
-      "sha256": "42500ad21b15cf1ff27aa7a9bfb5fa22952cad242193570c7f7cc4f5158e9144",
+      "sha256": "b91c562f96e55f017a672d046618f538d8117f1e6f9936ddb39000ee387fa3c8",
       "executable": false
     },
     "scripts/deployment-data-custody-replay.check.mjs": {
@@ -1825,7 +1825,7 @@
       "executable": false
     },
     "scripts/deployment-data-json.mjs": {
-      "sha256": "44a07843caefa9a80c7bf2b349ed5234412d1d208897a36eb93db40bb0dac56c",
+      "sha256": "10d45392b66637c05e1041196612e398b0678895ebe962bf294b5c046e059a86",
       "executable": false
     },
     "scripts/deployment-data-ledger.mjs": {
@@ -2561,7 +2561,7 @@
       "executable": false
     },
     "scripts/local/portability.mjs": {
-      "sha256": "0ff07840f5242f65d1cc291433aedb0668fe691cdaf15e1b43abb26461763454",
+      "sha256": "1cbaa76a883043cc96dc7b0f18dbb3701eed961527ef59cc57e67dde1184e22f",
       "executable": false
     },
     "scripts/local/state.mjs": {
@@ -9349,7 +9349,7 @@
       "executable": false
     },
     "tests/local-cli/rer-journey.test.mjs": {
-      "sha256": "6b4701016dce54e92912cdbed02d761354925e44d763f022fe3fbfa9ffa72443",
+      "sha256": "683129e4e8794d5b0218814d1c29b859d3a3589bb1125eea2a5b440a38cf3882",
       "executable": false
     },
     "tests/local/setup.spec.ts": {

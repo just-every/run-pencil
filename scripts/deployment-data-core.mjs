@@ -25,9 +25,10 @@ export const cell = z.discriminatedUnion('type', [
   z.object({ type: z.literal('blob'), value: z.string().regex(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/) }).strict(),
 ]);
 const tableSchema = z.object({ name: z.string(), columns: z.array(z.string()), rows: z.array(z.array(cell)) }).strict();
+export const migrationRecord = z.object({ name: z.string().min(1), sha256: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
 const payloadSchema = z.object({
   format: z.literal('runeditrun/pencil-local-data.v1'),
-  migrations: z.array(z.object({ name: z.string(), sha256: z.string() }).strict()),
+  migrations: z.array(migrationRecord),
   schema: z.string(),
   d1Migrations: tableSchema,
   tables: z.array(tableSchema),

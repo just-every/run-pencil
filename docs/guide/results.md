@@ -54,16 +54,17 @@ Narrow the list with these filters. They combine with **Published revision** and
 - **Participant status**: **Eligible** or **Opted out**, for responses from invited people. The list also offers **Bounced**, but it always shows nothing in this release, because Pencil receives no bounce reports from your mail provider.
 - **Submitted from** and **Submitted through**, as dates in your workspace time zone.
 - **Structured question** with **Answer contains / equals**, to find everyone who gave a particular answer.
+- **Search responses** matches answer text, choice labels, hidden-field values and identified participants. Use **Remove Search filter** to return to the unsearched selection.
 
 ## Export responses
 
 Choose **Export JSON** or **Export CSV** to download the responses that match your current filters. Pencil fixes a cutoff time when you start, so the file holds exactly the matching responses committed by then. When it finishes it tells you how many were exported and how many quarantined responses were left out.
 
 - The file is named `pencil-responses-` followed by the cutoff time, ending in `.json` or `.csv`.
-- **CSV** has one row per response with these columns: `response_id`, `revision_id`, `revision_number`, `source`, `started_at`, `completed_at`, `released_at`, `participant_json`, `answers_json`, `cutoff`, `excluded_quarantined`, `omitted_questions_json`.
-- **JSON** has the cutoff, the filter you used, the number of quarantined responses excluded, and a `responses` list with the same information.
-- Answers are keyed by stable question IDs and include the question's label. Open-text answers are kept in full.
-- Quarantined responses are never included until you release them.
+- **CSV** has one row per response, including `response_id`, revision and response details, and an `answers_json` column.
+- **JSON** has the cutoff, the filters used, counts of included and excluded quarantined responses, and a `responses` array. Each response has an `id` and an `answers` array.
+- Both answer arrays carry the stable question ID (`stepId`), published label, type, position, value and display value. Choice values use the published answer values. Open-text answers are kept in full.
+- Standard exports exclude quarantined responses. Use **Include automated exclusions** when you need to export that review evidence, marked with its quarantine reason.
 
 Downloads stream through your browser's service worker, so they need a modern browser on HTTPS or on `localhost`. If a response changes while a download is running, the download stops with a message instead of giving you a mixed file. Refresh and start again.
 
@@ -95,6 +96,8 @@ To delete the linked data, check **I confirm erasure of all linked data** and ch
 For a colleague who needs figures from one form, open its **Results** page and select a published revision. Set the filters you want to share. Under **Saved views and dashboards**, select the charts under **Chosen charts**, enter a **View name** and choose **Save current view**. The saved view uses a fixed cutoff for new responses. Erasing an included response can still change the figures. Save a fresh view for a later reporting period.
 
 Open the saved view and expand **Share this report**. For an internal report, enter a password and expiry before you choose **Create report link**. Copy the link when it appears and share the password separately. Open it in a signed-out profile to see what the recipient sees. The report shows protected aggregate figures and can withhold small groups or comparisons that could reveal them. The recipient gets no response rows, respondent identities, answer excerpts or workspace access.
+
+**Chosen charts** controls what the page displays. Share the link only with readers who may access the report's aggregate answer summaries. Each report applies disclosure protection at its saved cutoff. Readers with several reports can compare their figures across links or cutoffs.
 
 Use **Revoke link** in the same panel to remove access. A workspace backup retains the saved view but excludes the share link credentials. Open the restored view and create a fresh link before sharing it again.
 

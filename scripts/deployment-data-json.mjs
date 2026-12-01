@@ -1,7 +1,9 @@
 import { hashedLedger } from './deployment-data-ledger.mjs';
 import { openSync, closeSync, readSync } from 'node:fs';
 import { StringDecoder } from 'node:string_decoder';
-import { failure } from './deployment-data-core.mjs';
+import { failure, migrationRecord } from './deployment-data-core.mjs';
+
+const sourceHistoryMismatch = () => failure('SOURCE_MIGRATION_MISMATCH', 'Archive declares a different committed migration history.');
 
 // Consume JSON a token at a time. Only one table row is materialized; the caller
 // stores rows on disk. UTF-8 characters and escaped strings may cross reads.
@@ -45,14 +47,6 @@ export function readArchiveJSON(path, consumeRow, limits, consumeObject) {
         if (Object.hasOwn(result, key)) invalid();
         space(); if (take() !== ':') invalid();
         result[key] = value([...path, key], depth + 1); space();
-        if (limits?.expectedMigrations && path.length === 1 && path[0] === 'payload' && key === 'migrations' && Array.isArray(result[key])) {
-          const recorded = result[key];
-          const { expectedMigrations } = limits;
-          if (recorded.length !== expectedMigrations.length || expectedMigrations.some(({ name, sha256 }, index) =>
-            recorded[index]?.name !== name || recorded[index]?.sha256 !== sha256)) {
-            throw failure('MIGRATION_MISMATCH', 'Archive migration history differs from the committed migration history.');
-          }
-        }
         const separator = take(); if (separator === '}') return result; if (separator !== ',') invalid();
       }
     }
@@ -60,9 +54,16 @@ export function readArchiveJSON(path, consumeRow, limits, consumeObject) {
       take(); const result = []; let index = 0; space();
       const streamed = path.length === 4 && path[0] === 'payload' && path[1] === 'tables' && path[3] === 'rows';
       const objects = path.length === 2 && path[0] === 'payload' && path[1] === 'objects' && consumeObject;
-      if (peek() === ']') { take(); return result; }
+      // An incompatible source may also have a different table inventory. Check
+      // its declared history as we read it, without buffering a newer ledger.
+      const declaredHistory = path.length === 2 && path[0] === 'payload' && path[1] === 'migrations' ? limits?.expectedMigrations : undefined;
+      if (peek() === ']') {
+        take();
+        if (declaredHistory?.length) throw sourceHistoryMismatch();
+        return result;
+      }
       for (;;) {
-        if (!streamed && !objects && limits) {
+        if (!streamed && !objects && limits && !declaredHistory) {
           let maximum;
           if (path.join('.') === 'payload.migrations' || path.join('.') === 'payload.d1Migrations.rows') maximum = limits.migrations;
           else if (path.join('.') === 'payload.tables') maximum = limits.columns.length;
@@ -70,14 +71,21 @@ export function readArchiveJSON(path, consumeRow, limits, consumeObject) {
           else if (path.length === 4 && path[1] === 'tables' && path[3] === 'columns' || path.length === 5 && path[1] === 'tables' && path[3] === 'rows') maximum = limits.columns[path[2]];
           if (maximum === undefined || index >= maximum) {
             if (path.includes('d1Migrations')) throw failure('MIGRATION_MISMATCH', 'D1 migration ledger differs from the committed migration history.');
-            if (limits.expectedMigrations && path.includes('migrations')) throw failure('MIGRATION_MISMATCH', 'Archive migration history differs from the committed migration history.');
             throw failure('INVENTORY_MISMATCH', 'Archive table/column inventory differs from the committed Pencil schema.');
           }
         }
         const item = value([...path, index], depth + 1);
+        if (declaredHistory) {
+          const recorded = migrationRecord.parse(item), expected = declaredHistory[index];
+          if (!expected || recorded.name !== expected.name || recorded.sha256 !== expected.sha256) throw sourceHistoryMismatch();
+        }
         if (streamed) consumeRow(path[2], index, item); else if (objects) consumeObject(item); else result.push(item);
         index++; space(); const separator = take();
-        if (separator === ']') return result; if (separator !== ',') invalid();
+        if (separator === ']') {
+          if (declaredHistory && index < declaredHistory.length) throw sourceHistoryMismatch();
+          return result;
+        }
+        if (separator !== ',') invalid();
       }
     }
     let token = '';
