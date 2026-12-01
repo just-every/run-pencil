@@ -9069,7 +9069,7 @@
       "executable": false
     },
     "src/routes/optout.$token.tsx": {
-      "sha256": "76ae30769cdbaaa239343346d08bcaa5a11f3c96b5329a20136478049943f88b",
+      "sha256": "31a00b48a63838fb9c1ed3501644e1a43263aec94194bcb3325cae2f9917f511",
       "executable": false
     },
     "src/routes/pencil.tsx": {
@@ -9285,7 +9285,7 @@
       "executable": false
     },
     "tests/e2e/distribution-foundation.spec.ts": {
-      "sha256": "fdd416148a53daa82bc51d2958d013cf571e4345ec3eb7e20e01311a3c4d022a",
+      "sha256": "8de0addf04bd1b2d32215da73952ae89d88c9c70db3bc39490ebd5b4a8ee4b27",
       "executable": false
     },
     "tests/e2e/distribution-helpers.ts": {
