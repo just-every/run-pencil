@@ -28,7 +28,8 @@ contract(['ANLY-009','ANLY-008','ANLY-010','BASE-INPUT-001','AI-001','AGENT-001'
   if(style==='broader') {
    const decisions=await Promise.all([f.call(`/api/app/rewrites/${proposal.id}/decision`,{accept:true}),f.call(`/api/app/rewrites/${proposal.id}/decision`,{accept:true})])
    expect(decisions.map(r=>r.status).sort()).toEqual([204,409])
-   const changed=await draft();expect(changed.flow.draftVersion).toBe(original.flow.draftVersion+1);expect(changed.steps.find((s:any)=>s.id===step.id).prompt).toBe(proposal.proposal)
+   const changed=await draft();expect(changed.flow.draftVersion).toBe(original.flow.draftVersion+1)
+   expect(changed.steps.find((s:any)=>s.id===step.id)).toMatchObject({prompt:proposal.proposal,lastSavedBy:'Analyst'})
    expect(changed.steps.filter((s:any)=>s.id!==step.id)).toEqual(original.steps.filter((s:any)=>s.id!==step.id));expect(changed.choices).toEqual(original.choices);expect(changed.branchRules).toEqual(original.branchRules)
    // Return the draft through its actual save endpoint to exercise a later-version source conflict.
    expect((await f.call(`/api/app/flows/${f.flowId}/draft`,{stepId:step.id,expectedVersion:changed.flow.draftVersion,prompt:step.prompt,required:step.required},'PUT')).status).toBe(200)

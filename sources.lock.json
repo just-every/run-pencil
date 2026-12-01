@@ -9413,7 +9413,7 @@
       "executable": false
     },
     "tests/runtime/access-foundation.worker.test.ts": {
-      "sha256": "b5228e9753f1bfc88aaa34821cb0175e1f0b8ed6fe2b42adbe579653d248442c",
+      "sha256": "9a4cf049c03bc16f1f0f3312460fafe99646d75bf9a848bb3084a87687f7c7d5",
       "executable": false
     },
     "tests/runtime/action-health-scenario.ts": {
@@ -9565,7 +9565,7 @@
       "executable": false
     },
     "tests/runtime/feedback-rewrites.worker.test.ts": {
-      "sha256": "180a7efb95671da6cb69b19310a0f1c3a691ec0d9190af909e52d34f55f9f31a",
+      "sha256": "ec2776b78e5426bdd2f4dad17b04ca45482d8befec50bf51e6c6c07819816a91",
       "executable": false
     },
     "tests/runtime/first-owner.worker.test.ts": {

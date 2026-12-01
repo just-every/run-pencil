@@ -235,7 +235,7 @@ contract('ROLE-004', 'publication preserves the draft when a saved-by operator i
   })
   try {
     const response = await request(`${flow}/publish`, 'POST', owner, JSON.stringify({ expectedVersion: draft.flow.draftVersion + 1 }))
-    expect(response.status).toBe(200)
+    expect(response.status).toBe(201)
     expect(await response.json()).toMatchObject({ kind: 'published' })
     expect(publication).toHaveBeenCalledOnce()
     expect((await f.draft()).steps.find(item => item.id === step.id)).toMatchObject({ prompt, lastSavedBy: null })
