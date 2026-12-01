@@ -1,6 +1,8 @@
-import { identitySessionToken, type IdentityInput } from '../flows'
+import { identitySessionToken, responseLanguage, type IdentityInput } from '../flows'
+import { closedFlowFor } from '../../shared/closedFlow'
+import type { FormLanguage } from '../../shared/formLanguage'
 import { presentFlow } from '../../shared/presentationOrder'
-import { formSettings, hiddenAnswers } from '../../shared/hiddenFields'
+import { formSettings, hiddenAnswers, type ResponseContext } from '../../shared/hiddenFields'
 import type { MailSender } from '../../../base/operator-auth/index.mjs'
 import manifest from '../../../../seed.json'
 import type { FlowRepository } from '../flows'
@@ -12,7 +14,7 @@ import { hashResumeValue, resumeBearer, resumedSessionToken } from './credential
 import { resumeMessage } from './message'
 import { ResumeRepository } from './repository'
 
-type SaveInput = IdentityInput & { slug: string; sessionId: string; sessionToken: string; commandKey: string; email: string; currentStepId: string; answers: Array<{ stepId: string; value: unknown }>; invitationToken?: string; hidden?:Record<string,unknown>; clientAddress?: string }
+type SaveInput = IdentityInput & { slug: string; sessionId: string; sessionToken: string; commandKey: string; email: string; currentStepId: string; answers: Array<{ stepId: string; value: unknown }>; language?: FormLanguage; invitationToken?: string; hidden?:Record<string,unknown>; clientAddress?: string }
 
 export class ResumeService {
   constructor(private readonly repository: ResumeRepository, private readonly responses: ResponseRepository,
@@ -22,7 +24,7 @@ export class ResumeService {
   private async admission(context: NonNullable<Awaited<ReturnType<ResponseRepository['findSubmissionContext']>>>) {
     const { session, revision, flow } = context, now = new Date().toISOString()
     if (session.expiresAt<=now || session.completedAt) throw new SessionUnavailableError()
-    if (!['open','closed'].includes(flow.status) || revision.admissionClosedAt || revision.deadlineAt && revision.deadlineAt<=now || revision.targetCompletedResponses!==null && await this.responses.countAdmittedResponses(revision.id)>=revision.targetCompletedResponses) throw new FlowClosedError({ slug: flow.slug, title: revision.title })
+    if (!['open','closed'].includes(flow.status) || revision.admissionClosedAt || revision.deadlineAt && revision.deadlineAt<=now || revision.targetCompletedResponses!==null && await this.responses.countAdmittedResponses(revision.id)>=revision.targetCompletedResponses) throw new FlowClosedError(closedFlowFor(revision, flow.slug))
     try { await this.collectors.requireSessionOpen(flow.id,session.id,session.source) }
     catch (error) { if (error instanceof CollectorClosedError) throw new FlowClosedError({ slug: flow.slug, title: revision.title, collectionClosed: true }); throw error }
   }
@@ -33,19 +35,23 @@ export class ResumeService {
     const context = await this.responses.findSubmissionContext(input.sessionId,sessionHash)
     if (!context || context.flow.slug!==input.slug) throw new SessionUnavailableError()
     await this.admission(context)
+    const settings = formSettings(context.revision.formSettingsJson)
+    const language = responseLanguage(settings, input.language)
     let participantId: string | null = null
     if (context.session.source==='invitation') {
       const invitation = input.invitationToken && await this.repository.invitation(input.invitationToken)
       if (!invitation || invitation.revision_id!==context.revision.id || invitation.response_status==='completed' || !await this.repository.ownsInvitation(input.sessionId,invitation.collector_id)) throw new SessionUnavailableError()
-      if(formSettings(context.revision.formSettingsJson).prefill?.length) throw new ValidationError('Invitations with known-data prefill cannot be saved to another device. Complete this invitation here.')
+      if(settings.prefill?.length) throw new ValidationError('Invitations with known-data prefill cannot be saved to another device. Complete this invitation here.')
       participantId=invitation.id
     } else if (input.invitationToken) throw new ValidationError('This response does not use an invitation.')
     const graph = await this.flows.getRevisionGraph(context.revision.id)
     const hiddenContext = {...await this.responseService.resolveIdentityContext(context,input), ...(input.identityLink ? {identityLink:input.identityLink,removeIdentity:input.removeIdentity===true} : {})}
-    const accessIdentity=await this.responseService.sessionAccessIdentity(input.sessionId,formSettings(context.revision.formSettingsJson))
+    // Old clients can retry a save made before the language field was recorded.
+    if (input.language && language) hiddenContext.language = language
+    const accessIdentity=await this.responseService.sessionAccessIdentity(input.sessionId,settings)
     if(accessIdentity?.email){hiddenContext.verifiedEmail=accessIdentity.email;hiddenContext.identityMode='identified'}
     if(accessIdentity?.subject){hiddenContext.verifiedSubject=accessIdentity.subject;hiddenContext.identityMode='identified'}
-    const answers = validateSavedAnswers(graph,context.revision.policySnapshotJson,input.currentStepId,input.answers,hiddenAnswers(hiddenContext),formSettings(context.revision.formSettingsJson))
+    const answers = validateSavedAnswers(graph,context.revision.policySnapshotJson,input.currentStepId,input.answers,hiddenAnswers(hiddenContext),settings,language)
     const previous = await this.repository.bySession(input.sessionId)
     if (previous?.command_key===input.commandKey) {
       if (previous.response_context_json!==JSON.stringify(hiddenContext) || previous.answers_json!==JSON.stringify(answers) || previous.current_step_id!==input.currentStepId || previous.participant_id!==participantId || previous.delivery_email && previous.delivery_email!==input.email) throw new ValidationError('Use a new save command after changing saved answers or the delivery address.')
@@ -77,16 +83,20 @@ export class ResumeService {
     const flow=revision && await this.flows.findFlow(revision.flowId)
     if (!revision || !flow || flow.slug!==slug) return unavailable()
     const graph=await this.flows.getRevisionGraph(revision.id)
-    if (row.response_id && row.completion_step_id) {
-      return {state:'completed' as const,flow:resumedPublicFlow(flow,revision,graph,!!row.participant_id,row.completion_step_id),completionStepId:row.completion_step_id}
+    const completed = async (responseId: string, completionStepId: string) => {
+      const response = await this.responses.findResponse(responseId)
+      const language = (JSON.parse(response?.contextJson ?? '{}') as Partial<ResponseContext>).language
+      const result = resumedPublicFlow(flow,revision,graph,!!row?.participant_id,completionStepId)
+      return {state:'completed' as const,flow:{ ...result, ...(language ? {hiddenContext:{hidden:{}, discarded:0, identityMode:result.formSettings.identityMode, language}} : {}) },completionStepId}
     }
+    if (row.response_id && row.completion_step_id) return completed(row.response_id, row.completion_step_id)
     const savedContext=JSON.parse(row.response_context_json ?? '{}')
     const sessionToken=await identitySessionToken(await resumedSessionToken(token),savedContext.identityLink)
     if (!await this.repository.activate(row,await hashResumeValue(sessionToken),new Date().toISOString())) {
       // A final submission can commit between resolution and activation. Read
       // its receipt rather than offering a fresh response for the completed one.
       row=await this.repository.byHash(await hashResumeValue(token))
-      if (row?.response_id && row.completion_step_id && row.expires_at>new Date().toISOString()) return {state:'completed' as const,flow:resumedPublicFlow(flow,revision,graph,!!row.participant_id,row.completion_step_id),completionStepId:row.completion_step_id}
+      if (row?.response_id && row.completion_step_id && row.expires_at>new Date().toISOString()) return completed(row.response_id, row.completion_step_id)
       return unavailable()
     }
     const context=await this.responses.findSubmissionContext(row.session_id,await hashResumeValue(sessionToken))

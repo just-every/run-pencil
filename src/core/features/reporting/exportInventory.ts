@@ -17,7 +17,7 @@ export type ExportInventory = { revisions: Array<{ id: string; number: number }>
 
 export async function exportInventory(db: D1Database, workspaceId: string, flowId: string, filter: LedgerFilter, cutoff: string, state: ResponseSelection): Promise<ExportInventory> {
   const { where, bindings } = responseScope(workspaceId, flowId, filter, cutoff, state)
-  const revisions = (await db.prepare(`SELECT v.id, v.number, v.form_settings_json AS settingsJson FROM flow_revisions v WHERE v.flow_id = ? AND v.id IN (SELECT DISTINCT r.revision_id FROM responses r WHERE ${where}) ORDER BY v.number DESC`).bind(flowId, ...bindings).all<{ id: string; number: number; settingsJson: string }>()).results
+  const revisions = (await db.prepare(`SELECT v.id, v.number, json_remove(v.form_settings_json, '$.spanish') AS settingsJson FROM flow_revisions v WHERE v.flow_id = ? AND v.id IN (SELECT DISTINCT r.revision_id FROM responses r WHERE ${where}) ORDER BY v.number DESC`).bind(flowId, ...bindings).all<{ id: string; number: number; settingsJson: string }>()).results
   const empty: ExportInventory = { revisions: [], questions: [], steps: [], hiddenFields: [], calculations: [], revisionIds: [] }
   if (!revisions.length) return empty
   const marks = revisions.map(() => '?').join(','), ids = revisions.map(revision => revision.id)

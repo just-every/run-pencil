@@ -28,10 +28,14 @@ contract('LANG-001', 'an editor publishes English and Spanish together and resul
     { kind: 'question', questionType: 'rating', prompt: 'How easy was it?', required: true,
       questionSettings: { min: 0, max: 6, lowLabel: 'Difficult', middleLabel: 'Neutral', highLabel: 'Easy' } },
     { kind: 'question', questionType: 'date', prompt: 'When did you contact us?', required: true },
-    { kind: 'completion', questionType: null, prompt: 'Thank you for your feedback' },
+    { kind: 'question', questionType: 'yes_no', prompt: 'May we follow up?', required: true },
   ]
   for (const step of steps) await call(`${path}/draft/steps`, { expectedVersion: (await call<BuilderDraft>(`${path}/draft`)).flow.draftVersion, step })
 
+  const beforeCompletion = await call<BuilderDraft>(`${path}/draft`)
+  const followUp = beforeCompletion.steps.find(step => step.questionType === 'yes_no')!
+  await call(`${path}/draft/steps`, { expectedVersion: beforeCompletion.flow.draftVersion,
+    step: { kind: 'completion', questionType: null, prompt: `Follow-up permission: {{${followUp.id}}}` } })
   const english = await call<BuilderDraft>(`${path}/draft`)
   const settings = await page.request.put(`${path}/draft/settings`, {
     headers: { Origin: new URL(baseURL).origin },
@@ -67,7 +71,8 @@ contract('LANG-001', 'an editor publishes English and Spanish together and resul
     '5. Middle scale label': 'Neutral',
     '5. High scale label': 'Fácil',
     '6. Prompt': '¿Cuándo nos contactaste?',
-    '7. Prompt': 'Gracias por tus comentarios',
+    '7. Prompt': '¿Podemos contactarte de nuevo?',
+    '8. Prompt': `Permiso para contactarte: {{${followUp.id}}}`,
   }
   for (const [field, value] of Object.entries(translations)) await spanishField(field).fill(value)
   await expect(publish).toBeDisabled()
@@ -87,11 +92,11 @@ contract('LANG-001', 'an editor publishes English and Spanish together and resul
     { locale: 'en-US', welcome: steps[0].prompt, start: 'Begin', progress: 'Continue', submit: 'Send feedback',
       choice: 'Phone', reference: steps[2].prompt, min: 'Enter at least 3 characters.', mask: 'Use this format: ###-####',
       callback: steps[3].prompt, custom: steps[3].questionSettings!.validationMessage!,
-      scale: ['0 out of 6, Difficult', '3 out of 6, Neutral', '6 out of 6, Easy'], date: 'Date format', parts: ['Month', 'Day', 'Year'], complete: steps[6].prompt },
+      scale: ['0 out of 6, Difficult', '3 out of 6, Neutral', '6 out of 6, Easy'], date: 'Date format', parts: ['Month', 'Day', 'Year'], yes: 'Yes', complete: 'Follow-up permission: Yes' },
     { locale: 'es-US', welcome: translations['1. Prompt'], start: 'Comenzar', progress: 'Continuar', submit: 'Enviar comentarios',
       choice: 'Teléfono', reference: translations['3. Prompt'], min: 'Escribe al menos 3 caracteres.', mask: 'Usa este formato: ###-####',
       callback: translations['4. Prompt'], custom: translations['4. Validation message'],
-      scale: ['0 de 6, Difícil', '3 de 6, Neutral', '6 de 6, Fácil'], date: 'Formato de fecha', parts: ['Mes', 'Día', 'Año'], complete: translations['7. Prompt'] },
+      scale: ['0 de 6, Difícil', '3 de 6, Neutral', '6 de 6, Fácil'], date: 'Formato de fecha', parts: ['Mes', 'Día', 'Año'], yes: 'Sí', complete: 'Permiso para contactarte: Sí' },
   ]
   for (const labels of journeys) {
     const respondent = await browser.newContext({ baseURL, locale: labels.locale, viewport: info.project.use.viewport, isMobile: info.project.use.isMobile, hasTouch: info.project.use.hasTouch })
@@ -133,6 +138,8 @@ contract('LANG-001', 'an editor publishes English and Spanish together and resul
       await next.click()
       await expect(form.getByText(`${labels.date}: MM/DD/YYYY`, { exact: true })).toBeVisible()
       for (const [index, value] of ['07', '04', '2026'].entries()) await form.getByRole('textbox', { name: labels.parts[index], exact: true }).fill(value)
+      await next.click()
+      await form.getByRole('radio', { name: labels.yes, exact: true }).check()
       // Keep the same minimum reading time as Pencil's other native browser journeys.
       await form.waitForTimeout(3200)
       const submitted = form.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === `/api/public/flows/${slug}/responses`)

@@ -1,6 +1,7 @@
 import { formAnswerContext } from '../../shared/calculationContext'
 import { formSettings } from '../../shared/hiddenFields'
-import { publicChoices, publicRules, publicSteps, questionSettings, resolveNextStep, type StoredBranchRule, type StoredChoice, type StoredStep } from '../flows'
+import { localizedStep, publicChoices, publicRules, publicSteps, questionSettings, resolveNextStep, translatedFormSettings, type StoredBranchRule, type StoredChoice, type StoredStep } from '../flows'
+import type { FormLanguage } from '../../shared/formLanguage'
 import { visibilityCondition } from '../../shared/screenLayout'
 import { evaluateCondition } from '../../shared/conditions'
 import { answerIssue, isUnanswered } from '../../shared/answers'
@@ -13,7 +14,8 @@ type Graph = { steps: StoredStep[]; choices: StoredChoice[]; rules: StoredBranch
 /** Explicit save accepts a valid prefix and optional answers still on its
  * selected path. Hidden branches and required gaps before the current screen
  * cannot be persisted as a response to another question. */
-export function validateSavedAnswers(graph: Graph, policy: string | null, currentStepId: string, answers: Answer[], context:Record<string,unknown>={},settings?:import('../../shared/hiddenFields').FormSettings) {
+export function validateSavedAnswers(graph: Graph, policy: string | null, currentStepId: string, answers: Answer[], context:Record<string,unknown>={},settings?:import('../../shared/hiddenFields').FormSettings, language: FormLanguage = 'en-US') {
+  const text = settings && translatedFormSettings(settings, language).text
   const submitted = new Map<string, unknown>()
   for (const answer of answers) {
     if (submitted.has(answer.stepId)) throw new ValidationError('Each saved question can be answered once.')
@@ -25,7 +27,8 @@ export function validateSavedAnswers(graph: Graph, policy: string | null, curren
   let step: StoredStep | undefined = graph.steps[0], foundCurrent = false
   while (step && !traversed.has(step.stableId)) {
     traversed.add(step.stableId)
-    const condition = visibilityCondition(publicSteps([step])[0])
+    const published = publicSteps([step])[0]
+    const condition = visibilityCondition(published)
     const visible = !condition || evaluateCondition(condition,values()).matched
     if(visible)visited.add(step.stableId)
     if (visible && step.stableId === currentStepId) foundCurrent = true
@@ -35,8 +38,9 @@ export function validateSavedAnswers(graph: Graph, policy: string | null, curren
         if (!foundCurrent && step.required) throw new ValidationError('Answer the required questions before this screen before saving.')
       } else {
         const choices = graph.choices.filter(choice => choice.stepId === step!.id)
-        const issue = answerIssue({ ...step, questionSettings: questionSettings(step, choices).value }, choices.map(choice => choice.stableId), value)
-        if (issue) throw new ValidationError(`“${step.prompt}”: ${issue}`, [{ stepId: step.stableId, reason: issue }])
+        const translated = localizedStep({ ...published, questionSettings: questionSettings(step, choices).value }, settings?.spanish, language)
+        const issue = answerIssue(translated, choices.map(choice => choice.stableId), value, text, language)
+        if (issue) throw new ValidationError(`“${translated.prompt}”: ${issue}`, [{ stepId: step.stableId, reason: issue }])
         accepted.push({ stepId: step.stableId, value })
       }
     }

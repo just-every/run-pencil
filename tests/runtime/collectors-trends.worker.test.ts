@@ -8,7 +8,8 @@ import { devKeyHeaders } from '../helpers/dev-key.mjs'
 import { collectDisclosureScenario } from '../disclosure-scenario'
 import { proveSavedReports } from './saved-report-proof'
 import { csvRows } from '../e2e/export-helpers'
-import type { FlowResults, QuestionReport, LedgerResponse, BuilderDraft, Ledger, WorkspaceSettings } from '../../src/core/app/api'
+import type { FlowResults, QuestionReport, LedgerResponse, BuilderDraft, Ledger, SavedResponseState, WorkspaceSettings } from '../../src/core/app/api'
+import { resumeBearer } from '../../src/core/features/resuming/credentials'
 import type { CollectorService } from '../../src/core/features/collectors'
 import type { Crosstab, SavedViewDetail, TrendReport } from '../../src/core/features/reporting'
 
@@ -239,14 +240,34 @@ contract('LANG-001', 'language attribution survives retries and crosses against 
   expect(await invalid.json()).toMatchObject({ details: [{ stepId: reference.id, reason: 'Escribe al menos 3 caracteres.' }] })
   expect((await call<Ledger>(root + '/ledger')).total).toBe(0)
 
+  const save = async (session: Session) => {
+    const commandKey = 'save-bilingual-response'
+    const token = await resumeBearer(env.SESSION_SECRET, session.sessionId, commandKey)
+    const input = { ...session, commandKey, language: 'es-US', email: 'spanish-speaker@example.test', currentStepId: reference.id }
+    const invalid = await request(publicRoot + '/sessions/save', { ...input, answers: body(session, 'es-US', 0, '12').answers })
+    expect(invalid.status).toBe(400)
+    expect(await invalid.json()).toMatchObject({ details: [{ stepId: reference.id, reason: 'Escribe al menos 3 caracteres.' }] })
+    const answers = body(session, 'es-US', 0).answers.slice(0, 1)
+    expect(await call(publicRoot + '/sessions/save', { ...input, answers })).toMatchObject({ state: 'saved' })
+    const resume = () => call<SavedResponseState>(publicRoot + '/resume', { token })
+    const resumed = await resume()
+    expect(resumed).toMatchObject({ state: 'open', revisionId: session.revisionId, flow: { hiddenContext: { language: 'es-US' } }, answers })
+    if (resumed.state !== 'open') throw new Error('The saved response should be open.')
+    const credentials = { sessionId: resumed.sessionId, sessionToken: resumed.sessionToken, loadTime: resumed.loadTime, revisionId: resumed.revisionId }
+    await matureLoad(credentials)
+    return { credentials, resume }
+  }
   for (const [language, index, count] of [['en-US', 0, 9], ['en-US', 1, 3], ['es-US', 0, 3], ['es-US', 1, 9]] as const) {
     for (let n = 0; n < count; n++) {
       const session = await start()
-      const receipt = await call<{ responseId: string; disposition: string }>(publicRoot + '/responses', body(session, language, index))
+      const saved = language === 'es-US' && index === 0 && n === 0 ? await save(session) : undefined
+      const credentials = saved?.credentials ?? session
+      const receipt = await call<{ responseId: string; disposition: string }>(publicRoot + '/responses', body(credentials, language, index))
       expect(receipt.disposition).toBe('released')
-      if (language === 'es-US' && index === 0 && n === 0) {
-        const retry = await call(publicRoot + '/responses', body(session, 'en-US', index))
+      if (saved) {
+        const retry = await call(publicRoot + '/responses', body(credentials, 'en-US', index))
         expect(retry).toMatchObject({ responseId: receipt.responseId, idempotent: true })
+        expect(await saved.resume()).toMatchObject({ state: 'completed', flow: { hiddenContext: { language: 'es-US' } } })
       }
     }
   }
@@ -254,6 +275,25 @@ contract('LANG-001', 'language attribution survives retries and crosses against 
   const onlySpanish = await call<Ledger>(root + '/ledger?language=es-US')
   expect(onlySpanish.total).toBe(12)
   expect(onlySpanish.responses.every(row => row.language === 'es-US')).toBe(true)
+  const exportSpanish = async (format: string) => {
+    const { token, total } = await call<{ token: string; total: number }>(root + `/responses/export/start?format=${format}&language=es-US`)
+    expect(total).toBe(12)
+    const result = await request(root + '/responses/export', { token })
+    expect(result.status).toBe(200)
+    expect(result.headers.get('x-export-next')).toBeNull()
+    return result
+  }
+  expect((await (await exportSpanish('json')).json<{ responses: LedgerResponse[] }>()).responses.map(row => row.language)).toEqual(Array(12).fill('es-US'))
+  const [head, ...rows] = csvRows(await (await exportSpanish('csv')).text())
+  const languageColumn = head.indexOf('response_language')
+  expect(rows.map(row => row[languageColumn])).toEqual(Array(12).fill('es-US'))
+  const reader = (env as unknown as { EXPORT_READER_ORIGIN: string }).EXPORT_READER_ORIGIN
+  const workbookResponse = await fetch(`${reader}/xlsx`, { method: 'POST', body: await (await exportSpanish('xlsx')).arrayBuffer() })
+  const { sheets } = await workbookResponse.json<{ sheets: Array<{ rows: unknown[][] }> }>()
+  expect(sheets[0].rows.map(row => row[languageColumn])).toEqual(['response_language', ...Array(12).fill('es-US')])
+  const savResponse = await fetch(`${reader}/sav`, { method: 'POST', body: await (await exportSpanish('sav')).arrayBuffer() })
+  const sav = await savResponse.json<{ rows: Array<Record<string, unknown>> }>()
+  expect(sav.rows.map(row => row.response_language)).toEqual(Array(12).fill('es-US'))
   const cross = () => call<Crosstab>(root + '/crosstab?' + new URLSearchParams({
     revisionId: published.revision.id, rows: 'language', columns: `question:${choice.id}`,
   }))

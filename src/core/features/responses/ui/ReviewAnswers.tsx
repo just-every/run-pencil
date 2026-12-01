@@ -11,15 +11,16 @@ export function ReviewAnswers({ flow, steps, answers, disabled, onEdit }: {
   flow: PublicFlow; steps: FlowStep[]; answers: Record<string, unknown>; disabled: boolean; onEdit: (stepId: string) => void
 }) {
   const spanish = useSpanish()
+  const language = spanish ? 'es-US' : 'en-US'
   const edit = spanish ? 'Editar' : 'Edit'
   return <section aria-label={spanish ? 'Tus respuestas' : 'Your answers'} className="response-review">
     <p className="respondent-helper">{spanish ? 'Revisa tus respuestas antes de enviarlas. Puedes editar cualquier respuesta y seguir con las preguntas correspondientes.' : 'Check your answers before sending. You can edit any answer and follow the updated questions.'}</p>
     <dl>{steps.map(step => {
-      const recall = (text: string) => interpolateAnswerRecall(text, flow, answers, step.id)
+      const recall = (text: string) => interpolateAnswerRecall(text, flow, answers, step.id, language)
       const value = answers[step.id]
       let display = spanish ? 'Sin respuesta' : 'Not answered'
       if (!isUnanswered(value)) {
-        display = formattedAnswer(step, flow.choices.filter(choice => choice.stepId === step.id), value, recall, spanish ? 'es-US' : 'en-US')
+        display = formattedAnswer(step, flow.choices.filter(choice => choice.stepId === step.id), value, recall, language)
         if (isOtherAnswer(value)) {
           display = selectedChoiceIds(value).map(id => {
             const label = recall(flow.choices.find(choice => choice.id === id)!.label)

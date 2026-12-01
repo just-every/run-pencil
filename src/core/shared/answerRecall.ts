@@ -48,7 +48,7 @@ export function formattedAnswer(step: FlowStep, choices: ChoiceOption[], value: 
  * Operator-authored choice labels resolve against the path before their question.
  * Missing, invalid, skipped and off-path answers insert an empty string.
  */
-export function interpolateAnswerRecall(text: string, flow: FlowGraph, answers: Answers, currentStepId: string): string {
+export function interpolateAnswerRecall(text: string, flow: FlowGraph, answers: Answers, currentStepId: string, language: FormLanguage = 'en-US'): string {
   const choicesByStep = new Map(flow.steps.map(step => [step.id, flow.choices.filter(choice => choice.stepId === step.id)]))
   const valid = Object.fromEntries(flow.steps.flatMap(step => {
     if (step.kind !== 'question' || !Object.hasOwn(answers, step.id)) return []
@@ -68,7 +68,7 @@ export function interpolateAnswerRecall(text: string, flow: FlowGraph, answers: 
       return String(evaluateCalculations(flow.formSettings.calculations,accepted,flow.hiddenContext?.hidden ?? {})[id.slice(9)] ?? '')
     }
     if (id.startsWith('hidden:') && flow.formSettings?.hiddenFields.some(field=>`hidden:${field.id}`===id)) return String(flow.hiddenContext?.hidden[id.slice(7)] ?? '')
-    return step && Object.hasOwn(valid, id) ? formattedAnswer(step, choicesByStep.get(id)!, valid[id], label => interpolateAnswerRecall(label, flow, answers, step.id)) : ''
+    return step && Object.hasOwn(valid, id) ? formattedAnswer(step, choicesByStep.get(id)!, valid[id], label => interpolateAnswerRecall(label, flow, answers, step.id, language), language) : ''
   })
 }
 
