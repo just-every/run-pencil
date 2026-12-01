@@ -161,7 +161,7 @@ contract('LANG-001', 'an editor publishes English and Spanish together and resul
     await language.selectOption(code)
     await expect(ledgerRegion.getByText('1 matching completed responses', { exact: false })).toBeVisible()
     await expect(ledgerRegion.locator('.ledger-row__when')).toContainText(label)
-    await expect(choice.locator('.answer-bucket strong').first()).toHaveText('1 of 1 answers · 100%')
+    await expect(choice.locator('.answer-bucket strong').first()).toHaveText('1 of 1 answer · 100%')
   }
   await language.selectOption('')
   const cross = page.getByRole('region', { name: 'Cross two answers', exact: true })
@@ -169,7 +169,7 @@ contract('LANG-001', 'an editor publishes English and Spanish together and resul
   await cross.getByRole('combobox', { name: 'Columns', exact: true }).selectOption({ label: steps[1].prompt })
   await cross.getByRole('button', { name: 'Cross', exact: true }).click()
   const table = cross.getByRole('region', { name: 'Crosstab table' })
-  for (const name of ['English', 'Spanish']) await expect(table.getByRole('row').filter({ has: table.getByRole('rowheader', { name, exact: true }) })).toContainText('suppressed')
+  for (const name of ['English', 'Spanish']) await expect(table.getByRole('row', { name: new RegExp(`^${name} `) })).toContainText('suppressed')
   await expect(cross.getByText(/chi-square is withheld/i)).toBeVisible()
 
   expect((await page.request.post(`${path}/close`, { headers: { Origin: new URL(baseURL).origin } })).status()).toBe(204)

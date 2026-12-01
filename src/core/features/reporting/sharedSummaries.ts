@@ -22,7 +22,9 @@ export async function aggregateDimensions(db: D1Database, workspaceId: string, f
     ...codeKeys,
     'collector',
   ]
-  return { permitted, dimensions: await Promise.all(permitted.filter(key => key !== 'collector').map(key => resolveSharedDimension(db, workspaceId, flowId, revisionId, key, cutoff))) }
+  const dimensions = await Promise.all(permitted.filter(key => key !== 'collector').map(key => resolveSharedDimension(db, workspaceId, flowId, revisionId, key, cutoff)))
+  if (settings.spanish) permitted.push('language')
+  return { permitted, dimensions }
 }
 
 /** Fixed choice summaries remain complete; rare observed values have no published label. */

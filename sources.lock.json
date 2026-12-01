@@ -7213,7 +7213,7 @@
       "executable": false
     },
     "src/core/features/reporting/sharedDimensions.ts": {
-      "sha256": "468a85bd4834ae8a878d957cee0691712fd44e5951cbe4e8811dc29aab59d028",
+      "sha256": "c0dbe0a5c39b4dca5239d7849c5cd466ae2560e0960f105322db660db4f0a8a8",
       "executable": false
     },
     "src/core/features/reporting/sharedQuestionCounts.ts": {
@@ -7225,7 +7225,7 @@
       "executable": false
     },
     "src/core/features/reporting/sharedSummaries.ts": {
-      "sha256": "e1b38ffa7801853d7fbf5387d27a24a40da553e94b8cd3abaf161b3c8cb9521e",
+      "sha256": "cdbe58da3010ba5932b8a69f166c237f0318426266aab05e29a8f8990554aaa1",
       "executable": false
     },
     "src/core/features/reporting/summary.ts": {
@@ -8941,7 +8941,7 @@
       "executable": false
     },
     "tests/e2e/multilingual-forms.spec.ts": {
-      "sha256": "c1db3191b56e9a0c22fc5bb6317aae066ae1e8286c63eb779c30ce2d73caf2d8",
+      "sha256": "2d06d3696b7be68f49962ccecc4e41c3bda1efd724983abf9be1b12a211975d9",
       "executable": false
     },
     "tests/e2e/new-question-types.spec.ts": {
@@ -9521,7 +9521,7 @@
       "executable": false
     },
     "tests/runtime/collectors-trends.worker.test.ts": {
-      "sha256": "06540172fcf123312ac78823876f319255fe0c4823a37f07f971577227fe12cb",
+      "sha256": "c75bfff5458de9f9ec81f0b25b5bfe79d7144f204d7194e73125482fa2bf170b",
       "executable": false
     },
     "tests/runtime/completion-redirects.worker.test.ts": {

@@ -10,7 +10,7 @@ import { proveSavedReports } from './saved-report-proof'
 import { csvRows } from '../e2e/export-helpers'
 import type { FlowResults, QuestionReport, LedgerResponse, BuilderDraft, Ledger, WorkspaceSettings } from '../../src/core/app/api'
 import type { CollectorService } from '../../src/core/features/collectors'
-import type { Crosstab, TrendReport } from '../../src/core/features/reporting'
+import type { Crosstab, SavedViewDetail, TrendReport } from '../../src/core/features/reporting'
 
 declare const __PENCIL_CORE_MIGRATIONS__: D1Migration[]
 type Collector = Awaited<ReturnType<CollectorService['create']>>
@@ -276,4 +276,11 @@ contract('LANG-001', 'language attribution survives retries and crosses against 
   expect(guarded.cells[0][0]).toMatchObject({ rowShare: null, columnShare: null })
   expect(guarded.total).toEqual({ withheld: true })
   expect(guarded.chiSquare).toMatchObject({ offered: true, withheld: true })
+
+  const saved = await call<SavedViewDetail>(root + '/saved-views', {
+    name: 'Language by channel', revisionId: published.revision.id,
+    crosstabs: [{ id: 'language-by-channel', rows: 'language', columns: `question:${choice.id}` }],
+  })
+  expect(saved.report.cohorts[0].crosstabs[0]).toMatchObject({ id: 'language-by-channel', withheld: true })
+
 })
