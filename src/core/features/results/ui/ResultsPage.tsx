@@ -1,3 +1,4 @@
+import { QuizReportPanel } from './QuizReportPanel'
 import { SavedReports, type ReportCrossSelection } from './SavedReports'
 import { ResultMetrics } from './ResultMetrics'
 import { DeviceSplit } from './DeviceSplit'
@@ -108,6 +109,8 @@ export function ResultsPage() {
       </QuestionResults>
       <p><Link className="quiet-button focus-ring" to="/app/actions/new" search={{ flowId, revisionId: results.revision.id }}>Turn these results into an action</Link></p>
       <ResultMetrics results={results} />
+      {selectedRevision !== 'all' && revisions.find(revision => revision.id === results.revision.id)?.quizMode
+        ? <QuizReportPanel flowId={flowId} revisionId={results.revision.id} filter={filter} refresh={refresh} /> : null}
       </> : null}
       <p className="muted">Traffic panel: revision {results.revision.number}. Its view-based rates are unfiltered by response filters.</p>
       <TrafficPanel key={`traffic:${results.revision.id}`} flowId={flowId} revisionId={results.revision.id} />

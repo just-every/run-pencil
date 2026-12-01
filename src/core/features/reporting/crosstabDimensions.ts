@@ -9,12 +9,12 @@ import type { CrosstabCategory } from './crosstabStats'
 
 /** `question:<stable step ID>`, `hidden:<field ID>`, `variable:<calculation ID>` `matrix:<stable step ID>:<stable row ID>` or `collector`. */
 export type DimensionKey = string
-export type DimensionKind = 'question' | 'matrix' | 'hidden' | 'variable' | 'collector'
+export type DimensionKind = 'question' | 'matrix' | 'hidden' | 'variable' | 'collector' | 'quiz'
 /** Fixed categories come from the published revision; observed ones are the distinct retained values. */
 export type Dimension = { key: DimensionKey; kind: DimensionKind; label: string; questionType?: string; multipleSelect: boolean; categories?: CrosstabCategory[]; observed?: 'text' | 'number' | 'mixed'; omitEmpty?: boolean; valueSql: string; bindings: unknown[]; note?: string }
 export const observedCategoryLimit = 50
 export const crossableQuestionTypes = ['single_choice', 'dropdown', 'multiple_choice', 'priority', 'yes_no', 'consent', 'thumbs_rating', 'rating', 'nps', 'csat', 'ces', 'emoji_rating', 'number', 'date']
-export const dimensionPattern = /^(?:(?:question|hidden|variable):[^\u0000-\u001f\u007f]{1,200}|matrix:[^:\u0000-\u001f\u007f]{1,200}:[^:\u0000-\u001f\u007f]{1,200}|collector)$/
+export const dimensionPattern = /^(?:(?:question|hidden|variable):[^\u0000-\u001f\u007f]{1,200}|matrix:[^:\u0000-\u001f\u007f]{1,200}:[^:\u0000-\u001f\u007f]{1,200}|collector|quiz:(?:score|outcome))$/
 
 const answerJoin = 'LEFT JOIN response_answers a ON a.response_id = s.rid AND a.step_id = ?'
 const integerKey = "CAST(CAST(json_extract(a.value_json, '$') AS INTEGER) AS TEXT)"
@@ -29,6 +29,20 @@ export async function resolveDimension(db: D1Database, flowId: string, revisionI
       valueSql: 'SELECT s.rid, rc.collector_id AS v FROM scoped s LEFT JOIN response_collector rc ON rc.response_id = s.rid', bindings: [] }
   }
   const [kind, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)] as [DimensionKind, string]
+  if (kind === 'quiz') {
+    const revision = await db.prepare("SELECT form_settings_json AS json FROM flow_revisions WHERE id = ? AND flow_id = ? AND state = 'published'").bind(revisionId, flowId).first<{ json: string }>()
+    const quiz = formSettings(revision?.json).quiz
+    if (!quiz) throw new ValidationError('This quiz is not declared on the selected revision.')
+    if (id === 'score') return { key, kind, label: 'Quiz score', multipleSelect: false, observed: 'number',
+      note: 'Each distinct quiz score is its own category, in numeric order.',
+      valueSql: "SELECT s.rid, CAST(json_extract(s.ctx, '$.quiz.score') AS TEXT) AS v FROM scoped s", bindings: [] }
+    const categories = quiz.mode === 'personality' ? quiz.outcomes.map(({ id, label }) => ({ key: id, label }))
+      : (await db.prepare("SELECT stable_id AS key, prompt AS label FROM flow_steps WHERE revision_id = ? AND kind = 'completion' ORDER BY position")
+        .bind(revisionId).all<CrosstabCategory>()).results
+    const path = quiz.mode === 'personality' ? '$.quiz.outcomeId' : '$.quiz.completionStepId'
+    return { key, kind, label: 'Quiz outcome', multipleSelect: false, categories, omitEmpty: true,
+      valueSql: `SELECT s.rid, json_extract(s.ctx, '${path}') AS v FROM scoped s`, bindings: [] }
+  }
   if (kind === 'hidden' || kind === 'variable') {
     const revision = await db.prepare("SELECT form_settings_json AS json FROM flow_revisions WHERE id = ? AND flow_id = ? AND state = 'published'").bind(revisionId, flowId).first<{ json: string }>()
     const settings = formSettings(revision?.json)
@@ -40,7 +54,7 @@ export async function resolveDimension(db: D1Database, flowId: string, revisionI
       valueSql: `SELECT s.rid, ${contextKey('c')} AS v FROM scoped s LEFT JOIN json_each(s.ctx, '$.${kind === 'hidden' ? 'hidden' : 'calculations'}') c ON c.key = ?`, bindings: [id] }
   }
   const [stepId, matrixRowId] = kind === 'matrix' ? id.split(':') : [id, undefined]
-  if (kind !== 'question' && kind !== 'matrix') throw new ValidationError('Choose a question, hidden field, calculated value or collector.')
+  if (kind !== 'question' && kind !== 'matrix') throw new ValidationError('Choose a question, hidden field, calculated value, quiz result or collector.')
   const step = await db.prepare("SELECT id AS rowId, prompt, question_type AS type, question_settings_json AS settingsJson FROM flow_steps WHERE revision_id = ? AND stable_id = ? AND kind = 'question'").bind(revisionId, stepId).first<{ rowId: string; prompt: string; type: string; settingsJson: string | null }>()
   if (!step) throw new ValidationError('This question is not part of the selected revision.')
   if (kind === 'matrix') {

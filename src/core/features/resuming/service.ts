@@ -1,3 +1,4 @@
+import { completionReceipt } from '../responses'
 import { identitySessionToken, type IdentityInput } from '../flows'
 import { presentFlow } from '../../shared/presentationOrder'
 import { formSettings, hiddenAnswers } from '../../shared/hiddenFields'
@@ -77,16 +78,21 @@ export class ResumeService {
     const flow=revision && await this.flows.findFlow(revision.flowId)
     if (!revision || !flow || flow.slug!==slug) return unavailable()
     const graph=await this.flows.getRevisionGraph(revision.id)
-    if (row.response_id && row.completion_step_id) {
-      return {state:'completed' as const,flow:resumedPublicFlow(flow,revision,graph,!!row.participant_id,row.completion_step_id),completionStepId:row.completion_step_id}
+    const completed = async (responseId: string, completionStepId: string, identified: boolean) => {
+      const response = formSettings(revision.formSettingsJson).quiz ? await this.responses.findResponse(responseId) : undefined
+      const receipt = response && await completionReceipt(this.flows, this.responses, response)
+      const stepId = receipt?.completionStepId ?? completionStepId
+      return { state: 'completed' as const, flow: { ...resumedPublicFlow(flow, revision, graph, identified, stepId),
+        ...(receipt?.quiz ? { completedQuiz: receipt.quiz } : {}) }, completionStepId: stepId }
     }
+    if (row.response_id && row.completion_step_id) return completed(row.response_id, row.completion_step_id, !!row.participant_id)
     const savedContext=JSON.parse(row.response_context_json ?? '{}')
     const sessionToken=await identitySessionToken(await resumedSessionToken(token),savedContext.identityLink)
     if (!await this.repository.activate(row,await hashResumeValue(sessionToken),new Date().toISOString())) {
       // A final submission can commit between resolution and activation. Read
       // its receipt rather than offering a fresh response for the completed one.
       row=await this.repository.byHash(await hashResumeValue(token))
-      if (row?.response_id && row.completion_step_id && row.expires_at>new Date().toISOString()) return {state:'completed' as const,flow:resumedPublicFlow(flow,revision,graph,!!row.participant_id,row.completion_step_id),completionStepId:row.completion_step_id}
+      if (row?.response_id && row.completion_step_id && row.expires_at>new Date().toISOString()) return completed(row.response_id, row.completion_step_id, !!row.participant_id)
       return unavailable()
     }
     const context=await this.responses.findSubmissionContext(row.session_id,await hashResumeValue(sessionToken))

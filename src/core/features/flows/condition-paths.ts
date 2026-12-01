@@ -17,7 +17,7 @@ function ruleCondition(rule: StoredBranchRule): Condition {
  * answers. Never memoize by step alone: two arrivals can carry contradictory
  * answer constraints and different sets of skipped questions.
  */
-export function validateConditionPaths(steps: StoredStep[], choices: StoredChoice[], rules: StoredBranchRule[], selection: BranchSelection = 'first-matching-rule', operands: FlowStep[] = [], calculations:Calculation[] = []): { issues: GraphIssue[]; edges: Map<string, string[]> } {
+export function validateConditionPaths(steps: StoredStep[], choices: StoredChoice[], rules: StoredBranchRule[], selection: BranchSelection = 'first-matching-rule', operands: FlowStep[] = [], calculations:Calculation[] = [], completionDestinations: ReadonlySet<string> = new Set()): { issues: GraphIssue[]; edges: Map<string, string[]> } {
   const issues: GraphIssue[] = [], edges = new Map(steps.map(step => [step.stableId, [] as string[]]))
   const byId = new Map(steps.map(step => [step.stableId, step]))
   const questions = new Map<string, ConditionQuestion>()
@@ -78,7 +78,7 @@ export function validateConditionPaths(steps: StoredStep[], choices: StoredChoic
   if (!first) return { issues, edges }
   try {
     walk(first.stableId, new Set(operands.map(operand=>operand.id)), [])
-    for (const step of steps) if (!reached.has(step.stableId)) addIssue(step.stableId, 'Every published step must be reachable from the first screen.')
+    for (const step of steps) if (!reached.has(step.stableId) && !completionDestinations.has(step.stableId)) addIssue(step.stableId, 'Every published step must be reachable from the first screen.')
   } catch (error) {
     if (!(error instanceof ConditionProofError)) throw error
     addIssue(first.stableId, error.message)

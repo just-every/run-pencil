@@ -1,5 +1,6 @@
 import type { Condition, ConditionTrace } from '../shared/conditions'
 import type { QuestionType } from '../shared/questionKinds'
+import type { QuizReceipt, QuizSettings } from '../shared/quiz'
 import type { PaymentState } from '../shared/payments'
 export type TeamTemplate = {id:string;name:string;createdAt:string;createdBy:string|null}
 export type FlowStep = {
@@ -38,6 +39,7 @@ export type PublicFlow = {
   branchSelection?: import('../shared/flowPolicies').BranchSelection
   identity?: 'anonymous' | 'identified'
   completedStepId?: string | null
+  completedQuiz?: QuizReceipt
   flow: { id: string; slug: string; title: string }
   revision: { id: string; number: number; publishedAt: string | null; deadlineAt: string | null; targetCompletedResponses: number | null }
   steps: FlowStep[]
@@ -53,7 +55,7 @@ export type SavedResponseState =
 /** PAY-001: where Stripe Checkout's success or cancel link leaves the respondent. */
 export type PaymentReturnView =
   | (Extract<SavedResponseState, { state: 'open' }> & { payment: { state: PaymentState } })
-  | { state: 'completed'; payment: { state: PaymentState }; flow: PublicFlow; answers: Array<{ stepId: string; value: unknown }>; completionStepId: string; redirectUrl: string | null }
+  | { state: 'completed'; payment: { state: PaymentState }; flow: PublicFlow; answers: Array<{ stepId: string; value: unknown }>; completionStepId: string; redirectUrl: string | null; quiz?: QuizReceipt }
 
 export type DashboardFlow = {
   id: string
@@ -160,7 +162,7 @@ export const api = {
   reorderDraftSteps: (flowId: string, input: { expectedVersion: number; orderedStepIds: string[] }) =>
     request<{ kind: 'reordered'; draftVersion: number } | { kind: 'conflict'; latestVersion: number }>(`/api/app/flows/${encodeURIComponent(flowId)}/draft/order`, { method: 'PUT', body: JSON.stringify(input) }),
   previewDraft: (flowId: string, answers: Record<string, unknown>, hidden?:Record<string,unknown>) =>
-    request<{ preview: true; draftVersion: number; screens: Array<{ stepId: string; evaluations: Array<{ ruleId: string; matched: boolean; destinationStepId: string; trace?: ConditionTrace }>; selectedRuleId: string | null; nextStepId: string | null }>; complete: boolean; reason?: string }>(`/api/app/flows/${encodeURIComponent(flowId)}/draft/preview`, { method: 'POST', body: JSON.stringify({ answers, hidden }) }),
+    request<{ preview: true; draftVersion: number; screens: Array<{ stepId: string; evaluations: Array<{ ruleId: string; matched: boolean; destinationStepId: string; trace?: ConditionTrace }>; selectedRuleId: string | null; nextStepId: string | null }>; complete: boolean; reason?: string; quiz?: QuizReceipt; quizCompletionStepId?: string }>(`/api/app/flows/${encodeURIComponent(flowId)}/draft/preview`, { method: 'POST', body: JSON.stringify({ answers, hidden }) }),
   publishDraft: (flowId: string, input: { expectedVersion: number; deadlineAt?: string | null; targetCompletedResponses?: number | null }) =>
     request<{ kind: 'published'; revision: { id: string; number: number }; draftVersion: number } | { kind: 'conflict'; latestVersion: number }>(`/api/app/flows/${encodeURIComponent(flowId)}/publish`, { method: 'POST', body: JSON.stringify(input) }),
   closeFlow: (flowId: string) => request<void>(`/api/app/flows/${encodeURIComponent(flowId)}/close`, { method: 'POST' }),
@@ -177,7 +179,7 @@ export const api = {
     request<{ state: 'saved'; expiresAt: string }>(`/api/public/flows/${encodeURIComponent(slug)}/sessions/save`, { method: 'POST', body: JSON.stringify(input) }),
   resumeResponse: (slug: string, token: string) => request<SavedResponseState>(`/api/public/flows/${encodeURIComponent(slug)}/resume`, { method: 'POST', body: JSON.stringify({ token }) }),
   submitResponse: (slug: string, input: import('../features/flows/identity-link').IdentityInput & { sessionId: string; sessionToken: string; loadTime: string; prefillProof?:string; idempotencyKey: string; answers: Array<{ stepId: string; value: unknown }>; honeypot?: string; invitationToken?: string; hidden?:Record<string,unknown> }) =>
-    request<{ responseId: string; idempotent: boolean; completionStepId: string | null; redirectUrl?: string | null; disposition: 'released' | 'quarantined'; payment?: { state: PaymentState; checkoutUrl?: string; checkoutSessionId?: string } }>(`/api/public/flows/${encodeURIComponent(slug)}/responses`, { method: 'POST', body: JSON.stringify(input) }),
+    request<{ responseId: string; idempotent: boolean; completionStepId: string | null; redirectUrl?: string | null; disposition: 'released' | 'quarantined'; quiz?: QuizReceipt; payment?: { state: PaymentState; checkoutUrl?: string; checkoutSessionId?: string } }>(`/api/public/flows/${encodeURIComponent(slug)}/responses`, { method: 'POST', body: JSON.stringify(input) }),
   paymentReturn: (slug: string, input: { token: string; outcome: 'success' | 'cancel' }) => request<PaymentReturnView>(`/api/public/flows/${encodeURIComponent(slug)}/payments/return`, { method: 'POST', body: JSON.stringify(input) }),
   quarantinedResponses: (revisionId: string) => request<Array<{ id: string; quarantineReason: string | null; completedAt: string; answers: Array<{ stepId: string; value: unknown }> }>>(`/api/app/revisions/${encodeURIComponent(revisionId)}/quarantine`),
   releaseQuarantinedResponse: (responseId: string) => request<void>(`/api/app/responses/${encodeURIComponent(responseId)}/release`, { method: 'POST' }),
@@ -199,12 +201,13 @@ export type { LedgerFilter } from '../shared/reportFilters'
 export type LedgerResponse = { payment?: import('../shared/payments').LedgerPayment; presentedOrder:import('../shared/presentationOrder').PresentationOrder|null;
   verifiedEmail?:string
   verifiedSubject?:string; consents?:import('../shared/marketingConsent').ConsentRecord[]; calculations:Array<{id:string;name:string;type:'number'|'text';value:number|string|null}>; hiddenFields:Array<{id:string;name:string;type:import('../shared/hiddenFields').HiddenField['type'];value:string|number|boolean}>;identityMode:'anonymous'|'identified';discardedParameters:number; collector: { id: string; name: string; channel: string }; omittedQuestions: Array<{ stepId: string; label: string; position: number; questionType?: string }>; participant?: { id: string; name: string | null; email: string | null }; id: string; revisionId: string; revisionNumber: number; source: string; startedAt: string | null; completedAt: string; releasedAt: string | null; state: 'released' | 'quarantined'; quarantineReason: string | null; answers: Array<{ prefill?: import('../shared/knownDataPrefill').PrefillMarker; stepId: string; label: string; position: number; questionType: string; value: unknown; displayValue: string }> }
-export type Ledger = { flow: { id: string; title: string; slug: string }; cutoff: string; filter: LedgerFilter; revisions: Array<{ calculations:Array<Pick<import('../shared/calculations').Calculation,'id'|'name'|'type'>>; hiddenFields:Array<Pick<import('../shared/hiddenFields').HiddenField,'id'|'name'|'type'>>; id: string; number: number; isCurrent: number }>; total: number; responses: LedgerResponse[] }
+export type Ledger = { flow: { id: string; title: string; slug: string }; cutoff: string; filter: LedgerFilter; revisions: Array<{ quizMode?: QuizSettings['mode']; calculations:Array<Pick<import('../shared/calculations').Calculation,'id'|'name'|'type'>>; hiddenFields:Array<Pick<import('../shared/hiddenFields').HiddenField,'id'|'name'|'type'>>; id: string; number: number; isCurrent: number }>; total: number; responses: LedgerResponse[] }
 export type QuestionReport = { revisionId?: string; importedAnswered: number; summary: import('../features/reporting/answerSummary').AnswerSummary; id: string; prompt: string; questionType: string | null; reached: number; dropped: number; answered: number; choices: Array<{ id: string; label: string }>; distribution: Array<{ value: unknown; label: string; count: number }>; distributionLabel: string }
 function query(filter: LedgerFilter) { return new URLSearchParams(Object.entries(filter).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)])).toString() }
 export type RevisionComparison = { revisionCount?: number; offset?: number; nextOffset?: number; flow: { id: string; title: string; slug: string }; revisions: Array<{ id: string; number: number; isCurrent: number }>; questions: Array<{ id: string; answered: number; eligibleResponses: number; versions: Array<QuestionReport & { revisionId: string; eligibleResponses: number }> }> }
 
 export const reportingApi = {
+  quiz: (flowId: string, input: LedgerFilter & { revisionId: string }) => request<import('../features/reporting').QuizReport>(`/api/app/flows/${encodeURIComponent(flowId)}/quiz-report?${query(input)}`),
   devices: (flowId: string, filter: LedgerFilter) => request<import('../features/reporting').DeviceReport>(`/api/app/flows/${encodeURIComponent(flowId)}/devices?${query(filter)}`),
   compareRevisions: (flowId: string, offset = 0) => request<RevisionComparison>(`/api/app/flows/${encodeURIComponent(flowId)}/questions/compare?offset=${offset}`),
   ledger: (flowId: string, filter: LedgerFilter = {}) => request<Ledger>(`/api/app/flows/${encodeURIComponent(flowId)}/ledger?${query(filter)}`),

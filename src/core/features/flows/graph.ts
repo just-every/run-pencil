@@ -1,3 +1,4 @@
+import { quizPublicationIssues } from './quiz-authoring'
 import { matrixScaleIssue } from '../../shared/matrix'
 import { completionRedirectIssues } from '../../shared/completionRedirect'
 import { calculationOperands, calculationInputs } from '../../shared/calculationInputs'
@@ -107,6 +108,9 @@ export function validateRevisionGraph(steps: StoredStep[], choices: StoredChoice
   const hidden = hiddenOperands(settings?.hiddenFields ?? []), calculations=settings?.calculations ?? []
   const operands = [...hidden,...calculationOperands(calculations)]
   const issues: GraphIssue[] = validateScreens({formSettings:settings,steps:publicSteps(steps),choices:publicChoices(steps,choices),branchRules:publicRules(rules)})
+  const quizIssues = quizPublicationIssues(settings?.quiz, { steps: publicSteps(steps), choices: publicChoices(steps, choices), formSettings: settings })
+  issues.push(...quizIssues)
+  const quizDestinations = new Set(quizIssues.length ? [] : settings?.quiz?.rules.map(rule => rule.completionStepId))
   issues.push(...questionVideoIssues(publicSteps(steps)))
   issues.push(...validateCalculations(calculations,publicSteps(steps),settings?.hiddenFields ?? [],publicChoices(steps,choices)).map(error=>({stepId:error.calculationId ?? 'flow',reason:error.message})))
   issues.push(...completionRedirectIssues({steps:publicSteps(steps),choices:publicChoices(steps,choices),branchRules:publicRules(rules)},settings))
@@ -184,7 +188,7 @@ export function validateRevisionGraph(steps: StoredStep[], choices: StoredChoice
   if (!first) return issues
   if (first.kind === 'completion') issues.push({ stepId: first.stableId, reason: 'The first screen must be a welcome screen or question.' })
   if (validRules.some(rule => rule.conditionJson) || steps.some(step => visibilityCondition(publicSteps([step])[0]))) {
-    const proof = validateConditionPaths(steps, choices, validRules, selection, hidden, calculations)
+    const proof = validateConditionPaths(steps, choices, validRules, selection, hidden, calculations, quizDestinations)
     issues.push(...proof.issues)
     issues.push(...validateAnswerRecall({ formSettings:settings, steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(validRules), branchSelection: selection }, proof.edges))
     issues.push(...paymentIssues(steps, choices, settings, proof.edges))
@@ -219,6 +223,6 @@ export function validateRevisionGraph(steps: StoredStep[], choices: StoredChoice
     return terminates
   }
   walk(first.stableId)
-  for (const step of steps) if (!visited.has(step.stableId)) issues.push({ stepId: step.stableId, reason: 'Every published step must be reachable from the first screen.' })
+  for (const step of steps) if (!visited.has(step.stableId) && !quizDestinations.has(step.stableId)) issues.push({ stepId: step.stableId, reason: 'Every published step must be reachable from the first screen.' })
   return issues
 }

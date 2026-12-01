@@ -1,3 +1,4 @@
+import { scoreQuiz } from '../../shared/quiz'
 import type { FormSettings, ResponseContext } from '../../shared/hiddenFields'
 import { formAnswerContext } from '../../shared/calculationContext'
 import type { BranchSelection } from '../../shared/flowPolicies'
@@ -69,7 +70,13 @@ export function validatePathAnswers(steps: StoredStep[], choices: StoredChoice[]
   if (unknown.length > 0) throw new ValidationError('A submitted answer does not belong to this published flow.')
   // PAY-001: publication proves at most one payment step on a path; this is the one this response pays at.
   const paymentStepId = [...reached].find(id => byStableId.get(id)?.kind === 'payment')
-  return { accepted, completionStepId: current.stableId, reachedStepIds: [...reached], paymentStepId }
+  const quiz = settings?.quiz ? scoreQuiz(settings.quiz, values(), current.stableId) : undefined
+  const completionStepId = quiz?.completionStepId ?? current.stableId
+  if (completionStepId !== current.stableId) {
+    reached.delete(current.stableId)
+    reached.add(completionStepId)
+  }
+  return { accepted, completionStepId, reachedStepIds: [...reached], paymentStepId, quiz }
 }
 
 function validateQuestionValue(step: StoredStep, choices: StoredChoice[], value: unknown) {

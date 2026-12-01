@@ -52,5 +52,6 @@ export function validateSavedAnswers(graph: Graph, policy: string | null, curren
 export function resumedPublicFlow(flow: { id: string; slug: string }, revision: { id: string; number: number; title: string; publishedAt: string | null; deadlineAt: string | null; targetCompletedResponses: number | null; policySnapshotJson: string | null; formSettingsJson?:string }, graph: Graph, identified: boolean, completionStepId?: string) {
   const settings=formSettings(revision.formSettingsJson)
   delete settings.answerAlerts
+  delete settings.quiz
   return { formSettings:settings, reviewBeforeSubmit: revisionReviewEnabled(revision.policySnapshotJson), branchSelection: revisionBranchSelection(revision.policySnapshotJson), flow: { id: flow.id, slug: flow.slug, title: revision.title }, revision: { id: revision.id, number: revision.number, publishedAt: revision.publishedAt, deadlineAt: revision.deadlineAt, targetCompletedResponses: revision.targetCompletedResponses }, steps: publicSteps(graph.steps), choices: publicChoices(graph.steps, graph.choices), branchRules: publicRules(graph.rules), ...(identified ? { identity: 'identified' as const } : {}), ...(completionStepId ? { completedStepId: completionStepId } : {}) }
 }

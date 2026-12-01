@@ -1,3 +1,4 @@
+import { quizReport } from './quizReport'
 import { recordOperatorAudit } from '../audit'
 import { reportTrends } from './trends'
 import { ValidationError } from '../../shared/errors'
@@ -33,6 +34,10 @@ export function registerReportingRoutes(app: Hono<WorkerEnvironment>, services: 
       shareValue=value as string|number|boolean
     }
     return context.json(await reportTrends({db:context.get('platform').databaseBinding,workspaceId:context.get('operatorSession').workspaceId,flowId:context.req.param('flowId'),stableStepId:stepId,cutoff:new Date().toISOString(),filter:{collectorId,revisionId},shareValue,...input}))
+  })
+  app.get('/api/app/flows/:flowId/quiz-report', zValidator('param', z.object({ flowId: resourceId })), zValidator('query', filter.extend({ revisionId: resourceId })), async context => {
+    const { revisionId, ...selected } = context.req.valid('query')
+    return context.json(await quizReport(context.get('platform').databaseBinding, context.get('operatorSession').workspaceId, context.req.param('flowId'), revisionId, selected))
   })
   app.get('/api/app/flows/:flowId/crosstab', zValidator('param', z.object({ flowId: resourceId })), zValidator('query', filter.extend({ revisionId: resourceId, rows: z.string().regex(dimensionPattern), columns: z.string().regex(dimensionPattern) })), async context => {
     const { revisionId, rows, columns, ...selected } = context.req.valid('query')

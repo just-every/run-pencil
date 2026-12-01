@@ -23,7 +23,7 @@ export function PaymentReturnPage({ config, slug, token, outcome }: { config: Pu
   }, [slug, token, outcome, attempt])
   useRespondentFocus(view?.state ?? error, Boolean(error), 'payment-return-title')
   if (view?.state === 'open') return <RespondentFlowPage key={view.sessionToken} config={config} slug={slug} initialFlow={view.flow} resume={view} payment={{ state: view.payment.state, notice: view.payment.state === 'expired' ? 'Your checkout expired before payment. Your answers are kept: go back to change them, or pay again.' : 'Payment cancelled. Your answers are kept: go back to change them, or pay again.' }} />
-  if (view?.state === 'completed') return <RespondentFlowPage config={config} slug={slug} initialFlow={{ ...view.flow, completedStepId: view.completionStepId }} restoredAnswers={view.answers} payment={view.payment} />
+  if (view?.state === 'completed') return <RespondentFlowPage config={config} slug={slug} initialFlow={{ ...view.flow, completedStepId: view.completionStepId, completedQuiz: view.quiz }} restoredAnswers={view.answers} payment={view.payment} />
   return <main className="pencil-canvas respondent-shell brand-surface" style={brandStyle(config)}><article className="respondent-card respondent-note-sheet"><BrandIdentity config={config} />
     <h1 className="display" id="payment-return-title" tabIndex={-1}>{outcome === 'success' ? 'Returning from Stripe' : 'Returning to your answers'}</h1>
     {error ? <><p className="status-note" data-tone="error" role="alert">{error}</p><button className="primary-button focus-ring" type="button" onClick={() => setAttempt(value => value + 1)}>Try again</button></> : <p role="status">Loading your response…</p>}
