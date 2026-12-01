@@ -54,7 +54,7 @@ Open the private `RER_OPEN` link from `rer dev` again, or choose **Continue as o
 
 ## Upgrading a local install
 
-A newer Pencil can add database migrations. Take these steps in the source folder to move your copy to the newest source with your data:
+A newer Pencil can add database migrations. For a checkout that follows Pencil unchanged, take these steps in the source folder:
 
 1. Stop Pencil: `rer dev --stop` (and `rer preview --stop` if you ran preview).
 2. Export your product data: `mkdir -m 700 exports` once, then `rer export --output exports/before-upgrade.rer`. Credentials and private settings are excluded; preserve them separately as described in [Backup and restore](backup.md).
@@ -64,6 +64,22 @@ A newer Pencil can add database migrations. Take these steps in the source folde
 6. Start Pencil again: `rer dev`.
 
 If you skip step 5, `rer dev` applies the pending migrations itself before it serves, and names them in its server log. If they cannot be applied, it refuses to start and tells you to run `rer setup`; your forms never answer respondents from an out-of-date database. Keep the export until you have checked your forms and results.
+
+### Upgrading an adapted checkout
+
+1. Stop dev and preview. Commit your adaptation on its own branch, including its source lock and any new migrations. Record the current commit with `git rev-parse HEAD`. Export your local data to a fresh file in `exports/` and keep the archived owner's email and private configuration as described in [Backup and restore](backup.md#keep-the-archive-private).
+2. Prepare the upgrade on a candidate branch starting at that recorded commit. Fetch Pencil from the remote that tracks it and merge the intended upstream commit or release. Resolve conflicts with your adaptation in mind. Preserve the filenames and bytes of migrations already applied to your data. If upstream and your adaptation both added migrations to the same sequence position, review the ordering before proceeding. Only rename or replace migrations that have never been applied. If you changed contract rows, regenerate their views before refreshing the source lock. Follow the source checks below.
+3. Restore the backup before trying the candidate's migrations. Create a separate checkout at the recorded commit, with its own local state, from the same repository:
+
+   ```sh
+   git worktree add --detach ../pencil-upgrade-rehearsal <recorded-commit>
+   ```
+
+   In that checkout run `rer install`, then `rer import --input /absolute/path/to/before-upgrade.rer --yes`. Re-export before setup and compare the archive checksums as described in [Check the restored data](backup.md#check-the-restored-data). This proves the snapshot can be restored with the original migration history. Keep the primary checkout stopped while rehearsing.
+4. In the rehearsal checkout, run `git merge --ff-only <candidate-commit>`, `rer install`, `rer setup --owner-email OWNER_EMAIL` with the archived owner's email, then `rer dev`. Use the rehearsal checkout's private sign-in link. Check an older response and its published revision, the current public form, a filtered export, and any team template or workflow you rely on. Use synthetic answers and leave external connections disconnected in the rehearsal.
+5. Stop rehearsal dev. Once those checks pass, take a fresh backup if the original received more data. Advance the original checkout to the exact candidate you tested, then run `rer install`, `rer setup` and `rer dev` there. Verify the same paths in the upgraded installation before retiring your recovery copy.
+
+If rehearsal fails, keep serving from the original source and database while you fix the candidate. If a migration has already run on the original installation, recover by restoring the matching pre-upgrade archive into a new checkout at its recorded commit. Switching source commits alone does not rewind an applied migration.
 
 ## Optional local setup
 

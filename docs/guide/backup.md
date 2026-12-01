@@ -4,14 +4,14 @@ A Pencil backup is a `.rer` file containing your installation’s product data. 
 
 On a hosted copy, the owner opens **Backup** in the signed-in workspace. It downloads a consistent copy while your forms stay open and checks the saved file. Choose **Test restoration** on that same page to restore the saved file into a new, empty database inside your browser and check identical re-exported contents. No command or Cloudflare dashboard changes are needed for this test. Replacing a hosted deployment still needs your hosting maintainer; the page does not create or attach that replacement.
 
-The **Export JSON** and **Export CSV** buttons on Results download one flow’s released responses. Those files are not complete backups.
+For a reporting copy, download responses from **Results**. For a reusable form within a workspace, use a team template. Use a `.rer` archive to recover the installation's data, including those templates and their form settings. Keep your adapted source and migrations in Git at a recorded commit.
 
 ## What a backup holds
 
 The archive contains these product records, with the exclusions below:
 
 - Operators, workspace settings, branding and your logo.
-- Flows, revisions, steps, choices and answer paths, with stable IDs.
+- Flows, revisions, steps, choices and answer paths, with stable IDs, plus team templates and their saved form settings.
 - Every response and answer, including quarantined answers and their state.
 - The stored Unicode search values for those answers, with the same private-data and erasure rules. Restoration retains them so existing answers remain searchable.
 - Contacts, custom fields, consent history, saved segments, invitation audiences and delivery history.
@@ -41,7 +41,7 @@ mkdir -m 700 exports
 
 Give retained backups different names, such as `pencil-2026-10-16.rer`. Command-line tools refuse existing output files. Your browser may choose a numbered filename when you download again.
 
-Use the same version of Pencil to create, check and restore an archive. Save the source version alongside the backup. A different database history is refused; do not edit the archive or its checksum to bypass this.
+For an adapted installation, record `git rev-parse HEAD` alongside the archive and keep that commit reachable in a private repository. Two adaptations can have the same Pencil version number and different migrations. Keep the source, its lockfile and any deployment configuration needed to rebuild that exact commit. Store provisioning details and secrets separately in your secret store. The archive holds runtime business settings such as branding and form workflow; Git holds the source that reads them. Restore the archive at the recorded commit before applying newer migrations. A different database history can be refused even if the app appears to run. See [Upgrading an adapted checkout](install.md#upgrading-an-adapted-checkout).
 
 ## Back up a deployed database
 
@@ -116,7 +116,7 @@ rer setup --owner-email you@example.com --owner-name "Your Name"
 rer dev
 ```
 
-Use the archived owner’s email. Open the private `RER_OPEN` link that dev prints. For a previously used destination, stop dev and preview, export anything you need, and `rer reset --yes` before importing. Reset removes existing local data.
+Use the archived owner’s email. For an upgrade rehearsal, create a separate Git worktree at the recorded commit and use an absolute archive path. Run the re-export check below immediately after import, before setup or dev. Open the private `RER_OPEN` link that dev prints after setup. A previously used destination requires a reset before importing. Keep the original installation intact by using the separate worktree.
 
 Hosted archives use a different database controller and cannot be assumed to work with local `rer import`. Use the restore-test command for those files.
 

@@ -1041,7 +1041,7 @@
       "executable": false
     },
     "docs/guide/backup.md": {
-      "sha256": "3041cffdb10e0d9c9cf64d9b352ffd79a84ca6291f69cf54c19808a8f7da5022",
+      "sha256": "13b4a489cb7396e67b9e980e0af400b874cc4621cbf1bf50158f3354d9c7dc66",
       "executable": false
     },
     "docs/guide/branching.md": {
@@ -1061,7 +1061,7 @@
       "executable": false
     },
     "docs/guide/install.md": {
-      "sha256": "3041c212a7c84c3f94fb3c5acd8d49b7d40f2924f19cb533c390d8f5158d2c88",
+      "sha256": "d138099ceb83bb476a8e32249f53e48d7ee256f0adf1386d73d7da91699f6148",
       "executable": false
     },
     "docs/guide/invitations.md": {
