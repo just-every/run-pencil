@@ -1464,6 +1464,10 @@
       "sha256": "6ab3fc0ca33619ff0a512fa28a0d750935f2ed158a0c5088d9a5ddd61cf3a1ce",
       "executable": false
     },
+    "migrations/core/0081_draft_step_metadata_triggers.sql": {
+      "sha256": "a13fee3dd280f62c6ee2044c460b7b73a2ad22c86abef42696043afc77fa38d7",
+      "executable": false
+    },
     "migrations/released-rewrites.json": {
       "sha256": "e958b230b03bb5e3d203d5c2fc8ecf3cc513389bfdfe99d9d4ed4ebc64e84d80",
       "executable": false
@@ -5053,7 +5057,7 @@
       "executable": false
     },
     "src/core/app/api.ts": {
-      "sha256": "cc570593353840d3557076530efbed064ebffa3ef6900099f83ece4d71f6b2dd",
+      "sha256": "184513da098a770f26ab116ebbad819e8a56634d5f52f3ed679e24351f1f598e",
       "executable": false
     },
     "src/core/app/capability-paths.ts": {
@@ -6089,7 +6093,7 @@
       "executable": false
     },
     "src/core/features/flows/routes.ts": {
-      "sha256": "9a87ba637e32c2d151fcda95c1f2ae595abf64d6e459808d7a09ceaef6a0fad6",
+      "sha256": "825b8eecd04b954a5f512e01dafc31b1c8a33b53510ff3145b6e018a4a711c09",
       "executable": false
     },
     "src/core/features/flows/screen-authoring.ts": {
@@ -6961,7 +6965,7 @@
       "executable": false
     },
     "src/core/features/notifications/routes.ts": {
-      "sha256": "7b1da40165682aad3d7f61e19e8638653bafff0ac5ebc833b032137e67b79fb6",
+      "sha256": "33140bed3051fb6088d589b6a82ff360e41d4ce70903a3454f4198a6cfc8097d",
       "executable": false
     },
     "src/core/features/notifications/ui/index.ts": {
@@ -9045,7 +9049,7 @@
       "executable": false
     },
     "tests/e2e/review-corrections.spec.ts": {
-      "sha256": "e554d5731061fa13732723c299dc05369a4be7cdfe10b1ca61b37d3004072e26",
+      "sha256": "4a4a142bb301780c6a990b3dfdf7382e8e506f1c74018039d3fba1332e9409f1",
       "executable": false
     },
     "tests/e2e/review-journey.ts": {
@@ -9409,7 +9413,7 @@
       "executable": false
     },
     "tests/runtime/access-foundation.worker.test.ts": {
-      "sha256": "29788a7e132951470dbcb437b97fa16186b2e9146e928f50acec508ada53a6f2",
+      "sha256": "5abb65885f815389e81d3b37ac4012a42873d6b18c2a770b5d86740325b4bb0c",
       "executable": false
     },
     "tests/runtime/action-health-scenario.ts": {

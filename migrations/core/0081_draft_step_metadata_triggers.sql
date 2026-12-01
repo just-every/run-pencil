@@ -1,0 +1,20 @@
+-- Operator removal clears attribution without changing the form or its reports.
+DROP TRIGGER form_import_epoch_flow_steps_update;
+CREATE TRIGGER form_import_epoch_flow_steps_update BEFORE UPDATE OF id, revision_id, position, kind, question_type, prompt,
+  helper_text, required, created_at, updated_at, stable_id, next_step_stable_id, question_settings_json
+ON flow_steps BEGIN
+  SELECT RAISE(ABORT,'IMPORT_NATIVE_PUBLICATION_CHANGED') WHERE EXISTS(SELECT 1 FROM form_import_native_publication_fences WHERE target_id IN (SELECT flow_id AS target_id FROM flow_revisions WHERE id=OLD.revision_id UNION SELECT flow_id AS target_id FROM flow_revisions WHERE id=NEW.revision_id));
+  UPDATE form_import_native_clock SET revision=revision+1 WHERE id=1 AND EXISTS(SELECT target_id FROM (SELECT flow_id AS target_id FROM flow_revisions WHERE id=OLD.revision_id UNION SELECT flow_id AS target_id FROM flow_revisions WHERE id=NEW.revision_id) WHERE target_id IN (SELECT target_id FROM form_import_targets));
+  INSERT INTO form_import_native_epochs(target_id,revision) SELECT target_id,(SELECT revision FROM form_import_native_clock WHERE id=1) FROM (SELECT target_id FROM (SELECT flow_id AS target_id FROM flow_revisions WHERE id=OLD.revision_id UNION SELECT flow_id AS target_id FROM flow_revisions WHERE id=NEW.revision_id) WHERE target_id IN (SELECT target_id FROM form_import_targets)) WHERE 1 ON CONFLICT(target_id) DO UPDATE SET revision=excluded.revision;
+END;
+
+DROP TRIGGER reporting_flow_steps_update;
+CREATE TRIGGER reporting_flow_steps_update BEFORE UPDATE OF id, revision_id, position, kind, question_type, prompt,
+  helper_text, required, created_at, updated_at, stable_id, next_step_stable_id, question_settings_json
+ON flow_steps BEGIN
+ UPDATE reporting_generations SET generation = generation + 1 WHERE workspace_id IN (SELECT workspace_id FROM (SELECT r.workspace_id,r.flow_id, CASE WHEN r.source = 'imported' THEN max(r.completed_at,r.released_at,t.committed_at) ELSE max(r.completed_at,r.released_at) END AS eligible_at FROM responses r LEFT JOIN form_import_targets t ON t.target_id = r.id AND t.kind = 'response' AND t.workspace_id = r.workspace_id WHERE r.state = 'released' AND r.released_at IS NOT NULL AND (r.source != 'imported' OR t.committed_at IS NOT NULL) AND r.revision_id = OLD.revision_id UNION SELECT r.workspace_id,r.flow_id, CASE WHEN r.source = 'imported' THEN max(r.completed_at,r.released_at,t.committed_at) ELSE max(r.completed_at,r.released_at) END AS eligible_at FROM responses r LEFT JOIN form_import_targets t ON t.target_id = r.id AND t.kind = 'response' AND t.workspace_id = r.workspace_id WHERE r.state = 'released' AND r.released_at IS NOT NULL AND (r.source != 'imported' OR t.committed_at IS NOT NULL) AND r.revision_id = NEW.revision_id));
+ INSERT INTO reporting_changes(workspace_id,flow_id,eligible_at,generation)
+ SELECT changed.workspace_id,changed.flow_id,changed.eligible_at,g.generation FROM (SELECT r.workspace_id,r.flow_id, CASE WHEN r.source = 'imported' THEN max(r.completed_at,r.released_at,t.committed_at) ELSE max(r.completed_at,r.released_at) END AS eligible_at FROM responses r LEFT JOIN form_import_targets t ON t.target_id = r.id AND t.kind = 'response' AND t.workspace_id = r.workspace_id WHERE r.state = 'released' AND r.released_at IS NOT NULL AND (r.source != 'imported' OR t.committed_at IS NOT NULL) AND r.revision_id = OLD.revision_id UNION SELECT r.workspace_id,r.flow_id, CASE WHEN r.source = 'imported' THEN max(r.completed_at,r.released_at,t.committed_at) ELSE max(r.completed_at,r.released_at) END AS eligible_at FROM responses r LEFT JOIN form_import_targets t ON t.target_id = r.id AND t.kind = 'response' AND t.workspace_id = r.workspace_id WHERE r.state = 'released' AND r.released_at IS NOT NULL AND (r.source != 'imported' OR t.committed_at IS NOT NULL) AND r.revision_id = NEW.revision_id) changed
+ JOIN reporting_generations g ON g.workspace_id = changed.workspace_id WHERE changed.eligible_at IS NOT NULL
+ ON CONFLICT(workspace_id,flow_id,eligible_at) DO UPDATE SET generation = excluded.generation;
+END;

@@ -68,6 +68,7 @@ const discussionParams = zValidator('param', z.object({ flowId: resourceId, step
 
 export function registerFlowRoutes(app: Hono<WorkerEnvironment>, services: RequestServices) {
   app.get(discussionPath, discussionParams, async context => {
+    context.header('Cache-Control', 'private, no-store')
     try {
       return context.json(await services(context).draftDiscussion.read({ ...context.get('operatorSession'), ...context.req.valid('param') }))
     } catch (error) { return failure(context, error) }
@@ -139,6 +140,7 @@ export function registerFlowRoutes(app: Hono<WorkerEnvironment>, services: Reque
   })
 
   app.get('/api/app/flows/:flowId/draft', zValidator('param', z.object({ flowId: resourceId })), async (context) => {
+    context.header('Cache-Control', 'private, no-store')
     try {
       return context.json(await services(context).flows.getBuilderDraft(context.get('operatorSession').workspaceId, context.req.param('flowId')))
     } catch (error) {

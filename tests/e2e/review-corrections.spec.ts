@@ -145,6 +145,7 @@ contract(['FLOW-004', 'FLOW-005', 'FLOW-014', 'RESP-003', 'DIST-001', 'HOME-001'
   const notice = page.getByText('Published. New visitors see this version.', { exact: true })
   const share = page.getByRole('region', { name: 'Share this flow' })
   await expect(notice).toBeVisible()
+  await expect(share.getByLabel('Public link', { exact: true })).toBeVisible()
   const noticeBox = (await notice.boundingBox())!
   const shareBox = (await share.boundingBox())!
   expect.soft(noticeBox.y + noticeBox.height).toBeLessThanOrEqual(shareBox.y)

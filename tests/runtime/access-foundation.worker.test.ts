@@ -151,7 +151,9 @@ contract(['ROLE-004', 'BASE-ACCESS-004'], 'draft discussions and mentions enforc
   const readPath = `${mentions}/${id}/read`
   expect(await (await request(mentions, 'GET', owner)).json()).toEqual([])
   expect((await request(readPath, 'POST', owner, '{}')).status).toBe(404)
-  expect(await (await request(mentions, 'GET', peer)).json()).toMatchObject([{ id, stepId: step.id, readAt: null }])
+  const inbox = await request(mentions, 'GET', peer)
+  expect(inbox.headers.get('Cache-Control')).toBe('private, no-store')
+  expect(await inbox.json()).toMatchObject([{ id, stepId: step.id, readAt: null }])
   expect((await request(readPath, 'POST', peer, '{}')).status).toBe(204)
   expect((await request(`${discussion}/resolve`, 'POST', peer, '{}')).status).toBe(204)
   expect((await post(discussion, peerId)).status).toBe(409)
@@ -181,4 +183,23 @@ contract(['ROLE-004', 'BASE-ACCESS-004'], 'draft discussions and mentions enforc
   expect(await removed.json()).toMatchObject({ kind: 'deleted' })
   expect((await request(discussion, 'GET', peer)).status).toBe(404)
   expect(await (await request(mentions, 'GET', peer)).json()).toEqual([])
+
+  // Attribution erasure can run while the import kit guards the form graph.
+  const fence = 'synthetic-attribution-fence'
+  await env.DB.prepare('INSERT INTO form_import_native_publication_fences (stage_id, target_id) VALUES (?, ?)').bind(fence, f.flow.flowId).run()
+  try {
+    const publishedStep = () => env.DB.prepare(`
+      SELECT s.id, s.prompt, s.last_saved_by_operator_id AS saver
+      FROM flow_steps s JOIN flow_revisions r ON r.id = s.revision_id
+      WHERE r.flow_id = ? AND r.state = 'published' AND s.stable_id = ?
+    `).bind(f.flow.flowId, step.id).first<{ id: string; prompt: string; saver: string | null }>()
+    const before = await publishedStep()
+    expect(before).toMatchObject({ prompt: 'Updated question', saver: peerId })
+    expect((await request(`/api/app/operators/${peerId}`, 'DELETE', owner, '{}')).status).toBe(204)
+    expect(await publishedStep()).toEqual({ ...before, saver: null })
+    await expect(env.DB.prepare("UPDATE flow_steps SET prompt = 'Fenced change' WHERE id = ?").bind(before!.id).run())
+      .rejects.toThrow('IMPORT_NATIVE_PUBLICATION_CHANGED')
+  } finally {
+    await env.DB.prepare('DELETE FROM form_import_native_publication_fences WHERE stage_id = ?').bind(fence).run()
+  }
 }, 60_000)

@@ -5,6 +5,7 @@ import type { RequestServices } from '../../app/request-context'
 import { emptyMutationBody, resourceId, validateInput } from '../../shared/validation'
 export function registerNotificationRoutes(app: Hono<WorkerEnvironment>, services: RequestServices) {
   app.get('/api/app/draft-mentions', async context => {
+    context.header('Cache-Control', 'private, no-store')
     const { workspaceId, operatorId } = context.get('operatorSession')
     return context.json(await services(context).notifications.draftMentions.read(workspaceId, operatorId))
   })
