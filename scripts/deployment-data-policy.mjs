@@ -73,6 +73,9 @@ const retained = {
   submission_tags: 'response_id tag',
   submission_notes: 'id response_id text author_id created_at',
   submission_write_assertions: 'ok',
+  submission_approval_plans: 'flow_id version steps_json updated_at',
+  submission_approval_steps: 'id response_id response_version stage position reviewer_operator_id external_name allowed_fields_json decision comment decided_at',
+  submission_approval_links: 'step_id nonce expires_at',
   collectors: 'id flow_id name channel public_key system_source deadline_at deadline_time_zone response_limit closed_at created_at updated_at',
   session_collector: 'session_id collector_id',
   response_collector: 'response_id collector_id',
@@ -284,7 +287,7 @@ export function classify(table) {
 // Base messages require a real sender and at least one recipient. Captured mail
 // cannot be represented as valid empty-address messages without fabrication.
 // Preserve these tables in the required schema, but exclude their private rows.
-const excludedCaptureTables = new Set(['notification_timer', 'local_mail_outbox', 'rer_mail_development_outbox', 'oa_dev_credentials', 'oa_setup_links', 'rer_ai_development_outbox', 'integration_connections','google_oauth_states','response_edit_links']);
+const excludedCaptureTables = new Set(['notification_timer', 'local_mail_outbox', 'rer_mail_development_outbox', 'oa_dev_credentials', 'oa_setup_links', 'rer_ai_development_outbox', 'integration_connections','google_oauth_states','response_edit_links','submission_approval_links']);
 // Sign-in authorization never travels: sessions (native, dev, review, provider), sign-in and invitation links, step-up
 // challenges, minted API credentials and the provider bindings of those sessions. A restore cannot revive a session that
 // was signed out or revoked after the backup, so everyone signs in again. Operators, roles and the audit history stay.

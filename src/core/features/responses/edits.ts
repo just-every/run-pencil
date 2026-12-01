@@ -1,3 +1,4 @@
+import { routeSubmissionApprovals } from '../submissions/approvalRouting'
 import { formattedAnswer, interpolateAnswerRecall } from '../../shared/answerRecall'
 import { FlowRepository, publicSteps, publicChoices, publicRules } from '../flows'
 import { createDatabase } from '../../platform/db/repository'
@@ -68,6 +69,7 @@ export class ResponseEdits {
    this.db.prepare(`UPDATE responses SET response_context_json=?,updated_at=? WHERE id=? AND ${gate}`).bind(JSON.stringify(context),now,link.responseId,tokenHash,claim),
    this.db.prepare(`INSERT INTO response_versions(response_id,number,answers_json,context_json,created_at)
     SELECT id,?,(SELECT json_group_array(json_object('stepId',step_id,'value',json(value_json))) FROM response_answers WHERE response_id=r.id),response_context_json,? FROM responses r WHERE id=? AND ${gate}`).bind(link.version+1,now,link.responseId,tokenHash,claim),
+   routeSubmissionApprovals(this.db, link.responseId, link.version + 1, { sql: gate, params: [tokenHash, claim] }),
   ]
   const result=await this.db.batch(statements)
   if(!result[0].meta.changes)throw new ValidationError('This edit link was used or the response changed. Your edit was refused.')

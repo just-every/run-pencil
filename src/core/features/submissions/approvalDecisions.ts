@@ -1,0 +1,51 @@
+import { ConflictError, NotFoundError } from '../../shared/errors'
+import { currentApproval, readyApproval } from './approvalAccess'
+import { validApprovalGrant } from './approvalLinks'
+import type { ApprovalDecisionInput, ApprovalStep, SubmissionApprovals } from './approvalModel'
+import type { ApprovalScope } from './approvalPlan'
+import { releasedSubmission } from './read'
+
+export async function readSubmissionApprovals(db: D1Database, scope: ApprovalScope, responseId: string): Promise<SubmissionApprovals> {
+  const row = await db.prepare(`SELECT (
+      SELECT json_group_array(json_object('id',s.id,'stage',s.stage,'operatorId',o.id,
+        'reviewer',COALESCE(s.external_name,o.display_name,'Former operator'),'external',s.external_name IS NOT NULL,
+        'decision',s.decision,'comment',s.comment,'decidedAt',s.decided_at) ORDER BY s.stage,s.position)
+      FROM submission_approval_steps s LEFT JOIN operators o ON o.id=s.reviewer_operator_id AND o.workspace_id=r.workspace_id
+      WHERE ${currentApproval}
+    ) AS stepsJson FROM responses r WHERE r.id=? AND r.workspace_id=? AND r.flow_id=? AND ${releasedSubmission}`)
+    .bind(responseId, scope.workspaceId, scope.flowId).first<{ stepsJson: string }>()
+  if (!row) throw new NotFoundError('This submission is not in the form.')
+  type StoredStep = Pick<ApprovalStep, 'id' | 'stage' | 'reviewer' | 'decision' | 'comment' | 'decidedAt'> & { operatorId: string | null; external: number }
+  const steps = JSON.parse(row.stepsJson) as StoredStep[]
+  if (!steps.length) return { status: 'not_routed', steps: [] }
+  const stopped = steps.find(step => step.decision === 'rejected' || step.decision === 'changes_requested')?.decision
+  const currentStage = steps.find(step => !step.decision)?.stage
+  return {
+    status: stopped ?? (currentStage === undefined ? 'approved' : 'pending'),
+    steps: steps.map(({ operatorId, external, ...step }) => {
+      const state = step.decision ? 'decided' : stopped ? 'closed' : step.stage === currentStage ? 'ready' : 'waiting'
+      return { ...step, state, canDecide: state === 'ready' && operatorId === scope.operatorId, canShare: state === 'ready' && Boolean(external) }
+    }),
+  }
+}
+
+export async function recordApprovalDecision(db: D1Database, responseId: string, stepId: string, input: ApprovalDecisionInput,
+  reviewer: { scope: ApprovalScope } | { nonce: string }) {
+  const now = new Date().toISOString()
+  const actor = 'scope' in reviewer ? {
+    sql: `r.workspace_id=? AND r.flow_id=? AND s.reviewer_operator_id=? AND s.external_name IS NULL
+      AND EXISTS(SELECT 1 FROM operators o WHERE o.id=s.reviewer_operator_id AND o.workspace_id=r.workspace_id)`,
+    params: [reviewer.scope.workspaceId, reviewer.scope.flowId, reviewer.scope.operatorId],
+  } : {
+    sql: `EXISTS(SELECT 1 FROM submission_approval_links l WHERE l.step_id=s.id AND ${validApprovalGrant})`,
+    params: [reviewer.nonce, now],
+  }
+  const row = await db.prepare(`UPDATE submission_approval_steps AS s SET decision=?,comment=?,decided_at=?
+    WHERE s.id=? AND s.response_id=? AND EXISTS(SELECT 1 FROM responses r WHERE ${readyApproval} AND ${actor.sql})
+    RETURNING decision`).bind(input.decision, input.comment, now, stepId, responseId, ...actor.params).first()
+  if (!row) {
+    if ('nonce' in reviewer) throw new NotFoundError('This approval link is unavailable.')
+    throw new ConflictError('This approval is no longer ready or assigned to you.')
+  }
+  return { decision: input.decision }
+}

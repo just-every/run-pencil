@@ -1,3 +1,4 @@
+import { routeSubmissionApprovals } from '../submissions/approvalRouting'
 import type { CheckoutOptions, PaymentLine, PaymentState } from '../../shared/payments'
 import { admittedResponseSql } from './admission/index'
 
@@ -96,6 +97,7 @@ export class PaymentRepository {
       this.db.prepare(`UPDATE response_payments SET state = ?, payment_intent_id = COALESCE(?, payment_intent_id), provider_amount = COALESCE(?, provider_amount), discount = COALESCE(?, discount), tax = COALESCE(?, tax), total = COALESCE(?, total), state_changed_at = ?, updated_at = ?
         WHERE ${applies} AND ${applied}`).bind(transition.to, transition.paymentIntentId ?? null, transition.providerAmount ?? null, transition.discount ?? null, transition.tax ?? null, transition.total ?? null, now, now, payment.responseId, payment.attempt, ...transition.from, event.id, now),
       ...(transition.to === 'paid' ? [
+        routeSubmissionApprovals(this.db, payment.responseId, 1, { sql: applied, params: [event.id, now] }),
         this.db.prepare(`INSERT OR IGNORE INTO payment_movements(id,response_id,amount,occurred_at) SELECT ?,response_id,COALESCE(total,provider_amount,amount),? FROM response_payments WHERE response_id=? AND state='paid' AND ${applied}`).bind(`capture:${payment.responseId}:${payment.attempt}`,created,payment.responseId,event.id,now),
         this.db.prepare(`UPDATE invitation_participants SET response_status = 'completed', completed_at = ?, completion_step_id = ?
           WHERE id = (SELECT participant_id FROM responses WHERE id = ?) AND ${paid}`).bind(now, payment.completionStepId, payment.responseId, payment.responseId, event.id, now),
