@@ -1,5 +1,5 @@
 import { applyD1Migrations, env, SELF, type D1Migration } from 'cloudflare:test'
-import { PDFDocument } from 'pdf-lib'
+import { PDFDocument, PDFName, PDFString } from 'pdf-lib'
 import { expect } from 'vitest'
 import type { BuilderDraft } from '../../src/core/app/api'
 import { contract } from '../../src/test/contract'
@@ -41,23 +41,24 @@ contract(['WORK-005', 'FIELD-015'], 'operators download released submissions as 
   const version = async () => (await draft()).flow.draftVersion
   const add = async (step: unknown) => call(root + '/draft/steps', { expectedVersion: await version(), step })
   const publish = async () => expect(await call(root + '/publish', { expectedVersion: await version() })).toMatchObject({ kind: 'published' })
-  await add({ kind: 'question', questionType: 'short_text', prompt: 'Name', required: true })
+  await add({ kind: 'question', questionType: 'long_text', prompt: 'Name', required: true })
   await add({ kind: 'question', questionType: 'date', prompt: 'Booking date', required: true, questionSettings: { displayFormat: 'DD/MM/YYYY', separator: '.' } })
   await add({ kind: 'question', questionType: 'short_text', prompt: 'Additional details', required: false })
   await add({ kind: 'completion', questionType: null, prompt: 'Received' })
   const [name, date, optional] = (await draft()).steps
   await publish()
   const answer = 'Zoë Núñez'
-  async function submit(honeypot = '') {
+  async function submit(honeypot = '', submittedName = answer) {
     const publicRoot = `/api/public/flows/${slug}`
     const session = await call<{ sessionId: string; sessionToken: string; loadTime: string }>(publicRoot + '/sessions', { source: 'direct', deviceClass: 'desktop' })
     await matureLoad(session)
     return call<{ responseId: string; disposition: string }>(publicRoot + '/responses', {
       ...session, honeypot, idempotencyKey: crypto.randomUUID(),
-      answers: [{ stepId: name.id, value: answer }, { stepId: date.id, value: '2026-07-04' }],
+      answers: [{ stepId: name.id, value: submittedName }, { stepId: date.id, value: '2026-07-04' }],
     })
   }
   const released = await submit(), held = await submit('https://spam.example.test')
+  const long = await submit('', 'Booking '.repeat(50).trim())
   expect(released.disposition).toBe('released')
   expect(held.disposition).toBe('quarantined')
   await call(root + '/draft', { expectedVersion: await version(), stepId: date.id, prompt: 'Revised date', required: true, questionSettings: { displayFormat: 'MM/DD/YYYY', separator: '/' } }, 'PUT')
@@ -90,6 +91,14 @@ Details: [{{${optional.id}}}]` }
   expect(multiPage.pages.length).toBeGreaterThan(1)
   expect(multiPage.pages.at(-1)).toContain(`Last date ${expectedDate}`)
   expect((await request(path + '/layout', { layout: '{{unknown-question}}' })).status).toBe(400)
+  for (const [id, oversizedLayout] of [
+    [long.responseId, `{{${name.id}}}`.repeat(300)],
+    [released.responseId, 'First' + '\n'.repeat(5_000) + 'Last'],
+  ]) {
+    const oversized = await request(`${root}/submissions/${id}/pdf/layout`, { layout: oversizedLayout })
+    expect(oversized.status).toBe(400)
+    expect(await oversized.json()).toMatchObject({ message: expect.stringContaining('Shorten the layout') })
+  }
 
   const template = await PDFDocument.create()
   const sheet = template.addPage()
@@ -119,6 +128,12 @@ Details: [{{${optional.id}}}]` }
   const invalidPdf = new FormData()
   invalidPdf.set('template', new Blob(['This is not a PDF.']), 'invalid.pdf')
   expect((await request(path + '/fields', invalidPdf)).status).toBe(400)
+  template.catalog.getAcroForm()!.dict.set(PDFName.of('XFA'), PDFString.of('Synthetic XFA data'))
+  const hybrid = new FormData()
+  hybrid.set('template', new Blob([new Uint8Array(await template.save({ updateFieldAppearances: false }))], { type: 'application/pdf' }), 'hybrid.pdf')
+  const unsupported = await request(path + '/fields', hybrid)
+  expect(unsupported.status).toBe(400)
+  expect(await unsupported.json()).toMatchObject({ message: expect.stringContaining('without XFA') })
 
   const foreignWorkspace = crypto.randomUUID(), foreignEmail = 'synthetic-pencil-pdf-foreign@example.test', now = new Date().toISOString()
   await env.DB.prepare('INSERT INTO workspaces(id,name,time_zone,created_at,updated_at) VALUES(?,?,?,?,?)')

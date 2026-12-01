@@ -825,7 +825,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "f36372e36909f74fb54e5e5bc4b9f90386baec002773c86b83a6a802275c2f4c",
+      "sha256": "adbc4e1d888914fae2ed99fc0bc5257ef1ff26843ab128cf3e4f5b7012d3b4bf",
       "executable": false
     },
     "agent-surface.json": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "eb9cdc17b3dc3420738723964d9fef1760bab89ce2ddf2e97b88ac8ee1afb7de",
+      "sha256": "a200c59d7d9a7b2a97e67624c2f3f34c3f537ba5238088f92526ee92b5224264",
       "executable": false
     },
     "DEMO.md": {
@@ -7801,11 +7801,11 @@
       "executable": false
     },
     "src/core/features/submissions/pdf-input.ts": {
-      "sha256": "4d6e88758553ba37017b757f83fde143479242b009a8be3a1d73c5601c40631b",
+      "sha256": "89dce5e6601e75fdd2609d805438f7e96b227fccce1a652e6827dcc648eac5db",
       "executable": false
     },
     "src/core/features/submissions/pdf-layout.server.ts": {
-      "sha256": "41a19b51bed727b173bea413d0a7ee10939e10f8186d0590fae8974246122b3f",
+      "sha256": "cd781fc07f75f21f6354685848b506efec46768cb00f5a980f669a140175ae01",
       "executable": false
     },
     "src/core/features/submissions/pdf-routes.ts": {
@@ -7813,7 +7813,7 @@
       "executable": false
     },
     "src/core/features/submissions/pdf-template.server.ts": {
-      "sha256": "82c58feaf886e3ca6bec938e1d1560430a7d82cb15954f95cb256e53feb2902e",
+      "sha256": "484dc018e6b5f2f4e8e69fbf542ae6563eeb861a271dfcfa3ff65637c3778923",
       "executable": false
     },
     "src/core/features/submissions/pdf-text.server.ts": {
@@ -9813,7 +9813,7 @@
       "executable": false
     },
     "tests/runtime/submission-pdfs.worker.test.ts": {
-      "sha256": "098969b8df3103f8db4091a2b940571006e3f1836f463a1afb4974e3cd0e3b53",
+      "sha256": "7b5b81a30ecc145375e69c53e90e8fe79b160fef8c5342f37b9e5fdab3b81313",
       "executable": false
     },
     "tests/runtime/submissions.worker.test.ts": {

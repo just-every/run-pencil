@@ -1,4 +1,4 @@
-import { PDFDocument, PDFTextField } from 'pdf-lib'
+import { PDFDocument, PDFName, PDFTextField } from 'pdf-lib'
 import type { LedgerResponse } from '../reporting'
 import { ValidationError } from '../../shared/errors'
 import { embedPdfFont, pdfText } from './pdf-text.server'
@@ -8,8 +8,9 @@ async function openTemplate(bytes: ArrayBuffer) {
   if (!new TextDecoder().decode(bytes.slice(0, 5)).startsWith('%PDF-')) throw new ValidationError('Choose a valid fillable PDF.')
   const pdf = await PDFDocument.load(bytes, { throwOnInvalidObject: true, updateMetadata: false })
   if (pdf.getPageCount() < 1 || pdf.getPageCount() > pdfLimits.pages) throw new ValidationError(`Choose a PDF with 1 to ${pdfLimits.pages} pages.`)
+  // getForm() strips XFA data. Check before it can change the template.
+  if (pdf.catalog.getAcroForm()?.dict.has(PDFName.of('XFA'))) throw new ValidationError('Choose an AcroForm PDF template without XFA.')
   const form = pdf.getForm()
-  if (form.hasXFA()) throw new ValidationError('Choose an AcroForm PDF template.')
   const fields = form.getFields()
   if (fields.length > pdfLimits.fields) throw new ValidationError(`Choose a PDF with up to ${pdfLimits.fields} fields.`)
   const textFields = new Map(fields.flatMap(field => {
