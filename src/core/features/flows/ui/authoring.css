@@ -185,7 +185,10 @@
   .builder-lifecycle-status { gap: 6px 12px; }
   .builder-lifecycle-status p:last-child { border: 0; padding: 0; font-size: 14px; }
   .publication-options { padding: 10px 16px; }
+  .publication-options > p { margin-block: 8px; }
   .publication-options > .ledger-filters { gap: 8px; margin-top: 8px; }
+  .publication-options .revision-value-settings > details:not([open]) { padding: 8px 10px; }
+  .publication-options .team-template-save { margin-block: 8px; padding: 10px; }
   .draft-preview, .flow-share-panel { padding: 14px; }
   /* Share stays within three phone screens too: the builder's 12px gap after each card, and each copy button on its field's label line as a full 44px tap target. */
   .flow-share-panel { margin-bottom: 12px; }
@@ -199,6 +202,11 @@
   .draft-preview .preview-surface h2 { font-size: 24px; }
   .draft-preview-actions { gap: 4px 12px; margin-top: 10px; }
   .draft-preview-actions > * { min-height: 36px; font-size: 14px; }
+}
+
+@media (380px <= width <= 620px) {
+  .publication-options > .ledger-filters { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: end; }
+  .publication-options > .ledger-filters .text-input { min-width: 0; }
 }
 
 .named-collectors-disclosure { margin: 0 0 24px; }
