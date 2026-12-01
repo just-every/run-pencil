@@ -19,7 +19,7 @@ export async function checkBackup(value: unknown) {
       await checkObject(object); previous = object.key
     }
     requireObjectReferences(payload.tables,objects)
-  } catch { refuse('The backup has a missing or invalid form image. Keep the source deployment and download a complete backup.') }
+  } catch { refuse('The backup has a missing or invalid attachment. Keep the source deployment and download a complete backup.') }
   if (await digest(payload) !== archive.sha256) refuse('The backup contents do not match its checksum. Download a new copy.')
   if (JSON.stringify(payload.migrations) !== JSON.stringify(manifest.migrations) || payload.schema !== manifest.schema) refuse('This backup needs its matching version of Pencil. Open Backup on the source version, or use that version to test restoration.')
   if (JSON.stringify(payload.tables.map(({name,columns}) => ({name,columns}))) !== JSON.stringify(manifest.tables)) refuse('The backup has a different table or column inventory.')

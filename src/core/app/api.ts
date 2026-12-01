@@ -176,8 +176,15 @@ export const api = {
   saveResponse: (slug: string, input: import('../features/flows/identity-link').IdentityInput & { sessionId: string; sessionToken: string; commandKey: string; email: string; currentStepId: string; answers: Array<{ stepId: string; value: unknown }>; invitationToken?: string; hidden?:Record<string,unknown> }) =>
     request<{ state: 'saved'; expiresAt: string }>(`/api/public/flows/${encodeURIComponent(slug)}/sessions/save`, { method: 'POST', body: JSON.stringify(input) }),
   resumeResponse: (slug: string, token: string) => request<SavedResponseState>(`/api/public/flows/${encodeURIComponent(slug)}/resume`, { method: 'POST', body: JSON.stringify({ token }) }),
-  submitResponse: (slug: string, input: import('../features/flows/identity-link').IdentityInput & { sessionId: string; sessionToken: string; loadTime: string; prefillProof?:string; idempotencyKey: string; answers: Array<{ stepId: string; value: unknown }>; honeypot?: string; invitationToken?: string; hidden?:Record<string,unknown> }) =>
-    request<{ responseId: string; idempotent: boolean; completionStepId: string | null; redirectUrl?: string | null; disposition: 'released' | 'quarantined'; payment?: { state: PaymentState; checkoutUrl?: string; checkoutSessionId?: string } }>(`/api/public/flows/${encodeURIComponent(slug)}/responses`, { method: 'POST', body: JSON.stringify(input) }),
+  submitResponse: (slug: string, input: import('../features/flows/identity-link').IdentityInput & { sessionId: string; sessionToken: string; loadTime: string; prefillProof?:string; idempotencyKey: string; answers: Array<{ stepId: string; value: unknown }>; honeypot?: string; invitationToken?: string; hidden?:Record<string,unknown> }, files?: Array<{ stepId: string; file: File }>) => {
+    const path = `/api/public/flows/${encodeURIComponent(slug)}/responses`
+    const form = files?.length ? new FormData() : undefined
+    if (form) {
+      form.set('response', JSON.stringify(input))
+      for (const { stepId, file } of files!) form.append(`file:${stepId}`, file)
+    }
+    return request<{ responseId: string; idempotent: boolean; completionStepId: string | null; redirectUrl?: string | null; disposition: 'released' | 'quarantined'; payment?: { state: PaymentState; checkoutUrl?: string; checkoutSessionId?: string } }>(form ? path + '/upload' : path, { method: 'POST', ...(form ? { body: form, headers: {} } : { body: JSON.stringify(input) }) })
+  },
   paymentReturn: (slug: string, input: { token: string; outcome: 'success' | 'cancel' }) => request<PaymentReturnView>(`/api/public/flows/${encodeURIComponent(slug)}/payments/return`, { method: 'POST', body: JSON.stringify(input) }),
   quarantinedResponses: (revisionId: string) => request<Array<{ id: string; quarantineReason: string | null; completedAt: string; answers: Array<{ stepId: string; value: unknown }> }>>(`/api/app/revisions/${encodeURIComponent(revisionId)}/quarantine`),
   releaseQuarantinedResponse: (responseId: string) => request<void>(`/api/app/responses/${encodeURIComponent(responseId)}/release`, { method: 'POST' }),

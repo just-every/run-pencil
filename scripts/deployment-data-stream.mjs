@@ -10,7 +10,7 @@ import { checkedLedger, keepsHistory, validateLedger } from './deployment-data-l
 import { classify, sanitize, rowsNeverTravel, refuseAuthorization } from './deployment-data-policy.mjs';
 import { refuseDevRows } from './deployment-data-dev.mjs';
 import { readArchiveJSON } from './deployment-data-json.mjs';
-import { objectBytes, objectReferences } from './deployment-data-objects.mjs';
+import { matchesObjectReference, objectBytes, objectReferences, uploadObjectKeys } from './deployment-data-objects.mjs';
 
 export function privateDatabase(path) {
   closeSync(openSync(path, 'wx', 0o600));
@@ -173,9 +173,18 @@ export function readStore(path) {
   } catch (error) { store.close(); throw error; }
 }
 
+export function storeUploadKeys(store) {
+  const index = store.payload.tables.findIndex(table => table.name === 'response_attachments');
+  return uploadObjectKeys(index < 0 ? [] : [{ ...store.payload.tables[index], rows: store.rows(index) }]);
+}
+
 export function requireStoreObjects(store) {
+  const uploads = new Set(storeUploadKeys(store));
   for (const [index,table] of store.payload.tables.entries()) for (const reference of objectReferences(table, store.rows(index))) {
     const found = store.db.prepare('SELECT value FROM objects WHERE key=?').get(reference.key);
-    if (!found || JSON.parse(found.value).mime !== reference.mime) throw failure('ATTACHMENT_REQUIRED', 'Backup is missing a referenced form image. Export with FORM_ASSETS before removing the deployment.');
+    if (!found || !matchesObjectReference(reference, JSON.parse(found.value))) throw failure('ATTACHMENT_REQUIRED', 'Backup is missing a referenced attachment. Export with FORM_ASSETS before removing the deployment.');
+  }
+  for (const { key } of store.db.prepare("SELECT key FROM objects WHERE key GLOB 'uploads/*'").iterate()) {
+    if (!uploads.has(key)) throw failure('CONTENT_MISMATCH', 'Backup contains an unreferenced response attachment.');
   }
 }

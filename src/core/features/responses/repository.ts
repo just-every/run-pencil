@@ -1,3 +1,4 @@
+import { commitAttachments } from './attachments/storage'
 import { resultSummary, type LedgerFilter } from '../reporting'
 import { responseErasureStatements } from './erasure'
 import { ungovernedSaveSql } from '../retention'
@@ -212,6 +213,7 @@ export class ResponseRepository {
     contextJson: string
     answers: Array<typeof responseAnswers.$inferInsert>
     payment?: PaymentAttempt
+    attachments?: Parameters<typeof commitAttachments>[2]
     completionStepId: string
     rebind?: { sessionId: string; sessionTokenHash: string; idempotencyKey: string; reachedStepIds: string[] }
     now: string
@@ -281,6 +283,7 @@ export class ResponseRepository {
     reachedStepIds: string[]
     completionStepId?: string
     payment?: PaymentAttempt
+    attachments?: Parameters<typeof commitAttachments>[2]
   }) {
     const response = input.response
     const released = response.state === 'released'
@@ -311,6 +314,7 @@ export class ResponseRepository {
         response.state, response.quarantineReason, released ? input.completedAt : null, response.completionMilliseconds, response.completedAt, response.createdAt, response.updatedAt, response.participantId ?? null, response.contextJson ?? '{}',
         response.sessionId, response.revisionId, input.sessionTokenHash, input.completedAt, response.participantId ?? null, response.participantId ?? null, response.flowId, input.completedAt, response.state, ...collectorOpen.params,
       ),
+      ...commitAttachments(this.binding, response.id, input.attachments ?? []),
       // PAY-001: the pending payment commits with its response; it holds no admission place until paid.
       ...(input.payment ? [paymentInsertStatement(this.binding, response.id, input.payment, input.completedAt)] : []),
       ...input.answers.map((answer) => this.binding.prepare(`

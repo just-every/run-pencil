@@ -1,10 +1,11 @@
+import { cleanupAttachments } from '../responses'
 import { ulid } from 'ulid'
 import type { SmsService } from '../sms'
 import { NotFoundError, ValidationError, ConflictError } from '../../shared/errors'
 import { eraseContact } from './erasure'
 import { contactSchema, contactColumns, contactLimits, decodeContact, type ContactRow } from './contact-model'
 export class DistributionContacts {
-  constructor(private readonly db: D1Database, private readonly sms?: SmsService) {}
+  constructor(private readonly db: D1Database, private readonly sms: SmsService, private readonly formAssets: R2Bucket) {}
   async save(workspaceId: string, input: unknown, actor?:string) { return this.write(workspaceId, input,undefined,actor) }
   async edit(workspaceId: string, id: string, input: unknown, actor?:string) { return this.write(workspaceId, input, id,actor) }
   private async write(workspaceId: string, input: unknown, id?: string, actor?:string) {
@@ -49,7 +50,11 @@ export class DistributionContacts {
     ])
     if (!results[0].meta.changes) throw new NotFoundError('This contact is not in your workspace.')
   }
-  async erase(workspaceId: string, contactId: string, operatorId: string) { return eraseContact(this.db,workspaceId,contactId,operatorId) }
+  async erase(workspaceId: string, contactId: string, operatorId: string) {
+    const receipt = await eraseContact(this.db,workspaceId,contactId,operatorId)
+    await cleanupAttachments(this.db, this.formAssets, { workspaceId, responseId: null })
+    return receipt
+  }
   async optOut(token: string) {
     const participant = await this.db.prepare('SELECT contact_id AS contactId, workspace_id AS workspaceId FROM invitation_participants WHERE opt_out_token = ? AND contact_id IS NOT NULL').bind(token).first<{ contactId: string; workspaceId: string }>()
     if (!participant) throw new NotFoundError('This opt-out link is no longer available.')

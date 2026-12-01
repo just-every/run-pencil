@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { dirname } from 'node:path';
 import { assertEmpty, failure } from './deployment-data-core.mjs';
-import { captureStore, populateStore, readStore, storeDigest, storeSummary, validateStore, writeStore } from './deployment-data-stream.mjs';
+import { captureStore, populateStore, readStore, storeDigest, storeSummary, storeUploadKeys, validateStore, writeStore } from './deployment-data-stream.mjs';
 import { privateArchivePath } from './deployment-data-paths.mjs';
 import { erasureFence } from './deployment-data-journal.mjs';
 import { bucketObjects, checkObject } from './deployment-data-objects.mjs';
@@ -12,7 +12,7 @@ export async function exportWithObjects(source, output, bucket) {
   let store;
   try {
     store = captureStore(database, dirname(output));
-    for await (const object of bucketObjects(bucket)) store.addObject(object);
+    for await (const object of bucketObjects(bucket, storeUploadKeys(store))) store.addObject(object);
     if (store.db.prepare('SELECT count(*) n FROM objects').get().n) store.payload.objects = [];
     store.sha256 = storeDigest(store);
     validateStore(store); writeStore(store, output);

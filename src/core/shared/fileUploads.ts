@@ -15,6 +15,10 @@ export const uploadSettingsSchema = z.object({
 }).strict()
 export const defaultUploadSettings = { maxFiles: 1, maxBytes: 2 * 1024 * 1024, mimeTypes: [...uploadLimits.mimeTypes] }
 
+export function selectedFiles(value: unknown): File[] {
+  return Array.isArray(value) && typeof File !== 'undefined' && value.every(file => file instanceof File) ? value : []
+}
+
 export function attachmentCount(value: unknown) {
-  return Array.isArray(value) && value.every(file => file instanceof File) ? value.length : value
+  return Array.isArray(value) ? selectedFiles(value).length : value
 }

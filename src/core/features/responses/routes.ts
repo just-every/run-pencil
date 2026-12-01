@@ -1,3 +1,6 @@
+import { bodyLimit } from 'hono/body-limit'
+import { multipartLimit, readUploadSubmission } from './attachments/multipart'
+import type { AttachmentInput } from './attachments/validate'
 import { downloadResponseVersions } from './version-download'
 import { recordOperatorAudit } from '../audit'
 import { ResponseEdits } from './edits'
@@ -100,14 +103,26 @@ export function registerResponseRoutes(app: Hono<WorkerEnvironment>, services: R
     }
   })
 
-  app.post('/api/public/flows/:slug/responses', zValidator('param', z.object({ slug: flowSlug })), zValidator('json', submitResponseSchema), async (context) => {
+  const submit = async (context: Context<WorkerEnvironment>, data: z.infer<typeof submitResponseSchema>, uploads?: AttachmentInput[]) => {
+    const { amount, payment, ...input } = data
+    if (amount !== undefined || payment !== undefined) throw new ValidationError('Pencil calculates the payment amount from the published form. A submitted amount is refused.')
+    return context.json(await services(context).responses.submitPublicResponse({ slug: context.req.param('slug')!, clientAddress: context.req.header('CF-Connecting-IP'), ...input, sessionToken: input.sessionToken ?? '', uploads }), 201)
+  }
+  const responseSlug = zValidator('param', z.object({ slug: flowSlug }))
+  app.post('/api/public/flows/:slug/responses', responseSlug, zValidator('json', submitResponseSchema), async context => {
+    try { return await submit(context, context.req.valid('json')) }
+    catch (error) { return failure(context, error) }
+  })
+  app.post('/api/public/flows/:slug/responses/upload', responseSlug, bodyLimit({
+    maxSize: multipartLimit,
+    onError: context => context.json({ error: 'VALIDATION_ERROR', message: 'The response exceeds the attachment upload limit.' }, 413),
+  }), async context => {
     try {
-      const { amount, payment, ...input } = context.req.valid('json')
-      if (amount !== undefined || payment !== undefined) throw new ValidationError('Pencil calculates the payment amount from the published form. A submitted amount is refused.')
-      return context.json(await services(context).responses.submitPublicResponse({ slug: context.req.param('slug'), clientAddress: context.req.header('CF-Connecting-IP'), ...input, sessionToken: input.sessionToken ?? '' }), 201)
-    } catch (error) {
-      return failure(context, error)
-    }
+      const { metadata, uploads } = await readUploadSubmission(context.req.raw)
+      const data = submitResponseSchema.safeParse(metadata)
+      if (!data.success) throw new ValidationError('Invalid response metadata.')
+      return await submit(context, data.data, uploads)
+    } catch (error) { return failure(context,error) }
   })
 
   app.get('/api/app/revisions/:revisionId/quarantine', zValidator('param', z.object({ revisionId: resourceId })), async (context) => {

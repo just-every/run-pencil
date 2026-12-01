@@ -7,7 +7,7 @@ import { metadata, failure, quote, trustedReferenceMetadata } from './deployment
 import { privateArchivePath } from './deployment-data-paths.mjs';
 import { schemaQuery } from './deployment-data-sql.mjs';
 import { assertLedgerShape, ledgerShapeQuery, sameLedger, validateLedger } from './deployment-data-ledger.mjs';
-import { createStore, readStore, storeDigest, storeSummary, validateStore, writeStore } from './deployment-data-stream.mjs';
+import { createStore, readStore, storeDigest, storeSummary, storeUploadKeys, validateStore, writeStore } from './deployment-data-stream.mjs';
 import { cloudflareClient, primaryQuery } from './deployment-data-provider.mjs';
 import { remoteRows } from './deployment-data-page.mjs';
 import { canonicalSchema } from './deployment-data-schema.mjs';
@@ -59,7 +59,7 @@ async function captureRemote(query, parent, expected, plan, bucket, archiveHisto
       store.payload.d1Migrations = archiveHistory;
     }
     if (bucket) {
-      for await (const object of bucketObjects(bucket)) store.addObject(object);
+      for await (const object of bucketObjects(bucket, storeUploadKeys(store))) store.addObject(object);
       if (store.db.prepare('SELECT count(*) n FROM objects').get().n) store.payload.objects = [];
     }
     if (await bookmark(query) !== before) throw failure('SOURCE_CHANGED', 'The deployed database changed during export; no archive was published. Stop writers and export again.');

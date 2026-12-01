@@ -1,3 +1,4 @@
+import { attachmentCount, selectedFiles, uploadLimits } from '../../../shared/fileUploads'
 import { respondentString } from '../../../shared/respondentText'
 import { useCompletionPrivacy } from '../../link-preview'
 import { ReviewAnswers } from './ReviewAnswers'
@@ -27,7 +28,7 @@ import { api, ApiError, type ClosedFlow, type ChoiceOption, type PublicFlow, typ
 import type { PublicSeedConfig } from '../../../shared/config'
 
 type AnswerValues = Record<string, unknown>
-type PendingFinal = { input: Parameters<typeof api.submitResponse>[1] }
+type PendingFinal = { input: Parameters<typeof api.submitResponse>[1]; files: NonNullable<Parameters<typeof api.submitResponse>[2]> }
 type SessionCredentials = { sessionId: string; sessionToken: string; revisionId: string }
 
 function deviceClass(): 'mobile' | 'tablet' | 'desktop' {
@@ -154,6 +155,8 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   const current = completedStepId ? flow.steps.find((step) => step.id === completedStepId && step.kind === 'completion') : screen?.steps[0]
   if (!current) return <main className="pencil-canvas respondent-shell"><p className="status-note" data-tone="error">This published flow has no visible steps.</p></main>
   const questionSteps = path.filter((step) => step.kind === 'question')
+  const uploadSteps = questionSteps.filter(step => step.questionType === 'file_upload')
+  const selectedAttachments = uploadSteps.flatMap(step => selectedFiles(answers[step.id]).map(file => ({ stepId: step.id, file })))
   const questionPosition = questionSteps.findIndex((step) => step.id === current.id)
   const recall = (text: string) => interpolateAnswerRecall(text, flow, answers, current.id)
   const displayedStep = { ...current, prompt: recall(current.prompt), helperText: current.helperText ? recall(current.helperText) : current.helperText }
@@ -174,7 +177,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   const configuredTheme = brandStyle(config)
 
   const confirmFinal = async (attempt: PendingFinal) => {
-    const receipt:Awaited<ReturnType<typeof api.submitResponse>> = editToken ? await (async()=>{const response=await fetch(`/api/public/flows/${encodeURIComponent(slug)}/edit`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:editToken,answers:attempt.input.answers})});const body=await response.json() as Awaited<ReturnType<typeof api.submitResponse>> & {message?:string};if(!response.ok)throw new Error(body.message??'The edit could not be saved.');return body})() : await api.submitResponse(slug, attempt.input)
+    const receipt:Awaited<ReturnType<typeof api.submitResponse>> = editToken ? await (async()=>{const response=await fetch(`/api/public/flows/${encodeURIComponent(slug)}/edit`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:editToken,answers:attempt.input.answers})});const body=await response.json() as Awaited<ReturnType<typeof api.submitResponse>> & {message?:string};if(!response.ok)throw new Error(body.message??'The edit could not be saved.');return body})() : await api.submitResponse(slug, attempt.input, attempt.files)
     // PAY-001: the response is committed with payment pending; the respondent pays on Stripe's hosted Checkout page.
     if (receipt.payment?.checkoutUrl) {
       if (embedded) {
@@ -253,8 +256,14 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
           setReviewing(true)
           return
         }
-        const submittedAnswers = questionSteps.flatMap((step) => filled(answers[step.id]) ? [{ stepId: step.id, value: answers[step.id] }] : [])
-        const attempt = { input: { ...credentials, idempotencyKey: idempotencyKey.current, answers: submittedAnswers, prefillProof:initialFlow.prefillProof, hidden, identityLink:initialFlow.identityLink,removeIdentity, honeypot, loadTime: editToken?'':await view.token(), ...(invitationToken ? { invitationToken } : {}) } }
+        if (selectedAttachments.length > uploadLimits.filesPerResponse || selectedAttachments.reduce((size, { file }) => size + file.size, 0) > uploadLimits.bytesPerResponse) {
+          setError('These attachments exceed the total file limit for a response. Remove some files and try again.')
+          return
+        }
+        const submittedAnswers = questionSteps.flatMap(step => filled(answers[step.id]) ? [{
+          stepId: step.id, value: step.questionType === 'file_upload' ? attachmentCount(answers[step.id]) : answers[step.id],
+        }] : [])
+        const attempt = { files: selectedAttachments, input: { ...credentials, idempotencyKey: idempotencyKey.current, answers: submittedAnswers, prefillProof:initialFlow.prefillProof, hidden, identityLink:initialFlow.identityLink,removeIdentity, honeypot, loadTime: editToken?'':await view.token(), ...(invitationToken ? { invitationToken } : {}) } }
         attemptedFinal = attempt
         setPendingFinal(attempt)
         await confirmFinal(attempt)
@@ -267,6 +276,16 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
       // A refused first attempt did not commit. A refused retry (for example
       // a rate limit before receipt lookup) cannot resolve the original outcome.
       if (!pendingFinal && reason instanceof ApiError && reason.status >= 400 && reason.status < 500 && reason.code !== 'FLOW_CLOSED') setPendingFinal(undefined)
+      if (!pendingFinal && reason instanceof ApiError && reason.details?.length) {
+        const errors = reason.details
+        const target = screens.findIndex(entry => entry.steps.some(step => step.id === errors[0].stepId))
+        if (target >= 0) {
+          setReviewing(false)
+          setIndex(target)
+          setFieldErrors(Object.fromEntries(errors.map(issue => [issue.stepId, issue.reason])))
+          return
+        }
+      }
       showFailure(reason, 'The response could not be saved. Retry with the same answers.', { finalAttempt: attemptedFinal })
     } finally {
       navigating.current = false
@@ -275,6 +294,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   }
 
   const saveForLater = async (email: string) => {
+    if (selectedAttachments.length) throw new Error('Submit this response to send the selected files, or remove them to save and finish later.')
     if (navigating.current) throw new Error('Wait for the current step to finish, then save again.')
     navigating.current = true; setSubmitting(true)
     try {
@@ -327,7 +347,8 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
         {error ? <p className="status-note" data-tone="error" role="alert">{error}</p> : null}
         {!isCompletion && nextCandidate?.kind === 'completion' && flow.formSettings?.marketing?.purpose === 'email_marketing' ? <p className="respondent-marketing" data-testid="marketing-opt-in">{flow.formSettings.marketing.wording}</p> : null}
         {!isCompletion ? <footer className="respondent-actions">{index > 0 || reviewing ? <button className="secondary-button focus-ring" disabled={!hydrated || submitting || !!pendingFinal || needsAdmission} onClick={() => backTo(reviewing ? index : Math.max(0, index - 1))} type="button"><ArrowLeft aria-hidden="true" size={17} /> Back</button> : null}<button className="primary-button focus-ring" disabled={!hydrated || submitting || leaving || !!checkoutFallback || (isPayment && !reviewing && charge === undefined)} onClick={needsAdmission && !pendingFinal ? restart : next} type="button">{leaving ? 'Opening Stripe Checkout…' : submitting ? (needsAdmission ? 'Starting again…' : pendingFinal || nextCandidate?.kind === 'completion' ? 'Submitting…' : 'Continuing…') : primaryLabel} <ArrowRight aria-hidden="true" size={17} /></button></footer> : null}
-        {!editToken && !isCompletion && !isPayment && !onKioskComplete && !(invitationToken && flow.formSettings?.prefill?.length) ? <SaveResponse disabled={!hydrated || submitting || !!pendingFinal || needsAdmission} onSave={saveForLater} /> : null}
+        {selectedAttachments.length > 0 && !isCompletion && !onKioskComplete ? <p className="muted">Files are sent on submission. Remove them to save and finish later.</p> : null}
+        {!selectedAttachments.length && !editToken && !isCompletion && !isPayment && !onKioskComplete && !(invitationToken && flow.formSettings?.prefill?.length) ? <SaveResponse disabled={!hydrated || submitting || !!pendingFinal || needsAdmission} onSave={saveForLater} /> : null}
       </article>
       {landing && config.showPoweredByCredit ? <footer className="respondent-landing-credit">Powered by {config.productName} · <a href="https://runeditrun.com">runeditrun.com</a></footer> : null}
     </main>

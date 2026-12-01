@@ -1,3 +1,4 @@
+import { cleanupAttachments } from '../responses'
 import type { Hono } from 'hono'
 import { z } from 'zod'
 import type { WorkerEnvironment } from '../../app/environment'
@@ -18,6 +19,8 @@ export function registerRetentionRoutes(app:Hono<WorkerEnvironment>) {
     const retention=c.get('services').retention,now=new Date().toISOString()
     await retention.save(workspaceId,operatorId,{...input,flowId},now)
     await retention.run(now,flowId)
+    const { databaseBinding, formAssets } = c.get('platform')
+    await cleanupAttachments(databaseBinding, formAssets, { workspaceId, responseId: null })
     return c.json(await retention.read(workspaceId,flowId))
   })
 }
