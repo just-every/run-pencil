@@ -55,3 +55,19 @@ export async function readPartialResponse(db: D1Database, workspaceId: string, f
     }) }
   }) }
 }
+
+export async function erasePartialResponse(db: D1Database, workspaceId: string, operatorId: string, flowId: string, partialId: string) {
+  const owned = `SELECT p.session_id FROM partial_responses p JOIN flow_revisions r ON r.id=p.revision_id
+    JOIN flows f ON f.id=r.flow_id WHERE f.workspace_id=? AND f.id=? AND p.session_id=?`
+  const args = [workspaceId, flowId, partialId]
+  const [, , erased] = await db.batch([
+    db.prepare(`INSERT INTO audit_entries(id,workspace_id,kind,actor_operator_id,subject_type,subject_id,details_json,created_at)
+      SELECT ?,?, 'partial.erased', ?, 'flow', ?, '{}', ? WHERE EXISTS (${owned})`)
+      .bind(crypto.randomUUID(), workspaceId, operatorId, flowId, new Date().toISOString(), ...args),
+    db.prepare(`UPDATE respondent_sessions SET partial_capture_ended=1 WHERE id IN (${owned})`).bind(...args),
+    db.prepare(`DELETE FROM partial_responses WHERE session_id IN (${owned}) RETURNING session_id`).bind(...args),
+    db.prepare(`INSERT INTO restore_erasure_checkpoint(singleton,epoch)
+      SELECT 1,1 WHERE changes()>0 ON CONFLICT(singleton) DO UPDATE SET epoch=epoch+1`),
+  ])
+  if (!erased.results.length) throw new NotFoundError('This partial response is unavailable.')
+}

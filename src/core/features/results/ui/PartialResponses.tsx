@@ -33,7 +33,10 @@ export function PartialResponses({ flowId, revisionId, timeZone }: { flowId: str
         <summary className="focus-ring">
           {shortDateTime(item.updatedAt, timeZone)} · Revision {item.revisionNumber} · Last step reached · {item.lastStep}
         </summary>
-        {open === item.id ? <PartialAnswers flowId={flowId} partialId={item.id} /> : null}
+        {open === item.id ? <PartialAnswers flowId={flowId} partialId={item.id} onErase={() => {
+          setOpen(undefined)
+          setRetry(value => value + 1)
+        }} /> : null}
       </details>)}
     </div>
     {page && (before || page.next) ? <div className="builder-actions ledger-pages">
@@ -43,9 +46,11 @@ export function PartialResponses({ flowId, revisionId, timeZone }: { flowId: str
   </section>
 }
 
-function PartialAnswers({ flowId, partialId }: { flowId: string; partialId: string }) {
+function PartialAnswers({ flowId, partialId, onErase }: { flowId: string; partialId: string; onErase: () => void }) {
   const [partial, setPartial] = useState<Awaited<ReturnType<typeof api.partialResponse>>>()
   const [error, setError] = useState<string>()
+  const [confirming, setConfirming] = useState(false)
+  const [erasing, setErasing] = useState(false)
   useEffect(() => {
     let active = true
     void api.partialResponse(flowId, partialId).then(value => { if (active) setPartial(value) })
@@ -53,13 +58,28 @@ function PartialAnswers({ flowId, partialId }: { flowId: string; partialId: stri
     return () => { active = false }
   }, [flowId, partialId])
 
-  if (error) return <p role="alert">{error}</p>
-  if (!partial) return <p role="status">Loading answers…</p>
+  if (!partial) return error ? <p role="alert">{error}</p> : <p role="status">Loading answers…</p>
   return <>
     <dl>{partial.answers.map(answer => <div key={answer.stepId} className="ledger-answer">
       <dt><strong>{answer.prompt}</strong></dt>
       <dd style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{answer.displayValue}</dd>
     </div>)}</dl>
-    <a className="secondary-button focus-ring" href={`/api/app/flows/${encodeURIComponent(flowId)}/partials/${encodeURIComponent(partialId)}?download=true`}>Export partial response JSON</a>
+    <div className="builder-actions">
+      <a className="secondary-button focus-ring" href={`/api/app/flows/${encodeURIComponent(flowId)}/partials/${encodeURIComponent(partialId)}?download=true`}>Export partial response JSON</a>
+      <button type="button" className="quiet-button danger-quiet focus-ring" disabled={confirming} onClick={() => setConfirming(true)}>Delete partial response</button>
+    </div>
+    {confirming ? <div className="status-note">
+      <p>Delete this partial response and its saved answers permanently?</p>
+      <div className="builder-actions">
+        <button type="button" className="quiet-button focus-ring" disabled={erasing} onClick={() => { setConfirming(false); setError(undefined) }}>Keep partial response</button>
+        <button type="button" className="danger-button focus-ring" disabled={erasing} onClick={async () => {
+          setErasing(true)
+          setError(undefined)
+          try { await api.erasePartialResponse(flowId, partialId); onErase() }
+          catch (reason) { setError((reason as Error).message); setErasing(false) }
+        }}>Confirm deletion</button>
+      </div>
+    </div> : null}
+    {error ? <p role="alert">{error}</p> : null}
   </>
 }

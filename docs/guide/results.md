@@ -40,7 +40,7 @@ Pencil counts that a session started and how far it got.
 
 In the builder, open **Publication options** and then **Partial responses**, tick **Keep partial responses**, save the setting and publish. The setting starts off. When it is enabled, the published form tells people before they answer that Pencil saves each finished step.
 
-Choose **Partial** in Results for an opted-in revision. Open a row to see the answers and the last step reached. **Export partial response JSON** downloads the open record. Partial responses stay out of completion counts, answer summaries, analysis and the usual response exports. Final submission removes the partial record. Otherwise the answers expire 30 days from session start, subject to the form's retention schedule and legal hold.
+Choose **Partial** in Results for an opted-in revision. Open a row to see the answers and the last step reached. **Export partial response JSON** downloads the open record. **Delete partial response** permanently removes that copy and stops further partial capture for the session. Partial responses stay out of completion counts, answer summaries, analysis and the usual response exports. Final submission removes the partial record. Otherwise the answers expire 30 days from session start, subject to the form's retention schedule and legal hold.
 
 ## Views and start rate
 

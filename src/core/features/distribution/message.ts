@@ -7,7 +7,7 @@ function escapeHtml(value: string) {
 }
 
 /** Participant invitations use workspace and revision metadata from the claim. */
-export function participantInvitation(brand: NotificationBrand, title: string, link: string, optOut: string, embedded?: ReturnType<typeof emailFirstQuestion>) {
+export function participantInvitation(brand: NotificationBrand, title: string, link: string, optOut: string, embedded: ReturnType<typeof emailFirstQuestion>, partialResponses: boolean) {
   const business = brand.businessName
   const foreground = buttonTextColor(brand.accentColor)
   let attachment
@@ -22,8 +22,9 @@ export function participantInvitation(brand: NotificationBrand, title: string, l
     target.searchParams.set('__pencil_first', option.value)
     return { ...option, link: target.href }
   }) ?? []
-  const embeddedText = embedded && options.length ? `\n${embedded.prompt}\n${options.map(option => `${option.label}: ${option.link}`).join('\n')}\n` : ''
-  const embeddedHtml = embedded && options.length ? `<h2 id="first-question" style="font-size:20px" dir="auto">${escapeHtml(embedded.prompt)}</h2><div role="group" aria-labelledby="first-question">${options.map(option => `<a href="${escapeHtml(option.link)}" aria-label="${escapeHtml(`${embedded.prompt}: ${option.label}`)}" style="display:inline-block;margin:4px;padding:12px 16px;background:${brand.accentColor};color:${foreground};text-decoration:underline;border-radius:6px">${escapeHtml(option.label)}</a>`).join('')}</div>` : ''
+  const disclosure = partialResponses ? `Once you continue in the form, the team at ${business} can see answers from each step you finish, even if you leave before submitting.` : ''
+  const embeddedText = embedded && options.length ? `\n${disclosure ? `${disclosure}\n` : ''}${embedded.prompt}\n${options.map(option => `${option.label}: ${option.link}`).join('\n')}\n` : ''
+  const embeddedHtml = embedded && options.length ? `${disclosure ? `<p dir="auto">${escapeHtml(disclosure)}</p>` : ''}<h2 id="first-question" style="font-size:20px" dir="auto">${escapeHtml(embedded.prompt)}</h2><div role="group" aria-labelledby="first-question">${options.map(option => `<a href="${escapeHtml(option.link)}" aria-label="${escapeHtml(`${embedded.prompt}: ${option.label}`)}" style="display:inline-block;margin:4px;padding:12px 16px;background:${brand.accentColor};color:${foreground};text-decoration:underline;border-radius:6px">${escapeHtml(option.label)}</a>`).join('')}</div>` : ''
   return {
     ...(attachment ? { attachments: [attachment] } : {}),
     subject: `${header(business)}: ${header(title)}`,

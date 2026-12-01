@@ -90,6 +90,7 @@ contract(['PART-001', 'RESP-010', 'GOV-003', 'GOV-006'], 'only an opted-in revis
     expect(await json(explicit)).toEqual(partial)
     expect((await owner.call(`${off.path}/partials/${captured.session.sessionId}`)).status).toBe(404)
     expect((await stranger.call(openPartial)).status).toBe(404)
+    expect((await stranger.call(openPartial, undefined, 'DELETE')).status).toBe(404)
     expect((await stranger.call(`${on.path}/partials`)).status).toBe(404)
     expect((await SELF.fetch(`http://localhost${openPartial}`, { headers: { Host: 'localhost' } })).status).toBe(401)
 
@@ -125,6 +126,15 @@ contract(['PART-001', 'RESP-010', 'GOV-003', 'GOV-006'], 'only an opted-in revis
     expect(await json(await owner.call('/api/app/privacy/erase', { identifier: email, confirm: true }))).toMatchObject({ completed: true, counts: { partials: 1 } })
     expect((await owner.call(`${on.path}/partials/${erased.session.sessionId}`)).status).toBe(404)
     expect((await erased.advance(on.questions[3].id, erased.answers.slice(0, 3))).status).toBe(400)
+
+    const removed = await on.abandon('Manually deleted')
+    const removePath = `${on.path}/partials/${removed.session.sessionId}`
+    expect((await owner.call(removePath, undefined, 'DELETE')).status).toBe(204)
+    expect((await owner.call(removePath)).status).toBe(404)
+    expect((await removed.advance(on.questions[4].id, removed.answers.slice(0, 4))).status).toBe(204)
+    expect((await owner.call(removePath)).status).toBe(404)
+    expect(await env.DB.prepare("SELECT actor_operator_id AS actor,subject_id AS flow FROM audit_entries WHERE kind='partial.erased' AND workspace_id=?")
+      .bind(owner.workspaceId).first()).toEqual({ actor: owner.operatorId, flow: on.id })
 
     const held = await makeForm('held', true)
     const heldCapture = await held.abandon('Held for notice')
@@ -167,6 +177,8 @@ contract(['PART-001', 'RESP-010', 'GOV-003', 'GOV-006'], 'only an opted-in revis
     expect((await list(on)).items).toEqual([])
     expect((await owner.call(openPartial)).status).toBe(404)
     expect(await env.DB.prepare('SELECT COUNT(*) AS count FROM partial_response_answers WHERE session_id=?').bind(captured.session.sessionId).first()).toEqual({ count: 0 })
+    expect(await env.DB.prepare("SELECT details_json AS details FROM audit_entries WHERE kind='retention.partial-erased' AND subject_id=?")
+      .bind(on.id).first()).toEqual({ details: '{"count":1}' })
     expect((await list(held)).items).toHaveLength(1)
     const released = await json(await owner.call(retention, { days: 30, legalHold: false, version: 1, confirmAutomaticDeletion: true }, 'PUT'))
     expect(released).toMatchObject({ notices: { partials: 1, earliestDeletion: new Date(now + 38 * day).toISOString() } })

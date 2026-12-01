@@ -12,7 +12,11 @@ export class RetentionService extends RetentionPolicies {
       WHERE s.expires_at<=? AND policy.flow_id IS NULL ${flowId ? 'AND r.flow_id=?' : ''}
       ORDER BY s.expires_at,s.session_id LIMIT 500`
     const args = flowId ? [now, flowId] : [now]
-    const [, purged] = await this.binding.batch([
+    const [, , purged] = await this.binding.batch([
+      this.binding.prepare(`INSERT INTO audit_entries(id,workspace_id,kind,subject_type,subject_id,details_json,created_at)
+        SELECT lower(hex(randomblob(16))),f.workspace_id,'retention.partial-erased','flow',f.id,json_object('count',count(*)),?
+        FROM partial_responses p JOIN flow_revisions r ON r.id=p.revision_id JOIN flows f ON f.id=r.flow_id
+        WHERE p.session_id IN (${expired}) GROUP BY f.id`).bind(now, ...args),
       this.binding.prepare(`UPDATE respondent_sessions SET partial_capture_ended=1 WHERE id IN (${expired})`).bind(...args),
       this.binding.prepare(`DELETE FROM partial_responses WHERE session_id IN (${expired}) RETURNING session_id`).bind(...args),
       this.binding.prepare(`INSERT INTO restore_erasure_checkpoint(singleton,epoch)

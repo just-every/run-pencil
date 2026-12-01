@@ -39,6 +39,24 @@ type PartialWrite = {
   now: string; participantId: string | null; identityJson: string; answers: AnswerInput[]
 }
 
+function* answerChunks(answers: AnswerInput[]) {
+  const encoder = new TextEncoder()
+  let rows: string[] = []
+  let bytes = 2
+  for (const { stepId, value } of answers) {
+    const row = JSON.stringify([stepId, JSON.stringify(value)])
+    const size = encoder.encode(row).byteLength + 1
+    if (rows.length && bytes + size > 512 * 1024) {
+      yield `[${rows.join(',')}]`
+      rows = []
+      bytes = 2
+    }
+    rows.push(row)
+    bytes += size
+  }
+  if (rows.length) yield `[${rows.join(',')}]`
+}
+
 export async function advanceWithPartial(db: D1Database, input: PartialWrite, progress: (captureId: string) => D1PreparedStatement) {
   const { sessionId, slug, revisionId, sessionTokenHash, stepStableId, now, participantId, identityJson, answers } = input
   const captureId = crypto.randomUUID()
@@ -61,9 +79,12 @@ export async function advanceWithPartial(db: D1Database, input: PartialWrite, pr
       WHERE partial_responses.participant_id IS excluded.participant_id
       RETURNING session_id`).bind(stepStableId, captureId, participantId, identityJson, now, `+${formLimits.respondentSessions.retentionDays} days`, sessionId, revisionId, sessionTokenHash, slug, now, now, participantId, ...collector.params),
     progress(captureId),
-    db.prepare(`DELETE FROM partial_response_answers WHERE session_id=? AND ${ownsCapture}`).bind(sessionId, sessionId, captureId),
-    ...answers.map(answer => db.prepare(`INSERT INTO partial_response_answers(session_id,step_id,value_json)
-      SELECT ?,?,? WHERE ${ownsCapture}`).bind(sessionId, answer.stepId, JSON.stringify(answer.value), sessionId, captureId)),
+    db.prepare(`DELETE FROM partial_response_answers WHERE session_id=? AND ${ownsCapture}
+      AND step_id NOT IN (SELECT value FROM json_each(?))`).bind(sessionId, sessionId, captureId, JSON.stringify(answers.map(answer => answer.stepId))),
+    ...Array.from(answerChunks(answers), chunk => db.prepare(`INSERT INTO partial_response_answers(session_id,step_id,value_json)
+      SELECT ?,json_extract(value,'$[0]'),json_extract(value,'$[1]') FROM json_each(?) WHERE ${ownsCapture}
+      ON CONFLICT(session_id,step_id) DO UPDATE SET value_json=excluded.value_json
+      WHERE partial_response_answers.value_json IS NOT excluded.value_json`).bind(sessionId, chunk, sessionId, captureId)),
     ...(answers.length ? [] : [db.prepare('DELETE FROM partial_responses WHERE session_id=? AND capture_id=?').bind(sessionId, captureId)]),
   ])
   return results[0].results.length === 1

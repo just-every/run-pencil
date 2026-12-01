@@ -1,4 +1,4 @@
-import { listPartialResponses, readPartialResponse } from './partial-results'
+import { erasePartialResponse, listPartialResponses, readPartialResponse } from './partial-results'
 import { downloadResponseVersions } from './version-download'
 import { recordOperatorAudit } from '../audit'
 import { ResponseEdits } from './edits'
@@ -142,6 +142,13 @@ export function registerResponseRoutes(app: Hono<WorkerEnvironment>, services: R
       }
       return context.json(partial)
     })
+  app.delete('/api/app/flows/:flowId/partials/:partialId', zValidator('param', z.object({ flowId: resourceId, partialId: resourceId })), emptyMutationBody, async context => {
+    requireSameOriginRequest(context.req.raw)
+    const { flowId, partialId } = context.req.valid('param')
+    const { workspaceId, operatorId } = context.get('operatorSession')
+    await erasePartialResponse(context.get('platform').databaseBinding, workspaceId, operatorId, flowId, partialId)
+    return context.body(null, 204)
+  })
 
   app.get('/api/app/revisions/:revisionId/quarantine', zValidator('param', z.object({ revisionId: resourceId })), async (context) => {
     try {
