@@ -31,12 +31,15 @@ async function readPdf(bytes: Buffer) {
   const pdf = await getDocument({ data: new Uint8Array(bytes), isEvalSupported: false, standardFontDataUrl }).promise
   try {
     const pages = []
+    const textItems = []
     for (let number = 1; number <= pdf.numPages; number++) {
       const page = await pdf.getPage(number)
       const content = await page.getTextContent()
-      pages.push(content.items.flatMap(item => 'str' in item ? [item.str.trim()] : []).filter(Boolean).join(' '))
+      const items = content.items.flatMap(item => 'str' in item && item.str.trim() ? [{ text: item.str.trim(), width: item.width }] : [])
+      pages.push(items.map(item => item.text).join(' '))
+      textItems.push(...items)
     }
-    return { pages, formFields: Object.keys(await pdf.getFieldObjects() ?? {}) }
+    return { pages, textItems, formFields: Object.keys(await pdf.getFieldObjects() ?? {}) }
   } finally {
     await pdf.destroy()
   }

@@ -73,10 +73,10 @@ A response export is a working copy of the answers, not a backup. For a product-
 
 From **Results**, open **Submission inbox** and select a released submission. Choose **Download PDF** for a copy of the questions and answers in form order. Question labels, choices and date formats follow the revision the respondent answered.
 
-- Open **Custom PDF layout** to write the text you want on the page. Choose a question and use **Insert answer** wherever its answer should appear, then choose **Download custom PDF**. Unanswered questions insert blank text.
-- Open **Fill a PDF template** to upload an AcroForm PDF up to 2 MiB. Choose **Read PDF fields**, map the editable text fields to questions, then choose **Download filled PDF**. Use multiline fields for answers with line breaks. The filled values are part of the resulting PDF page.
+- Open **Custom PDF layout** to write the text you want on the page. Choose a question and use **Insert answer** wherever its answer should appear, then choose **Download custom PDF**. Unanswered questions insert blank text. Keep the expanded layout within 100,000 characters and 100 pages.
+- Open **Fill a PDF template** to upload an unencrypted AcroForm PDF up to 2 MiB. Choose **Read PDF fields**, map the visible, editable text fields to questions, then choose **Download filled PDF**. Use multiline fields for answers with line breaks and larger fields if an answer cannot fit. The filled values and visible template values become part of the page. Hidden fields and interactive controls are removed.
 
-Pencil uses the layout or template for that download. It excludes inbox notes, tags and assignments from the PDF.
+Pencil uses the layout or template for that download. The PDF includes form answers and excludes inbox notes, tags and assignments. Pencil reports an error if the bundled DejaVu Sans font lacks a character needed for the PDF.
 
 ## Review suspicious submissions
 

@@ -1,8 +1,9 @@
-import { PDFDocument, PDFName, PDFTextField } from 'pdf-lib'
+import { AnnotationFlags, PDFDocument, PDFName, PDFTextField } from 'pdf-lib'
 import type { LedgerResponse } from '../reporting'
 import { ValidationError } from '../../shared/errors'
 import { embedPdfFont, pdfText } from './pdf-text.server'
 import { pdfLimits, type PdfMapping } from './pdf-input'
+import { fittedTextAppearance } from './pdf-template-appearance.server'
 
 async function openTemplate(bytes: ArrayBuffer) {
   if (!new TextDecoder().decode(bytes.slice(0, 5)).startsWith('%PDF-')) throw new ValidationError('Choose a valid fillable PDF.')
@@ -13,8 +14,17 @@ async function openTemplate(bytes: ArrayBuffer) {
   const form = pdf.getForm()
   const fields = form.getFields()
   if (fields.length > pdfLimits.fields) throw new ValidationError(`Choose a PDF with up to ${pdfLimits.fields} fields.`)
+  // Flattening paints widget appearances even when the template hides them.
+  for (const field of fields) {
+    const widgets = field.acroField.getWidgets()
+    for (let index = widgets.length - 1; index >= 0; index--) {
+      if (widgets[index].hasFlag(AnnotationFlags.Hidden) || widgets[index].hasFlag(AnnotationFlags.NoView)) {
+        field.acroField.removeWidget(index)
+      }
+    }
+  }
   const textFields = new Map(fields.flatMap(field => {
-    if (!(field instanceof PDFTextField) || field.isReadOnly() || field.isPassword() || field.isFileSelector()) return []
+    if (!(field instanceof PDFTextField) || field.isReadOnly() || field.isPassword() || field.isFileSelector() || !field.acroField.getWidgets().length) return []
     const name = field.getName()
     return name && name.length <= 300 ? [[name, field] as const] : []
   }))
@@ -50,9 +60,10 @@ export function fillSubmissionPdf(bytes: ArrayBuffer, row: LedgerResponse, mappi
       const text = pdfText(answers.get(stepId) ?? '', font)
       const maxLength = field.getMaxLength()
       if (maxLength !== undefined && text.length > maxLength) throw new ValidationError(`The answer exceeds the length of PDF field “${name}”.`)
+      if (field.isCombed() && (maxLength ?? 0) > 1_000) throw new ValidationError(`Use at most 1,000 cells in PDF field “${name}”.`)
       if (!field.isMultiline() && text.includes('\n')) throw new ValidationError(`Use a multiline PDF field for the answer mapped to “${name}”.`)
       field.setText(text)
-      field.updateAppearances(font)
+      field.updateAppearances(font, fittedTextAppearance)
     }
     form.flatten({ updateFieldAppearances: false })
     for (const page of pdf.getPages()) {

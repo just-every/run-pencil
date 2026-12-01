@@ -825,7 +825,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "adbc4e1d888914fae2ed99fc0bc5257ef1ff26843ab128cf3e4f5b7012d3b4bf",
+      "sha256": "3575f462d4720be96fdc40715a309545e85e359c7dde8f5db7534cae6ea9687f",
       "executable": false
     },
     "agent-surface.json": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a200c59d7d9a7b2a97e67624c2f3f34c3f537ba5238088f92526ee92b5224264",
+      "sha256": "27a25cc6bfbb5aa4cb1965dd57c9434f213705680cdef939f368397ed0e9885f",
       "executable": false
     },
     "DEMO.md": {
@@ -897,7 +897,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "c5d3bff3fc00823dd707bc58ab618de29d5f4d6e4dae55ca42bd76c8640e3050",
+      "sha256": "d99cc403fec3c58580297a17297196e5dc5528f4635536feffd614ef1d8f299e",
       "executable": false
     },
     "docs/contract-changes-20261002.json": {
@@ -1085,7 +1085,7 @@
       "executable": false
     },
     "docs/guide/results.md": {
-      "sha256": "9d2341fdf3a761b1d9aaafafb72d1290a1f9bcfa37ac861eed6b20e9c84f3935",
+      "sha256": "994162c6d3bfeaa8e620c89fc8604d5a34bfdc9071136f07cb63de6fba101af6",
       "executable": false
     },
     "docs/HOSTING.md": {
@@ -7812,8 +7812,12 @@
       "sha256": "f6322d6a39a520b6919d01e0c66cf869d0a46695e0e32398ac1d59359bf02998",
       "executable": false
     },
+    "src/core/features/submissions/pdf-template-appearance.server.ts": {
+      "sha256": "bbe59e237a280a63bc38974d82b82eccc1c7ae02c05e40e684e5163c601f46f6",
+      "executable": false
+    },
     "src/core/features/submissions/pdf-template.server.ts": {
-      "sha256": "484dc018e6b5f2f4e8e69fbf542ae6563eeb861a271dfcfa3ff65637c3778923",
+      "sha256": "5d51d8c94256c0b7b81d18ea0cf8b80fd52f2dba62bba3c731c0530ef6287743",
       "executable": false
     },
     "src/core/features/submissions/pdf-text.server.ts": {
@@ -9553,7 +9557,7 @@
       "executable": false
     },
     "tests/runtime/export-reader.global.ts": {
-      "sha256": "0e046ee41f96b3f7ab75e27248c2992e1135da8f6d9a3168a04957f7c7391dfb",
+      "sha256": "c51e47a6d42d37a04c9ccf79cf141103eaadf903c824e080fb58fa289ab261de",
       "executable": false
     },
     "tests/runtime/feedback-attention.worker.test.ts": {
@@ -9813,11 +9817,11 @@
       "executable": false
     },
     "tests/runtime/submission-pdfs.worker.test.ts": {
-      "sha256": "7b5b81a30ecc145375e69c53e90e8fe79b160fef8c5342f37b9e5fdab3b81313",
+      "sha256": "995a9784bd9698acc83911386355f7ad065158f6b5932ed079875ab6cb5f3de9",
       "executable": false
     },
     "tests/runtime/submissions.worker.test.ts": {
-      "sha256": "8a933a5f18f78aa349ca62b4a431699ee37a36538987ae81c8f0d6543a8f76b8",
+      "sha256": "225c4cfeeed07e7b0f40c98148e6239499b9a2d7bdf94d6ee4b869cd0bf54d13",
       "executable": false
     },
     "tests/runtime/task-receiver.global.ts": {
