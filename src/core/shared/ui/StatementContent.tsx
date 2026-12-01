@@ -1,4 +1,5 @@
 import Markdown from 'react-markdown'
+import { useState } from 'react'
 import type { FlowStep } from '../../app/api'
 import { statementImage, statementUrl } from '../statement'
 import './statement.css'
@@ -27,6 +28,13 @@ export function StatementContent({ step, origins, recall, headingLevel = 3 }: { 
           return url ? <a href={url} rel="noreferrer">{children}</a> : <>{children}</>
         },
       }}>{step.helperText}</Markdown> : null}
-    {image ? <img {...image} referrerPolicy="no-referrer" /> : null}
+    {image ? <StatementImage key={`${step.id}:${image.src}`} {...image} /> : null}
   </div>
+}
+
+function StatementImage({ src, alt }: { src: string; alt: string }) {
+  const [visible, setVisible] = useState(false)
+  return visible
+    ? <img src={src} alt={alt} referrerPolicy="no-referrer" />
+    : <button className="secondary-button focus-ring" type="button" onClick={() => setVisible(true)}>Load image: {alt}</button>
 }

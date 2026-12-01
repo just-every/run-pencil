@@ -36,6 +36,11 @@ contract(['FIELD-011', 'FLOW-002'], 'authors a branched statement with rich reca
   await settings.getByText('Insert an earlier answer', { exact: true }).click()
   await settings.getByRole('button', { name: 'Insert answer: Are you new here?' }).click()
   await settings.getByLabel('Continue label', { exact: true }).fill('Back to the questions')
+  await settings.getByText('Statement image', { exact: true }).click()
+  const imageUrl = 'https://example.com/orientation.png'
+  const imageAlt = 'Orientation diagram'
+  await settings.getByLabel('Image URL', { exact: true }).fill(imageUrl)
+  await settings.getByLabel('Image alt text', { exact: true }).fill(imageAlt)
   await save.click()
   await expect(saved).toBeVisible()
   const statement = (await read()).steps[1]
@@ -66,6 +71,11 @@ contract(['FIELD-011', 'FLOW-002'], 'authors a branched statement with rich reca
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Share this flow' })).toBeVisible()
 
+  const imageRequests: string[] = []
+  await page.route(imageUrl, async route => {
+    imageRequests.push(route.request().url())
+    await route.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+sK30AAAAASUVORK5CYII=', 'base64') })
+  })
   await page.goto(`/f/${slug}`)
   await expect(page.getByText('Question 1 of 2', { exact: true })).toBeVisible()
   await page.getByRole('radio', { name: 'Yes', exact: true }).check()
@@ -78,6 +88,11 @@ contract(['FIELD-011', 'FLOW-002'], 'authors a branched statement with rich reca
   await expect(page.getByText('1 remaining', { exact: true })).toBeVisible()
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50')
   await expect(page.getByRole('textbox')).toHaveCount(0)
+  await expect(page.getByRole('img', { name: imageAlt, exact: true })).toHaveCount(0)
+  expect(imageRequests).toEqual([])
+  await page.getByRole('button', { name: `Load image: ${imageAlt}`, exact: true }).click()
+  await expect(page.getByRole('img', { name: imageAlt, exact: true })).toHaveJSProperty('naturalWidth', 1)
+  expect(imageRequests).toEqual([imageUrl])
   await page.getByRole('button', { name: 'Back to the questions', exact: true }).click()
   await expect(page.getByText('Question 2 of 2', { exact: true })).toBeVisible()
   await page.getByRole('textbox', { name: 'What would you like to learn?' }).fill('Hours and locations')

@@ -29,7 +29,9 @@ export function mapQuestionGroup(input: {
     item.change = 'Group omitted'
     item.reason = 'No supported questions remain in this group. Any retained statements appear as individual screens.'
   } else {
-    imported[0].groupSourceId = sourceId
+    members[0].groupSourceId = sourceId
+    members[0].groupEntryId = imported[0].id
+    members[0].groupHasTrailingStatements = last < imported.length - 1
     members[0].settings.screen = {
       kind: 'group', title: String(field.title ?? ''),
       ...(properties.description == null ? {} : { description: String(properties.description) }),
@@ -41,6 +43,10 @@ export function mapQuestionGroup(input: {
     if (members.length !== imported.length) {
       item.state = 'changed'
       item.reason += ' Statements before the first or after the last group question appear as individual screens.'
+    }
+    if (members.some(step => step.kind === 'statement' && step.settings.continueLabel)) {
+      item.state = 'changed'
+      item.reason += ' Statements in the group use the group’s navigation. Their saved labels apply when they are standalone.'
     }
   }
   const omitted = (key: string, path: string) => report.push({ location: path, label: item.label, sourceType: item.sourceType, state: 'unsupported', change: 'Group property omitted', reason: `${key} has no imported native behavior.` })

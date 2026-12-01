@@ -186,6 +186,7 @@ export function validateRevisionGraph(steps: StoredStep[], choices: StoredChoice
   const first = steps.slice().sort((left, right) => left.position - right.position)[0]
   if (!first) return issues
   if (first.kind === 'completion') issues.push({ stepId: first.stableId, reason: 'The first screen cannot be a completion screen.' })
+  if (first.kind === 'statement') issues.push({ stepId: first.stableId, reason: 'A statement must follow a welcome screen or question.' })
   if (validRules.some(rule => rule.conditionJson) || steps.some(step => visibilityCondition(publicSteps([step])[0]))) {
     const proof = validateConditionPaths(steps, choices, validRules, selection, hidden, calculations)
     issues.push(...proof.issues)

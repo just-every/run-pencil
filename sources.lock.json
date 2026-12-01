@@ -825,7 +825,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "9ce79e02701a7fe2e73a1d46d1a3c5a876053574188a1f9d60ae417728769084",
+      "sha256": "4832a01ad48511f80f0b21b29a95702846912afc764b459f45ba16544285d12b",
       "executable": false
     },
     "agent-surface.json": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "b403e77753a661beca826bcd6118f40ff41e1563deea85c15aad59a95bee3331",
+      "sha256": "c0cad421f520fd7b01b320b614e4e8936fb7c6cf33577d561800cf3f5f53d69c",
       "executable": false
     },
     "DEMO.md": {
@@ -897,7 +897,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "ab683dd3b0650fc94fae6e403c3692bcce46862287e764434f3ae8c215ac1aed",
+      "sha256": "73a6fefdb074a09d4274d85ba08b5b16123f090d1f1bdbf8b26645aec870a878",
       "executable": false
     },
     "docs/contract-changes-20261002.json": {
@@ -917,7 +917,7 @@
       "executable": false
     },
     "docs/contract-changes-20261201.json": {
-      "sha256": "2b71406fac3d932cd871a4ca66ec86bede5921757ebb5a627598d5a6cbf5e224",
+      "sha256": "a74b5d320112d1e93bcdfbc9398f32eb28995dfdaf79ac23d1e58d389142d19e",
       "executable": false
     },
     "docs/data-ownership.md": {
@@ -6053,7 +6053,7 @@
       "executable": false
     },
     "src/core/features/flows/graph.ts": {
-      "sha256": "f3be03fe5dfc6a74c8ff32cf28d437a9ebf814a34386126630db45fc6fa98979",
+      "sha256": "37bcb65bd690cd10ae150a490fc9006867cfce7ec2f19bd6276df50765125b59",
       "executable": false
     },
     "src/core/features/flows/identity-link.ts": {
@@ -6109,7 +6109,7 @@
       "executable": false
     },
     "src/core/features/flows/service.ts": {
-      "sha256": "9d55d50b7de567b98d834af4e2ce7d610a3e7616cdbbc4435da35d889e4e726d",
+      "sha256": "7ba9592ea4442374e46e47b86a0706e920073d4a15b8507ccd7535cdd44a9390",
       "executable": false
     },
     "src/core/features/flows/structure.ts": {
@@ -6349,11 +6349,11 @@
       "executable": false
     },
     "src/core/features/importing/fields.ts": {
-      "sha256": "e3626bbafc621103c425fa6979a60a92cfcef2c1263cc4f354a709c91e5198cb",
+      "sha256": "6b869fdf9a993b525bce145ac51c02b4e33e37059c1ecd016044fe57f73a00c8",
       "executable": false
     },
     "src/core/features/importing/google-fields.ts": {
-      "sha256": "8cd7d9e9403d6b5e81b3990115a40d8c710f2d9bff7ecc90bada274c55c304d7",
+      "sha256": "5a4d4417c57f5415cab8b9eb4c875f7d95c3da91d3395996163e3debcdc20ff5",
       "executable": false
     },
     "src/core/features/importing/google-logic.ts": {
@@ -6361,7 +6361,7 @@
       "executable": false
     },
     "src/core/features/importing/google-source.ts": {
-      "sha256": "ff0b72e2a3b1bcb9ede305fa8c3f053efa84b7228c3b2dfc53a24a429d33295e",
+      "sha256": "90f59727263ebb24b245069237f6fcd3c7b0f7b812bec7f0d994c83d28b70803",
       "executable": false
     },
     "src/core/features/importing/google-time.ts": {
@@ -6385,11 +6385,11 @@
       "executable": false
     },
     "src/core/features/importing/logic.ts": {
-      "sha256": "f94cfddfd1af81880ecf560eac431f994eefb123f456d3f383e71efc4193ef2f",
+      "sha256": "94ef75386261f179df297e8d021f70c20f3109cb0b261c3f906ca1fb7099963b",
       "executable": false
     },
     "src/core/features/importing/model.ts": {
-      "sha256": "59ac5f841a909f80514e765440e05b514f1939f6142874445810c7fbb02f6a43",
+      "sha256": "45966c2589be4e05e50b86e9fe8e3d2a09acc0414f18e8aa44361b5e9701c4b6",
       "executable": false
     },
     "src/core/features/importing/native-chunks.ts": {
@@ -6469,11 +6469,11 @@
       "executable": false
     },
     "src/core/features/importing/statement-text.ts": {
-      "sha256": "1df787d7b626aa6ca885fd6d8c822defc7a72cc3246a1c0dcb464e1ad8d704ea",
+      "sha256": "afcaa7448ba7d08c4718d8a9416b4d16a0a97e64c7756c2c2c4ce2de08ed3547",
       "executable": false
     },
     "src/core/features/importing/surveymonkey-source.ts": {
-      "sha256": "4b4ddd58f56bd7c662a2630cccb9e30645c51f0a91dcdec097962133fc8bcc91",
+      "sha256": "40639b1e3833b58bc8d365f4dcba9473022ae396c05c0714843e40eb44b433f5",
       "executable": false
     },
     "src/core/features/importing/typeform-definition.ts": {
@@ -6481,7 +6481,7 @@
       "executable": false
     },
     "src/core/features/importing/typeform-groups.ts": {
-      "sha256": "19eb751c8ca657c028228ae093583fbb8172d724d8cebb3ddbd4c9fe58cd15bf",
+      "sha256": "91885d2166e174636ca559b1423067f5025fe330532da1023d165d25109354c9",
       "executable": false
     },
     "src/core/features/importing/typeform-image.ts": {
@@ -8385,7 +8385,7 @@
       "executable": false
     },
     "src/core/shared/ui/StatementContent.tsx": {
-      "sha256": "dda45a7d5c165c7e0838924318f2fbed6ece60ef9e11e9e1922cc7a4961cc7a3",
+      "sha256": "286d22e39495ba3b85587b1ead27cf204ddabe7989147ae5b24ed37d5a978141",
       "executable": false
     },
     "src/core/shared/ui/TextQuestionInput.tsx": {
@@ -9101,7 +9101,7 @@
       "executable": false
     },
     "tests/e2e/statements.spec.ts": {
-      "sha256": "7ed543f7056db64d2de99f2ca16213337383c6bf84f9e312e8cba62e64798547",
+      "sha256": "d8b2c6c2c2464dc6f041660682f1dc9a2d18b9cfd75dceee3115a9aff86a07b6",
       "executable": false
     },
     "tests/e2e/stripe-receiver.ts": {
@@ -9813,7 +9813,7 @@
       "executable": false
     },
     "tests/runtime/statements.worker.test.ts": {
-      "sha256": "55d724c17a91427bf61ac988e5c3af700be904704f10a83e05363ca22e0a7771",
+      "sha256": "ca23c59056c40a0f786560a109d8260dc1788f49ad4fa0f380c145d5e31c3e08",
       "executable": false
     },
     "tests/runtime/stripe-receiver.global.ts": {

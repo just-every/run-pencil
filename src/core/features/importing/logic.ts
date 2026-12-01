@@ -30,7 +30,7 @@ export function mapLogic(form: ImportForm, raw: unknown) {
   const exit = (step: ImportStep) => groupFor(step)?.tail ?? step
   const sourceFor = (ref: unknown) => {
     const group = groups.find(group => group.head.groupSourceId === ref)
-    return group?.tail ?? form.steps.find(step => step.sourceId === ref && step.kind === 'question')
+    return group?.tail ?? form.steps.find(step => step.sourceId === ref && (step.kind === 'question' || step.kind === 'statement'))
   }
   for (const [i, item] of (Array.isArray(raw) ? raw : []).entries()) {
     const logic = object(item), actions = Array.isArray(logic.actions) ? logic.actions : []
@@ -39,12 +39,14 @@ export function mapLogic(form: ImportForm, raw: unknown) {
     for (const [j, actionValue] of actions.entries()) {
       const action = object(actionValue), details = object(action.details), to = object(details.to), c = object(action.condition)
       const source = sourceFor(logic.ref)
-      const destination = form.steps.find(s => (s.sourceId === to.value || s.groupSourceId === to.value) && s.kind !== 'welcome')
+      const destinationId = groups.find(group => group.head.groupSourceId === to.value)?.head.groupEntryId
+      const destination = form.steps.find(s => (destinationId ? s.id === destinationId : s.sourceId === to.value) && s.kind !== 'welcome')
       const sourceGroup = source && groupFor(source), destinationGroup = destination && groupFor(destination)
       const insideSource = sourceGroup && sourceGroup.tail.id !== source.id
       const insideDestination = destinationGroup && destinationGroup.head.id !== destination.id
+      const trailingStatements = sourceGroup?.head.groupSourceId === logic.ref && sourceGroup?.head.groupHasTrailingStatements
       const report = { location: `/logic/${i}/actions/${j}`, label: source?.prompt ?? String(logic.ref ?? 'Logic'), sourceType: String(action.action ?? 'unknown'), state: 'unsupported' as 'imported' | 'unsupported', change: 'No path imported', reason: 'Only same-question supported comparisons and forward destinations are imported; calculations, hidden variables and cross-question conditions are omitted.' }
-      if (logic.type === 'field' && source && destination && !insideSource && !insideDestination && action.action === 'jump' && !defaultSeen && ['field', 'thankyou'].includes(to.type)) {
+      if (logic.type === 'field' && source && destination && !insideSource && !insideDestination && !trailingStatements && action.action === 'jump' && !defaultSeen && ['field', 'thankyou'].includes(to.type)) {
         const mapped = condition(c, source)
         if (c.op === 'always') { source.next = destination.id; defaultSeen = true; report.state = 'imported'; report.change = `${source.prompt} → ${destination.prompt} (default)`; report.reason = 'Ordered unconditional jump.' }
         else if (mapped) { form.rules.push({ source: source.id, destination: destination.id, predicate: mapped.predicate, expected: mapped.expected, position: form.rules.filter(r => r.source === source.id).length }); report.state = 'imported'; report.change = `${source.prompt} → ${destination.prompt}`; report.reason = `First matching ${mapped.predicate} path.` }
@@ -53,6 +55,7 @@ export function mapLogic(form: ImportForm, raw: unknown) {
       if (report.state === 'unsupported' && action.action !== 'jump') report.reason = 'Calculations and variables are not imported; the question keeps its imported paths.'
       if (report.state === 'unsupported' && action.action === 'jump' && insideSource) report.reason = 'A question group can branch only after its last question. This jump needs native repair before publication.'
       if (report.state === 'unsupported' && action.action === 'jump' && insideDestination) report.reason = 'A jump must enter a question group at its first question. This jump needs native repair before publication.'
+      if (report.state === 'unsupported' && action.action === 'jump' && trailingStatements) report.reason = 'The group ends with standalone instructions. Repair its exit path before publication so respondents can still read them.'
       form.report.push(report)
       if (report.state === 'unsupported' && action.action === 'jump' && (source ?? firstQuestion)) incomplete.add(exit((source ?? firstQuestion)!))
     }

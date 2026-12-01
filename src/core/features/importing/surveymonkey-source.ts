@@ -108,6 +108,7 @@ export function surveyMonkeySource(input: ImportInput, survey: Record<string, an
       }
       form.steps.push(step)
       report(location,prompt,step.sourceType,'imported',step.kind==='welcome'?'Leading text becomes a welcome screen':step.kind==='statement'?'Statement screen':'Question retained','The uploaded files are data; no source account is contacted.')
+      if (step.kind === 'statement' && question.headings[0]?.heading !== prompt) report(`${location}/headings/0`, prompt, 'heading', 'changed', 'Plain text retained', 'Source HTML formatting and links are omitted.')
       for(const key of ['skip_logic','display_logic','logic','advanced_branching']) if(question[key]!==undefined) report(`${location}/${key}`,prompt,key,'unsupported','Not imported','This file does not provide a supported, documented condition mapping. Repair routing before publication; no source condition is guessed.')
       for(const [headingIndex,heading] of question.headings.entries()) if(headingIndex>0) report(`${location}/headings/${headingIndex}`,plain(object(heading).heading),'heading','unsupported','Not imported','Additional question headings are not reproduced.')
     }

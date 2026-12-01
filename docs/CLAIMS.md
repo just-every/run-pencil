@@ -39,7 +39,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | FLOW-009 | Live edits | published | done | `tests/runtime/distribution.worker.test.ts`; `tests/runtime/journey.worker.test.ts` |
 | FLOW-010 | Closure | published | done | `tests/e2e/publication-zone.spec.ts` |
 | FLOW-011 | Duplication | published | done | `tests/runtime/foundation.worker.test.ts` |
-| FLOW-012 | Valid references | published | done | `src/core/features/flows/graph.contract.test.ts` |
+| FLOW-012 | Valid references | published | done | `src/core/features/flows/graph.contract.test.ts`; `tests/runtime/statements.worker.test.ts` |
 | FLOW-013 | Reachable termination | published | done | `tests/runtime/graph-reachability.worker.test.ts` |
 | FLOW-014 | Valid questions | published | done | `tests/e2e/review-corrections.spec.ts` |
 | FLOW-015 | Stable structure IDs | published | done | `tests/contract/data-release.contract.test.ts`; `tests/runtime/foundation.worker.test.ts` |

@@ -1,5 +1,5 @@
 import { respondentTextIssue } from '../../shared/respondentText'
-import { importedStatementText } from './statement-text'
+import { addWelcomeForLeadingStatement, importedStatementText } from './statement-text'
 import { sha256 } from '../../../base/import-kit/src/provenance/identity'
 import type { ImportForm, ImportStep, QuestionType, ReportItem } from './model'
 import { forbiddenSource, sourceNames } from './source-privacy'
@@ -71,7 +71,10 @@ export function mapFields(definition: Record<string, any>, scope: string, forbid
     if (questionType === 'consent') settings.statement = String(field.title ?? '')
     if (['phone_number', 'website'].includes(type)) { item.state = 'changed'; item.change = 'Short text'; item.reason = 'Phone or URL validation is not imported; the native 200-character limit applies.' }
     else if (type === 'statement' && kind === 'welcome') { item.state = 'changed'; item.change = 'Welcome screen'; item.reason = 'A leading statement becomes the welcome screen.' }
-    else if (kind === 'statement') { item.change = 'Statement screen'; item.reason = 'Instructions stay in their source order and collect no answer.' }
+    else if (kind === 'statement') {
+      item.change = 'Statement screen'; item.reason = 'Instructions stay in their source order and collect no answer.'
+      if (properties.description) { item.state = 'changed'; item.reason += ' The description is retained as literal text without source formatting or dynamic recall.' }
+    }
     else { item.change = kind ?? questionType!; item.reason = 'Prompt, description, required state and supported answer semantics are mapped.' }
     const step: ImportStep = { id: stableId(scope, sourceId), sourceId, sourceType: type, kind: kind ?? 'question', questionType: questionType ?? null, prompt: String(field.title ?? ''), helperText: properties.description == null ? null : kind === 'statement' ? importedStatementText(String(properties.description)) : String(properties.description), required: !kind && validations.required === true, settings, choices, next: null }
     steps.push(step)
@@ -79,7 +82,7 @@ export function mapFields(definition: Record<string, any>, scope: string, forbid
     const known = new Set(['description', ...(statementButton ? ['button_text'] : []), ...(choiceTypes.includes(type) ? ['choices'] : []), ...(supportsOther ? ['allow_other_choice'] : []), ...(['multiple_choice', 'picture_choice'].includes(type) ? ['allow_multiple_selection'] : []), ...(['rating', 'opinion_scale'].includes(type) ? ['steps', 'labels'] : []), ...(type === 'opinion_scale' ? ['start_at_one'] : []), ...(questionType === 'date' ? ['structure', 'separator'] : [])])
     for (const [i, choice] of (Array.isArray(properties.choices) ? properties.choices : []).entries()) for (const key of Object.keys(object(choice))) if (!['id', 'ref', 'label'].includes(key)) report.push({ location: `${location}/properties/choices/${i}/${key}`, label: step.prompt, sourceType: type, state: 'unsupported', change: 'Choice property omitted', reason: `${key} is not reproduced.` })
     for (const [key] of Object.entries(properties)) if (!known.has(key)) report.push({ location: `${location}/properties/${key}`, label: step.prompt, sourceType: type, state: 'unsupported', change: 'Property omitted', reason: `${key} has no imported native behavior.` })
-    for (const key of Object.keys(validations)) if (!['required', ...(['short_text','long_text'].includes(questionType ?? '') ? ['max_length','min_length'] : []), ...(questionType === 'multiple_choice' ? ['min_selection', 'max_selection'] : []), ...(questionType === 'number' ? ['min_value', 'max_value'] : [])].includes(key)) report.push({ location: `${location}/validations/${key}`, label: step.prompt, sourceType: type, state: 'unsupported', change: 'Validation omitted', reason: `${key} is not reproduced; native validation applies.` })
+    for (const key of Object.keys(validations)) if (![...(!kind ? ['required'] : []), ...(['short_text','long_text'].includes(questionType ?? '') ? ['max_length','min_length'] : []), ...(questionType === 'multiple_choice' ? ['min_selection', 'max_selection'] : []), ...(questionType === 'number' ? ['min_value', 'max_value'] : [])].includes(key)) report.push({ location: `${location}/validations/${key}`, label: step.prompt, sourceType: type, state: 'unsupported', change: 'Validation omitted', reason: `${key} is not reproduced; native validation applies.` })
     for (const key of Object.keys(field)) if (!['id', 'ref', 'title', 'type', 'properties', 'validations'].includes(key)) report.push({ location: `${location}/${key}`, label: step.prompt, sourceType: type, state: 'unsupported', change: 'Property omitted', reason: `${key} is not reproduced.` })
   }
   for (const [i, screen] of (definition.welcome_screens ?? []).entries()) {
@@ -93,6 +96,11 @@ export function mapFields(definition: Record<string, any>, scope: string, forbid
     report.push({ location: '/thankyou_screens', label: 'Thank you', sourceType: 'missing', state: 'changed', change: 'Completion added', reason: 'A native flow requires a completion screen.' })
   }
   steps.forEach((step, i) => { if (step.kind !== 'completion') step.next = steps[i + 1]?.id ?? null })
+  if (steps[0]?.kind === 'statement') {
+    let id = stableId(scope, 'generated-welcome')
+    for (let suffix = 1; steps.some(step => step.id === id); suffix++) id = stableId(scope, `generated-welcome-${suffix}`)
+    addWelcomeForLeadingStatement({ steps, report }, id)
+  }
   const settings = mapTypeformSettings(definition.settings, report)
   for (const key of Object.keys(definition)) if (!['id', 'title', 'fields', 'welcome_screens', 'thankyou_screens', 'logic', 'settings'].includes(key)) report.push({ location: `/${key}`, label: key, sourceType: 'form property', state: 'unsupported', change: 'Omitted', reason: ['hidden', 'variables'].includes(key) ? 'Hidden fields, variables and scoring are never imported.' : 'Settings, styling, integrations and other form properties are not reproduced.' })
   return { title: String(definition.title ?? ''), steps, rules: [], report, ...(settings ? { settings } : {}) }

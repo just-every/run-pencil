@@ -7,7 +7,7 @@ import { googleHttp } from './google-import-http'
 declare const __PENCIL_CORE_MIGRATIONS__: D1Migration[]
 beforeAll(() => applyD1Migrations(env.DB, __PENCIL_CORE_MIGRATIONS__))
 
-contract('FIELD-011', 'validates statement media and static link origins at publish and reaches a statement through a branch', async () => {
+contract(['FIELD-011', 'FLOW-002', 'FLOW-012'], 'validates statement media and static link origins at publish and reaches a statement through a branch', async () => {
   const http = await googleHttp()
   const json = async <T,>(response: Response) => {
     expect(response.ok, await response.clone().text()).toBe(true)
@@ -59,6 +59,12 @@ contract('FIELD-011', 'validates statement media and static link origins at publ
   await json(await publish())
   const published = await json<{ steps: FlowStep[] }>(await http.call('/api/public/flows/statement-validation', undefined, { auth: false }))
   expect(published.steps[1]).toMatchObject({ id: statement.id, kind: 'statement', questionType: null, required: false, questionSettings: settings })
+
+  const copy = await json<{ step: FlowStep }>(await http.call(`${base}/draft/steps/${statement.id}/duplicate`, { expectedVersion: (await read()).flow.draftVersion }))
+  expect(copy.step).toMatchObject({ position: 2, kind: 'statement', nextStepId: last.id, questionSettings: settings })
+  expect(copy.step.id).not.toBe(statement.id)
+  expect((await read()).steps[1].nextStepId).toBe(copy.step.id)
+  await json(await publish())
 })
 
 contract('FIELD-011', 'retains a Typeform welcome and two later statements in ordered import review and the native draft', async () => {
@@ -69,7 +75,7 @@ contract('FIELD-011', 'retains a Typeform welcome and two later statements in or
     welcome_screens: [{ ref: 'welcome', title: 'Welcome to orientation' }],
     fields: [
       { ref: 'first', type: 'yes_no', title: 'New here?' },
-      { ref: 'instructions', type: 'statement', title: 'Read the instructions', properties: { description: 'Read the guide', button_text: 'I read it' } },
+      { ref: 'instructions', type: 'statement', title: 'Read the instructions', properties: { description: '**Read the guide**', button_text: 'I read it' }, attachment: { type: 'image' } },
       { ref: 'notes', type: 'statement', title: 'A second note' },
       { ref: 'second', type: 'short_text', title: 'Your request' },
     ],
@@ -82,11 +88,50 @@ contract('FIELD-011', 'retains a Typeform welcome and two later statements in or
   expect(report.structure?.map(step => [step.kind, step.prompt])).toEqual(structure)
   expect(report.questions.map(step => step.prompt)).toEqual(['New here?', 'Your request'])
   expect(report.structure?.[2].settings).toEqual({ continueLabel: 'I read it' })
+  expect(report.report).toEqual(expect.arrayContaining([
+    expect.objectContaining({ location: '/fields/1', state: 'changed', reason: expect.stringContaining('retained as literal text') }),
+    expect.objectContaining({ location: '/fields/1/attachment', state: 'unsupported' }),
+  ]))
   const response = await http.call(`/api/app/flows/${report.flowId}/draft`)
   expect(response.ok, await response.clone().text()).toBe(true)
   const draft = await response.json<BuilderDraft>()
   expect(draft.steps.map(step => [step.kind, step.prompt])).toEqual(structure)
   expect(draft.steps[2].nextStepId).toBe(draft.steps[3].id)
+  expect(draft.steps[2].helperText).toBe('\\*\\*Read the guide\\*\\*')
+})
+
+contract(['FIELD-011', 'FIELD-012', 'IMPORT-007'], 'preserves Typeform jumps into and out of a group with leading and inline statements', async () => {
+  const http = await googleHttp()
+  const jump = (ref: string, destination: string) => ({ type: 'field', ref, actions: [{ action: 'jump', details: { to: { type: 'field', value: destination } }, condition: { op: 'always' } }] })
+  const definition = JSON.stringify({
+    id: 'groups-with-instructions', title: 'Group instructions',
+    fields: [
+      { ref: 'first', type: 'yes_no', title: 'New here?' },
+      { ref: 'group', type: 'group', title: 'Orientation', properties: { fields: [
+        { ref: 'read-first', type: 'statement', title: 'Read this before the group' },
+        { ref: 'group-first', type: 'short_text', title: 'Your name' },
+        { ref: 'read-mid', type: 'statement', title: 'Note for the group', properties: { button_text: 'Read' } },
+        { ref: 'group-last', type: 'yes_no', title: 'Ready to start?' },
+      ] } },
+      { ref: 'last', type: 'short_text', title: 'Your request' },
+    ],
+    logic: [jump('first', 'group'), jump('group', 'last')],
+  })
+  const { report } = await http.commit({ definition, csv: '' })
+  expect(report.report).toEqual(expect.arrayContaining([
+    expect.objectContaining({ location: '/logic/0/actions/0', state: 'imported', change: 'New here? → Read this before the group (default)' }),
+    expect.objectContaining({ location: '/logic/1/actions/0', state: 'imported', change: 'Ready to start? → Your request (default)' }),
+    expect.objectContaining({ location: '/fields/1', state: 'changed', reason: expect.stringContaining('use the group’s navigation') }),
+  ]))
+  const [first, leading, anchor, inline, last] = report.structure!
+  expect(leading.kind).toBe('statement')
+  expect(anchor.settings.screen).toMatchObject({ questionIds: [anchor.id, inline.id, last.id] })
+  expect(inline).toMatchObject({ kind: 'statement', settings: { continueLabel: 'Read' } })
+  const response = await http.call(`/api/app/flows/${report.flowId}/draft`)
+  expect(response.ok, await response.clone().text()).toBe(true)
+  const draft = await response.json<BuilderDraft>()
+  expect(draft.steps.slice(0, 5).map(step => step.nextStepId)).toEqual(draft.steps.slice(1, 6).map(step => step.id))
+  expect(draft.steps[0].id).toBe(first.id)
 })
 
 contract(['FIELD-011', 'IMPORT-007'], 'keeps a Google Forms text item in navigation without presenting it as a CSV answer column', async () => {
@@ -97,8 +142,9 @@ contract(['FIELD-011', 'IMPORT-007'], 'keeps a Google Forms text item in navigat
     definition: JSON.stringify({
       info: { title: 'Google instructions' },
       items: [
+        { itemId: 'start', title: 'Read this first', textItem: {} },
         textQuestion('first', 'Your name'),
-        { itemId: 'notice', title: 'Before your request', description: 'Check the service hours.', textItem: {} },
+        { itemId: 'csv:1', title: 'Before your request', description: 'Check the service hours.', textItem: { unsupportedProperty: true } },
         textQuestion('second', 'Your request'),
       ],
     }),
@@ -106,11 +152,15 @@ contract(['FIELD-011', 'IMPORT-007'], 'keeps a Google Forms text item in navigat
   })
   expect(report.questions.map(step => step.prompt)).toEqual(['Your name', 'Your request'])
   expect(report.structure?.map(step => [step.kind, step.prompt])).toEqual([
-    ['question', 'Your name'], ['statement', 'Before your request'], ['question', 'Your request'], ['completion', 'Thank you'],
+    ['welcome', 'Welcome'], ['statement', 'Read this first'], ['question', 'Your name'], ['statement', 'Before your request'], ['question', 'Your request'], ['completion', 'Thank you'],
   ])
+  expect(report.report).toEqual(expect.arrayContaining([
+    expect.objectContaining({ location: '/welcome', state: 'changed' }),
+    expect.objectContaining({ location: '/items/2/textItem/unsupportedProperty', state: 'unsupported' }),
+  ]))
   expect(report.columns.map(column => column.target)).toEqual(['submittedAt', ...report.questions.map(step => step.id)])
   const response = await http.call(`/api/app/flows/${report.flowId}/draft`)
   expect(response.ok, await response.clone().text()).toBe(true)
   const draft = await response.json<BuilderDraft>()
-  expect(draft.steps.slice(0, 2).map(step => step.nextStepId)).toEqual(draft.steps.slice(1, 3).map(step => step.id))
+  expect(draft.steps.slice(0, -1).map(step => step.nextStepId)).toEqual(draft.steps.slice(1).map(step => step.id))
 })

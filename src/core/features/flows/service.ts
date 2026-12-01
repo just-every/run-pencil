@@ -342,10 +342,14 @@ export class FlowService {
     if ((input.step.choices?.length ?? 0) > choiceLimit(input.step.questionType)) throw new ValidationError('This question exceeds its configured choice limit.')
     const completionIndex = draft.steps.findIndex(step => step.kind === 'completion')
     const defaultPosition = input.step.kind === 'completion' || completionIndex < 0 ? draft.steps.length : completionIndex
-    const afterIndex = draft.steps.findIndex(step => step.id === input.afterStepId)
-    if (input.afterStepId && (input.step.kind !== 'statement' || afterIndex < 0 || ['completion', 'payment'].includes(draft.steps[afterIndex].kind))) {
+    const canPrecedeStatement = (step: StoredStep['kind']) => step !== 'completion' && step !== 'payment'
+    const afterIndex = input.afterStepId
+      ? draft.steps.findIndex(step => step.id === input.afterStepId)
+      : input.step.kind === 'statement' ? draft.steps.slice(0, defaultPosition).findLastIndex(step => canPrecedeStatement(step.kind)) : -1
+    if (input.afterStepId && (input.step.kind !== 'statement' || afterIndex < 0 || !canPrecedeStatement(draft.steps[afterIndex].kind))) {
       throw new ValidationError('Choose a welcome screen, question or statement after which to insert the statement.')
     }
+    if (input.step.kind === 'statement' && afterIndex < 0) throw new ValidationError('Add a welcome screen or question before adding a statement.')
     const insertionIndex = input.step.kind === 'welcome' ? 0 : afterIndex >= 0 ? afterIndex + 1 : defaultPosition
     const following = draft.steps[insertionIndex]
     const previous = draft.steps[insertionIndex - 1]
@@ -354,7 +358,9 @@ export class FlowService {
     const stableId = ulid()
     const stepId = ulid()
     // Explicit insertion splices the default path and preserves existing branch edges.
-    const nextId = input.step.nextStepId ?? (afterIndex >= 0 ? previous.nextStepId ?? following?.id ?? null : input.step.kind === 'completion' ? null : following?.id ?? null)
+    const nextId = afterIndex >= 0
+      ? input.step.nextStepId === undefined ? previous.nextStepId ?? following?.id ?? null : input.step.nextStepId
+      : input.step.nextStepId ?? (input.step.kind === 'completion' ? null : following?.id ?? null)
     const connectPrevious = afterIndex >= 0 || (!following && previous && previous.kind !== 'completion' && previous.nextStepId === null) ? previous.id : undefined
     const layoutOwner = afterIndex >= 0 && following ? draft.steps.find(step => {
       const ids = screenLayout(step)?.questionIds
@@ -374,7 +380,7 @@ export class FlowService {
     const statementIssue = statementSettingsIssue(input.step.kind, input.step.questionSettings)
     if (statementIssue) throw new ValidationError(statementIssue)
     if (input.step.kind === 'statement' && (input.step.required || input.step.choices?.length)) throw new ValidationError('A statement cannot have choices or require an answer.')
-    if (layoutChange && input.step.nextStepId && input.step.nextStepId !== following?.id) throw new ValidationError('A statement inside a page or group must lead to the next question on the screen.')
+    if (layoutChange && nextId !== following?.id) throw new ValidationError('A statement inside a page or group must lead to the next block on the screen.')
     const paymentIssue = paymentStepSettingsIssue(input.step.kind, input.step.questionSettings)
     if (paymentIssue) throw new ValidationError(paymentIssue)
     const choiceIdMap = new Map<string, string>()
@@ -404,6 +410,7 @@ export class FlowService {
       workspaceId: input.workspaceId,
       flowId: input.flowId,
       expectedVersion: input.expectedVersion,
+      ...(source.kind === 'statement' ? { afterStepId: source.id } : {}),
       step: { ...source, kind: source.kind, questionType: source.questionType, choices: draft.choices.filter((choice) => choice.stepId === source.id).map((choice) => ({ id: choice.id, value: choice.value, label: choice.label })) },
     })
   }
