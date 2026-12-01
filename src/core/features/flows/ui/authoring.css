@@ -237,7 +237,9 @@
 @media (max-width: 760px) { .builder-add .action-menu { flex: 1 1 100%; } }
 
 .accessibility-checklist { padding: 10px 14px; margin-block: 12px; overflow-wrap: anywhere; }
-.accessibility-checklist h2 { display: inline; margin: 0; font-size: 1rem; }
-.accessibility-checklist p { display: inline; margin-inline-start: 0.5rem; }
+.accessibility-checklist h2 { margin: 0; font-size: 1rem; }
 .accessibility-checklist ul { margin-block: 0.5rem 0; padding-inline-start: 1.25rem; }
 .accessibility-checklist a[aria-disabled="true"] { cursor: default; }
+
+.builder-wording-settings { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 16px; }
+.builder-wording-settings > details[open] { flex-basis: 100%; min-width: 0; }

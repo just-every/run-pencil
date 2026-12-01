@@ -6121,7 +6121,7 @@
       "executable": false
     },
     "src/core/features/flows/ui/authoring.css": {
-      "sha256": "c4a4b91a8b3f45376d61e979729d67666307eb18b7cd3b14d18b8f2f2a128435",
+      "sha256": "2fd65c21e9454000b47c8f1804dade527de4eb99b45b3fff92f78e2136c27060",
       "executable": false
     },
     "src/core/features/flows/ui/BranchEditor.tsx": {
@@ -6169,7 +6169,7 @@
       "executable": false
     },
     "src/core/features/flows/ui/FlowBuilderPage.tsx": {
-      "sha256": "2243118708be8ca5a56f36fb58f2b1749f219d271922c5a08ac749a71114d7ab",
+      "sha256": "4a0baa592d249a155638606e1bd23a82d8371ce5de2331f3456fc702f65db757",
       "executable": false
     },
     "src/core/features/flows/ui/FlowLifecycle.tsx": {
@@ -9089,7 +9089,7 @@
       "executable": false
     },
     "tests/e2e/step-accessibility.spec.ts": {
-      "sha256": "130e400a3d035d1d906a4409b0d1a7dc83744dea84532f2a0c8c7163b554dac7",
+      "sha256": "cf91795d4d1ce2f597540adda6b8a5135b57192c5a4d4812b5add72838fa2453",
       "executable": false
     },
     "tests/e2e/stripe-receiver.ts": {

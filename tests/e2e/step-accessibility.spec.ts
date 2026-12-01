@@ -57,6 +57,7 @@ contract('A11Y-002', 'fixes image alt text and low contrast from the checklist, 
   await expect(accent).toBeFocused()
   await accent.fill('#183048')
   await save()
+  await page.getByText('Publication options', { exact: true }).click()
   await expect(checklist.getByText('No issues found by the draft checks.')).toBeVisible()
   await publish.click()
   await expect(page.getByText('Published. New visitors see this version.')).toBeVisible()
