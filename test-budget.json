@@ -4,7 +4,7 @@
   "reason": "The suite consolidates variants of the same public flow, removes duplicate and pin registrations, and tests branch-reference validation through the draft route.",
   "baselineRegistrations": 265,
   "baselineProjectExpandedCases": 363,
-  "currentRegistrations": 199,
-  "currentProjectExpandedCases": 281,
+  "currentRegistrations": 244,
+  "currentProjectExpandedCases": 339,
   "cap": 200
 }
