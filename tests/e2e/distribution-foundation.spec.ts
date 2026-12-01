@@ -211,6 +211,7 @@ contract(["DIST-011","BASE-PUBLIC-003","RESP-020","DIST-014","LOGIC-002","AUD-00
     await page.goto(`/app/flows/${flow.id}/builder`)
     await expect(page.locator('.operator-shell')).toHaveAttribute('data-hydrated', 'true')
     await page.getByRole('button', { name: 'Share', exact: true }).click()
+    await page.getByText('Surveys and invitations', { exact: true }).click()
     await expect(page.getByRole('listitem').filter({ hasText: /Synthetic browser recipient.*reminder: cancelled/ })).toBeVisible()
     await audienceScreen(page, info, 'reminder-cancelled')
     await page.goto(otherMail.optout)
