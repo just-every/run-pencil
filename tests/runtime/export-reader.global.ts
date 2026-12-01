@@ -1,5 +1,5 @@
-// Test harness only: a loopback edge that reads exported XLSX and SAV bytes with published, independent
-// readers (read-excel-file and sav-reader) in Node, so the Worker test checks Pencil's writers against code they share nothing with.
+// Test harness only: a loopback edge that reads exported documents with published, independent
+// readers in Node, so the Worker test checks Pencil's writers against code they share nothing with.
 import { createServer, type IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import readXlsxFile from 'read-excel-file/node'
@@ -22,11 +22,28 @@ async function readSav(bytes: Buffer) {
   return { header: { n_cases: reader.meta.header.n_cases, encoding: reader.meta.header.encoding }, variables: reader.meta.sysvars.map(variable => ({ name: variable.name, label: variable.label, type: variable.type })), valueLabels: reader.meta.valueLabels.map(set => ({ appliesTo: set.appliesToNames, entries: set.entries })), rows }
 }
 
+async function readPdf(bytes: Buffer) {
+  const { getDocument, GlobalWorkerOptions } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  GlobalWorkerOptions.workerSrc = createRequire(import.meta.url).resolve('pdfjs-dist/legacy/build/pdf.worker.mjs')
+  const pdf = await getDocument({ data: new Uint8Array(bytes), isEvalSupported: false }).promise
+  try {
+    const pages = []
+    for (let number = 1; number <= pdf.numPages; number++) {
+      const page = await pdf.getPage(number)
+      const content = await page.getTextContent()
+      pages.push(content.items.flatMap(item => 'str' in item ? [item.str.trim()] : []).filter(Boolean).join(' '))
+    }
+    return { pages, formFields: Object.keys(await pdf.getFieldObjects() ?? {}) }
+  } finally {
+    await pdf.destroy()
+  }
+}
+
 export default async function setup(project: TestProject) {
   const server = createServer(async (request, response) => {
     try {
       const bytes = await body(request)
-      const result = request.url === '/xlsx' ? await readXlsx(bytes) : request.url === '/sav' ? await readSav(bytes) : undefined
+      const result = request.url === '/xlsx' ? await readXlsx(bytes) : request.url === '/sav' ? await readSav(bytes) : request.url === '/pdf' ? await readPdf(bytes) : undefined
       response.writeHead(result ? 200 : 404, { 'content-type': 'application/json' }); response.end(JSON.stringify(result ?? { error: 'unknown reader' }))
     } catch (error) { response.writeHead(422, { 'content-type': 'application/json' }); response.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) })) }
   })

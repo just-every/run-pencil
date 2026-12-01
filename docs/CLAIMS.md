@@ -139,7 +139,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | WORK-002 | Approval flows | target | missing |  |
 | WORK-003 | Multi-person forms | target | missing |  |
 | WORK-004 | Workflow reminders and escalation | target | missing |  |
-| WORK-005 | Submission PDFs and generated documents | target | missing |  |
+| WORK-005 | Submission PDFs and generated documents | target | partial | `src/core/features/submissions/pdf-routes.ts`; `src/core/features/submissions/ui/SubmissionDetail.tsx`; `tests/runtime/submission-pdfs.worker.test.ts` |
 | RSLT-001 | Response summary | published | done | `tests/runtime/journey.worker.test.ts`; `tests/runtime/ledger-filters.worker.test.ts`; `tests/runtime/reporting-bounded.worker.test.ts`; `tests/e2e/answer-results.spec.ts`; `tests/e2e/distribution-foundation.spec.ts`; `tests/e2e/imported-results.spec.ts`; `tests/e2e/reporting-counts.spec.ts`; `tests/e2e/text-answer-plurals.spec.ts` |
 | RSLT-002 | Drop-off by question | published | done | `tests/e2e/answer-results.spec.ts`; `tests/e2e/imported-results.spec.ts`; `tests/e2e/text-answer-plurals.spec.ts` |
 | RSLT-003 | Stated denominators | published | done | `tests/runtime/journey.worker.test.ts`; `tests/runtime/ledger-filters.worker.test.ts`; `tests/runtime/reporting-bounded.worker.test.ts`; `tests/e2e/answer-results.spec.ts`; `tests/e2e/distribution-foundation.spec.ts`; `tests/e2e/imported-results.spec.ts`; `tests/e2e/reporting-counts.spec.ts`; `tests/e2e/text-answer-plurals.spec.ts`; `tests/e2e/analysis.spec.ts` |

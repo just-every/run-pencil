@@ -69,6 +69,15 @@ Downloads stream through your browser's service worker, so they need a modern br
 
 A response export is a working copy of the answers, not a backup. For a product-data backup, excluding credentials, sessions and private settings, see [Backup and restore](backup.md). The rer archive commands use local state. Hosted D1 recovery uses a separate script, requires all writers stopped and a separately provisioned empty migration-only target.
 
+## Download one submission as a PDF
+
+From **Results**, open **Submission inbox** and select a released submission. Choose **Download PDF** for a copy of the questions and answers in form order. Question labels, choices and date formats follow the revision the respondent answered.
+
+- Open **Custom PDF layout** to write the text you want on the page. Choose a question and use **Insert answer** wherever its answer should appear, then choose **Download custom PDF**. Unanswered questions insert blank text.
+- Open **Fill a PDF template** to upload an AcroForm PDF up to 2 MiB. Choose **Read PDF fields**, map the editable text fields to questions, then choose **Download filled PDF**. Use multiline fields for answers with line breaks. The filled values are part of the resulting PDF page.
+
+Pencil uses the layout or template for that download. It excludes inbox notes, tags and assignments from the PDF.
+
 ## Review suspicious submissions
 
 Pencil protects public forms without a CAPTCHA and without loading anything from outside your installation. It uses a hidden field that real people never see, a minimum time between loading the form and submitting, a token tied to each session, and per-address rate limits. A person filling in a form at a normal pace stays well inside them, though many people sharing one address, such as an office network, can reach the per-address limits together.

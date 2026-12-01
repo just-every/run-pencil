@@ -3,12 +3,14 @@ import type { LedgerResponse } from '../../../app/api'
 import type { SubmissionDetail as Detail, SubmissionOptions } from '../model'
 import { submissionsApi } from './client'
 import { StatusBadge } from './InboxList'
+import { SubmissionPdf } from './SubmissionPdf'
 export function SubmissionDetail({ flowId, row, options, refresh, onUpdated, time }: { flowId:string;row:LedgerResponse;options:SubmissionOptions;refresh:number;onUpdated:()=>void;time:(value:string)=>string }) {
  const [detail,setDetail]=useState<Detail>(),[error,setError]=useState<string>(),[note,setNote]=useState(''),[busy,setBusy]=useState(false)
  useEffect(()=>{let active=true;setDetail(undefined);setError(undefined);setNote('');submissionsApi.detail(flowId,row.id).then(d=>{if(active)setDetail(d)}).catch(e=>{if(active)setError(e.message)});return()=>{active=false}},[flowId,row.id,refresh])
  async function addNote(){if(!detail)return;setBusy(true);setError(undefined);try{await submissionsApi.update(flowId,{responses:[{id:row.id,version:detail.submission.version}],changes:{note:note.trim()}});setNote('');onUpdated()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
  async function more(){if(detail?.nextNotesOffset===undefined)return;setBusy(true);try{const next=await submissionsApi.detail(flowId,row.id,detail.nextNotesOffset);setDetail({...next,notes:[...detail.notes,...next.notes]})}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
  return <aside className="panel detail" id="submission-detail" tabIndex={-1} aria-labelledby="submission-title"><div className="detail-top"><h2 className="display" id="submission-title">Submission</h2>{detail?<StatusBadge id={detail.submission.statusId} options={options}/>:null}</div><p className="meta">{time(row.completedAt)} · Revision {row.revisionNumber}</p>
+ <SubmissionPdf flowId={flowId} row={row} />
  <section className="answers"><h3 className="display">Answers</h3>{[...row.answers.map(a=>({stepId:a.stepId,position:a.position,label:a.label,display:a.displayValue||'Empty answer'})),...row.omittedQuestions.map(q=>({...q,display:'Not answered · skipped or optional'}))].sort((a,b)=>a.position-b.position).map(a=><div key={a.stepId}><p className="question">{a.position+1}. {a.label}</p><p className="answer">{a.display}</p></div>)}</section>
  {error?<p className="status-note" data-tone="error" role="alert">{error} Refresh to read the latest version.</p>:null}{!detail&&!error?<p>Loading submission details…</p>:null}
  {detail?<><section className="tags"><h3 className="display">Tags</h3>{detail.submission.tags.length?detail.submission.tags.map(tag=><span className="tag" key={tag}>{tag}</span>):<span className="muted">No tags</span>}</section><p className="muted">Assigned to {detail.submission.assignee?.displayName??'no one'}. Select this row to change its status, assignee or tags.</p>

@@ -14,3 +14,7 @@ export const submissionsApi = {
  update: (id: string, input: SubmissionBulkInput) => call<SubmissionRead>(base(id)+'/bulk', input),
  createStatus: (id: string, name: string) => call<{status: SubmissionStatus}>(base(id)+'/statuses', { name }),
 }
+
+export function submissionPdfUrl(flowId: string, responseId: string) {
+ return base(flowId) + '/' + encodeURIComponent(responseId) + '/pdf'
+}

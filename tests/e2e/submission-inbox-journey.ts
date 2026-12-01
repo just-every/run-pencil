@@ -1,11 +1,13 @@
 import { mkdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import type { Page, TestInfo } from '@playwright/test'
+import type { Locator, Page, TestInfo } from '@playwright/test'
+import { PDFDocument } from 'pdf-lib'
 import type { Ledger } from '../../src/core/app/api'
 import type { SubmissionOptions } from '../../src/core/features/submissions/model'
 import type { ScenarioCall } from '../results-scenario'
 import { expect } from './fixtures'
 import { openFilters } from './filter-helpers'
+import { downloadedText } from './export-helpers'
 
 /** Continue the response search journey through the team's real triage screens. */
 export async function triageSubmission(page: Page, info: TestInfo, call: ScenarioCall, flowId: string, responseId: string) {
@@ -29,6 +31,30 @@ export async function triageSubmission(page: Page, info: TestInfo, call: Scenari
   await expect(row.getByRole('tooltip')).toBeVisible()
   await open.click()
   const detail = page.locator('#submission-detail')
+  const pdf = detail.getByRole('region', { name: 'Submission PDF' })
+  async function checkPdf(button: Locator) {
+    const event = page.waitForEvent('download')
+    await button.click()
+    const download = await event
+    expect(download.suggestedFilename()).toBe(`pencil-submission-${responseId}.pdf`)
+    expect((await downloadedText(download)).startsWith('%PDF-')).toBe(true)
+  }
+  await checkPdf(pdf.getByRole('button', { name: 'Download PDF', exact: true }))
+  await pdf.getByText('Custom PDF layout', { exact: true }).click()
+  await pdf.getByLabel('Layout text').fill('Submission record')
+  await pdf.getByLabel('Question to insert').selectOption({ index: 1 })
+  await pdf.getByRole('button', { name: 'Insert answer' }).click()
+  await expect(pdf.getByLabel('Layout text')).toHaveValue(/\{\{.+\}\}/)
+  await checkPdf(pdf.getByRole('button', { name: 'Download custom PDF' }))
+  await pdf.getByText('Custom PDF layout', { exact: true }).click()
+  await pdf.getByText('Fill a PDF template', { exact: true }).click()
+  const template = await PDFDocument.create(), sheet = template.addPage()
+  template.getForm().createTextField('Feedback').addToPage(sheet, { x: 40, y: 740, width: 300 })
+  await pdf.getByLabel('Fillable PDF', { exact: false }).setInputFiles({ name: 'feedback.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await template.save()) })
+  await pdf.getByRole('button', { name: 'Read PDF fields' }).click()
+  await pdf.getByRole('combobox', { name: 'Feedback', exact: true }).selectOption({ index: 1 })
+  await checkPdf(pdf.getByRole('button', { name: 'Download filled PDF' }))
+  await pdf.getByText('Fill a PDF template', { exact: true }).click()
   await detail.getByLabel('Add a note', { exact: true }).fill(note)
   await detail.getByRole('button', { name: 'Add note', exact: true }).click()
   await expect(detail.locator('.history .note')).toContainText(note)

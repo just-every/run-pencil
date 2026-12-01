@@ -12,6 +12,11 @@ export class ReportingService {
     const cutoff = new Date().toISOString()
     return { flow, cutoff, filter, revisions: await this.repository.revisions(flowId), ...await this.repository.ledger(workspaceId, flowId, filter, cutoff) }
   }
+  async releasedSubmission(workspaceId: string, flowId: string, responseId: string) {
+    const { responses: [row] } = await this.repository.ledger(workspaceId, flowId, { responseId }, new Date().toISOString(), 'released', 1)
+    if (!row) throw new NotFoundError('This released submission is not in this form.')
+    return row
+  }
   async questions(workspaceId: string, flowId: string, revisionId?: string, filter: LedgerFilter = {}) {
     await this.requireFlow(workspaceId, flowId)
     if (revisionId && filter.revisionId && revisionId !== filter.revisionId) throw new ValidationError('Choose the same published revision in the report and its filter.')

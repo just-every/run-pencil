@@ -3,10 +3,12 @@ import { z } from 'zod'
 import type { WorkerEnvironment } from '../../app/environment'
 import { resourceId, validateInput } from '../../shared/validation'
 import { submissionBulkSchema, submissionReadSchema, submissionStatusSchema } from './model'
+import { registerSubmissionPdfRoutes } from './pdf-routes'
 import type { SubmissionService } from './service'
 
 /** Mount behind the app's native operator-session middleware. Every service call is scoped from that session. */
 export function registerSubmissionRoutes(app: Hono<WorkerEnvironment>, service: (context: Context<WorkerEnvironment>) => SubmissionService) {
+  registerSubmissionPdfRoutes(app)
   const flow = validateInput('param', z.object({ flowId: resourceId }))
   const scope = (c: Context<WorkerEnvironment>) => { const { workspaceId, operatorId } = c.get('operatorSession'); return { workspaceId, operatorId, flowId: c.req.param('flowId')! } }
   app.get('/api/app/flows/:flowId/submissions/options', flow, async c => { const s = scope(c); return c.json(await service(c).options(s.workspaceId, s.flowId)) })
