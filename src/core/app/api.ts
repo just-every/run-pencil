@@ -1,5 +1,6 @@
 import type { Condition, ConditionTrace } from '../shared/conditions'
 import type { QuestionType } from '../shared/questionKinds'
+import type { QuestionImageAsset, QuestionImageReference } from '../shared/questionImages'
 import type { PaymentState } from '../shared/payments'
 export type TeamTemplate = {id:string;name:string;createdAt:string;createdBy:string|null}
 export type FlowStep = {
@@ -14,7 +15,7 @@ export type FlowStep = {
   questionSettings: Record<string, unknown> | null
 }
 
-export type ChoiceOption = { id: string; stepId: string; value: string; label: string; position: number }
+export type ChoiceOption = { id: string; stepId: string; value: string; label: string; position: number; image?: QuestionImageReference }
 
 export type BranchRule = {
   id: string
@@ -27,6 +28,7 @@ export type BranchRule = {
 }
 
 export type PublicFlow = {
+  questionImageUrls?: Record<string, string>
   identityLink?: string
   removeIdentity?: boolean
   prefillProof?: string
@@ -144,7 +146,11 @@ export const api = {
   createFlow: (input: { title: string; slug: string }) => request<{ id: string; slug: string; title: string }>('/api/app/flows', { method: 'POST', body: JSON.stringify(input) }),
   duplicateFlow: (flowId: string, input: { title: string; slug: string }) => request<{ id: string; slug: string; title: string }>(`/api/app/flows/${encodeURIComponent(flowId)}/duplicate`, { method: 'POST', body: JSON.stringify(input) }),
   builder: (flowId: string) => request<BuilderDraft>(`/api/app/flows/${encodeURIComponent(flowId)}/draft`),
-  saveDraft: (flowId: string, input: { stepId: string; prompt: string; required: boolean; expectedVersion: number; helperText?: string | null; nextStepId?: string | null; questionSettings?: Record<string, unknown> | null; questionType?: FlowStep['questionType']; choices?: Array<{ id?: string; value: string; label: string }> }) =>
+  uploadQuestionImage: (flowId: string, file: File) =>
+    request<QuestionImageAsset>(`/api/app/flows/${encodeURIComponent(flowId)}/question-images`, {
+      method: 'POST', headers: { 'Content-Type': file.type }, body: file,
+    }),
+  saveDraft: (flowId: string, input: { stepId: string; prompt: string; required: boolean; expectedVersion: number; helperText?: string | null; nextStepId?: string | null; questionSettings?: Record<string, unknown> | null; questionType?: FlowStep['questionType']; choices?: Array<{ id?: string; newId?: string; value: string; label: string; image?: QuestionImageReference | null }> }) =>
     request<{ kind: 'updated'; draftVersion: number; step: FlowStep } | { kind: 'conflict'; latestVersion: number }>(`/api/app/flows/${encodeURIComponent(flowId)}/draft`, {
       method: 'PUT',
       body: JSON.stringify(input),

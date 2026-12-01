@@ -4,6 +4,7 @@ import { Check } from 'lucide-react'
 import type { FlowStep, ChoiceOption } from '../../app/api'
 import { isOtherAnswer, selectedChoiceIds } from '../otherChoices'
 import { moveAnswerFocus } from './answerKeyboard'
+import { QuestionImage } from './QuestionImage'
 import { TextQuestionInput } from './TextQuestionInput'
 
 export function ChoiceQuestionInput({ step, choices, value, onChange }: { step: FlowStep; choices: ChoiceOption[]; value: unknown; onChange: (value: unknown) => void }) {
@@ -34,7 +35,7 @@ export function ChoiceQuestionInput({ step, choices, value, onChange }: { step: 
       <div {...accessibility()} className="answer-stack" role={multiple ? 'listbox' : 'radiogroup'} aria-label={step.prompt} aria-required={step.required} aria-multiselectable={multiple || undefined}>
         {choices.map(choice => {
           const checked = selected.includes(choice.id)
-          return <button key={choice.id} className="choice-button focus-ring" type="button" role={multiple ? 'option' : 'radio'} aria-checked={multiple ? undefined : checked} aria-selected={multiple ? checked : undefined} data-selected={checked} tabIndex={choice.id === (selected[0] ?? choices[0]?.id) ? 0 : -1} onKeyDown={event => moveAnswerFocus(event, !multiple)} onClick={() => choose(choice.id)}><span className="choice-indicator">{checked ? <Check aria-hidden="true" size={14} /> : null}</span>{choice.label}</button>
+          return <button key={choice.id} className="choice-button focus-ring" type="button" role={multiple ? 'option' : 'radio'} aria-checked={multiple ? undefined : checked} aria-selected={multiple ? checked : undefined} data-selected={checked} tabIndex={choice.id === (selected[0] ?? choices[0]?.id) ? 0 : -1} onKeyDown={event => moveAnswerFocus(event, !multiple)} onClick={() => choose(choice.id)}><span className="choice-indicator">{checked ? <Check aria-hidden="true" size={14} /> : null}</span><QuestionImage value={choice.image} /><span>{choice.label}</span></button>
         })}
       </div>}
     {other && selected.includes(other.id) ? <label className="inspector-field">Please specify: {other.label}<TextQuestionInput step={{ ...step, prompt: `Please specify: ${other.label}`, questionType: 'short_text', required: true, questionSettings: settings.otherValidation as Record<string, unknown> ?? {} }} choices={[]} value={isOtherAnswer(value) ? value.otherText : ''} onChange={otherText => onChange({ choiceIds: selected, otherText })} /></label> : null}

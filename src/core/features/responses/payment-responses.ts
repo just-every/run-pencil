@@ -7,7 +7,7 @@ import { revisionBranchSelection, revisionReviewEnabled } from '../../shared/flo
 import { formSettings, hiddenAnswers, normalizeHidden, type ResponseContext } from '../../shared/hiddenFields'
 import type { PaymentState } from '../../shared/payments'
 import { presentationOrder, presentFlow } from '../../shared/presentationOrder'
-import { publicChoices, publicRules, publicSteps, type FlowRepository, type StoredChoice, type StoredStep } from '../flows'
+import { withQuestionImageUrls, publicChoices, publicRules, publicSteps, type FlowRepository, type StoredChoice, type StoredStep } from '../flows'
 import type { PaymentAttempt, PaymentRow, PaymentService } from '../payments'
 import { issueLoadTime } from '../traffic'
 import { runtimeAnswerValue, storedAnswerValue } from './answerStorage'
@@ -95,9 +95,9 @@ export class PaymentResponses {
     if (!revision || !flow || !answers) throw new NotFoundError('This response is no longer available.')
     const settings = formSettings(revision.formSettingsJson), context = JSON.parse(response.contextJson ?? '{}') as ResponseContext
     const graph = { steps: publicSteps(steps), choices: publicChoices(steps, choices) }, fresh = presentationOrder(graph)
-    const flowView = { ...presentFlow({ formSettings: settings, reviewBeforeSubmit: revisionReviewEnabled(revision.policySnapshotJson), branchSelection: revisionBranchSelection(revision.policySnapshotJson), flow: { id: flow.id, slug: flow.slug, title: revision.title },
+    const flowView = await withQuestionImageUrls({ ...presentFlow({ formSettings: settings, reviewBeforeSubmit: revisionReviewEnabled(revision.policySnapshotJson), branchSelection: revisionBranchSelection(revision.policySnapshotJson), flow: { id: flow.id, slug: flow.slug, title: revision.title },
       revision: { id: revision.id, number: revision.number, publishedAt: revision.publishedAt, deadlineAt: revision.deadlineAt, targetCompletedResponses: revision.targetCompletedResponses }, ...graph, branchRules: publicRules(rules) },
-      { choices: { ...fresh.choices, ...context.presentedOrder?.choices }, blocks: { ...fresh.blocks, ...context.presentedOrder?.blocks } }), hiddenContext: context }
+      { choices: { ...fresh.choices, ...context.presentedOrder?.choices }, blocks: { ...fresh.blocks, ...context.presentedOrder?.blocks } }), hiddenContext: context }, flow.workspaceId, this.loadTimeSecret)
     const values = answers.map(answer => ({ stepId: answer.stepId, value: runtimeAnswerValue(steps.find(step => step.stableId === answer.stepId), JSON.parse(answer.valueJson)) }))
     if (state === 'cancelled' || state === 'expired') {
       const sessionToken = crypto.randomUUID().replaceAll('-', '') + crypto.randomUUID().replaceAll('-', '')

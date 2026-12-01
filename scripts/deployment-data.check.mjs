@@ -93,19 +93,25 @@ const archiveCase0 = { name: "complete archive restores R2 bytes and ownership m
   const pdfHash = createHash('sha256').update(pdfMime + '\0').update(pdf).digest('hex');
   const pdfKey = `uploads/workspace/flow/completed/${attachmentId}/${pdfHash}`;
   const pdfMetadata = { workspaceId: 'workspace', flowId: 'flow', mime: pdfMime };
+  const questionKey=`question-images/workspace/flow/${hash}`;
+  const questionImage={key:questionKey,mime,alt:'Question artwork'},choiceImage={key:questionKey,mime,alt:'Choice artwork'};
   try {
     proxy=await getPlatformProxy({configPath:config,persist:{path:join(f.directory,'state')},remoteBindings:false});
     await proxy.env.SOURCE.put(key,bytes,{httpMetadata:{contentType:mime},customMetadata});
     await proxy.env.SOURCE.put(pdfKey,pdf,{httpMetadata:{contentType:pdfMime},customMetadata:pdfMetadata});
     const pending = pdfKey.replace(attachmentId, '453ef217-3cd7-4253-8fe4-a03e327b4d82');
     await proxy.env.SOURCE.put(pending,pdf,{httpMetadata:{contentType:pdfMime},customMetadata:pdfMetadata});
+    await proxy.env.SOURCE.put(questionKey,bytes,{httpMetadata:{contentType:mime},customMetadata});
     const source=new DatabaseSync(f.source);
     source.prepare(`INSERT INTO flow_steps (id,revision_id,position,kind,question_type,prompt,required,stable_id,created_at,updated_at,question_settings_json)
       VALUES ('pdf-question','old-revision',2,'question','file_upload','Document',0,'pdf-question',?,?,?)`)
       .run(stamp,stamp,JSON.stringify({upload:{maxFiles:1,maxBytes:512*1024,mimeTypes:[pdfMime]}}));
     source.prepare("INSERT INTO response_answers (id,response_id,step_id,value_json,created_at,updated_at) VALUES ('pdf-answer','completed','pdf-question','1',?,?)").run(stamp,stamp);
     source.prepare("INSERT INTO response_attachments (id,response_id,step_id,object_key,name,mime,size_bytes) VALUES (?,'completed','pdf-question',?,'document.pdf',?,?)").run(attachmentId,pdfKey,pdfMime,pdf.length);
-    source.prepare('UPDATE flow_revisions SET form_settings_json=? WHERE flow_id=?').run(JSON.stringify({linkPreview:{image:{key,mime,alt:'Synthetic image'}}}),'flow');source.close();
+    source.prepare('UPDATE flow_revisions SET form_settings_json=? WHERE flow_id=?').run(JSON.stringify({linkPreview:{image:{key,mime,alt:'Synthetic image'}}}),'flow');
+    source.prepare("UPDATE flow_steps SET question_type='single_choice',question_settings_json=? WHERE id='revision-question'").run(JSON.stringify({image:questionImage}));
+    source.prepare("INSERT INTO choice_options(id,step_id,stable_id,value,label,position,created_at,updated_at,image_json) VALUES('restored-choice','revision-question','stable-choice','artwork','Artwork',0,?,?,?)").run(stamp,stamp,JSON.stringify(choiceImage));
+    source.close();
     const exported=await exportWithObjects(f.source,f.archive,proxy.env.SOURCE);
     const target=new DatabaseSync(f.restored);initialize(target);target.close();
     assert.deepEqual(await restoreWithObjects(f.archive,f.restored,proxy.env.TARGET),exported);
@@ -128,6 +134,15 @@ const archiveCase0 = { name: "complete archive restores R2 bytes and ownership m
       setKey.run(pdfKey,attachmentId);
       mismatched.close();
     }
+    const restoredQuestionImage=await proxy.env.TARGET.get(questionKey);
+    assert.deepEqual(Buffer.from(await restoredQuestionImage.arrayBuffer()),bytes);
+    assert.deepEqual(restoredQuestionImage.customMetadata,customMetadata);
+    assert.equal(restoredQuestionImage.httpMetadata.contentType,mime);
+    const restoredDb=new DatabaseSync(f.restored,{readOnly:true});
+    try {
+      assert.deepEqual(JSON.parse(restoredDb.prepare("SELECT question_settings_json AS settings FROM flow_steps WHERE id='revision-question'").get().settings).image,questionImage);
+      assert.deepEqual(JSON.parse(restoredDb.prepare("SELECT image_json AS image FROM choice_options WHERE id='restored-choice'").get().image),choiceImage);
+    } finally {restoredDb.close();}
     const after=join(f.directory,'after.rer');assert.deepEqual(await exportWithObjects(f.restored,after,proxy.env.TARGET),exported);
     assert.equal(readFileSync(after,'utf8'),readFileSync(f.archive,'utf8'));
     await assert.rejects(restoreWithObjects(f.archive,f.restored,proxy.env.TARGET),{recoveryCode:'NONEMPTY_TARGET'});
@@ -136,12 +151,13 @@ const archiveCase0 = { name: "complete archive restores R2 bytes and ownership m
     assert.deepEqual(readFileSync(join(proof.attachmentDirectory,key)),bytes);
     assert.deepEqual(JSON.parse(readFileSync(join(proof.attachmentDirectory,key+'.json'),'utf8')).customMetadata,customMetadata);
     assert.deepEqual(readFileSync(join(proof.attachmentDirectory,pdfKey)),pdf);
-    await proxy.env.TARGET.delete([key,pdfKey]);
+    assert.deepEqual(readFileSync(join(proof.attachmentDirectory,questionKey)),bytes);
+    await proxy.env.TARGET.delete([key,pdfKey,questionKey]);
     const concurrent=join(f.directory,'concurrent.sqlite'),empty=new DatabaseSync(concurrent);initialize(empty);empty.close();
     const raced={list:options=>proxy.env.TARGET.list(options),async put(key,bytes,options){await proxy.env.TARGET.put(key,bytes,options);return null;},delete:key=>proxy.env.TARGET.delete(key),head:key=>proxy.env.TARGET.head(key)};
     await assert.rejects(restoreWithObjects(f.archive,concurrent,raced),{recoveryCode:'NONEMPTY_TARGET'});
     assert.deepEqual(Buffer.from(await (await proxy.env.TARGET.get(key)).arrayBuffer()),bytes,'refused conditional put never owns or deletes a concurrent attachment');
-    await proxy.env.TARGET.delete(key);
+    await proxy.env.TARGET.delete([key,questionKey]);
     const remoteSource=new DatabaseSync(f.source),remoteTarget=new DatabaseSync(join(f.directory,'remote.sqlite'));initialize(remoteTarget);
     try {
       const sourceEdge=providerFetch(remoteSource),targetEdge=providerFetch(remoteTarget),env={...providerEnv,CLOUDFLARE_FORM_ASSETS_BUCKET:'synthetic-pencil-assets'};
@@ -155,6 +171,10 @@ const archiveCase0 = { name: "complete archive restores R2 bytes and ownership m
     const broken=JSON.parse(readFileSync(f.archive,'utf8'));broken.payload.objects[0].data=Buffer.from('damaged').toString('base64');broken.sha256=createHash('sha256').update(JSON.stringify(broken.payload)).digest('hex');
     const invalid=join(f.directory,'invalid.rer');writeFileSync(invalid,JSON.stringify(broken));
     assert.throws(()=>testRestore(['--input',invalid,'--output',join(f.directory,'never.sqlite')]));assert.equal(existsSync(join(f.directory,'never.sqlite')),false);
+    await proxy.env.SOURCE.delete(questionKey);
+    await assert.rejects(exportWithObjects(f.source,join(f.directory,'missing-question.rer'),proxy.env.SOURCE),{recoveryCode:'ATTACHMENT_REQUIRED'});
+    assert.equal(existsSync(join(f.directory,'missing-question.rer')),false);
+    await proxy.env.SOURCE.put(questionKey,bytes,{httpMetadata:{contentType:mime},customMetadata});
     await proxy.env.SOURCE.delete(key);
     await assert.rejects(exportWithObjects(f.source,join(f.directory,'missing.rer'),proxy.env.SOURCE),{recoveryCode:'ATTACHMENT_REQUIRED'});
     assert.equal(existsSync(join(f.directory,'missing.rer')),false);

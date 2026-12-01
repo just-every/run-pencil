@@ -6,6 +6,7 @@ import { hiddenSettingsIssue, type FormSettings } from '../../shared/hiddenField
 import { conditionShape } from '../../shared/conditionValidation'
 import type { Condition } from '../../shared/conditions'
 import { formLimits } from '../../shared/formLimits'
+import { questionImageReference, type QuestionImageReference } from '../../shared/questionImages'
 import { questionTypes } from '../../shared/questionKinds'
 import { validateInput as zValidator, resourceId, flowSlug, emptyMutationBody, answerValue } from '../../shared/validation'
 import type { Context, Hono } from 'hono'
@@ -15,6 +16,7 @@ import type { RequestServices } from '../../app/request-context'
 import { FlowClosedError, PencilError, RateLimitError } from '../../shared/errors'
 import { requireSameOriginRequest } from '../auth'
 
+const choiceImage = z.custom<QuestionImageReference>(questionImageReference).nullable().optional()
 const questionType = z.enum(questionTypes)
 const stepSchema = z.object({
   kind: z.enum(['welcome', 'question', 'payment', 'completion']),
@@ -24,7 +26,7 @@ const stepSchema = z.object({
   required: z.boolean().optional(),
   nextStepId: resourceId.nullable().optional(),
   questionSettings: z.record(z.string(), z.unknown()).nullable().optional(),
-  choices: z.array(z.object({ value: z.string().trim().min(1).max(200), label: z.string().trim().min(1).max(300) })).max(formLimits.questions.dropdownChoices).optional(),
+  choices: z.array(z.object({ value: z.string().trim().min(1).max(200), label: z.string().trim().min(1).max(300), image: choiceImage })).max(formLimits.questions.dropdownChoices).optional(),
 })
 
 const branchesSchema = z.object({
@@ -50,7 +52,7 @@ const updateDraftSchema = z.object({
   nextStepId: resourceId.nullable().optional(),
   questionSettings: z.record(z.string(), z.unknown()).nullable().optional(),
   questionType: questionType.nullable().optional(),
-  choices: z.array(z.object({ id: resourceId.optional(), newId: resourceId.optional(), value: z.string().trim().max(200), label: z.string().trim().max(300) })).max(formLimits.questions.dropdownChoices).optional(),
+  choices: z.array(z.object({ id: resourceId.optional(), newId: resourceId.optional(), value: z.string().trim().max(200), label: z.string().trim().max(300), image: choiceImage })).max(formLimits.questions.dropdownChoices).optional(),
 })
 
 function failure(context: Context<WorkerEnvironment>, error: unknown) {
@@ -248,6 +250,7 @@ export function registerFlowRoutes(app: Hono<WorkerEnvironment>, services: Reque
   })
 
   app.get('/api/public/flows/:slug', zValidator('param', z.object({ slug: flowSlug })), zValidator('query',z.object({identity:z.string().max(40000).optional(),collector:z.string().regex(/^[a-f0-9]{32}$/).optional(),source:z.enum(['direct','embed']).default('direct')})), async (context) => {
+    context.header('Cache-Control', 'private, no-store')
     try {
       const flow=await services(context).flows.getPublicFlow(context.req.param('slug'),context.req.header('x-pencil-access'),context.req.valid('query').identity,context.get('platform').configuration.sessionSecret)
       const {source,collector}=context.req.valid('query')

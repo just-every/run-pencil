@@ -26,7 +26,7 @@ export function typeSettingsValid(type: string | null, settings: Record<string, 
   if (!layoutSettingsValid(settings)) return false
   if (settings.video !== undefined && (!type || !questionVideoValid(settings.video) || settings.screen !== undefined)) return false
   if(settings.randomizeChoices !== undefined && (typeof settings.randomizeChoices !== 'boolean' || !randomizableChoices(type)))return false
-  const {screen: _screen, showWhen: _showWhen, randomizeChoices:_randomize, video: _video, ...answerSettings} = settings
+  const {screen: _screen, showWhen: _showWhen, randomizeChoices:_randomize, video: _video, image: _image, ...answerSettings} = settings
   settings = answerSettings
   const text = (value: unknown) => typeof value === 'string' && value.trim().length > 0 && value.length <= 1000
   if (type === 'short_text' || type === 'long_text') return textSettingsValid(type, settings)

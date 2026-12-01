@@ -23,7 +23,10 @@ export function registerAccessRoutes(app:Hono<WorkerEnvironment>,services:Reques
     const result=await services(c).flows.updateFormSettings({workspaceId:op.workspaceId,operatorId:op.operatorId,flowId,expectedVersion,settings:{...draft.formSettings!,access}})
     return c.json(result)
   })
-  app.get('/api/public/invitations/:token',validateInput('param',z.object({token:z.string().regex(/^[a-f0-9]{64}$/)})),async c=>c.json((await services(c).responses.invitationFlow(c.req.param('token'),c.req.header('x-pencil-access'))).publicFlow))
+  app.get('/api/public/invitations/:token',validateInput('param',z.object({token:z.string().regex(/^[a-f0-9]{64}$/)})),async c=>{
+    c.header('Cache-Control', 'private, no-store')
+    return c.json((await services(c).responses.invitationFlow(c.req.param('token'),c.req.header('x-pencil-access'))).publicFlow)
+  })
   const publicParams=z.object({slug:flowSlug}),location={revisionId:resourceId}
   app.post('/api/public/flows/:slug/access/code',validateInput('param',publicParams),validateInput('json',z.object({...location,email:z.string().email().max(320)}).strict()),async c=>{
     await services(c).responses.enforcePublicRequestRateLimit({clientAddress:c.req.header('CF-Connecting-IP'),scope:'session'})

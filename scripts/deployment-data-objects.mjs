@@ -7,7 +7,7 @@ export const objectBytesLimit = 262_144;
 export class MissingArchiveAttachment extends Error {}
 const uploadBytesLimit = manifest.limits.upload.bytesPerFile;
 const identifier = '[A-Za-z0-9_-]{1,200}', digest = '[a-f0-9]{64}';
-const previewPattern = new RegExp(`^previews/(${identifier})/(${identifier})/(${digest})$`);
+const previewPattern = new RegExp(`^(?:previews|question-images)/(${identifier})/(${identifier})/(${digest})$`);
 const uploadPattern = new RegExp(`^uploads/(${identifier})/(${identifier})/(${identifier})/([a-f0-9-]{36})/(${digest})$`);
 const allMime = z.enum([...new Set(['image/png', 'image/jpeg', 'image/webp', ...manifest.limits.upload.mimeTypes])]);
 export const archiveObject = z.object({
@@ -50,19 +50,36 @@ export function* objectReferences(table, rows) {
     }
     return;
   }
-  const names = ['form_settings_json', 'policy_snapshot_json', 'structure_json'];
+  const names = ['form_settings_json', 'policy_snapshot_json', 'structure_json', 'question_settings_json', 'image_json'];
   if (table.name?.startsWith('ik_')) names.push('plan_json','record_json','value_json','attachment_json');
-  const columns = names.map(name => table.columns.indexOf(name)).filter(index => index >= 0);
+  const columns = names.map(name => ({name, index: table.columns.indexOf(name)})).filter(column => column.index >= 0);
   if (!columns.length) return;
-  function* visit(value) {
+  function* shareImages(value) {
     if (!value || typeof value !== 'object') return;
     const image = value.linkPreview?.image;
     if (image && typeof image.key === 'string' && image.key.startsWith('previews/')) yield image;
-    for (const child of Object.values(value)) yield* visit(child);
+    for (const child of Object.values(value)) yield* shareImages(child);
   }
-  for (const row of rows) for (const index of columns) {
+  const questionImage = image => typeof image?.key === 'string' && image.key.startsWith('question-images/');
+  for (const row of rows) for (const {name, index} of columns) {
     if (row[index]?.type !== 'text') continue;
-    yield* visit(JSON.parse(row[index].value));
+    const value = JSON.parse(row[index].value);
+    if (name === 'question_settings_json' || name === 'image_json') {
+      const image = name === 'image_json' ? value : value?.image;
+      if (questionImage(image)) yield image;
+      continue;
+    }
+    yield* shareImages(value);
+    if (name !== 'structure_json') continue;
+    // Templates embed their saved step and choice JSON as strings.
+    for (const step of value?.steps ?? []) {
+      const image = step.questionSettingsJson && JSON.parse(step.questionSettingsJson)?.image;
+      if (questionImage(image)) yield image;
+    }
+    for (const choice of value?.choices ?? []) {
+      const image = choice.imageJson && JSON.parse(choice.imageJson);
+      if (questionImage(image)) yield image;
+    }
   }
 }
 export function matchesObjectReference(reference, object) {
@@ -112,12 +129,14 @@ export async function* bucketObjects(bucket, uploads = []) {
     await checkObject(record);
     return record;
   }
-  let cursor;
-  do {
-    const page = await bucket.list({ prefix: 'previews/', limit: 100, ...(cursor ? { cursor } : {}) });
-    for (const entry of page.objects) yield await read(entry.key, objectBytesLimit);
-    cursor = page.truncated ? page.cursor : undefined;
-  } while (cursor);
+  for (const prefix of ['previews/', 'question-images/']) {
+    let cursor;
+    do {
+      const page = await bucket.list({ prefix, limit: 100, ...(cursor ? { cursor } : {}) });
+      for (const entry of page.objects) yield await read(entry.key, objectBytesLimit);
+      cursor = page.truncated ? page.cursor : undefined;
+    } while (cursor);
+  }
   // Copy only uploads referenced in the same D1 snapshot, never staged writes or pending erasures.
   for (const key of uploads) yield await read(key, uploadBytesLimit);
 }

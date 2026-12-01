@@ -592,6 +592,7 @@
     },
     "publicRateLimits": {
       "requestsPerIpPerMinute": 120,
+      "questionImagesPerIpPerMinute": 512,
       "finalSubmissionsPerIpPerMinute": 30
     },
     "operatorRateLimits": {
@@ -604,6 +605,11 @@
       "responseLedger": 500
     },
     "notes": "These are design targets, not proven capacities. The backend pass must load-test them, revise the values, and mark status as tested before release.",
+    "questionImages": {
+      "bytes": 262144,
+      "altCharacters": 300,
+      "mimeTypes": ["image/png", "image/jpeg", "image/webp"]
+    },
     "brand": {
       "logoBytes": 262144,
       "logoMimeTypes": [

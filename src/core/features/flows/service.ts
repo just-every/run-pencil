@@ -24,6 +24,10 @@ import { remapAnswerRecall } from '../../shared/answerRecall'
 import { remapChoiceSettings } from '../../shared/otherChoices'
 import type { QuestionType } from '../../shared/questionKinds'
 import { typeSettingsValid } from '../../shared/questionTypes'
+import { withQuestionImageUrls } from './question-image-delivery'
+import type { QuestionImageAssets } from './question-image-assets'
+import { questionImagePublicationIssues, validateDraftQuestionImages } from './question-image-validation'
+import { imageChoicesSupported, questionImageReference, type QuestionImageReference } from '../../shared/questionImages'
 import { questionVideoIssues } from '../../shared/questionVideo'
 import { paymentStepSettingsIssue } from '../../shared/payments'
 import { templateStructure, type FlowTemplateId } from './templates'
@@ -39,6 +43,7 @@ import type { FlowRepository, StoredBranchRule, StoredChoice, StoredStep } from 
 
 
 type StepKind = 'welcome' | 'question' | 'payment' | 'completion'
+type DraftChoiceInput = { id?: string; newId?: string; value: string; label: string; image?: QuestionImageReference | null }
 type DraftStepInput = {
   kind: StepKind
   questionType: QuestionType | null
@@ -47,7 +52,7 @@ type DraftStepInput = {
   required?: boolean
   nextStepId?: string | null
   questionSettings?: Record<string, unknown> | null
-  choices?: Array<{ value: string; label: string }>
+  choices?: DraftChoiceInput[]
 }
 type BranchInput = {
   id?: string
@@ -71,11 +76,13 @@ export class FlowService {
     private readonly access?:RestrictedAccess,
     private readonly previewDefaults?: (workspaceId: string) => Promise<LinkPreviewDefaults>,
     private readonly previewAssets?: LinkPreviewAssetStore,
+    private readonly questionImages?: QuestionImageAssets,
+    private readonly questionImageSecret?: string,
   ) {}
 
   /** One invocation gets its own native repository context; UI calls retain their own actor. */
   asAgent(actor: NativeAgentAttribution) {
-    return new FlowService(this.repository.asAgent(actor), this.responseRepository, this.policyConfiguration, this.access, this.previewDefaults, this.previewAssets)
+    return new FlowService(this.repository.asAgent(actor), this.responseRepository, this.policyConfiguration, this.access, this.previewDefaults, this.previewAssets, this.questionImages, this.questionImageSecret)
   }
 
   async ensureSampleFlow(input: {
@@ -262,7 +269,7 @@ export class FlowService {
     return { flow:{id:flow.id,title:flow.title,slug:flow.slug,status:flow.status}, revision:this.publicRevision(revision), allRevisions, ...summary }
   }
 
-  async updateBuilderDraft(input: { operatorId?: string; workspaceId: string; flowId: string; stepId: string; prompt: string; required: boolean; expectedVersion: number; helperText?: string | null; nextStepId?: string | null; questionSettings?: Record<string, unknown> | null; questionType?: QuestionType | null; choices?: Array<{ id?: string; newId?: string; value: string; label: string }>; rules?: BranchInput[] }) {
+  async updateBuilderDraft(input: { operatorId?: string; workspaceId: string; flowId: string; stepId: string; prompt: string; required: boolean; expectedVersion: number; helperText?: string | null; nextStepId?: string | null; questionSettings?: Record<string, unknown> | null; questionType?: QuestionType | null; choices?: DraftChoiceInput[]; rules?: BranchInput[] }) {
     if (!input.prompt.trim() || input.prompt.length > 1000) throw new ValidationError('A step prompt must be between 1 and 1000 characters.')
     const snapshot = await this.requireDraftSnapshot(input.workspaceId, input.flowId)
     const draft = this.builderDraft(snapshot)
@@ -277,24 +284,36 @@ export class FlowService {
     const selectedRawStep = rawSteps.find((step) => step.stableId === input.stepId)
     if (!selectedRawStep) throw new NotFoundError('The requested draft step does not exist.')
     const currentChoices = rawChoices.filter((choice) => choice.stepId === selectedRawStep.id)
-    const videoIssues = questionVideoIssues(draft.steps.map(step => step.id === selected.id ? { ...step, questionSettings: input.questionSettings === undefined ? selected.questionSettings : input.questionSettings } : step))
+    const questionSettings = input.questionSettings === undefined ? selected.questionSettings : input.questionSettings
+    const proposedStep = { ...selected, questionType: selectedQuestionType, questionSettings }
+    const videoIssues = questionVideoIssues(draft.steps.map(step => step.id === selected.id ? proposedStep : step))
     if (videoIssues.length) throw new ValidationError('Question video settings are invalid.', videoIssues)
-    if (!typeSettingsValid(selectedQuestionType, input.questionSettings === undefined ? selected.questionSettings ?? {} : input.questionSettings ?? {})) throw new ValidationError('This question has invalid type-specific settings.')
-    const paymentIssue = paymentStepSettingsIssue(selected.kind, input.questionSettings === undefined ? selected.questionSettings : input.questionSettings)
+    if (!typeSettingsValid(selectedQuestionType, questionSettings ?? {})) throw new ValidationError('This question has invalid type-specific settings.')
+    const paymentIssue = paymentStepSettingsIssue(selected.kind, questionSettings)
     if (paymentIssue) throw new ValidationError(paymentIssue)
     const structured = ['single_choice', 'multiple_choice', 'priority', 'dropdown', 'matrix'].includes(selectedQuestionType ?? '')
     if (input.choices !== undefined && !structured && input.choices.length > 0) throw new ValidationError('Only structured questions can have choices.')
-    const requestedChoices = input.choices ?? currentChoices.map((choice) => ({ id: choice.stableId, value: choice.value, label: choice.label }))
+    const existingChoices = publicChoices([selectedRawStep], currentChoices)
+    const requestedChoices: DraftChoiceInput[] = input.choices ?? existingChoices.map(({ id, value, label }) => ({ id, value, label }))
     if (input.choices !== undefined && input.choices.some((choice) => !choice.value.trim() || !choice.label.trim())) throw new ValidationError('Every choice needs a value and label.')
     if (requestedChoices.length > choiceLimit(selectedQuestionType)) throw new ValidationError('This question exceeds its configured choice limit.')
     const choicesByStableId = new Map(currentChoices.map((choice) => [choice.stableId, choice]))
+    const existingImages = new Map(existingChoices.map(choice => [choice.id, choice.image]))
+    const keepChoiceImages = imageChoicesSupported(selectedQuestionType)
+    const choiceEdits = structured ? requestedChoices.map(choice => ({
+      ...choice,
+      image: keepChoiceImages && choice.image === undefined && choice.id ? existingImages.get(choice.id) : choice.image,
+    })) : []
+    const images = validateDraftQuestionImages(proposedStep, choiceEdits)
+    const previousImages = [selected.questionSettings?.image, ...existingImages.values()].filter(questionImageReference)
+    await this.requireQuestionImages(input.workspaceId, images, previousImages)
     const now = new Date().toISOString()
-    const persistedChoices = structured ? requestedChoices.map((choice, position) => {
+    const persistedChoices = choiceEdits.map((choice, position) => {
       const existing = choice.id ? choicesByStableId.get(choice.id) : undefined
       if (choice.id && !existing) throw new ValidationError('A choice edit must refer to a choice on this question.')
-      if ('newId' in choice && choice.newId && rawChoices.some(existingChoice => existingChoice.stableId === choice.newId)) throw new ValidationError('A new choice must have a unique identifier.')
-      return { id: existing?.id ?? ulid(), stableId: existing?.stableId ?? ('newId' in choice ? choice.newId : undefined) ?? ulid(), value: choice.value.trim(), label: choice.label.trim(), position, createdAt: existing?.createdAt ?? now, updatedAt: now }
-    }) : []
+      if (choice.newId && rawChoices.some(existingChoice => existingChoice.stableId === choice.newId)) throw new ValidationError('A new choice must have a unique identifier.')
+      return { id: existing?.id ?? ulid(), stableId: existing?.stableId ?? choice.newId ?? ulid(), value: choice.value.trim(), label: choice.label.trim(), position, imageJson: choice.image ? JSON.stringify(choice.image) : null, createdAt: existing?.createdAt ?? now, updatedAt: now }
+    })
     if (new Set(persistedChoices.map((choice) => choice.label.toLocaleLowerCase())).size !== persistedChoices.length) throw new ValidationError('Each choice needs a different label.')
     if (new Set(persistedChoices.map((choice) => choice.value)).size !== persistedChoices.length) throw new ValidationError('Each choice needs a different answer value.')
     if (new Set(persistedChoices.map(choice => choice.stableId)).size !== persistedChoices.length) throw new ValidationError('Choices must be distinct.')
@@ -310,7 +329,7 @@ export class FlowService {
       stepStableId: input.stepId, questionType: selected.kind === 'question' ? selectedQuestionType : null, prompt: input.prompt.trim(), required: selected.kind === 'question' ? input.required : false,
       helperText: input.helperText === undefined ? selected.helperText : input.helperText,
       nextStepStableId: input.nextStepId === undefined ? selected.nextStepId : input.nextStepId,
-      questionSettingsJson: input.questionSettings === undefined ? (selected.questionSettings ? JSON.stringify(selected.questionSettings) : null) : (input.questionSettings ? JSON.stringify(input.questionSettings) : null),
+      questionSettingsJson: questionSettings ? JSON.stringify(questionSettings) : null,
       choices: persistedChoices, rules,
     })
     if (!updated) return draftConflict((await this.requireWorkspaceFlow(input.workspaceId, input.flowId)).draftVersion)
@@ -357,8 +376,16 @@ export class FlowService {
     if (!typeSettingsValid(input.step.questionType, input.step.questionSettings ?? {})) throw new ValidationError('This question has invalid type-specific settings.')
     const paymentIssue = paymentStepSettingsIssue(input.step.kind, input.step.questionSettings)
     if (paymentIssue) throw new ValidationError(paymentIssue)
+    const inputChoices = input.step.choices ?? []
+    const images = validateDraftQuestionImages({ ...input.step, id: stableId }, inputChoices)
+    await this.requireQuestionImages(input.workspaceId, images)
     const choiceIdMap = new Map<string, string>()
-    const choices = (input.step.choices ?? []).map((choice, position) => { const stableId = ulid(); if ('id' in choice && typeof choice.id === 'string') choiceIdMap.set(choice.id, stableId); return { id: ulid(), stepId, stableId, value: choice.value.trim(), label: choice.label.trim(), position, createdAt: now, updatedAt: now } })
+    const choices = inputChoices.map((choice, position) => {
+      const stableId = ulid()
+      if (choice.id) choiceIdMap.set(choice.id, stableId)
+      return { id: ulid(), stepId, stableId, value: choice.value.trim(), label: choice.label.trim(), position,
+        imageJson: choice.image ? JSON.stringify(choice.image) : null, createdAt: now, updatedAt: now }
+    })
     if (choices.some((choice) => !choice.value || !choice.label)) throw new ValidationError('Every choice needs a value and label.')
     const created = await this.repository.createDraftStep({ operatorId: input.operatorId,
       flowId: input.flowId, revisionId: draft.revision.id, expectedVersion: input.expectedVersion, now, connectPrevious,
@@ -384,7 +411,7 @@ export class FlowService {
       workspaceId: input.workspaceId,
       flowId: input.flowId,
       expectedVersion: input.expectedVersion,
-      step: { ...source, kind: source.kind, questionType: source.questionType, choices: draft.choices.filter((choice) => choice.stepId === source.id).map((choice) => ({ id: choice.id, value: choice.value, label: choice.label })) },
+      step: { ...source, kind: source.kind, questionType: source.questionType, choices: draft.choices.filter((choice) => choice.stepId === source.id).map(({ id, value, label, image }) => ({ id, value, label, image })) },
     })
   }
 
@@ -471,6 +498,7 @@ export class FlowService {
     issues.push(...prefillPublicationIssues(draft.formSettings.prefill ?? [],draft.steps))
     issues.push(...hiddenPublicationIssues(formSettings(snapshot.revision.formSettingsJson)))
     issues.push(...linkPreviewPublicationIssues(draft.formSettings))
+    issues.push(...await questionImagePublicationIssues(draft.steps, draft.choices, input.workspaceId, this.questionImages))
     if (issues.length > 0) throw new ValidationError('This draft cannot be published until every listed issue is resolved.', issues)
     if (input.targetCompletedResponses !== undefined && input.targetCompletedResponses !== null && (!Number.isInteger(input.targetCompletedResponses) || input.targetCompletedResponses <= 0)) throw new ValidationError('A completion target must be a positive whole number.')
     if (input.deadlineAt && Number.isNaN(Date.parse(input.deadlineAt))) throw new ValidationError('A revision deadline must be an ISO timestamp.')
@@ -544,7 +572,18 @@ export class FlowService {
     const settings = formSettings(revision.formSettingsJson)
     const fixed = identityLink ? await readIdentityLink(secret ?? '', identityLink, {workspaceId:flow.workspaceId,flowId:flow.id,revisionId:revision.id}, settings) : undefined
     const { steps, choices, rules } = resolved
-    return presentFlow({ ...(identityLink ? {identityLink, hiddenContext:normalizeHidden(settings,fixed!)} : {}), formSettings: formSettings(revision.formSettingsJson), reviewBeforeSubmit: revisionReviewEnabled(revision.policySnapshotJson), branchSelection: revisionBranchSelection(revision.policySnapshotJson), flow: { id: flow.id, slug: flow.slug, title: flow.title }, revision: this.publicRevision(revision), steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules) })
+    const publicFlow = presentFlow({ ...(identityLink ? {identityLink, hiddenContext:normalizeHidden(settings,fixed!)} : {}), formSettings: formSettings(revision.formSettingsJson), reviewBeforeSubmit: revisionReviewEnabled(revision.policySnapshotJson), branchSelection: revisionBranchSelection(revision.policySnapshotJson), flow: { id: flow.id, slug: flow.slug, title: flow.title }, revision: this.publicRevision(revision), steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules) })
+    return this.questionImageSecret ? withQuestionImageUrls(publicFlow, flow.workspaceId, this.questionImageSecret) : publicFlow
+  }
+
+  private async requireQuestionImages(workspaceId: string, images: QuestionImageReference[], previous: QuestionImageReference[] = []) {
+    const known = new Set(previous.map(image => `${image.mime}:${image.key}`))
+    const unchecked = new Map(images.map(image => [`${image.mime}:${image.key}`, image]))
+    for (const [key, image] of unchecked) {
+      if (known.has(key)) continue
+      if (!this.questionImages) throw new ValidationError('Question image storage is not configured.')
+      await this.questionImages.requireOwned(workspaceId, image)
+    }
   }
 
   private async requireWorkspaceFlow(workspaceId: string, flowId: string) {

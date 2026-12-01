@@ -223,7 +223,7 @@ export class FlowRepository {
     required: boolean
     nextStepStableId: string | null
     questionSettingsJson: string | null
-    choices: Array<{ id: string; stableId: string; value: string; label: string; position: number; createdAt: string; updatedAt: string }>
+    choices: Array<{ id: string; stableId: string; value: string; label: string; position: number; imageJson: string | null; createdAt: string; updatedAt: string }>
     rules?: Array<typeof flowBranchRules.$inferInsert>
   }) {
     const preservedChoices = input.choices.map((choice) => choice.stableId)
@@ -243,12 +243,12 @@ export class FlowRepository {
       deleteMissingChoices,
       this.binding.prepare(`UPDATE choice_options SET position = -position - 1, value = ? || id WHERE step_id IN (SELECT id FROM flow_steps WHERE revision_id = ? AND stable_id = ?) AND ${choiceGuard}`).bind(`editing-${crypto.randomUUID()}-`, input.revisionId, input.stepStableId, input.flowId, input.expectedVersion),
       ...input.choices.map((choice) => this.binding.prepare(`
-        INSERT INTO choice_options (id, step_id, stable_id, value, label, position, created_at, updated_at)
-        SELECT ?, id, ?, ?, ?, ?, ?, ?
+        INSERT INTO choice_options (id, step_id, stable_id, value, label, position, created_at, updated_at, image_json)
+        SELECT ?, id, ?, ?, ?, ?, ?, ?, ?
         FROM flow_steps
         WHERE revision_id = ? AND stable_id = ? AND ${choiceGuard}
-        ON CONFLICT(step_id, stable_id) DO UPDATE SET value = excluded.value, label = excluded.label, position = excluded.position, updated_at = excluded.updated_at
-      `).bind(choice.id, choice.stableId, choice.value, choice.label, choice.position, choice.createdAt, choice.updatedAt, input.revisionId, input.stepStableId, input.flowId, input.expectedVersion)),
+        ON CONFLICT(step_id, stable_id) DO UPDATE SET value = excluded.value, label = excluded.label, position = excluded.position, updated_at = excluded.updated_at, image_json = excluded.image_json
+      `).bind(choice.id, choice.stableId, choice.value, choice.label, choice.position, choice.createdAt, choice.updatedAt, choice.imageJson, input.revisionId, input.stepStableId, input.flowId, input.expectedVersion)),
       ...(input.rules ? [
         this.binding.prepare(`DELETE FROM flow_branch_rules WHERE revision_id = ? AND ${choiceGuard}`).bind(input.revisionId, input.flowId, input.expectedVersion),
         ...input.rules.map(rule => this.binding.prepare(`INSERT INTO flow_branch_rules (id, revision_id, source_step_stable_id, predicate_kind, expected_value_json, condition_json, destination_step_stable_id, position, created_at, updated_at)
@@ -281,11 +281,11 @@ export class FlowRepository {
         input.step.questionSettingsJson, input.step.createdAt, input.step.updatedAt, input.flowId, input.expectedVersion,
       ),
       ...input.choices.map((choice) => this.binding.prepare(`
-        INSERT INTO choice_options (id, step_id, stable_id, value, label, position, created_at, updated_at)
-        SELECT ?, ?, ?, ?, ?, ?, ?, ?
+        INSERT INTO choice_options (id, step_id, stable_id, value, label, position, created_at, updated_at, image_json)
+        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?
         WHERE EXISTS (SELECT 1 FROM flow_steps WHERE id = ?)
           AND EXISTS (SELECT 1 FROM flows WHERE id = ? AND draft_version = ?)
-      `).bind(choice.id, choice.stepId, choice.stableId, choice.value, choice.label, choice.position, choice.createdAt, choice.updatedAt, input.step.id, input.flowId, input.expectedVersion)),
+      `).bind(choice.id, choice.stepId, choice.stableId, choice.value, choice.label, choice.position, choice.createdAt, choice.updatedAt, choice.imageJson ?? null, input.step.id, input.flowId, input.expectedVersion)),
       this.binding.prepare(`
         UPDATE flows SET draft_version = ?, last_activity_at = ?, updated_at = ?
         WHERE id = ? AND draft_version = ? RETURNING id
@@ -362,10 +362,10 @@ export class FlowRepository {
         WHERE EXISTS (SELECT 1 FROM flow_revisions WHERE id = ?) AND ${guarded}
       `).bind(step.id, step.revisionId, step.position, step.stableId, step.kind, step.questionType, step.prompt, step.helperText, step.required ? 1 : 0, step.nextStepStableId, step.questionSettingsJson, step.createdAt, step.updatedAt, input.newDraft.id, input.flowId, input.expectedVersion)),
       ...input.newChoices.map((choice) => this.binding.prepare(`
-        INSERT INTO choice_options (id, step_id, stable_id, value, label, position, created_at, updated_at)
-        SELECT ?, ?, ?, ?, ?, ?, ?, ?
+        INSERT INTO choice_options (id, step_id, stable_id, value, label, position, created_at, updated_at, image_json)
+        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?
         WHERE EXISTS (SELECT 1 FROM flow_steps WHERE id = ?) AND ${guarded}
-      `).bind(choice.id, choice.stepId, choice.stableId, choice.value, choice.label, choice.position, choice.createdAt, choice.updatedAt, choice.stepId, input.flowId, input.expectedVersion)),
+      `).bind(choice.id, choice.stepId, choice.stableId, choice.value, choice.label, choice.position, choice.createdAt, choice.updatedAt, choice.imageJson ?? null, choice.stepId, input.flowId, input.expectedVersion)),
       ...input.newRules.map((rule) => this.binding.prepare(`
         INSERT INTO flow_branch_rules (id, revision_id, source_step_stable_id, predicate_kind, expected_value_json, condition_json, destination_step_stable_id, position, created_at, updated_at)
         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?

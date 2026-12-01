@@ -1,5 +1,5 @@
 import { formattedAnswer, interpolateAnswerRecall } from '../../shared/answerRecall'
-import { FlowRepository, publicSteps, publicChoices, publicRules } from '../flows'
+import { withQuestionImageUrls, FlowRepository, publicSteps, publicChoices, publicRules } from '../flows'
 import { createDatabase } from '../../platform/db/repository'
 import { NotFoundError, ValidationError } from '../../shared/errors'
 import { formSettings, hiddenAnswers, type ResponseContext } from '../../shared/hiddenFields'
@@ -25,10 +25,10 @@ export class ResponseEdits {
  constructor(private db:D1Database){this.flows=new FlowRepository(createDatabase(db),db)}
  private async context(slug:string,token:string) {
   const tokenHash=await hash(token)
-  const link=await this.db.prepare(`SELECT l.response_id AS responseId,l.version,l.expires_at AS expiresAt,l.used_claim AS usedClaim,r.revision_id AS revisionId,r.response_context_json AS contextJson,r.updated_at AS updatedAt,r.completed_at AS completedAt
+  const link=await this.db.prepare(`SELECT f.workspace_id AS workspaceId,l.response_id AS responseId,l.version,l.expires_at AS expiresAt,l.used_claim AS usedClaim,r.revision_id AS revisionId,r.response_context_json AS contextJson,r.updated_at AS updatedAt,r.completed_at AS completedAt
    FROM response_edit_links l JOIN responses r ON r.id=l.response_id JOIN flows f ON f.id=r.flow_id JOIN flow_revisions v ON v.id=r.revision_id
    WHERE l.hash=? AND f.slug=? AND r.state='released' AND f.status='open' AND v.admission_closed_at IS NULL AND (v.deadline_at IS NULL OR v.deadline_at>?)`)
-   .bind(tokenHash,slug,new Date().toISOString()).first<{responseId:string;version:number;expiresAt:string;usedClaim:string|null;revisionId:string;contextJson:string;updatedAt:string;completedAt:string}>()
+   .bind(tokenHash,slug,new Date().toISOString()).first<{workspaceId:string;responseId:string;version:number;expiresAt:string;usedClaim:string|null;revisionId:string;contextJson:string;updatedAt:string;completedAt:string}>()
   if(!link || link.usedClaim || link.expiresAt<=new Date().toISOString())throw new NotFoundError('This edit link has expired, was used, or its response is unavailable.')
   const revision=await this.flows.findRevisionById(link.revisionId)
   if(!revision)throw new NotFoundError('This response is unavailable.')
@@ -38,10 +38,10 @@ export class ResponseEdits {
   const answers=(await this.db.prepare('SELECT step_id AS stepId,value_json AS valueJson FROM response_answers WHERE response_id=? ORDER BY step_id').bind(link.responseId).all<{stepId:string;valueJson:string}>()).results
   return {tokenHash,link,revision,settings,graph,answers}
  }
- async read(slug:string,token:string) {
+ async read(slug:string,token:string,secret:string) {
   const {link,revision,settings,graph,answers}=await this.context(slug,token)
   const context=JSON.parse(link.contextJson) as ResponseContext
-  return {flow:presentFlow({flow:{id:revision.flowId,slug,title:revision.title},revision:{id:revision.id,number:revision.number,publishedAt:revision.publishedAt,deadlineAt:revision.deadlineAt,targetCompletedResponses:revision.targetCompletedResponses},steps:publicSteps(graph.steps),choices:publicChoices(graph.steps,graph.choices),branchRules:publicRules(graph.rules),formSettings:settings,hiddenContext:context,branchSelection:revisionBranchSelection(revision.policySnapshotJson),reviewBeforeSubmit:true}),answers:answers.map(answer=>({stepId:answer.stepId,value:runtimeAnswerValue(graph.steps.find(step=>step.stableId===answer.stepId),JSON.parse(answer.valueJson))})),deadline:link.expiresAt}
+  return {flow:await withQuestionImageUrls(presentFlow({flow:{id:revision.flowId,slug,title:revision.title},revision:{id:revision.id,number:revision.number,publishedAt:revision.publishedAt,deadlineAt:revision.deadlineAt,targetCompletedResponses:revision.targetCompletedResponses},steps:publicSteps(graph.steps),choices:publicChoices(graph.steps,graph.choices),branchRules:publicRules(graph.rules),formSettings:settings,hiddenContext:context,branchSelection:revisionBranchSelection(revision.policySnapshotJson),reviewBeforeSubmit:true}),link.workspaceId,secret),answers:answers.map(answer=>({stepId:answer.stepId,value:runtimeAnswerValue(graph.steps.find(step=>step.stableId===answer.stepId),JSON.parse(answer.valueJson))})),deadline:link.expiresAt}
  }
  async submit(slug:string,token:string,answers:AnswerInput[]) {
   const {tokenHash,link,revision,settings,graph}=await this.context(slug,token)
