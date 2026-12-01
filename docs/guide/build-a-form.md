@@ -96,6 +96,14 @@ For choice types, use **Choice** to add options and **Remove** to take one away.
 
 Behind each label sits an **Answer value** that Pencil makes from the label. CSV and JSON exports use this value from the published revision the respondent answered, with the label alongside it. Multiple-choice and priority answers export a list of these values; priority keeps the respondent’s order. Rename a label later and the value stays the same, so your exports stay consistent. If you need to change it, open **Advanced** on that choice.
 
+## Split a form between two people
+
+Open **Publication options**, then **Two-person form**. Choose the question that starts the second section. Check any earlier answers the second respondent should be able to read, then choose **Save two-person settings** and publish. Both sections can have answer paths. Every path through the first section must reach the chosen start question, and second-section routing and recall use questions in that section.
+
+Share the form's open collection link with the first respondent. After answering their section, they choose **Save and get link** and send the private continuation link to the next person. Anyone holding that link can fill in the second section before the response session expires, so send it privately. Earlier answers selected by the builder appear as read-only context. Pencil adds a single response to the ledger after both people finish. Republishing applies changes to new responses. In-progress handoffs keep their original questions and sharing settings.
+
+Use an open collection link for a two-person form. Invitation links, restricted access, identifying links, hidden fields, prefill, response editing, confirmation emails, email marketing, payments and completion redirects are unavailable with this setting.
+
 ## Calculations
 
 Open **Publication options**, then **Calculations** in the builder and choose **Add numeric calculation** for a total or **Add text calculation** for a text value. Give it a name, then build its **Expression** from literal values, question answers, hidden fields or other calculated variables. Choose **Add**, **Subtract**, **Multiply**, **Divide**, **Round** or **Date difference** for numbers, or **Conditional** to choose between two values using answer conditions. For example, multiply a quantity answer by a literal price, or return different text for different choices. Choose **Save calculations** when finished.

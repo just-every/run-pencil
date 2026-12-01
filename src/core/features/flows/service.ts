@@ -1,3 +1,4 @@
+import { handoffPublicationIssues, remapHandoff } from './handoff'
 import { issueIdentityLink, readIdentityLink } from './identity-link'
 import { answerAlertPublicationIssues, remapAnswerAlerts } from '../../shared/answerAlerts'
 import type { LedgerFilter } from '../reporting'
@@ -181,6 +182,7 @@ export class FlowService {
     const variableIds = new Map((copiedSettings.calculations ?? []).map(value=>[value.id,ulid()]))
     const fieldIds = new Map(copiedSettings.hiddenFields.map(field => [field.id,ulid()]))
     const stableIdByOldStableId = new Map([...sourceSteps.map((step) => [step.stableId, ulid()] as [string,string]), ...[...fieldIds].map(([old,id]) => [`hidden:${old}`,`hidden:${id}`] as [string,string]), ...[...variableIds].map(([old,id])=>[`variable:${old}`,`variable:${id}`] as [string,string])])
+    if (copiedSettings.handoff) copiedSettings.handoff = remapHandoff(copiedSettings.handoff, stableIdByOldStableId)
     if(copiedSettings.confirmation)copiedSettings.confirmation=remapConfirmationSettings(copiedSettings.confirmation,stableIdByOldStableId)
     if (copiedSettings.prefill) copiedSettings.prefill = copiedSettings.prefill.map(mapping=>({...mapping,stepId:stableIdByOldStableId.get(mapping.stepId) ?? mapping.stepId}))
     copiedSettings.hiddenFields = copiedSettings.hiddenFields.map(field => ({...field,id:fieldIds.get(field.id)!}))
@@ -460,6 +462,7 @@ export class FlowService {
     if (draft.flow.status === 'archived') throw new ValidationError('An archived flow cannot be published or reopened. Duplicate it to create a separate draft.')
     const { steps: rawSteps, choices: rawChoices, rules: rawRules } = snapshot
     const issues = validateRevisionGraph(rawSteps, rawChoices, rawRules, evaluateFlowPolicies(this.policyConfiguration)['flow.branch-selection.v1'], formSettings(snapshot.revision.formSettingsJson))
+    issues.push(...handoffPublicationIssues(draft))
     issues.push(...respondentTextPublicationIssues(draft.formSettings.text))
     issues.push(...marketingPublicationIssues(draft.formSettings.marketing,draft.steps))
     for(const rule of draft.formSettings.answerAlerts??[]) {

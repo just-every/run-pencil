@@ -5,6 +5,7 @@ import { ValidationError } from '../../shared/errors'
 import { trafficDay } from '../../shared/trafficDay'
 import { bindSessionCollectorSql, collectorAdmissionSql, sessionCollectorAdmissionSql, throwCollectorAdmissionFailure } from '../collectors'
 import { and, count, eq, sql } from 'drizzle-orm'
+import { HandoffRepository } from './handoff-repository'
 import { completionMetricStatements } from './completionMetrics'
 import { eraseResponseLocalMail } from '../../platform/mail/erasure'
 import type { D1Sql } from '../../../base/import-kit/src/d1/types'
@@ -22,11 +23,13 @@ function changes(result: D1Result<unknown> | undefined) {
 }
 
 export class ResponseRepository {
+  readonly handoffs: HandoffRepository
+
   constructor(
     private readonly database: PencilDatabase,
     private readonly binding: D1Database,
     private readonly eraseResponse: ResponseErasure,
-  ) {}
+  ) { this.handoffs = new HandoffRepository(binding) }
 
   async findInvitation(token: string) {
     return this.binding.prepare(`SELECT p.id, p.revision_id AS revisionId, p.response_status AS responseStatus,
@@ -164,7 +167,13 @@ export class ResponseRepository {
         WHERE id = ? AND session_token_hash = ? AND completed_at IS NULL AND expires_at > ?
           AND EXISTS (
             SELECT 1 FROM flow_steps q
+            JOIN flow_revisions r ON r.id=q.revision_id
+            LEFT JOIN flow_steps boundary ON boundary.revision_id=r.id
+              AND boundary.stable_id=json_extract(r.form_settings_json, '$.handoff.secondStepId')
             WHERE q.revision_id = respondent_session_progress.revision_id AND q.stable_id = ?
+              AND (boundary.id IS NULL OR (q.position >= boundary.position) = EXISTS (
+                SELECT 1 FROM respondent_handoffs h WHERE h.session_id=respondent_session_progress.id
+              ))
           ) AND flow_slug = ? RETURNING id`).bind(input.stepStableId, input.now, input.sessionId, input.sessionTokenHash, input.now, input.stepStableId, input.slug).all<{ id: string }>()
     // meta.changes includes trigger writes; RETURNING identifies the admitted
     // session regardless of whether this visit inserted telemetry.

@@ -27,7 +27,7 @@ export function retainedCompletion(steps: StoredStep[], rules: StoredBranchRule[
   throw new ValidationError('The retained completion could not be read. This response has not been resubmitted.')
 }
 
-export function validatePathAnswers(steps: StoredStep[], choices: StoredChoice[], rules: StoredBranchRule[], answers: AnswerInput[], selection: BranchSelection, context:Record<string,unknown> = {}, settings?:FormSettings) {
+export function validatePathAnswers(steps: StoredStep[], choices: StoredChoice[], rules: StoredBranchRule[], answers: AnswerInput[], selection: BranchSelection, context:Record<string,unknown> = {}, settings?:FormSettings, stopBefore?: string) {
   const submitted = new Map<string, unknown>()
   for (const answer of answers) {
     if (submitted.has(answer.stepId)) throw new ValidationError('Each question can be answered once per submission.')
@@ -44,6 +44,7 @@ export function validatePathAnswers(steps: StoredStep[], choices: StoredChoice[]
   const visited = new Set<string>()
   let current: StoredStep | undefined = first
   while (current && !visited.has(current.stableId)) {
+    if (current.stableId === stopBefore) break
     visited.add(current.stableId)
     const visible: boolean = !visibilityCondition(publicSteps([current])[0]) || evaluateCondition(visibilityCondition(publicSteps([current])[0])!, values()).matched
     if(visible) reached.add(current.stableId)
@@ -64,7 +65,12 @@ export function validatePathAnswers(steps: StoredStep[], choices: StoredChoice[]
     const next: {nextStepId:string|null} = resolveNextStep({ selection, step: current, rules: rules.filter((rule) => rule.sourceStepStableId === current!.stableId), answers: answerRecord })
     current = next.nextStepId ? byStableId.get(next.nextStepId) : undefined
   }
-  if (!current || current.kind !== 'completion') throw new ValidationError('The selected respondent path does not reach a completion screen.')
+  if (!current || (stopBefore ? current.stableId !== stopBefore : current.kind !== 'completion')) {
+    throw new ValidationError(stopBefore ? 'The selected path does not reach the second section.' : 'The selected respondent path does not reach a completion screen.')
+  }
+  if (stopBefore && [...submitted.keys()].some(id => !accepted.some(answer => answer.stepId === id))) {
+    throw new ValidationError('Only answers on the first-section path can be handed off.')
+  }
   const unknown = [...submitted.keys()].filter((stepId) => !byStableId.has(stepId))
   if (unknown.length > 0) throw new ValidationError('A submitted answer does not belong to this published flow.')
   // PAY-001: publication proves at most one payment step on a path; this is the one this response pays at.

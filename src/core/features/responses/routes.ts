@@ -54,6 +54,29 @@ function failure(context: Context<WorkerEnvironment>, error: unknown) {
 }
 
 export function registerResponseRoutes(app: Hono<WorkerEnvironment>, services: RequestServices) {
+  for (const path of ['sessions/handoff', 'handoff']) {
+    app.use(`/api/public/flows/:slug/${path}`, async (context, next) => {
+      context.header('Cache-Control', 'no-store')
+      context.header('Referrer-Policy', 'no-referrer')
+      context.header('X-Robots-Tag', 'noindex, nofollow')
+      await next()
+    })
+  }
+  const handoffAnswers = z.array(z.object({ stepId: resourceId, value: answerValue })).max(formLimits.questions.perRevision)
+  app.post('/api/public/flows/:slug/sessions/handoff', zValidator('param', z.object({ slug: flowSlug })),
+    zValidator('json', sessionCredentials.extend({ answers: handoffAnswers, honeypot: z.string().max(500).optional(), loadTime: z.string().max(84).optional() }).strict()), async context => {
+      try {
+        return context.json(await services(context).responses.startHandoff({
+          slug: context.req.param('slug'), clientAddress: context.req.header('CF-Connecting-IP'), ...context.req.valid('json'),
+        }))
+      } catch (error) { return failure(context, error) }
+    })
+  app.post('/api/public/flows/:slug/handoff', zValidator('param', z.object({ slug: flowSlug })),
+    zValidator('json', z.object({ token: z.string().regex(/^[a-f0-9]{64}$/) }).strict()), async context => {
+      try {
+        return context.json(await services(context).responses.openHandoff(context.req.param('slug'), context.req.valid('json').token, context.req.header('CF-Connecting-IP')))
+      } catch (error) { return failure(context, error) }
+    })
   const editToken=z.string().regex(/^[a-f0-9]{64}$/)
   app.get('/api/public/flows/:slug/edit',zValidator('param',z.object({slug:flowSlug})),zValidator('query',z.object({token:editToken})),async context=>{
     try{return context.json(await new ResponseEdits(context.get('platform').databaseBinding).read(context.req.param('slug'),context.req.valid('query').token))}catch(error){return failure(context,error)}

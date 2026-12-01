@@ -1,0 +1,137 @@
+import { applyD1Migrations, env, SELF, type D1Migration } from 'cloudflare:test'
+import { beforeAll, expect } from 'vitest'
+import type { BuilderDraft, HandoffResponseState, Ledger } from '../../src/core/app/api'
+import { contract } from '../../src/test/contract'
+import { devKeyHeaders } from '../helpers/dev-key.mjs'
+import { developmentInbox } from '../helpers/mail-capture.mjs'
+import { matureLoad } from './load-time-fixture'
+
+declare const __PENCIL_CORE_MIGRATIONS__: D1Migration[]
+
+let cookie = ''
+let serial = 0
+function request(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST') {
+  return SELF.fetch('http://localhost' + path, {
+    method, redirect: 'manual',
+    headers: {
+      Host: 'localhost', Origin: 'http://localhost', 'Content-Type': 'application/json',
+      'CF-Connecting-IP': `198.18.216.${++serial}`,
+      ...(path.startsWith('/api/app/') ? { cookie } : {}),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+}
+
+async function ok<T>(path: string, body?: unknown, method?: string) {
+  const response = await request(path, body, method)
+  expect(response.ok, response.ok ? path : `${path}: ${await response.clone().text()}`).toBe(true)
+  return response.json<T>()
+}
+
+beforeAll(async () => {
+  await applyD1Migrations(env.DB, __PENCIL_CORE_MIGRATIONS__)
+  await ok('/health')
+  const owner = await env.DB.prepare('SELECT email FROM operators ORDER BY created_at,id LIMIT 1').first<{ email: string }>()
+  expect(owner).not.toBeNull()
+  await ok('/auth/magic-link', { email: owner!.email })
+  const inbox = await developmentInbox(path => SELF.fetch('http://localhost' + path, { headers: { Host: 'localhost', ...devKeyHeaders } }), owner!.email)
+  const login = await request('/auth/confirm', { token: inbox.messages[0].magicLinkToken })
+  expect(login.status).toBe(303)
+  cookie = login.headers.get('set-cookie')!.split(';')[0]
+})
+
+type Session = { sessionId: string; sessionToken: string; revisionId: string; loadTime: string }
+type Receipt = { responseId: string; completionStepId: string; idempotent: boolean; disposition: string }
+
+contract('WORK-003', 'a private continuation locks the first section, shares only selected answers, and counts one completed response', async () => {
+  const slug = 'two-person-' + crypto.randomUUID().slice(0, 8)
+  const { id } = await ok<{ id: string }>('/api/app/flows', { title: 'Two-person request', slug })
+  const app = `/api/app/flows/${id}`
+  const publicFlow = `/api/public/flows/${slug}`
+  const draft = () => ok<BuilderDraft>(app + '/draft')
+  for (const prompt of ['Shared project', 'Private explanation', 'Manager decision', 'Manager notes']) {
+    await ok(app + '/draft/steps', { expectedVersion: (await draft()).flow.draftVersion, step: { kind: 'question', questionType: 'short_text', prompt, required: true } })
+  }
+  await ok(app + '/draft/steps', { expectedVersion: (await draft()).flow.draftVersion, step: { kind: 'completion', questionType: null, prompt: 'Submitted together' } })
+  const authored = await draft()
+  const [shared, privateStep, second, last, done] = authored.steps
+  const saveSettings = async (sharedStepIds: string[]) => {
+    const { flow, formSettings } = await draft()
+    return ok(app + '/draft/settings', {
+      expectedVersion: flow.draftVersion, settings: { ...formSettings, handoff: { secondStepId: second.id, sharedStepIds } },
+    }, 'PUT')
+  }
+  const publish = async () => request(app + '/publish', { expectedVersion: (await draft()).flow.draftVersion })
+  await saveSettings([second.id])
+  const invalidPublication = await publish()
+  expect(invalidPublication.status).toBe(400)
+  expect(await invalidPublication.text()).toContain('Only first-section questions can be shared')
+  await saveSettings([shared.id])
+  expect((await publish()).status).toBe(201)
+
+  const first = await ok<Session>(publicFlow + '/sessions', { deviceClass: 'desktop' })
+  await matureLoad(first)
+  const { sessionId, sessionToken, loadTime, revisionId } = first
+  const ledger = () => ok<Ledger>(app + '/ledger?revisionId=' + revisionId)
+  const firstAnswers = [{ stepId: shared.id, value: 'Roof repair' }, { stepId: privateStep.id, value: 'Private explanation value' }]
+  const handoff = { sessionId, sessionToken, loadTime, answers: firstAnswers }
+  const secondAnswers = [{ stepId: second.id, value: 'Approved' }, { stepId: last.id, value: 'Start next week' }]
+  const premature = await request(publicFlow + '/responses', { ...handoff, answers: [...firstAnswers, ...secondAnswers], idempotencyKey: crypto.randomUUID() })
+  expect(premature.status).toBe(400)
+  expect((await request(publicFlow + '/sessions/handoff', { ...handoff, answers: firstAnswers.slice(0, 1) })).status).toBe(400)
+  expect((await ledger()).total).toBe(0)
+
+  const issued = await request(publicFlow + '/sessions/handoff', handoff)
+  expect(issued.ok).toBe(true)
+  expect(issued.headers.get('cache-control')).toBe('no-store')
+  expect(issued.headers.get('referrer-policy')).toBe('no-referrer')
+  const { token } = await issued.json<{ token: string }>()
+  expect(token).not.toBe(sessionToken)
+  expect(await ok(publicFlow + '/sessions/handoff', handoff)).toEqual({ token })
+  expect((await request(publicFlow + '/sessions/handoff', { ...handoff, answers: [{ stepId: shared.id, value: 'Replacement' }, firstAnswers[1]] })).status).toBe(400)
+  expect((await request(publicFlow + '/responses', { ...handoff, idempotencyKey: crypto.randomUUID(), answers: [...firstAnswers, ...secondAnswers] })).status).toBe(400)
+  expect((await ledger()).total).toBe(0)
+
+  await saveSettings([privateStep.id])
+  expect((await publish()).status).toBe(201)
+  expect(await ok('/api/public/flows/different-form/handoff', { token })).toEqual({ state: 'unavailable' })
+  expect(await ok(publicFlow + '/handoff', { token: sessionToken })).toEqual({ state: 'unavailable' })
+  const opened = await request(publicFlow + '/handoff', { token })
+  expect(opened.headers.get('cache-control')).toBe('no-store')
+  expect(opened.headers.get('x-robots-tag')).toBe('noindex, nofollow')
+  const raw = await opened.text()
+  for (const privateValue of [privateStep.id, privateStep.prompt, firstAnswers[1].value, sessionToken]) expect(raw).not.toContain(privateValue)
+  const continuation = JSON.parse(raw) as Extract<HandoffResponseState, { state: 'open' }>
+  expect(continuation).toMatchObject({
+    state: 'open', revisionId, sessionId, currentStepId: second.id, answers: [],
+    sharedAnswers: [{ prompt: shared.prompt, value: firstAnswers[0].value }],
+  })
+  expect(continuation.flow.steps.map(step => step.id)).toEqual([second.id, last.id, done.id])
+  await matureLoad(continuation)
+  const submission = { sessionId, sessionToken: continuation.sessionToken, loadTime: continuation.loadTime, idempotencyKey: crypto.randomUUID(), answers: secondAnswers }
+
+  expect((await request(publicFlow + '/sessions/advance', { sessionId, sessionToken: continuation.sessionToken, stepId: shared.id })).status).toBe(400)
+  expect((await request(publicFlow + '/responses', { ...submission, answers: [secondAnswers[0]] })).status).toBe(400)
+  expect((await request(publicFlow + '/responses', { ...submission, answers: [...secondAnswers, { stepId: privateStep.id, value: 'Tampered' }] })).status).toBe(400)
+  expect((await ledger()).total).toBe(0)
+
+  const receipts = await Promise.all([
+    ok<Receipt>(publicFlow + '/responses', submission),
+    ok<Receipt>(publicFlow + '/responses', submission),
+  ])
+  expect(receipts.map(receipt => receipt.idempotent).sort()).toEqual([false, true])
+  for (const receipt of receipts) expect(receipt).toMatchObject({ responseId: receipts[0].responseId, completionStepId: done.id, disposition: 'released' })
+  expect(await ok(publicFlow + '/handoff', { token })).toEqual({ state: 'completed' })
+  expect((await request(publicFlow + '/responses', { ...submission, idempotencyKey: crypto.randomUUID() })).status).toBe(400)
+  const completed = await ledger()
+  expect(completed.total).toBe(1)
+  expect(completed.responses[0]).toMatchObject({ id: receipts[0].responseId, revisionId })
+  expect(completed.responses[0].answers).toEqual(expect.arrayContaining(
+    [...firstAnswers, ...secondAnswers].map(answer => expect.objectContaining(answer)),
+  ))
+  expect(completed.responses[0].answers).toHaveLength(4)
+
+  await request(`/api/app/responses/${receipts[0].responseId}`, {}, 'DELETE').then(response => expect(response.status).toBe(204))
+  expect(await ok(publicFlow + '/handoff', { token })).toEqual({ state: 'unavailable' })
+  expect((await ledger()).total).toBe(0)
+}, 90_000)

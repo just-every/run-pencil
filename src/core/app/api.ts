@@ -50,6 +50,10 @@ export type SavedResponseState =
   | { state: 'completed'; flow: PublicFlow; completionStepId: string }
   | { state: 'unavailable'; startAgain: string; message: string }
 
+export type HandoffResponseState =
+  | (Extract<SavedResponseState, { state: 'open' }> & { sharedAnswers: import('../shared/formHandoff').SharedHandoffAnswer[] })
+  | { state: 'completed' | 'unavailable' }
+
 /** PAY-001: where Stripe Checkout's success or cancel link leaves the respondent. */
 export type PaymentReturnView =
   | (Extract<SavedResponseState, { state: 'open' }> & { payment: { state: PaymentState } })
@@ -175,6 +179,10 @@ export const api = {
   advanceSession: (slug: string, input: { sessionId: string; sessionToken: string; stepId: string }) => request<void>(`/api/public/flows/${encodeURIComponent(slug)}/sessions/advance`, { method: 'POST', body: JSON.stringify(input) }),
   saveResponse: (slug: string, input: import('../features/flows/identity-link').IdentityInput & { sessionId: string; sessionToken: string; commandKey: string; email: string; currentStepId: string; answers: Array<{ stepId: string; value: unknown }>; invitationToken?: string; hidden?:Record<string,unknown> }) =>
     request<{ state: 'saved'; expiresAt: string }>(`/api/public/flows/${encodeURIComponent(slug)}/sessions/save`, { method: 'POST', body: JSON.stringify(input) }),
+  startHandoff: (slug: string, input: { sessionId: string; sessionToken: string; answers: Array<{ stepId: string; value: unknown }>; loadTime: string; honeypot?: string }) =>
+    request<{ token: string }>(`/api/public/flows/${encodeURIComponent(slug)}/sessions/handoff`, { method: 'POST', body: JSON.stringify(input) }),
+  openHandoff: (slug: string, token: string) =>
+    request<HandoffResponseState>(`/api/public/flows/${encodeURIComponent(slug)}/handoff`, { method: 'POST', body: JSON.stringify({ token }) }),
   resumeResponse: (slug: string, token: string) => request<SavedResponseState>(`/api/public/flows/${encodeURIComponent(slug)}/resume`, { method: 'POST', body: JSON.stringify({ token }) }),
   submitResponse: (slug: string, input: import('../features/flows/identity-link').IdentityInput & { sessionId: string; sessionToken: string; loadTime: string; prefillProof?:string; idempotencyKey: string; answers: Array<{ stepId: string; value: unknown }>; honeypot?: string; invitationToken?: string; hidden?:Record<string,unknown> }) =>
     request<{ responseId: string; idempotent: boolean; completionStepId: string | null; redirectUrl?: string | null; disposition: 'released' | 'quarantined'; payment?: { state: PaymentState; checkoutUrl?: string; checkoutSessionId?: string } }>(`/api/public/flows/${encodeURIComponent(slug)}/responses`, { method: 'POST', body: JSON.stringify(input) }),
