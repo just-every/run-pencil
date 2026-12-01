@@ -5,9 +5,10 @@ import { workflowScope } from '../submissions'
 import { structuredAnswerFilter } from './answerFilter'
 import type { LedgerFilter } from './repository'
 export type ResponseSelection = 'released' | 'quarantined' | 'with-automated-exclusions' | 'automated-exclusions'
-export function responseScope(workspaceId: string, flowId: string, filter: LedgerFilter, cutoff: string, state: ResponseSelection = 'released') {
+export function responseScope(workspaceId: string, flowId: string, filter: LedgerFilter & { responseId?: string }, cutoff: string, state: ResponseSelection = 'released') {
     const parts = ['r.workspace_id = ?', 'r.flow_id = ?', 'r.completed_at <= ?']
     const bindings: unknown[] = [workspaceId, flowId, cutoff]
+    if (filter.responseId !== undefined) { parts.push('r.id = ?'); bindings.push(filter.responseId) }
     const automated = "(r.state = 'quarantined' AND r.quarantine_reason IN ('honeypot','minimum-fill-time'))"
     if (state === 'with-automated-exclusions') { parts.push(`((r.state = 'released' AND r.released_at <= ?) OR ${automated})`); bindings.push(cutoff) }
     else if (state === 'automated-exclusions') parts.push(automated)

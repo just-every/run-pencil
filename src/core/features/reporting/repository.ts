@@ -50,7 +50,7 @@ export class ReportingRepository {
       return { ...revision, hiddenFields: settings.hiddenFields.map(({ id, name, type }) => ({ id, name, type })), calculations: (settings.calculations ?? []).map(({ id, name, type }) => ({ id, name, type })) }
     })
   }
-  async ledger(workspaceId: string, flowId: string, filter: LedgerFilter, cutoff: string, state: ResponseSelection = 'released', limit = 50, continuation?: { total: number; after?: { time: string; id: string } }, signal?: AbortSignal, answerFormat: 'stored' | 'export' = 'stored') {
+  async ledger(workspaceId: string, flowId: string, filter: LedgerFilter & { responseId?: string }, cutoff: string, state: ResponseSelection = 'released', limit = 50, continuation?: { total: number; after?: { time: string; id: string } }, signal?: AbortSignal, answerFormat: 'stored' | 'export' = 'stored') {
     signal?.throwIfAborted()
     const { where, bindings } = responseScope(workspaceId, flowId, filter, cutoff, state)
     const total = continuation ? { count: continuation.total } : await this.binding.prepare(`SELECT count(*) AS count FROM responses r WHERE ${where}`).bind(...bindings).first<{ count: number }>()

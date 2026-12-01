@@ -239,3 +239,28 @@
  .submission-inbox .table td.preview { padding: 2px 0 2px; }
  .submission-inbox .table td { height: auto; }
 }
+
+.submission-inbox .submission-pdf,
+.submission-inbox .submission-pdf form {
+  display: grid;
+  gap: .65rem;
+  justify-items: start;
+  min-width: 0;
+}
+
+.submission-inbox .submission-pdf details,
+.submission-inbox .submission-pdf form,
+.submission-inbox .submission-pdf .inspector-field {
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.submission-inbox .submission-pdf form {
+  margin-block: .6rem;
+}
+
+.submission-inbox .submission-pdf select,
+.submission-inbox .submission-pdf input {
+  max-width: 100%;
+}

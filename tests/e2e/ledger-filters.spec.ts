@@ -48,7 +48,14 @@ contract(['LEDG-001', 'LEDG-003', 'LEDG-004', 'LEDG-005', 'FLOW-019', 'IMPORT-00
   for (const source of ['direct', 'imported'] as const) {
     await clearResponseFilters(ledger)
     const revisionId = source === 'direct' ? scenario.nativeRevisionId : scenario.importedRevisionId
+    const report = page.waitForResponse(response => {
+      const url = new URL(response.url())
+      return url.pathname === `${scenario.path}/results` && url.searchParams.get('revisionId') === revisionId
+    })
     await page.getByLabel('Published revision').selectOption(revisionId)
+    // Both revisions have two rows. Wait for the report that remounts the ledger before opening its filters.
+    expect((await report).ok()).toBe(true)
+    await expect(page.locator('section.results')).toHaveAttribute('aria-busy', 'false')
     await expect(ledger.getByRole('button', { name: 'View answers', exact: true })).toHaveCount(2)
     await openFilters(ledger)
     await ledger.getByLabel('Source', { exact: true }).selectOption(source)

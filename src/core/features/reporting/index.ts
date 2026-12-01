@@ -2,7 +2,7 @@ export type { TrendReport, TrendPoint, TrendRevision } from './trends'
 export { responseScope } from './scope'
 export { searchPhrase } from './search'
 export { retainedTextValid } from './textValidity'
-export type { LedgerFilter } from './repository'
+export type { LedgerFilter, LedgerResponse } from './repository'
 export type { Crosstab } from './crosstab'
 
 export type { DeviceReport } from './devices'
