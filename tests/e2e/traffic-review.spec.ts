@@ -90,6 +90,8 @@ contract('RESP-022', 'an operator enables a quality check and reviews its reason
   const gibberish = settings.getByRole('checkbox', { name: 'Likely gibberish' })
   await expect(gibberish).not.toBeChecked()
   await gibberish.check()
+  await expect(page.getByText('Unsaved response quality changes.', { exact: false })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Publish', exact: true })).toBeDisabled()
   await settings.getByRole('button', { name: 'Save response quality checks' }).click()
   await expect(page.getByText('Response quality checks saved to the draft. Publish to apply them.')).toBeVisible()
   await page.getByRole('button', { name: 'Publish', exact: true }).click()

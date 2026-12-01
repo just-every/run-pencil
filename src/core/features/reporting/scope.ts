@@ -4,11 +4,15 @@ import { responseSearch } from './search'
 import { workflowScope } from '../submissions'
 import { structuredAnswerFilter } from './answerFilter'
 import type { LedgerFilter } from './repository'
+import { responseQualityChecks } from '../../shared/responseQuality'
+
+const automatedReasons = ['honeypot', 'minimum-fill-time', ...Object.values(responseQualityChecks).map(check => check.reason)]
+const automated = `(r.state = 'quarantined' AND (${automatedReasons.map(reason => `instr(',' || r.quarantine_reason || ',', ',${reason},') > 0`).join(' OR ')}))`
+
 export type ResponseSelection = 'released' | 'quarantined' | 'with-automated-exclusions' | 'automated-exclusions'
 export function responseScope(workspaceId: string, flowId: string, filter: LedgerFilter, cutoff: string, state: ResponseSelection = 'released') {
     const parts = ['r.workspace_id = ?', 'r.flow_id = ?', 'r.completed_at <= ?']
     const bindings: unknown[] = [workspaceId, flowId, cutoff]
-    const automated = "r.state = 'quarantined'"
     if (state === 'with-automated-exclusions') { parts.push(`((r.state = 'released' AND r.released_at <= ?) OR ${automated})`); bindings.push(cutoff) }
     else if (state === 'automated-exclusions') parts.push(automated)
     else { parts.push('r.state = ?'); bindings.push(state) }

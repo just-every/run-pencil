@@ -65,7 +65,7 @@ contract(['RESP-022', 'RESP-016', 'LEDG-004'], 'holds each enabled quality flag 
   const repeated = 'Please add more weekend workshops.'
   const accepted = [
     await submit('A quick but legitimate answer.', 3_050),
-    await submit(repeated, 60_000),
+    await submit(`\u3000${repeated}\u00a0`, 60_000),
     await submit('The seating was comfortable.'),
     await submit('老师讲得很清楚，谢谢。'),
     await submit('The printed guide was helpful.', 120_000, mixed, repeated),
@@ -78,7 +78,7 @@ contract(['RESP-022', 'RESP-016', 'LEDG-004'], 'holds each enabled quality flag 
   const cases = [
     { receipt: await submit('Leave time for questions.', 90_000, uniform), reasons: ['matrix-straight-lining'] },
     { receipt: await submit('I liked the practical examples.', 3_050), reasons: ['fast-completion'] },
-    { receipt: await submit('  PLEASE ADD MORE WEEKEND WORKSHOPS.  '), reasons: ['repeated-open-text'] },
+    { receipt: await submit('\u202fPLEASE ADD MORE WEEKEND WORKSHOPS.\u2003'), reasons: ['repeated-open-text'] },
     { receipt: await submit('asdfghjkl'), reasons: ['likely-gibberish'] },
     { receipt: await submit('xzxzxzxzxzxz', 3_050, uniform, 'aaaaaaaaaaaa'), reasons: ['fast-completion', 'likely-gibberish', 'matrix-straight-lining'] },
     { receipt: concurrentDuplicate, reasons: ['repeated-open-text'] },
@@ -106,6 +106,12 @@ contract(['RESP-022', 'RESP-016', 'LEDG-004'], 'holds each enabled quality flag 
   expect(before.responses.map(response => response.id).sort()).toEqual([...accepted, ...concurrent.filter(row => row.disposition === 'released')].map(row => row.responseId).sort())
   const included = await httpExport(request, exportPath + '?includeAutomatedExclusions=true')
   expect(included.responses.filter(response => response.state === 'quarantined').map(response => response.id).sort()).toEqual(held.map(row => row.id).sort())
+  for (const row of held) {
+    expect(included.responses.find(response => response.id === row.id)).toMatchObject({
+      quarantineReason: row.quarantineReason,
+      answers: expect.arrayContaining(row.answers.map(answer => expect.objectContaining(answer))),
+    })
+  }
 
   for (const [index, { receipt }] of cases.entries()) {
     await call(`/api/app/responses/${receipt.responseId}/release`, {})

@@ -16,6 +16,8 @@ import { providerFetch, providerEnv } from './deployment-data-hosted-test-helper
 import { preDeviceArchiveProof } from './deployment-data-pre-device-proof.mjs';
 
 const stamp = '2026-10-02T00:00:00.000Z';
+const qualitySettings = { straightLining: false, fastCompletion: true, repeatedText: true, gibberish: true };
+const qualityReasons = 'minimum-fill-time,likely-gibberish,repeated-open-text';
 function fixture() {
   const directory = mkdtempSync(join(process.env.PENCIL_VERIFICATION_TMPDIR ?? tmpdir(), 'pencil-data-test-'));
   const source = join(directory, 'source.sqlite');
@@ -36,14 +38,14 @@ function fixture() {
   insert('integration_connections', { kind: 'analysis', sealed: 'synthetic-private-ciphertext', updated_at: stamp });
   insert('flows', { id: 'flow', workspace_id: 'workspace', slug: 'recovery-review', title: 'Synthetic recovery', status: 'closed', draft_version: 3, last_activity_at: stamp, created_at: stamp, updated_at: stamp });
   for (const [id, number, current] of [['old-revision', 1, 0], ['revision', 2, 1]]) {
-    insert('flow_revisions', { id, flow_id: 'flow', number, state: 'published', title: `Revision ${number}`, published_at: stamp, created_at: stamp, updated_at: stamp, is_current: current, admission_closed_at: stamp, admission_close_reason: 'manual', policy_snapshot_json: '{"rule":"synthetic"}' });
+    insert('flow_revisions', { id, flow_id: 'flow', number, state: 'published', title: `Revision ${number}`, published_at: stamp, created_at: stamp, updated_at: stamp, is_current: current, admission_closed_at: stamp, admission_close_reason: 'manual', policy_snapshot_json: '{"rule":"synthetic"}', form_settings_json: current ? JSON.stringify({ responseQuality: qualitySettings }) : '{}' });
     insert('revision_link_previews', { revision_id: id, preview_json: JSON.stringify({title: `Revision ${number}`, description: '', image: null, allowIndexing: false, background: '#fbfaf6'}) });
     insert('flow_steps', { id: `${id}-question`, revision_id: id, position: 0, kind: 'question', question_type: 'long_text', prompt: `Question ${number}`, required: 1, stable_id: 'stable-question', created_at: stamp, updated_at: stamp });
     insert('flow_steps', { id: `${id}-end`, revision_id: id, position: 1, kind: 'completion', prompt: 'Recorded', required: 0, stable_id: 'stable-end', created_at: stamp, updated_at: stamp });
   }
   for (const [id, state, revision] of [['completed', 'released', 'old-revision'], ['suspected', 'quarantined', 'revision']]) {
     // Completed session rows are intentionally absent after privacy folding.
-    insert('responses', { id, workspace_id: 'workspace', flow_id: 'flow', revision_id: revision, session_id: `${id}-removed-session`, session_token_hash: `${id}-hash`, idempotency_key: `${id}-receipt`, state, quarantine_reason: state === 'quarantined' ? 'minimum-fill-time' : null, released_at: state === 'released' ? stamp : null, completed_at: stamp, created_at: stamp, updated_at: stamp, source: 'direct', started_at: stamp, device_class: state === 'released' ? 'mobile' : 'tablet', response_context_json: JSON.stringify({prefill:{'stable-question':'edited'}}) });
+    insert('responses', { id, workspace_id: 'workspace', flow_id: 'flow', revision_id: revision, session_id: `${id}-removed-session`, session_token_hash: `${id}-hash`, idempotency_key: `${id}-receipt`, state, quarantine_reason: state === 'quarantined' ? qualityReasons : null, released_at: state === 'released' ? stamp : null, completed_at: stamp, created_at: stamp, updated_at: stamp, source: 'direct', started_at: stamp, device_class: state === 'released' ? 'mobile' : 'tablet', response_context_json: JSON.stringify({prefill:{'stable-question':'edited'}}) });
     insert('response_answers', { id: `${id}-answer`, response_id: id, step_id: 'stable-question', value_json: JSON.stringify('  Exact 😀 line\n=literal,"quote"\u0000\t  '), created_at: stamp, updated_at: stamp });
   }
   for(let number=1;number<=102;number++)insert('response_versions',{response_id:'completed',number,answers_json:JSON.stringify([{stepId:'question',value:`Synthetic answer ${number}`}]),context_json:JSON.stringify({prefill:{'stable-question':`version ${number}`},calculations:{total:number*2}}),created_at:stamp});
@@ -165,6 +167,8 @@ const archiveCase1 = { name: "full current-data roundtrip preserves prefill mark
     assert.equal(readFileSync(f.archive,'utf8').includes('synthetic-pencil-sealed-webhook-secret'),false);
     assert.equal(database.prepare("SELECT count(*) AS n FROM respondent_sessions").get().n, 0);
     assert.equal(database.prepare("SELECT count(*) AS n FROM responses WHERE state='quarantined'").get().n, 1);
+    assert.equal(database.prepare("SELECT quarantine_reason FROM responses WHERE id='suspected'").get().quarantine_reason, qualityReasons);
+    assert.deepEqual(JSON.parse(database.prepare("SELECT form_settings_json FROM flow_revisions WHERE id='revision'").get().form_settings_json).responseQuality, qualitySettings);
     assert.equal(database.prepare('SELECT COUNT(*) AS n FROM d1_migrations').get().n, migrations().length);
     assert.deepEqual(database.prepare('SELECT name FROM d1_migrations ORDER BY id').all().map(row => row.name), migrations().map(row => row.name));
     assert.deepEqual(JSON.parse(readFileSync(f.archive, 'utf8')).payload.migrations, migrations().map(row => ({ name: row.name, sha256: createHash('sha256').update(row.sql).digest('hex') })));

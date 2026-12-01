@@ -6,6 +6,8 @@ const historyLimit = 100
 const minimumTimingSamples = 5
 const fastCompletionDivisor = 4
 const minimumRepeatedTextLength = 12
+// Match JavaScript's trim() when comparing retained answers in SQLite.
+const surroundingWhitespace = 'char(9,10,11,12,13,32,160,5760,8192,8193,8194,8195,8196,8197,8198,8199,8200,8201,8202,8232,8233,8239,8287,12288,65279)'
 
 export function submissionQuality(input: {
   settings?: ResponseQualitySettings
@@ -42,7 +44,7 @@ export function submissionQualitySql(quality: ReturnType<typeof submissionQualit
     bindings.push(scope.elapsed)
   }
   if (quality.repeatedText.length) {
-    const normalized = (value: string) => `LOWER(TRIM(${value}, char(9, 10, 13, 32)))`
+    const normalized = (value: string) => `LOWER(TRIM(${value}, ${surroundingWhitespace}))`
     reasons.push(`CASE WHEN EXISTS (
       SELECT 1 FROM quality_history h
       CROSS JOIN json_each(?) candidate
