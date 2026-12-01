@@ -1,3 +1,5 @@
+import { localizedFlow, remapTranslations, translationPublication } from './translations'
+import { validateAnswerRecall } from '../../shared/answerRecall'
 import { issueIdentityLink, readIdentityLink } from './identity-link'
 import { answerAlertPublicationIssues, remapAnswerAlerts } from '../../shared/answerAlerts'
 import type { LedgerFilter } from '../reporting'
@@ -186,6 +188,7 @@ export class FlowService {
     copiedSettings.hiddenFields = copiedSettings.hiddenFields.map(field => ({...field,id:fieldIds.get(field.id)!}))
     const rowIdByOldRowId = new Map(sourceSteps.map((step) => [step.id, ulid()]))
     const choiceStableIdByOldStableId = new Map(sourceChoices.map((choice) => [choice.stableId, ulid()]))
+    if (copiedSettings.spanish) copiedSettings.spanish = remapTranslations(copiedSettings.spanish, stableIdByOldStableId, choiceStableIdByOldStableId)
     copiedSettings.answerAlerts=remapAnswerAlerts(copiedSettings.answerAlerts,stableIdByOldStableId,choiceStableIdByOldStableId)
     copiedSettings.calculations=remapCalculations(copiedSettings.calculations ?? [],stableIdByOldStableId,fieldIds,variableIds,choiceStableIdByOldStableId)
     const created = await this.repository.createStructure({
@@ -460,6 +463,11 @@ export class FlowService {
     if (draft.flow.status === 'archived') throw new ValidationError('An archived flow cannot be published or reopened. Duplicate it to create a separate draft.')
     const { steps: rawSteps, choices: rawChoices, rules: rawRules } = snapshot
     const issues = validateRevisionGraph(rawSteps, rawChoices, rawRules, evaluateFlowPolicies(this.policyConfiguration)['flow.branch-selection.v1'], formSettings(snapshot.revision.formSettingsJson))
+    const translation = translationPublication(draft)
+    issues.push(...translation.issues)
+    if (translation.spanish && !translation.issues.length) {
+      issues.push(...validateAnswerRecall(localizedFlow(draft, 'es-US')).map(issue => ({ ...issue, reason: `Spanish: ${issue.reason}` })))
+    }
     issues.push(...respondentTextPublicationIssues(draft.formSettings.text))
     issues.push(...marketingPublicationIssues(draft.formSettings.marketing,draft.steps))
     for(const rule of draft.formSettings.answerAlerts??[]) {
@@ -477,7 +485,8 @@ export class FlowService {
     const now = new Date().toISOString()
     const nextDraftId = ulid()
     const newStepIdByOldId = new Map(rawSteps.map((step) => [step.id, ulid()]))
-    const newDraft = { formSettingsJson: snapshot.revision.formSettingsJson, id: nextDraftId, flowId: input.flowId, number: draft.revision.number + 1, state: 'draft' as const, title: draft.flow.title, publishedAt: null, isCurrent: false, admissionClosedAt: null, admissionCloseReason: null, deadlineAt: null, deadlineTimeZone: null, targetCompletedResponses: null, policySnapshotJson: null, createdAt: now, updatedAt: now }
+    const formSettingsJson = translation.spanish ? JSON.stringify({ ...formSettings(snapshot.revision.formSettingsJson), spanish: translation.spanish }) : snapshot.revision.formSettingsJson
+    const newDraft = { formSettingsJson, id: nextDraftId, flowId: input.flowId, number: draft.revision.number + 1, state: 'draft' as const, title: draft.flow.title, publishedAt: null, isCurrent: false, admissionClosedAt: null, admissionCloseReason: null, deadlineAt: null, deadlineTimeZone: null, targetCompletedResponses: null, policySnapshotJson: null, createdAt: now, updatedAt: now }
     const timeZone = await this.repository.getWorkspaceTimeZone(input.workspaceId)
     const previewDefaults = await this.previewDefaults?.(input.workspaceId)
     const linkPreview = resolveLinkPreview(draft.formSettings, draft.flow.title, rawSteps, previewDefaults?.image, previewDefaults?.background)

@@ -375,9 +375,9 @@ export class FlowRepository {
       this.binding.prepare(`
         UPDATE flow_revisions
         SET state = 'published', published_at = ?, is_current = 1, admission_closed_at = NULL, admission_close_reason = NULL,
-            deadline_at = ?, deadline_time_zone = ?, target_completed_responses = ?, policy_snapshot_json = CASE WHEN json_type(policy_snapshot_json,'$.studio')='object' THEN json_set(?,'$.studio',json_extract(policy_snapshot_json,'$.studio')) ELSE ? END, updated_at = ?
+            deadline_at = ?, deadline_time_zone = ?, target_completed_responses = ?, policy_snapshot_json = CASE WHEN json_type(policy_snapshot_json,'$.studio')='object' THEN json_set(?,'$.studio',json_extract(policy_snapshot_json,'$.studio')) ELSE ? END, form_settings_json = ?, updated_at = ?
         WHERE id = ? AND state = 'draft' AND ${guarded}
-      `).bind(input.now, input.deadlineAt, input.deadlineTimeZone, input.targetCompletedResponses, input.policySnapshotJson, input.policySnapshotJson, input.now, input.currentRevisionId, input.flowId, input.expectedVersion),
+      `).bind(input.now, input.deadlineAt, input.deadlineTimeZone, input.targetCompletedResponses, input.policySnapshotJson, input.policySnapshotJson, input.newDraft.formSettingsJson ?? '{}', input.now, input.currentRevisionId, input.flowId, input.expectedVersion),
       this.binding.prepare(`INSERT OR IGNORE INTO notification_preferences(flow_id,operator_id,mode,updated_at) SELECT f.id,o.id,'immediately',? FROM flows f JOIN operators o ON o.workspace_id=f.workspace_id WHERE f.id=? AND f.draft_version=? AND o.id=?`).bind(input.now,input.flowId,input.expectedVersion,input.operatorId ?? null),
       this.binding.prepare(`UPDATE flows SET status = 'open', draft_version = ?, last_activity_at = ?, updated_at = ? WHERE id = ? AND draft_version = ? RETURNING id`).bind(input.expectedVersion + 1, input.now, input.now, input.flowId, input.expectedVersion),
     ]
