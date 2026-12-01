@@ -90,6 +90,20 @@ contract(['FILE-001', 'DATA-001', 'DATA-002', 'GOV-003', 'GOV-006'], 'attachment
     const files = backup.payload.objects?.filter(object => keys.includes(object.key)) ?? []
     expect(files.map(file => file.data).sort()).toEqual([samplePdf().toString('base64'), sampleJpeg.toString('base64')].sort())
     expect((await owner.call('/api/app/backup/check', backup)).status).toBe(200)
+    const mismatched = structuredClone(backup)
+    const foreign = mismatched.payload.objects!.find(object => object.key === keys[0])!
+    const previousKey = foreign.key
+    foreign.key = foreign.key.replace(`uploads/${owner.workspace}/`, `uploads/${otherCompany.workspace}/`)
+    foreign.customMetadata.workspaceId = otherCompany.workspace
+    mismatched.payload.objects!.sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
+    const attachmentRows = mismatched.payload.tables.find(table => table.name === 'response_attachments')!
+    const keyColumn = attachmentRows.columns.indexOf('object_key')
+    for (const row of attachmentRows.rows) {
+      const cell = row[keyColumn]
+      if (cell.type === 'text' && cell.value === previousKey) cell.value = foreign.key
+    }
+    mismatched.sha256 = await digest(mismatched.payload)
+    expect((await owner.call('/api/app/backup/check', mismatched)).status).toBe(400)
     backup.payload.objects = backup.payload.objects!.filter(object => object.key !== keys[0])
     backup.sha256 = await digest(backup.payload)
     expect((await owner.call('/api/app/backup/check', backup)).status).toBe(400)

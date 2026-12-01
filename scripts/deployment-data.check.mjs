@@ -114,6 +114,19 @@ const archiveCase0 = { name: "complete archive restores R2 bytes and ownership m
     assert.deepEqual(Buffer.from(await restoredPdf.arrayBuffer()),pdf);
     assert.deepEqual(restoredPdf.customMetadata,pdfMetadata);
     assert.equal(await proxy.env.TARGET.head(pending),null);
+    const foreignKey = pdfKey.replace('uploads/workspace/', 'uploads/another-workspace/');
+    await proxy.env.SOURCE.put(foreignKey,pdf,{httpMetadata:{contentType:pdfMime},customMetadata:{...pdfMetadata,workspaceId:'another-workspace'}});
+    const mismatched = new DatabaseSync(f.source);
+    const setKey = mismatched.prepare('UPDATE response_attachments SET object_key=? WHERE id=?');
+    const refused = join(f.directory, 'mismatched.rer');
+    try {
+      setKey.run(foreignKey,attachmentId);
+      await assert.rejects(exportWithObjects(f.source,refused,proxy.env.SOURCE), { recoveryCode:'CONTENT_MISMATCH' });
+      assert.equal(existsSync(refused),false);
+    } finally {
+      setKey.run(pdfKey,attachmentId);
+      mismatched.close();
+    }
     const after=join(f.directory,'after.rer');assert.deepEqual(await exportWithObjects(f.restored,after,proxy.env.TARGET),exported);
     assert.equal(readFileSync(after,'utf8'),readFileSync(f.archive,'utf8'));
     await assert.rejects(restoreWithObjects(f.archive,f.restored,proxy.env.TARGET),{recoveryCode:'NONEMPTY_TARGET'});

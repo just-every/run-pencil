@@ -34,6 +34,11 @@ export async function checkObject(object) {
   return bytes;
 }
 
+export function uploadKeyMatchesResponse(key, { id, responseId, workspaceId, flowId }) {
+  const match = typeof key === 'string' && uploadPattern.exec(key);
+  return !!match && match[1] === workspaceId && match[2] === flowId && match[3] === responseId && match[4] === id;
+}
+
 export function* objectReferences(table, rows) {
   if (table.name === 'response_attachments') {
     const columns = ['id', 'response_id', 'object_key', 'mime', 'size_bytes'].map(name => table.columns.indexOf(name));
@@ -41,7 +46,7 @@ export function* objectReferences(table, rows) {
       const [id, responseId, key, mime, size] = columns.map(index => row[index]?.value);
       const match = typeof key === 'string' && uploadPattern.exec(key);
       if (!match || match[3] !== responseId || match[4] !== id) throw Error('Invalid response attachment reference.');
-      yield { key, mime, size: Number(size) };
+      yield { key, mime, size: Number(size), id, responseId };
     }
     return;
   }
@@ -70,10 +75,20 @@ export function matchesObjectReference(reference, object) {
 
 export function requireObjectReferences(tables, objects) {
   const uploads = new Set();
+  const responses = tables.find(table => table.name === 'responses');
+  const columns = ['id', 'workspace_id', 'flow_id'].map(name => responses?.columns.indexOf(name) ?? -1);
+  const owners = new Map((responses?.rows ?? []).map(row => {
+    const [id, workspaceId, flowId] = columns.map(index => row[index]?.value);
+    return [id, { workspaceId, flowId }];
+  }));
   for (const table of tables) for (const reference of objectReferences(table, table.rows)) {
     const object = objects.get(reference.key);
     if (!matchesObjectReference(reference, object)) throw Error('Backup is missing a referenced attachment. Preserve the deployment and export with FORM_ASSETS.');
-    if (reference.size !== undefined) uploads.add(reference.key);
+    if (reference.size !== undefined) {
+      const owner = owners.get(reference.responseId);
+      if (!owner || !uploadKeyMatchesResponse(reference.key, { ...reference, ...owner })) throw Error('Invalid response attachment ownership.');
+      uploads.add(reference.key);
+    }
   }
   for (const key of objects.keys()) if (key.startsWith('uploads/') && !uploads.has(key)) throw Error('Backup contains an unreferenced response attachment.');
 }

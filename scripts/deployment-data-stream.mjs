@@ -10,7 +10,7 @@ import { checkedLedger, keepsHistory, validateLedger } from './deployment-data-l
 import { classify, sanitize, rowsNeverTravel, refuseAuthorization } from './deployment-data-policy.mjs';
 import { refuseDevRows } from './deployment-data-dev.mjs';
 import { readArchiveJSON } from './deployment-data-json.mjs';
-import { matchesObjectReference, objectBytes, objectReferences, uploadObjectKeys } from './deployment-data-objects.mjs';
+import { matchesObjectReference, objectBytes, objectReferences, uploadKeyMatchesResponse, uploadObjectKeys } from './deployment-data-objects.mjs';
 
 export function privateDatabase(path) {
   closeSync(openSync(path, 'wx', 0o600));
@@ -130,6 +130,13 @@ export function populateStore(database, store) {
       if (index && JSON.stringify(sanitize({ ...table, rows: [row] }).rows) !== JSON.stringify([row])) throw failure('PRIVATE_CREDENTIAL', 'Archive contains excluded plaintext credentials.');
       const stored = insert.get(...row.map(decode));
       if (JSON.stringify(readCells(stored.cells)) !== JSON.stringify(row)) throw failure('CONTENT_MISMATCH', 'Archive values do not round-trip through the committed schema.');
+    }
+  }
+  if (store.payload.tables.some(table => table.name === 'response_attachments')) {
+    for (const { key, ...owner } of database.prepare(`SELECT a.object_key AS key,a.id,a.response_id AS responseId,
+      r.workspace_id AS workspaceId,r.flow_id AS flowId FROM response_attachments a
+      LEFT JOIN responses r ON r.id=a.response_id`).iterate()) {
+      if (!uploadKeyMatchesResponse(key, owner)) throw failure('CONTENT_MISMATCH', 'Invalid response attachment ownership.');
     }
   }
   for (const trigger of triggers) database.exec(trigger.sql);

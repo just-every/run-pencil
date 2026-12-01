@@ -151,6 +151,13 @@
       ]
     },
     {
+      "id": "file-upload-questions",
+      "description": "File-upload questions with configurable limits, private submission inbox downloads, and attachment backup and erasure.",
+      "clauses": [
+        "FILE-001"
+      ]
+    },
+    {
       "id": "response-ledger",
       "description": "A response ledger with filters, counts, and lossless CSV/JSON export.",
       "clauses": [
