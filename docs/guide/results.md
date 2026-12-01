@@ -25,6 +25,8 @@ In **Saved views and dashboards**, open a saved view and expand **Schedule repor
 
 Each email applies the shared report's disclosure rules to the saved evidence cutoff. It includes protected counts and a link that requires operator sign-in. Use **Pause schedule** to stop future sends. Restored schedules start paused and can be saved again to resume.
 
+If this installation uses an owner-only Business mail relay, the schedule can send only to the configured owner. Scheduling is unavailable when installation email is turned off.
+
 ## Starts, completion and drop-off
 
 Below the answers are four cards:

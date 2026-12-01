@@ -150,7 +150,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | RSLT-008 | Saved views and dashboards | target | done | `tests/runtime/collectors-trends.worker.test.ts`; `tests/e2e/answer-results.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs`; `tests/runtime/new-question-types.worker.test.ts`; `tests/e2e/new-question-types.spec.ts` |
 | RSLT-009 | Shared report links | target | done | `tests/runtime/collectors-trends.worker.test.ts`; `tests/e2e/answer-results.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs` |
 | RSLT-010 | Report exports | target | missing |  |
-| RSLT-011 | Scheduled report email | target | done | `tests/runtime/report-schedules.worker.test.ts`; `tests/e2e/report-schedules.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs` |
+| RSLT-011 | Scheduled report email | target | done | `tests/runtime/report-schedules.worker.test.ts`; `tests/e2e/report-schedules.spec.ts`; `tests/managed-mail.test.ts`; `scripts/deployment-data-custody-replay.check.mjs` |
 | RSLT-012 | Open-text coding | published | done | `src/core/features/coding/`; `tests/runtime/coding.worker.test.ts`; `tests/e2e/coding.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs` |
 | RSLT-013 | Views and start rate | target | done | `src/core/features/traffic/`; `src/core/features/results/ui/TrafficPanel.tsx`; `tests/runtime/traffic.worker.test.ts`; `tests/e2e/traffic.spec.ts`; `tests/e2e/traffic-review.spec.ts`; `tests/e2e/save-resume.spec.ts` |
 | ANLY-001 | Analysis run | published | done | `tests/e2e/analysis.spec.ts`; `tests/runtime/analysis-run.worker.test.ts` |

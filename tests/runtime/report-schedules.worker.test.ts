@@ -3,6 +3,7 @@ import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import type { MailMessage } from '../../src/base/operator-auth/index.mjs'
 import type { WorkerBindings } from '../../src/core/app/environment'
 import { runScheduledMaintenance } from '../../src/core/app/maintenance'
+import worker from '../../src/core/app/worker'
 import { ReportScheduleDispatcher } from '../../src/core/features/notifications/report-schedule-dispatcher'
 import type { ReportScheduleSettings, SavedViewDetail, SharedReport } from '../../src/core/features/reporting'
 import { contract } from '../../src/test/contract'
@@ -99,8 +100,10 @@ contract('RSLT-011', 'scheduled reports deliver the shared disclosure projection
   const foreignSession = await login(other)
   expect((await request(path, undefined, 'GET', foreignSession)).status).toBe(404)
   expect((await request(root, undefined, 'GET', foreignSession)).status).toBe(404)
+  expect((await request(path, { cadence: 'weekly', operatorIds: [otherId] }, 'PUT', foreignSession)).status).toBe(404)
   const input = { cadence: 'weekly', operatorIds: [recipientId] }
   expect((await call<ReportScheduleSettings>(path, input, 'PUT')).schedule).toMatchObject({ cadence: 'weekly', nextDueDate: '2026-11-02', enabled: true })
+  expect((await request(path, undefined, 'DELETE', foreignSession)).status).toBe(404)
   await call('/api/app/analysis/policies', { autorunEnabled: true, autorunMinimum: 5, selection: 'highest-impact', disclosureThreshold: 1 }, 'PUT')
 
   clock('2026-11-02T13:59:00.000Z') // 08:59 local, after the daylight-saving change.
@@ -230,4 +233,40 @@ it('releases claims invalidated before transport and refreshes aggregates after 
   expect(sent[1].text).toContain('Responses: 42')
   expect(sent.flatMap(message => message.to).sort()).toEqual([owner.email, reviewerEmail].sort())
   expect((await call<ReportScheduleSettings>(path)).schedule?.nextDueDate).toBe('2027-02-15')
+})
+
+it('only saves recipients supported by the installation mail configuration', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  clock('2027-02-16T10:00:00.000Z')
+  cookie = await login(owner.email)
+  const fixture = await collectSharedReportScenario(call, 'report-schedule-mail-settings')
+  const { view } = await call<SavedViewDetail>(fixture.path + '/saved-views', { name: 'Available recipients', revisionId: fixture.revisionId })
+  const path = `/api/app/saved-views/${view.id}/schedule`
+  const otherId = crypto.randomUUID()
+  await env.DB.prepare('INSERT INTO operators(id,workspace_id,email,display_name,created_at,updated_at) VALUES(?,?,?,?,?,?)')
+    .bind(otherId, owner.workspaceId, 'relay-reviewer@example.test', 'Review operator', new Date().toISOString(), new Date().toISOString()).run()
+  const { operators } = await call<ReportScheduleSettings>(path)
+  expect(operators.map(operator => operator.id)).toContain(otherId)
+
+  const appOrigin = 'https://pencil.example.test'
+  const bindings = { ...env, APP_ORIGIN: appOrigin, SEED_ADMIN_EMAIL: owner.email,
+    PENCIL_LOCAL_DEVELOPMENT: 'false', SEED_SAMPLE_DATA: 'false' } as WorkerBindings
+  const relay = { ...bindings, MAIL_PROVIDER: 'rer', MAIL_FROM: 'Pencil <reports@example.test>',
+    MAIL_RELAY_URL: 'https://relay.example.test/send', MAIL_API_KEY: 'unused-test-placeholder', MAIL_RECIPIENTS: 'owner' } satisfies WorkerBindings
+  // The native session came from the loopback app, which uses a different cookie name.
+  const productionCookie = cookie.replace(/^[^=]+=/, '__Host-operator_session=')
+  const configuredRequest = (configured: WorkerBindings, operatorId?: string) => worker.fetch(new Request(appOrigin + path, {
+    headers: { Origin: appOrigin, Cookie: productionCookie, 'content-type': 'application/json', 'CF-Connecting-IP': `198.18.188.${++serial % 250}` },
+    ...(operatorId ? { method: 'PUT', body: JSON.stringify({ cadence: 'weekly', operatorIds: [operatorId] }) } : {}),
+  }), configured, {} as ExecutionContext)
+
+  const settings = await configuredRequest(relay)
+  expect(settings.status).toBe(200)
+  expect(await settings.json()).toMatchObject({ ownerOnly: true, unavailableReason: null, operators: [{ id: owner.id }], schedule: null })
+  expect((await configuredRequest(relay, otherId)).status).toBe(400)
+  const off = { ...bindings, MAIL_PROVIDER: 'none' } satisfies WorkerBindings
+  expect(await (await configuredRequest(off)).json()).toMatchObject({ unavailableReason: 'Email is turned off for this installation.', schedule: null })
+  expect((await configuredRequest(off, owner.id)).status).toBe(400)
+  expect((await configuredRequest(relay, owner.id)).status).toBe(200)
+  await call(path, undefined, 'DELETE')
 })

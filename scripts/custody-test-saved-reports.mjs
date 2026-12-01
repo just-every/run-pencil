@@ -44,7 +44,10 @@ export async function savedReportCustody(database, actor) {
     app.use('*', async (context, next) => {
       context.set('platform', { databaseBinding: db });
       context.set('operatorSession', { ...actor, displayName: 'Synthetic recovery operator' });
-      context.set('services', { audit: new AuditService(new AuditRepository(drizzle(db))) });
+      context.set('services', {
+        audit: new AuditService(new AuditRepository(drizzle(db))),
+        notifications: { reportSchedules: { availability: { unavailableReason: null, ownerEmail: null } } },
+      });
       await next();
     });
     app.onError((error, context) => {

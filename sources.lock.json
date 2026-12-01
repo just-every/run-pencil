@@ -825,7 +825,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "5b9c6534dd06dc7502b0eea667090e47764404c8a3bcbf04985761893783949e",
+      "sha256": "b51029146ec48e09706f5ca4d1f9fa0289169adb0f1448d30a42e309227f645b",
       "executable": false
     },
     "agent-surface.json": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "7c38574ff0f61e37f5b623124edfa328d90703cda4437d8ffe41ac7bc5577224",
+      "sha256": "f84c55768f3e423eb41318424e3405b22457f15379e002766ea7c65e26a797af",
       "executable": false
     },
     "DEMO.md": {
@@ -897,7 +897,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "b34c815a06779365b840a9d87b8c375e8832c77ce1afe4b3ad366b95e2ff7c58",
+      "sha256": "5e9d447aca048d0b6e7ac9b32d415201c99a7a321edfb15893a238b4f035b259",
       "executable": false
     },
     "docs/contract-changes-20261002.json": {
@@ -1085,7 +1085,7 @@
       "executable": false
     },
     "docs/guide/results.md": {
-      "sha256": "f0b983e46acd8dcb4d0c9952a42a2d569c9807b883b87172cfc3e70073f98765",
+      "sha256": "9c68011a1bf971af357ba7c89ae8ef42572514bffd5b38c6a919dfb9d89f7893",
       "executable": false
     },
     "docs/HOSTING.md": {
@@ -1621,7 +1621,7 @@
       "executable": false
     },
     "scripts/custody-test-saved-reports.mjs": {
-      "sha256": "280e5bfcece1fb1108a3d7c9fa9aeecf626f22caf13c2d9b1e9b3c1596156242",
+      "sha256": "602a26f73ac9e4bd9f8a99b473af2b6dc14a411d6b57808a001eea68422d1f10",
       "executable": false
     },
     "scripts/custody-test-targets.mjs": {
@@ -2689,7 +2689,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "0462ba71c3db0e3dbd57c1a3e598bb321d3ec982a4dab66bc9501eb0aed2df50",
+      "sha256": "7c3c2b89907b58352afd5c03c7d3e3c16620ddc25d699edc5bf6b133f152a043",
       "executable": false
     },
     "src/agent-door/flow-tools.ts": {
@@ -5113,7 +5113,7 @@
       "executable": false
     },
     "src/core/app/services.ts": {
-      "sha256": "b5672f9ed92b5a4221b8fa4fdea1b66b8e4df75ecd8b0cd84ec9a6a219e8f551",
+      "sha256": "d62ca524cf10106e5ab86aafc6e60b38313f50a71e7c80b39fe93fea1194313d",
       "executable": false
     },
     "src/core/app/styles/art.css": {
@@ -6941,7 +6941,7 @@
       "executable": false
     },
     "src/core/features/notifications/report-schedule-dispatcher.ts": {
-      "sha256": "046526c65fabb9f23fdb4c9c40b3ccd44b701c5922dc1138d56df8304728d665",
+      "sha256": "ef6862b2662789ef9664361e519bd3b197151f373ce7d923391f7c7467e10fe4",
       "executable": false
     },
     "src/core/features/notifications/report-schedule-mail.ts": {
@@ -7149,7 +7149,7 @@
       "executable": false
     },
     "src/core/features/reporting/reportSchedules.ts": {
-      "sha256": "350eba6171cc8784181b44ee26ed61cfaf88da563fb8b527f84703d2233ca1eb",
+      "sha256": "b1eec34091af5cd54f623415929a7b7e12c505bad9f76412f8869062d0fad0ac",
       "executable": false
     },
     "src/core/features/reporting/repository.ts": {
@@ -7173,7 +7173,7 @@
       "executable": false
     },
     "src/core/features/reporting/savedModel.ts": {
-      "sha256": "19e81fe63997d367dcbdf2ef5e8dfbc0c45a81837bcea7f81a1388ceeaff5a27",
+      "sha256": "66a379b65630e6c0a0a7ff8bcdbc45e931fbc0564caf1c68e5b6b941bed62fb4",
       "executable": false
     },
     "src/core/features/reporting/savedRepository.ts": {
@@ -7181,7 +7181,7 @@
       "executable": false
     },
     "src/core/features/reporting/savedRoutes.ts": {
-      "sha256": "b602793f3a32853846b2a32223cae87e0104bb7902be43ccafcc3c074acdad66",
+      "sha256": "69b6bfd50532263ca0f5a6451d1fec02ec353e9af1543990cfd0a6a853fb89f2",
       "executable": false
     },
     "src/core/features/reporting/savedService.ts": {
@@ -7489,7 +7489,7 @@
       "executable": false
     },
     "src/core/features/results/ui/ReportSchedule.tsx": {
-      "sha256": "19f88c567f9cd08902c86d9f8225a36069882ba9aca0af55f57a471e69973141",
+      "sha256": "f87deb2fb2dfead635d76bce041e8b7a33489178c825e4b768aa11771a7683bd",
       "executable": false
     },
     "src/core/features/results/ui/ReportSharing.tsx": {
@@ -9381,7 +9381,7 @@
       "executable": false
     },
     "tests/managed-mail.test.ts": {
-      "sha256": "91ef5e2033e7a22b708745c718d57420837f27ef7fd7775fefa1e0cfc778127e",
+      "sha256": "a385f1d7f50adb93728048b7a9ae30d36e7b612d2fd0b91e40974b38450b8d09",
       "executable": false
     },
     "tests/native/closure-recovery.mjs": {
@@ -9761,7 +9761,7 @@
       "executable": false
     },
     "tests/runtime/report-schedules.worker.test.ts": {
-      "sha256": "bc2127ae33a90368fde3b5ed048832958d9898290367d3bd274d8dc12f3e0d5e",
+      "sha256": "d60e5e491a9a6341188ac07d64c6a5c6f84f3ccda7af8cf26b62fa529fe6747e",
       "executable": false
     },
     "tests/runtime/reporting-bounded.worker.test.ts": {

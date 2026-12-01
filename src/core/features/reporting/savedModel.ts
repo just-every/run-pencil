@@ -44,6 +44,8 @@ export type SavedDashboard = {
 export type ReportCadence = 'weekly' | 'monthly'
 export type ReportDeliveryStatus = 'sending' | 'sent' | 'failed' | 'unknown' | 'cancelled'
 export type ReportScheduleSettings = {
+  unavailableReason: string | null
+  ownerOnly: boolean
   operators: Array<{ id: string; displayName: string; email: string }>
   schedule: {
     cadence: ReportCadence

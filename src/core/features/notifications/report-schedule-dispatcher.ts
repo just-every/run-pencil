@@ -9,7 +9,14 @@ import { composeScheduledReport } from './report-schedule-mail'
 
 export class ReportScheduleDispatcher {
   constructor(private readonly db: D1Database, private readonly sender: MailSender, private readonly origin: string,
-    private readonly from: string, private readonly configurationFailure: string | null, private readonly mailProvider: MailConfiguration['kind']) {}
+    private readonly from: string, private readonly configurationFailure: string | null, private readonly mailProvider: MailConfiguration['kind'],
+    private readonly ownerEmail: string | null = null) {}
+
+  get availability() {
+    const unavailableReason = this.mailProvider === 'none' ? 'Email is turned off for this installation.'
+      : this.configurationFailure ?? notificationSenderError(this.from, this.mailProvider)
+    return { unavailableReason, ownerEmail: this.ownerEmail }
+  }
 
   async run(now: Date) {
     await interruptReportDeliveries(this.db, new Date())
@@ -50,7 +57,7 @@ export class ReportScheduleDispatcher {
   }
 
   private async prepare(due: DueReport) {
-    if (this.configurationFailure || notificationSenderError(this.from, this.mailProvider)) return null
+    if (this.availability.unavailableReason) return null
     try {
       const generation = await reportEvidenceGeneration(this.db, due.workspaceId)
       const { view, report } = await savedViewDetail(this.db, due.workspaceId, due.viewId)

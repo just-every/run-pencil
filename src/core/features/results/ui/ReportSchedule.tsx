@@ -41,17 +41,19 @@ export function ReportSchedule({ viewId }: { viewId: string }) {
   }
 
   const schedule = settings?.schedule
+  const editingDisabled = busy || Boolean(settings?.unavailableReason)
   return <details className="report-schedule">
     <summary>Schedule report email</summary>
     <p>Pencil emails protected figures from this saved cutoff during workspace sending hours. Operators sign in to open the full saved view.</p>
     {error ? <p role="alert">{error}</p> : null}
     {settings ? <>
       <p role="status">{schedule?.enabled ? `Next due ${schedule.nextDueDate} (${schedule.timeZone})` : schedule ? 'Schedule paused' : 'No email scheduled'}</p>
+      {settings.unavailableReason ? <p>{settings.unavailableReason}</p> : settings.ownerOnly ? <p>This installation’s mail relay delivers only to the configured owner.</p> : null}
       <form className="report-form" onSubmit={update}>
-        <label className="inspector-field">Frequency<select className="text-input" disabled={busy} value={cadence} onChange={event => setCadence(event.target.value as ReportCadence)}>
+        <label className="inspector-field">Frequency<select className="text-input" disabled={editingDisabled} value={cadence} onChange={event => setCadence(event.target.value as ReportCadence)}>
           <option value="weekly">Weekly on Monday</option><option value="monthly">Monthly on the first</option>
         </select></label>
-        <fieldset disabled={busy}><legend>Recipients</legend>
+        <fieldset disabled={editingDisabled}><legend>Recipients</legend>
           {settings.operators.map(operator => {
             const previous = schedule?.recipients.find(recipient => recipient.operatorId === operator.id)
             return <label key={operator.id}><input type="checkbox" checked={operatorIds.includes(operator.id)}
@@ -61,7 +63,7 @@ export function ReportSchedule({ viewId }: { viewId: string }) {
           })}
           {!settings.operators.length ? <p>No active operators are available.</p> : null}
         </fieldset>
-        <button className="secondary-button focus-ring" type="submit" disabled={busy || !operatorIds.length}>Save email schedule</button>
+        <button className="secondary-button focus-ring" type="submit" disabled={editingDisabled || !operatorIds.length}>Save email schedule</button>
       </form>
       {schedule?.enabled ? <button className="quiet-button focus-ring" type="button" disabled={busy} onClick={() => void update()}>Pause schedule</button> : null}
     </> : null}

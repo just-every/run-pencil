@@ -27,11 +27,13 @@ export function registerSavedReportRoutes(app: Hono<WorkerEnvironment>) {
   app.post('/api/app/flows/:flowId/saved-views', flowParam, validateInput('json', savedViewInput), async context => context.json(await createSavedView(context.get('platform').databaseBinding, context.get('operatorSession'), context.req.param('flowId'), context.req.valid('json')), 201))
   app.get('/api/app/saved-views/:viewId', viewParam, async context => context.json(await savedViewDetail(context.get('platform').databaseBinding, context.get('operatorSession').workspaceId, context.req.param('viewId'))))
   app.get('/api/app/saved-views/:viewId/schedule', viewParam, async context => {
-    return context.json(await readReportSchedule(context.get('platform').databaseBinding, context.get('operatorSession').workspaceId, context.req.param('viewId')))
+    const mail = context.get('services').notifications.reportSchedules.availability
+    return context.json(await readReportSchedule(context.get('platform').databaseBinding, context.get('operatorSession').workspaceId, context.req.param('viewId'), mail))
   })
   app.put('/api/app/saved-views/:viewId/schedule', viewParam, validateInput('json', reportScheduleInput), async context => {
     const input = context.req.valid('json')
-    const result = await saveReportSchedule(context.get('platform').databaseBinding, context.get('operatorSession').workspaceId, context.req.param('viewId'), input)
+    const mail = context.get('services').notifications.reportSchedules.availability
+    const result = await saveReportSchedule(context.get('platform').databaseBinding, context.get('operatorSession').workspaceId, context.req.param('viewId'), input, mail)
     await recordOperatorAudit(context, 'report.schedule_saved', { type: 'saved-view', id: context.req.param('viewId') }, { cadence: input.cadence, recipients: input.operatorIds.length })
     return context.json(result)
   })

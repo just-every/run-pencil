@@ -2,9 +2,10 @@ import { issueLoadTime } from '../src/core/features/traffic/loadTime'
 import { expect } from 'vitest'
 import { contract } from '../src/test/contract'
 import type { BuilderDraft } from '../src/core/app/api'
+import type { SavedViewDetail } from '../src/core/features/reporting'
 import { emittedWorker } from './helpers/emitted-worker.mjs'
 
-contract(['OPER-003', 'NOTIFY-002', 'NOTIFY-003', 'NOTIFY-004', 'BASE-SECRET-001'], 'Managed mail uses its assigned sender for sign-in, response notifications and digests, queues rate limits and shows rejected mail to its owner', async () => {
+contract(['OPER-003', 'NOTIFY-002', 'NOTIFY-003', 'NOTIFY-004', 'BASE-SECRET-001', 'RSLT-011'], 'Managed mail uses its assigned sender for sign-in, response notifications and digests, queues rate limits and shows rejected mail to its owner', async () => {
   const origin = 'https://forms.example.test', relay = 'https://run.example.test/api/managed-mail/send'
   const bindings = { APP_ORIGIN: origin, SEED_ADMIN_EMAIL: 'owner@example.test',
     SESSION_SECRET: 'synthetic-managed-session-secret-at-least-32-characters',
@@ -59,7 +60,7 @@ contract(['OPER-003', 'NOTIFY-002', 'NOTIFY-003', 'NOTIFY-004', 'BASE-SECRET-001
       await json(`${path}/draft/steps`, { expectedVersion: (await draft()).flow.draftVersion, step })
     }
     const current = await draft()
-    await json(`${path}/publish`, { expectedVersion: current.flow.draftVersion })
+    const { revision } = await json<{ revision: { id: string } }>(`${path}/publish`, { expectedVersion: current.flow.draftVersion })
     async function submit() {
       const session = await json<{ sessionId: string; sessionToken: string; revisionId: string; loadTime: string }>('/api/public/flows/managed-feedback/sessions', { deviceClass: 'desktop', source: 'direct' })
       await db.prepare('UPDATE respondent_sessions SET created_at=? WHERE id=?').bind(new Date(Date.now() - 5000).toISOString(), session.sessionId).run()
@@ -127,6 +128,29 @@ contract(['OPER-003', 'NOTIFY-002', 'NOTIFY-003', 'NOTIFY-004', 'BASE-SECRET-001
     expect(Object.keys(digest).sort()).toEqual(['html', 'subject', 'text', 'to'])
     expect(sends.at(-1)!.body).not.toContain('PRIVATE-ANSWER-NEVER-MAILED')
     expect((await state()).deliveries).toContainEqual(expect.objectContaining({ status: 'sent', attempts: 1, day: expect.any(String) }))
+
+    const { view } = await json<SavedViewDetail>(`${path}/saved-views`, { name: 'Managed feedback report', revisionId: revision.id })
+    const owner = await db.prepare('SELECT id FROM operators WHERE email=?').bind(bindings.SEED_ADMIN_EMAIL).first<{ id: string }>()
+    const schedulePath = `/api/app/saved-views/${view.id}/schedule`
+    expect((await request(schedulePath, { cadence: 'weekly', operatorIds: [owner!.id] }, 'PUT')).status).toBe(200)
+    const instant = new Date()
+    const window = instant.getUTCHours() === 23
+      ? { sendingWindowStart: '23:00', sendingWindowEnd: '22:59' }
+      : { sendingWindowStart: '00:00', sendingWindowEnd: '23:59' }
+    expect((await request('/api/app/workspace', { timeZone: 'UTC', ...window }, 'PUT')).status).toBe(200)
+    // Make the occurrence due under the live Worker's real clock.
+    await db.prepare('UPDATE saved_report_schedules SET next_due_date=? WHERE view_id=?').bind(instant.toISOString().slice(0, 10), view.id).run()
+    const beforeReport = sends.length
+    await tick(Date.now())
+    await tick(Date.now())
+    const reportSends = sends.slice(beforeReport).filter(send => JSON.parse(send.body).subject === 'Scheduled report: Managed feedback report')
+    expect(reportSends).toHaveLength(1)
+    expect(reportSends[0].url).toBe(relay)
+    const report = JSON.parse(reportSends[0].body)
+    expect(Object.keys(report).sort()).toEqual(['html', 'subject', 'text', 'to'])
+    expect(report).toMatchObject({ to: bindings.SEED_ADMIN_EMAIL, text: expect.stringContaining(`${origin}/app/saved-views/${view.id}`) })
+    expect(report.text).toContain('Responses: 4')
+    expect(reportSends[0].body).not.toContain('PRIVATE-ANSWER-NEVER-MAILED')
     console.log(`Emitted Worker mail: MAIL_PROVIDER=rer; configured sender=${bindings.MAIL_FROM}; senderError=null; immediate sent after 429 due retry; daily digest sent; relay owns From (no from override); sign-in POST + exact relay payload; redirect=manual; 302 rejected/provider_redirected (0 followed); 401 owner-visible rejection; private details excluded.`)
   } finally { await runtime.dispose() }
 
