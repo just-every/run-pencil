@@ -31,7 +31,7 @@ beforeAll(async () => {
   cookie = login.headers.get('set-cookie')!.split(';')[0]
 })
 
-contract('RESP-022', 'holds each enabled quality flag out of results until an operator releases the response', async () => {
+contract(['RESP-022', 'RESP-016', 'LEDG-004'], 'holds each enabled quality flag out of results until an operator releases the response', async () => {
   const slug = 'synthetic-pencil-full-quality'
   const flow = await call<{ id: string }>('/api/app/flows', { title: 'Response quality review', slug })
   const root = `/api/app/flows/${flow.id}`, publicPath = `/api/public/flows/${slug}`

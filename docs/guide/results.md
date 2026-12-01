@@ -63,7 +63,7 @@ Choose **Export JSON** or **Export CSV** to download the responses that match yo
 - **CSV** has one row per response with these columns: `response_id`, `revision_id`, `revision_number`, `source`, `started_at`, `completed_at`, `released_at`, `participant_json`, `answers_json`, `cutoff`, `excluded_quarantined`, `omitted_questions_json`.
 - **JSON** has the cutoff, the filter you used, the number of quarantined responses excluded, and a `responses` list with the same information.
 - Answers are keyed by stable question IDs and include the question's label. Open-text answers are kept in full.
-- Quarantined responses are never included until you release them.
+- Quarantined responses are omitted by default. **Include automated exclusions in exports** adds them with their quarantine state and reasons.
 
 Downloads stream through your browser's service worker, so they need a modern browser on HTTPS or on `localhost`. If a response changes while a download is running, the download stops with a message instead of giving you a mixed file. Refresh and start again.
 
@@ -74,9 +74,16 @@ A response export is a working copy of the answers, not a backup. For a product-
 Pencil protects public forms without a CAPTCHA and without loading anything from outside your installation. It uses a hidden field that real people never see, a minimum time between loading the form and submitting, a token tied to each session, and per-address rate limits. A person filling in a form at a normal pace stays well inside them, though many people sharing one address, such as an office network, can reach the per-address limits together.
 
 - A submission that **fills the hidden field** is saved complete but quarantined with the hidden-field reason. The sender sees the normal completion screen. An operator can release or delete the retained answers.
-- A submission that arrived **faster than a person could fill it in** (under the configured minimum time after loading the form) is saved complete but quarantined. It is kept out of accepted-response counts, results and response exports.
+- A submission that arrives **under the minimum time** after loading the form is saved complete but quarantined. It stays out of accepted-response counts, results and default exports.
 
-Quarantined responses appear in **Quarantined responses**, under **Human review**. Each shows when it arrived, the reason, and its answers. Choose **Release into results** to make it an ordinary response from that moment, with every figure updated. Choose **Delete quarantined response** and then **Confirm deletion** to remove it for good. You can release one even after the flow has closed, and releasing never reopens the flow. Nothing leaves quarantine until an operator acts on it, and Pencil never deletes one on its own.
+In the form builder, open **Publication options** and choose **Response quality checks**. Enable the checks you want, save, then publish to apply them to new sessions. Each check starts off.
+
+- **Grid straight-lining** flags a complete single-selection grid when every row has the same choice.
+- **Unusually fast completions** flags a response completed in less than a quarter of the form’s median time. Pencil needs at least five previous completion times.
+- **Repeated open-text answers** flags text of 12 or more characters that matches an earlier answer to the same question. Matching ignores surrounding whitespace and ASCII letter case.
+- **Likely gibberish** flags patterns such as keyboard runs or repeated letters in standalone Latin-letter answers.
+
+The timing and repeat checks use up to 100 recently completed, released native responses for that form. **Quarantined responses**, under **Human review**, shows each held response’s reasons and answers. Choose **Release into results** to count the response from that moment, even after the flow has closed. Choose **Delete quarantined response**, then **Confirm deletion**, to erase it.
 
 ## Erase a response
 
@@ -112,8 +119,6 @@ In Results, **Organise feedback with codes** lets you create a workspace vocabul
 Validated analysis themes supply exact quoted suggestions. Choose a workspace code and **Accept**, or **Reject** to leave the answer uncoded. Manual coding needs no AI connection. Withheld or redacted findings never supply visible suggestions; erasure withdraws affected AI coding while unrelated manual assignments remain.
 
 The distribution chart counts coded answers against all nonempty text answers in the current ledger filters, and also names the response count. One answer can have several codes, so shares can total more than 100%. Choose two codes for a crosstab of their presence or absence in each released response. The code filter applies to the ledger, downloads and coding reports together. It does not change the revision summary.
-
-Response exports omit automated bot-check and minimum-time exclusions by default. **Include automated exclusions in exports** adds those retained answers to CSV or JSON with their quarantine state and reason. This does not release them, change results or send notifications. Any change to selected evidence during a download stops it; refresh and start again.
 
 ## Send response events to your own system
 

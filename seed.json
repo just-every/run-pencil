@@ -126,7 +126,7 @@
     },
     {
       "id": "respondent-experience",
-      "description": "The one-question-at-a-time public flow: answers, back navigation, privacy disclosure, abuse defences, and quarantine review.",
+      "description": "The one-question-at-a-time public flow: answers, back navigation, privacy disclosure, abuse defences, and per-form response quality review.",
       "clauses": [
         "RESP-001",
         "RESP-002",
@@ -147,6 +147,7 @@
         "RESP-017",
         "RESP-018",
         "RESP-019",
+        "RESP-022",
         "A11Y-001"
       ]
     },
@@ -264,7 +265,7 @@
     "Native mobile apps",
     "Video, audio, signature, and file-upload questions",
     "Single sign-on",
-    "Advanced fraud scoring",
+    "Respondent trust scores",
     "Broad marketing analytics",
     "Live collaborative editing",
     "Arbitrary automation builder",

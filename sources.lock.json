@@ -825,7 +825,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "9ff7580af2018cdfea37ecf961e6d718f9ecd68c6a331b05eba5e6440f264f8d",
+      "sha256": "4151223036413f817a31fb4f9f41b3d0a038e251a3335e009b96241c40463044",
       "executable": false
     },
     "agent-surface.json": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dbd7b800b4377018e0e69b5c450112de0a76caa2214e8882505b907f651f19e7",
+      "sha256": "65bc138f41d27bd6d8c52316af53b43badddc633feaf72a6461408476a4ed6ac",
       "executable": false
     },
     "DEMO.md": {
@@ -897,7 +897,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "9980408330f1817f4d403f3f249907aac76f1eb4d33cdd48b24ff96a0411c5bc",
+      "sha256": "22d4e4560d1418102b077c5638a99edd076445ab22b63a9368f12d650f1ae751",
       "executable": false
     },
     "docs/contract-changes-20261002.json": {
@@ -1085,7 +1085,7 @@
       "executable": false
     },
     "docs/guide/results.md": {
-      "sha256": "eb355e238c3c3376f803eae8a9c6f29aad474abfff4903fde5aee4124c051b01",
+      "sha256": "fa40ff88b30a1c07ce6e58b30c357246ebf8031cab2b25a34f93693802012104",
       "executable": false
     },
     "docs/HOSTING.md": {
@@ -2685,7 +2685,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "0462ba71c3db0e3dbd57c1a3e598bb321d3ec982a4dab66bc9501eb0aed2df50",
+      "sha256": "c09525acd53465f5803611b8d883ff5d42b131eb109d7ab76c2029353220e761",
       "executable": false
     },
     "src/agent-door/flow-tools.ts": {
@@ -9757,7 +9757,7 @@
       "executable": false
     },
     "tests/runtime/response-quality.worker.test.ts": {
-      "sha256": "f5572f207604a76d59632f300a4711116942dfd61a3fa1918c49bfea6d08288d",
+      "sha256": "14c055f588d6c25ba006cfe9b663aede117bc3f0ef00d825809477922b363e10",
       "executable": false
     },
     "tests/runtime/response-webhooks.worker.test.ts": {
