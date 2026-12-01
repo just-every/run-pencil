@@ -60,8 +60,8 @@ export function registerResponseRoutes(app: Hono<WorkerEnvironment>, services: R
   app.get('/api/public/flows/:slug/edit',zValidator('param',z.object({slug:flowSlug})),zValidator('query',z.object({token:editToken})),async context=>{
     try{return context.json(await new ResponseEdits(context.get('platform').databaseBinding).read(context.req.param('slug'),context.req.valid('query').token))}catch(error){return failure(context,error)}
   })
-  app.post('/api/public/flows/:slug/edit',zValidator('param',z.object({slug:flowSlug})),zValidator('json',z.object({token:editToken,answers:z.array(z.object({stepId:resourceId,value:answerValue})).max(formLimits.questions.perRevision)}).strict()),async context=>{
-    try{requireSameOriginRequest(context.req.raw);await services(context).responses.enforcePublicRequestRateLimit({clientAddress:context.req.header('CF-Connecting-IP'),scope:'submission'});const input=context.req.valid('json');return context.json(await new ResponseEdits(context.get('platform').databaseBinding).submit(context.req.param('slug'),input.token,input.answers))}catch(error){return failure(context,error)}
+  app.post('/api/public/flows/:slug/edit',zValidator('param',z.object({slug:flowSlug})),zValidator('json',z.object({token:editToken,language:z.enum(formLanguages).optional(),answers:z.array(z.object({stepId:resourceId,value:answerValue})).max(formLimits.questions.perRevision)}).strict()),async context=>{
+    try{requireSameOriginRequest(context.req.raw);await services(context).responses.enforcePublicRequestRateLimit({clientAddress:context.req.header('CF-Connecting-IP'),scope:'submission'});const input=context.req.valid('json');return context.json(await new ResponseEdits(context.get('platform').databaseBinding).submit(context.req.param('slug'),input.token,input.answers,input.language))}catch(error){return failure(context,error)}
   })
   app.get('/api/app/responses/:responseId/versions/download',zValidator('param',z.object({responseId:resourceId})),async context=>{
     try{

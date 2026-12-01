@@ -1,7 +1,7 @@
 import { matrixAnswerIssue } from '../../shared/matrix'
 import { answerIssue, type AnswerQuestion } from '../../shared/answers'
 import { isContactType, retainedContactAnswer } from './contactReports'
-export function retainedAnswer(type: string, value: unknown, choices: string[], settings: Record<string,unknown>, required: boolean) {
+export function retainedAnswer(type: string, value: unknown, choices: string[], settings: Record<string,unknown>, required: boolean, spanishStatement?: string | null) {
   const fail = () => { throw new Error('Invalid retained answer. It cannot be exported faithfully.') }
   if (type === 'matrix') {
     if (matrixAnswerIssue(settings, choices, value, required)) fail()
@@ -21,7 +21,7 @@ export function retainedAnswer(type: string, value: unknown, choices: string[], 
     return
   }
   if (type === 'consent') {
-    if (!value || typeof value !== 'object' || !('accepted' in value) || typeof value.accepted !== 'boolean' || !('statement' in value) || value.statement !== settings.statement || (required && !value.accepted)) fail()
+    if (!value || typeof value !== 'object' || !('accepted' in value) || typeof value.accepted !== 'boolean' || !('statement' in value) || typeof value.statement !== 'string' || (value.statement !== settings.statement && value.statement !== spanishStatement) || (required && !value.accepted)) fail()
     return
   }
   if (value === null || value === undefined || (typeof value === 'string' && !value.trim()) || (Array.isArray(value) && !value.length)) fail()

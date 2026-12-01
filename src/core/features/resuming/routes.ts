@@ -5,13 +5,13 @@ import { z } from 'zod'
 import type { WorkerEnvironment } from '../../app/environment'
 import type { RequestServices } from '../../app/request-context'
 import { answerValue, flowSlug, resourceId, validateInput } from '../../shared/validation'
-import { FlowClosedError, PencilError } from '../../shared/errors'
+import { FlowClosedError, PencilError, ValidationError } from '../../shared/errors'
 
 const slug = z.object({slug:flowSlug})
 const save = z.object({identityLink:z.string().max(40000).optional(),removeIdentity:z.boolean().optional(),hidden:z.record(z.string().max(64),z.union([z.string().max(1000),z.number(),z.boolean()])).refine(value=>Object.keys(value).length<=100).optional(),sessionId:resourceId,sessionToken:z.string().min(32).max(200),commandKey:z.string().min(12).max(100).regex(/^[A-Za-z0-9_-]+$/),email:z.string().trim().email().max(254),currentStepId:resourceId,answers:z.array(z.object({stepId:resourceId,value:answerValue})).max(formLimits.questions.perRevision),invitationToken:z.string().regex(/^[a-f0-9]{64}$/).optional(),language:z.enum(formLanguages).optional()})
 function failure(context: Context<WorkerEnvironment>, error: unknown) {
   if (error instanceof FlowClosedError) return context.json({error:error.code,message:error.message,closedFlow:error.flow},409)
-  if (error instanceof PencilError) return context.json({error:error.code,message:error.message},error.code==='RATE_LIMITED'?429:error.code==='RESUME_MAIL_UNAVAILABLE'?503:400)
+  if (error instanceof PencilError) return context.json({error:error.code,message:error.message,...(error instanceof ValidationError && error.details ? { details: error.details } : {})},error.code==='RATE_LIMITED'?429:error.code==='RESUME_MAIL_UNAVAILABLE'?503:400)
   throw error
 }
 export function registerResumeRoutes(app: Hono<WorkerEnvironment>, services: RequestServices) {

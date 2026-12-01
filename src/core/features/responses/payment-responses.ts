@@ -8,7 +8,8 @@ import { revisionBranchSelection, revisionReviewEnabled } from '../../shared/flo
 import { formSettings, hiddenAnswers, normalizeHidden, type ResponseContext } from '../../shared/hiddenFields'
 import type { PaymentState } from '../../shared/payments'
 import { presentationOrder, presentFlow } from '../../shared/presentationOrder'
-import { publicChoices, publicRules, publicSteps, responseLanguage, type FlowRepository, type StoredChoice, type StoredStep } from '../flows'
+import { localizedFlow, publicChoices, publicRules, publicSteps, responseLanguage, type FlowRepository, type StoredChoice, type StoredStep } from '../flows'
+import { consentRecords } from '../../shared/marketingConsent'
 import type { PaymentAttempt, PaymentRow, PaymentService } from '../payments'
 import { issueLoadTime } from '../traffic'
 import { runtimeAnswerValue, storedAnswerValue } from './answerStorage'
@@ -69,9 +70,12 @@ export class PaymentResponses {
     if (settings.calculations?.length) context.calculations = evaluateCalculations(settings.calculations, Object.fromEntries(path.accepted.map(answer => [answer.stepId, answer.value])), context.hidden)
     const next = path.paymentStepId ? await this.attempt(response.id, current.attempt + 1, steps, choices, { ...path, paymentStepId: path.paymentStepId }, context.calculations ?? {}) : undefined
     const now = new Date().toISOString()
+    const disclosed = localizedFlow({ steps: publicSteps(steps), choices: publicChoices(steps, choices), formSettings: settings }, language ?? 'en-US')
+    const consents = consentRecords(disclosed.formSettings.marketing, disclosed.steps, path.accepted, now)
+    if (consents.length) context.consents = consents
     const replaced = await this.responses.replaceUnpaidResponse({
       response, attempt: current.attempt, contextJson: JSON.stringify(context), completionStepId: path.completionStepId, payment: next, now,
-      answers: path.accepted.map(answer => ({ id: ulid(), responseId: response.id, stepId: answer.stepId, valueJson: JSON.stringify(storedAnswerValue(steps.find(step => step.stableId === answer.stepId)!, answer.value)), createdAt: now, updatedAt: now })),
+      answers: path.accepted.map(answer => ({ id: ulid(), responseId: response.id, stepId: answer.stepId, valueJson: JSON.stringify(storedAnswerValue(steps.find(step => step.stableId === answer.stepId)!, answer.value, settings.spanish, language)), createdAt: now, updatedAt: now })),
       ...(rebind ? { rebind: { ...rebind, idempotencyKey: input.idempotencyKey, reachedStepIds: path.reachedStepIds } } : {}),
     })
     if (!replaced) {

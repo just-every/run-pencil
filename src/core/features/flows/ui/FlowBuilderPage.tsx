@@ -289,7 +289,7 @@ export function FlowBuilderPage() {
           setTranslationDirty(false)
           return result
         })} /> : null}
-      <div className="builder-grid" hidden={sharing}>
+      <div className="builder-grid" hidden={sharing} inert={translationDirty}>
         <aside className="builder-rail" aria-label="Flow steps">
           <p className="eyebrow">Steps</p>
           <p className="display builder-count">{draft.steps.length} {draft.steps.length === 1 ? 'step' : 'steps'}</p>

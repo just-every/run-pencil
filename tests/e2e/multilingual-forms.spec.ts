@@ -29,6 +29,7 @@ contract('LANG-001', 'an editor publishes English and Spanish together and resul
       questionSettings: { min: 0, max: 6, lowLabel: 'Difficult', middleLabel: 'Neutral', highLabel: 'Easy' } },
     { kind: 'question', questionType: 'date', prompt: 'When did you contact us?', required: true },
     { kind: 'question', questionType: 'yes_no', prompt: 'May we follow up?', required: true },
+    { kind: 'question', questionType: 'consent', prompt: 'Confirm your consent', required: true, questionSettings: { statement: 'I agree to the privacy notice.' } },
   ]
   for (const step of steps) await call(`${path}/draft/steps`, { expectedVersion: (await call<BuilderDraft>(`${path}/draft`)).flow.draftVersion, step })
 
@@ -72,7 +73,9 @@ contract('LANG-001', 'an editor publishes English and Spanish together and resul
     '5. High scale label': 'Fácil',
     '6. Prompt': '¿Cuándo nos contactaste?',
     '7. Prompt': '¿Podemos contactarte de nuevo?',
-    '8. Prompt': `Permiso para contactarte: {{${followUp.id}}}`,
+    '8. Prompt': 'Confirma tu consentimiento',
+    '8. Consent statement': 'Acepto el aviso de privacidad.',
+    '9. Prompt': `Permiso para contactarte: {{${followUp.id}}}`,
   }
   for (const [field, value] of Object.entries(translations)) await spanishField(field).fill(value)
   await expect(publish).toBeDisabled()
@@ -92,11 +95,11 @@ contract('LANG-001', 'an editor publishes English and Spanish together and resul
     { locale: 'en-US', welcome: steps[0].prompt, start: 'Begin', progress: 'Continue', submit: 'Send feedback',
       choice: 'Phone', reference: steps[2].prompt, min: 'Enter at least 3 characters.', mask: 'Use this format: ###-####',
       callback: steps[3].prompt, custom: steps[3].questionSettings!.validationMessage!,
-      scale: ['0 out of 6, Difficult', '3 out of 6, Neutral', '6 out of 6, Easy'], date: 'Date format', parts: ['Month', 'Day', 'Year'], yes: 'Yes', complete: 'Follow-up permission: Yes' },
+      scale: ['0 out of 6, Difficult', '3 out of 6, Neutral', '6 out of 6, Easy'], date: 'Date format', parts: ['Month', 'Day', 'Year'], yes: 'Yes', consent: 'I agree to the privacy notice.', complete: 'Follow-up permission: Yes' },
     { locale: 'es-US', welcome: translations['1. Prompt'], start: 'Comenzar', progress: 'Continuar', submit: 'Enviar comentarios',
       choice: 'Teléfono', reference: translations['3. Prompt'], min: 'Escribe al menos 3 caracteres.', mask: 'Usa este formato: ###-####',
       callback: translations['4. Prompt'], custom: translations['4. Validation message'],
-      scale: ['0 de 6, Difícil', '3 de 6, Neutral', '6 de 6, Fácil'], date: 'Formato de fecha', parts: ['Mes', 'Día', 'Año'], yes: 'Sí', complete: 'Permiso para contactarte: Sí' },
+      scale: ['0 de 6, Difícil', '3 de 6, Neutral', '6 de 6, Fácil'], date: 'Formato de fecha', parts: ['Mes', 'Día', 'Año'], yes: 'Sí', consent: translations['8. Consent statement'], complete: 'Permiso para contactarte: Sí' },
   ]
   for (const labels of journeys) {
     const respondent = await browser.newContext({ baseURL, locale: labels.locale, viewport: info.project.use.viewport, isMobile: info.project.use.isMobile, hasTouch: info.project.use.hasTouch })
@@ -140,6 +143,16 @@ contract('LANG-001', 'an editor publishes English and Spanish together and resul
       for (const [index, value] of ['07', '04', '2026'].entries()) await form.getByRole('textbox', { name: labels.parts[index], exact: true }).fill(value)
       await next.click()
       await form.getByRole('radio', { name: labels.yes, exact: true }).check()
+      await next.click()
+      const consent = form.getByRole('checkbox', { name: labels.consent, exact: true })
+      await consent.check()
+      if (labels.locale === 'es-US') {
+        await language.selectOption('en-US')
+        await expect(form.getByRole('checkbox', { name: 'I agree to the privacy notice.', exact: true })).not.toBeChecked()
+        await language.selectOption('es-US')
+        await expect(consent).not.toBeChecked()
+        await consent.check()
+      }
       // Keep the same minimum reading time as Pencil's other native browser journeys.
       await form.waitForTimeout(3200)
       const submitted = form.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === `/api/public/flows/${slug}/responses`)
@@ -156,6 +169,10 @@ contract('LANG-001', 'an editor publishes English and Spanish together and resul
   const ledger = await readLedger()
   expect(ledger.total).toBe(2)
   expect(ledger.responses.map(response => response.language).sort()).toEqual(['en-US', 'es-US'])
+  for (const labels of journeys) {
+    const response = ledger.responses.find(row => row.language === labels.locale)
+    expect(response?.answers.find(answer => answer.questionType === 'consent')?.value).toEqual({ accepted: true, statement: labels.consent })
+  }
   expect(ledger.responses[0].answers.find(answer => answer.questionType === 'single_choice')?.value)
     .toBe(ledger.responses[1].answers.find(answer => answer.questionType === 'single_choice')?.value)
   await page.goto(`/app/flows/${flow.id}/results`)

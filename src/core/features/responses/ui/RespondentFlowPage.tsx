@@ -160,6 +160,23 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
 
   const path = useMemo(() => flow ? visiblePath(flow, answers) : [], [flow, answers])
   const screens = responseScreens(flow.steps,path,flow.presentation)
+  const switchLanguage = (value: FormLanguage) => {
+    setLanguage(value)
+    setFieldErrors({})
+    setError(undefined)
+    if (completedStepId || value === language) return
+    const nextSteps = new Map(localizedFlow(baseFlow, value).steps.map(step => [step.id, step]))
+    const changed = new Set(path.filter(step => step.questionType === 'consent' && Object.hasOwn(answers, step.id)
+      && step.questionSettings?.statement !== nextSteps.get(step.id)?.questionSettings?.statement).map(step => step.id))
+    if (!changed.size) return
+    setAnswers(previous => Object.fromEntries(Object.entries(previous).filter(([id]) => !changed.has(id))))
+    const first = screens.findIndex(screen => screen.steps.some(step => changed.has(step.id)))
+    if (first >= 0 && (first <= index || reviewing)) {
+      setIndex(first)
+      setReviewing(false)
+    }
+    setError(value === 'es-US' ? 'Revisa la declaración de consentimiento en español y vuelve a responder.' : 'Review the English consent statement and answer again.')
+  }
   const screen = screens[Math.min(index,Math.max(0,screens.length-1))]
   useRespondentFocus(completedStepId ?? (reviewing ? 'review' : screen?.id),hydrated && !closedFlow)
   if (closedFlow) return <PublicClosedPage config={config} flow={closedFlow} initialLanguage={language} landing={landing} embedded={embedded} />
@@ -186,7 +203,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   const configuredTheme = brandStyle(config)
 
   const confirmFinal = async (attempt: PendingFinal) => {
-    const receipt:Awaited<ReturnType<typeof api.submitResponse>> = editToken ? await (async()=>{const response=await fetch(`/api/public/flows/${encodeURIComponent(slug)}/edit`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:editToken,answers:attempt.input.answers})});const body=await response.json() as Awaited<ReturnType<typeof api.submitResponse>> & {message?:string};if(!response.ok)throw new Error(body.message??'The edit could not be saved.');return body})() : await api.submitResponse(slug, attempt.input)
+    const receipt:Awaited<ReturnType<typeof api.submitResponse>> = editToken ? await (async()=>{const response=await fetch(`/api/public/flows/${encodeURIComponent(slug)}/edit`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:editToken,answers:attempt.input.answers,language:attempt.input.language})});const body=await response.json() as Awaited<ReturnType<typeof api.submitResponse>> & {message?:string};if(!response.ok)throw new Error(body.message??'The edit could not be saved.');return body})() : await api.submitResponse(slug, attempt.input)
     // PAY-001: the response is committed with payment pending; the respondent pays on Stripe's hosted Checkout page.
     if (receipt.payment?.checkoutUrl) {
       if (embedded) {
@@ -333,11 +350,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
       {landing ? <header className="respondent-landing-header"><span className="eyebrow">{config.publicFlowBusinessName}</span><a className="secondary-button focus-ring" href="/signin">Operator sign in</a></header> : null}
       <article className="respondent-card respondent-note-sheet" aria-labelledby="respondent-title">
         <BrandIdentity config={config} />
-        {bilingual ? <LanguagePicker language={language} disabled={!hydrated || submitting || !!pendingFinal} onChange={value => {
-          setLanguage(value)
-          setFieldErrors({})
-          setError(undefined)
-        }} /> : null}
+        {bilingual ? <LanguagePicker language={language} disabled={!hydrated || submitting || !!pendingFinal} onChange={switchLanguage} /> : null}
         {!isCompletion ? <><div className="respondent-top"><span>{progressHeading}</span><span>{progressDetail}</span></div><div aria-label={spanish ? 'Progreso de la respuesta' : 'Response progress'} aria-valuemax={100} aria-valuemin={0} aria-valuenow={Math.round(progress)} className="progress-track" role="progressbar"><span style={{ width: `${progress}%` }} />{!isWelcome && current.kind === 'question' ? <span className="progress-track__here" style={{ left: `${progressPosition / Math.max(1, progressTotal) * 100}%`, width: `${(screen ? units(screen) : 1)*100 / Math.max(1, progressTotal)}%` }} /> : null}</div></> : null}
         <h1 className="display" id="respondent-title" tabIndex={-1}>{reviewing ? (spanish ? 'Revisa tus respuestas' : 'Review your answers') : screen?.layout && !isCompletion ? screen.layout.title : displayedStep.prompt}</h1>
         {reviewing ? null : screen?.layout && !isCompletion ? screen.layout.description ? <p className="respondent-helper">{screen.layout.description}</p> : null : current.helperText ? <p className="respondent-helper">{displayedStep.helperText}</p> : null}

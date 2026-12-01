@@ -1,3 +1,4 @@
+import { matchesConsentStatement } from './consentStatement'
 import { matrixValidity } from './matrixValidity'
 import { matrixSummary, type MatrixBucket } from './matrixReport'
 import { choiceValidity } from './choiceValidity'
@@ -34,7 +35,7 @@ const valid = `CASE s.question_type
  WHEN 'ces' THEN ${kind} IN ('integer','real') AND ${value} = CAST(${value} AS INTEGER) AND ${value} BETWEEN 1 AND 7
  WHEN 'emoji_rating' THEN ${kind} IN ('integer','real') AND ${value} = CAST(${value} AS INTEGER) AND ${value} BETWEEN 1 AND 5
  ${contactValidity('a.value_json')}
- WHEN 'consent' THEN ${kind} = 'object' AND json_type(a.value_json, '$.accepted') IN ('true','false') AND json_type(a.value_json, '$.statement') = 'text' AND json_extract(a.value_json, '$.statement') = json_extract(${settings}, '$.statement') AND (s.required = 0 OR json_extract(a.value_json, '$.accepted') = 1)
+ WHEN 'consent' THEN ${kind} = 'object' AND json_type(a.value_json, '$.accepted') IN ('true','false') AND json_type(a.value_json, '$.statement') = 'text' AND ${matchesConsentStatement} AND (s.required = 0 OR json_extract(a.value_json, '$.accepted') = 1)
  WHEN 'nps' THEN ${kind} IN ('integer','real') AND ${value} = CAST(${value} AS INTEGER) AND ${value} BETWEEN 0 AND 10
  WHEN 'rating' THEN ${kind} IN ('integer','real') AND ${value} = CAST(${value} AS INTEGER) AND ${value} BETWEEN COALESCE(json_extract(${settings}, '$.min'),1) AND COALESCE(json_extract(${settings}, '$.max'),5)
  WHEN 'number' THEN ${kind} IN ('integer','real') AND abs(${value}) <= 1.7976931348623157e308 AND ${value} >= COALESCE(json_extract(${settings}, '$.min'), -1.7976931348623157e308) AND ${value} <= COALESCE(json_extract(${settings}, '$.max'), 1.7976931348623157e308) AND (json_extract(${settings}, '$.decimalPlaces') IS NULL OR round(${value},json_extract(${settings}, '$.decimalPlaces')) = ${value})

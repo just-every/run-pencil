@@ -298,7 +298,7 @@ export class ResponseService {
         createdAt: now,
         updatedAt: now,
       },
-      answers: acceptedAnswers.map((answer) => ({ id: ulid(), responseId, stepId: answer.stepId, valueJson: JSON.stringify(storedAnswerValue(steps.find(step => step.stableId === answer.stepId)!, answer.value)), createdAt: now, updatedAt: now })),
+      answers: acceptedAnswers.map((answer) => ({ id: ulid(), responseId, stepId: answer.stepId, valueJson: JSON.stringify(storedAnswerValue(steps.find(step => step.stableId === answer.stepId)!, answer.value, settings.spanish, language)), createdAt: now, updatedAt: now })),
       sessionTokenHash: tokenHash,
       completedAt: now,
       completionMilliseconds: elapsed,

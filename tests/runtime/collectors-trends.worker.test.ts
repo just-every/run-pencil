@@ -10,6 +10,7 @@ import { proveSavedReports } from './saved-report-proof'
 import { csvRows } from '../e2e/export-helpers'
 import type { FlowResults, QuestionReport, LedgerResponse, BuilderDraft, Ledger, SavedResponseState, WorkspaceSettings } from '../../src/core/app/api'
 import { resumeBearer } from '../../src/core/features/resuming/credentials'
+import { crosstab } from '../../src/core/features/reporting/crosstab'
 import type { CollectorService } from '../../src/core/features/collectors'
 import type { Crosstab, SavedViewDetail, TrendReport } from '../../src/core/features/reporting'
 
@@ -297,6 +298,13 @@ contract('LANG-001', 'language attribution survives retries and crosses against 
   const cross = () => call<Crosstab>(root + '/crosstab?' + new URLSearchParams({
     revisionId: published.revision.id, rows: 'language', columns: `question:${choice.id}`,
   }))
+  const now = new Date().toISOString()
+  await env.DB.prepare('INSERT INTO workspaces (id,name,time_zone,created_at,updated_at) VALUES (?,?,?,?,?)')
+    .bind('foreign-language-workspace', 'Foreign workspace', 'UTC', now, now).run()
+  await expect(crosstab(env.DB, {
+    workspaceId: 'foreign-language-workspace', flowId: form.id, revisionId: published.revision.id,
+    rows: 'language', columns: `question:${choice.id}`, filter: { language: 'es-US' },
+  })).rejects.toMatchObject({ code: 'NOT_FOUND' })
   const setThreshold = (disclosureThreshold: number) => call('/api/app/analysis/policies',
     { disclosureThreshold, autorunEnabled: true, autorunMinimum: 5, selection: 'highest-impact' }, 'PUT')
   await setThreshold(1)

@@ -1,3 +1,4 @@
+import { matchesConsentStatement } from './consentStatement'
 import { choiceValidity } from './choiceValidity'
 import { choiceIdsSql } from '../../shared/otherChoices'
 import { ValidationError } from '../../shared/errors'
@@ -19,7 +20,7 @@ function answerValid(type: string): string {
   }
   if (type === 'number') return `${numeric} AND ${value} >= COALESCE(json_extract(${settings},'$.min'),-1.7976931348623157e308) AND ${value} <= COALESCE(json_extract(${settings},'$.max'),1.7976931348623157e308) AND (json_extract(${settings},'$.decimalPlaces') IS NULL OR round(${value},json_extract(${settings},'$.decimalPlaces'))=${value})`
   if (type === 'yes_no' || type === 'thumbs_rating') return `${kind} IN ('true','false')`
-  if (type === 'consent') return `${kind}='object' AND json_type(a.value_json,'$.accepted') IN ('true','false') AND json_extract(a.value_json,'$.statement')=json_extract(${settings},'$.statement') AND (s.required=0 OR json_extract(a.value_json,'$.accepted')=1)`
+  if (type === 'consent') return `${kind}='object' AND json_type(a.value_json,'$.accepted') IN ('true','false') AND ${matchesConsentStatement} AND (s.required=0 OR json_extract(a.value_json,'$.accepted')=1)`
   if (type === 'single_choice' || type === 'dropdown') return choiceValidity(false)
   if (type === 'multiple_choice') return choiceValidity(true)
   if (type === 'priority') return `${kind}='array'

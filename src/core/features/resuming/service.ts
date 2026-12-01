@@ -85,7 +85,9 @@ export class ResumeService {
     const graph=await this.flows.getRevisionGraph(revision.id)
     const completed = async (responseId: string, completionStepId: string) => {
       const response = await this.responses.findResponse(responseId)
-      const language = (JSON.parse(response?.contextJson ?? '{}') as Partial<ResponseContext>).language
+      const language = response?.revisionId === revision.id && response.sessionId === row?.session_id
+        ? (JSON.parse(response.contextJson) as Partial<ResponseContext>).language
+        : undefined
       const result = resumedPublicFlow(flow,revision,graph,!!row?.participant_id,completionStepId)
       return {state:'completed' as const,flow:{ ...result, ...(language ? {hiddenContext:{hidden:{}, discarded:0, identityMode:result.formSettings.identityMode, language}} : {}) },completionStepId}
     }

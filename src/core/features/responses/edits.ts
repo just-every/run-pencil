@@ -1,5 +1,5 @@
 import { formattedAnswer, interpolateAnswerRecall } from '../../shared/answerRecall'
-import { FlowRepository, publicSteps, publicChoices, publicRules } from '../flows'
+import { FlowRepository, publicSteps, publicChoices, publicRules, responseLanguage } from '../flows'
 import { createDatabase } from '../../platform/db/repository'
 import { NotFoundError, ValidationError } from '../../shared/errors'
 import { formSettings, hiddenAnswers, type ResponseContext } from '../../shared/hiddenFields'
@@ -8,6 +8,7 @@ import { evaluateCalculations } from '../../shared/calculations'
 import { paymentQuote, paymentSettings } from '../../shared/payments'
 import { presentFlow } from '../../shared/presentationOrder'
 import { validatePathAnswers, type AnswerInput } from './path'
+import type { FormLanguage } from '../../shared/formLanguage'
 import { storedAnswerValue, runtimeAnswerValue } from './answerStorage'
 
 const hash = async (token:string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)))].map(value=>value.toString(16).padStart(2,'0')).join('')
@@ -43,10 +44,11 @@ export class ResponseEdits {
   const context=JSON.parse(link.contextJson) as ResponseContext
   return {flow:presentFlow({flow:{id:revision.flowId,slug,title:revision.title},revision:{id:revision.id,number:revision.number,publishedAt:revision.publishedAt,deadlineAt:revision.deadlineAt,targetCompletedResponses:revision.targetCompletedResponses},steps:publicSteps(graph.steps),choices:publicChoices(graph.steps,graph.choices),branchRules:publicRules(graph.rules),formSettings:settings,hiddenContext:context,branchSelection:revisionBranchSelection(revision.policySnapshotJson),reviewBeforeSubmit:true}),answers:answers.map(answer=>({stepId:answer.stepId,value:runtimeAnswerValue(graph.steps.find(step=>step.stableId===answer.stepId),JSON.parse(answer.valueJson))})),deadline:link.expiresAt}
  }
- async submit(slug:string,token:string,answers:AnswerInput[]) {
+ async submit(slug:string,token:string,answers:AnswerInput[],requestedLanguage?:FormLanguage) {
   const {tokenHash,link,revision,settings,graph}=await this.context(slug,token)
   const context=JSON.parse(link.contextJson) as ResponseContext
-  const path=validatePathAnswers(graph.steps,graph.choices,graph.rules,answers,revisionBranchSelection(revision.policySnapshotJson),hiddenAnswers(context),settings,context.language)
+  const language=responseLanguage(settings,requestedLanguage ?? context.language)
+  const path=validatePathAnswers(graph.steps,graph.choices,graph.rules,answers,revisionBranchSelection(revision.policySnapshotJson),hiddenAnswers(context),settings,language)
   const values=Object.fromEntries(path.accepted.map(answer=>[answer.stepId,answer.value]))
   context.calculations=evaluateCalculations(settings.calculations??[],values,context.hidden)
   const payment=await this.db.prepare('SELECT step_id AS stepId,amount FROM response_payments WHERE response_id=?').bind(link.responseId).first<{stepId:string;amount:number}>()
@@ -64,7 +66,7 @@ export class ResponseEdits {
    this.db.prepare(`INSERT OR IGNORE INTO response_versions(response_id,number,answers_json,context_json,created_at)
     SELECT r.id,1,(SELECT json_group_array(json_object('stepId',step_id,'value',json(value_json))) FROM response_answers WHERE response_id=r.id),response_context_json,completed_at FROM responses r WHERE id=? AND ${gate}`).bind(link.responseId,tokenHash,claim),
    this.db.prepare(`DELETE FROM response_answers WHERE response_id=? AND ${gate}`).bind(link.responseId,tokenHash,claim),
-   ...path.accepted.map(answer=>this.db.prepare(`INSERT INTO response_answers(id,response_id,step_id,value_json,created_at,updated_at) SELECT ?,?,?,?,?,? WHERE ${gate}`).bind(crypto.randomUUID(),link.responseId,answer.stepId,JSON.stringify(storedAnswerValue(graph.steps.find(step=>step.stableId===answer.stepId)!,answer.value)),now,now,tokenHash,claim)),
+   ...path.accepted.map(answer=>this.db.prepare(`INSERT INTO response_answers(id,response_id,step_id,value_json,created_at,updated_at) SELECT ?,?,?,?,?,? WHERE ${gate}`).bind(crypto.randomUUID(),link.responseId,answer.stepId,JSON.stringify(storedAnswerValue(graph.steps.find(step=>step.stableId===answer.stepId)!,answer.value,settings.spanish,language)),now,now,tokenHash,claim)),
    this.db.prepare(`UPDATE responses SET response_context_json=?,updated_at=? WHERE id=? AND ${gate}`).bind(JSON.stringify(context),now,link.responseId,tokenHash,claim),
    this.db.prepare(`INSERT INTO response_versions(response_id,number,answers_json,context_json,created_at)
     SELECT id,?,(SELECT json_group_array(json_object('stepId',step_id,'value',json(value_json))) FROM response_answers WHERE response_id=r.id),response_context_json,? FROM responses r WHERE id=? AND ${gate}`).bind(link.version+1,now,link.responseId,tokenHash,claim),
