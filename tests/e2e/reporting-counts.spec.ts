@@ -2,8 +2,8 @@ import { appHeaders } from './api-headers'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { contract } from './contract'
-import { expect, test, openMailLink } from './fixtures'
-import { operatorEmail } from './auth-identity'
+import { expect, test } from './fixtures'
+import { signInEmptyWorkspace } from './authoring-helpers'
 import AxeBuilder from '@axe-core/playwright'
 import type { BuilderDraft, FlowResults } from '../../src/core/app/api'
 import { openFilters, clearResponseFilters } from './filter-helpers'
@@ -11,9 +11,7 @@ contract(['RSLT-001','RSLT-003','LEDG-001','LEDG-003','BASE-PUBLIC-003'], 'full 
   test.setTimeout(180000)
   const capture=async(name:string)=> { if(process.env.PENCIL_CAPTURE_DIR) { await mkdir(process.env.PENCIL_CAPTURE_DIR,{recursive:true});await page.screenshot({path:join(process.env.PENCIL_CAPTURE_DIR,`${info.project.name}-${name}.png`)}) } }
   await page.setViewportSize(info.project.name==='mobile'?{width:390,height:844}:{width:1440,height:900})
-  await page.goto('/signin');await page.getByLabel('Operator email').fill(operatorEmail())
-  await page.getByRole('button',{name:/Send.*link/i}).click();await openMailLink(page, operatorEmail());await page.getByRole('button',{name:'Confirm',exact:true}).click()
-  await expect(page.getByRole('heading',{name:'Your flows'})).toBeVisible()
+  await signInEmptyWorkspace(page)
   let serial=0
   const call=async<T,>(path:string,data?:unknown):Promise<T>=> {
     const response=await page.request.fetch(path,{method:data===undefined?'GET':'POST',headers:{...appHeaders,'CF-Connecting-IP':`198.18.177.${++serial % 250}`},...(data===undefined?{}:{data})})
