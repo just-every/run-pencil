@@ -83,12 +83,13 @@ test('Delivery experience previews both paths before creating and publishing a d
   const previewRequests: string[] = []
   const recordPreviewRequest = (request: Request) => {
     const path = new URL(request.url()).pathname
-    if (path.startsWith('/api/public/') || (path.startsWith('/api/app/') && request.method() !== 'GET')) {
+    if (path.startsWith('/api/public/') || !['GET', 'HEAD'].includes(request.method())) {
       previewRequests.push(`${request.method()} ${path}`)
     }
   }
   page.on('request', recordPreviewRequest)
-  await page.getByLabel('Search templates', { exact: true }).fill('Delivery experience')
+  const search = page.getByLabel('Search templates', { exact: true })
+  await search.fill('Delivery experience')
   await page.getByLabel('Template category', { exact: true }).selectOption('Customer feedback')
   await page.getByRole('button', { name: 'Delivery experience', exact: true }).click()
 
@@ -134,6 +135,7 @@ test('Delivery experience previews both paths before creating and publishing a d
   await expect(needsAttention).not.toBeChecked()
   await checkAuthoringLayout(page)
 
+  await search.press('Enter')
   await expect(page).toHaveURL(/\/app\/?$/)
   const dashboard = await page.request.get('/api/app/dashboard')
   expect(dashboard.ok()).toBe(true)
@@ -154,6 +156,11 @@ test('Delivery experience previews both paths before creating and publishing a d
 
   await page.goto(await share.getByLabel('Public link', { exact: true }).inputValue())
   await expect(page.locator('.respondent-shell[data-hydrated=true]')).toBeVisible()
+  await page.getByRole('radio', { name: 'Needs attention', exact: true }).click()
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'What should we improve?', exact: true })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'What should we keep doing?', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
   await page.getByRole('radio', { name: 'Positive', exact: true }).click()
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
   await page.getByRole('textbox', { name: 'What should we keep doing?', exact: true }).fill('Keep the careful delivery updates.')
