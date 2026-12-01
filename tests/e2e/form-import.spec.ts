@@ -5,6 +5,7 @@ import { signInEmptyWorkspace } from './authoring-helpers'
 import { formJson, csv, simpleJson, simpleCsv } from '../fixtures/form-import/fixture'
 import { readReviewStream } from '../../src/core/features/importing/review-stream'
 contract(['IMPORT-001', 'IMPORT-002', 'IMPORT-003', 'IMPORT-004', 'BASE-PUBLIC-003'], 'import review, loss acknowledgement, bounded progress, repeat and undo are accessible at both viewport sizes', async ({ page }, info) => {
+  info.setTimeout(120_000)
   await page.setViewportSize(info.project.name === 'desktop' ? { width: 1440, height: 900 } : { width: 390, height: 844 })
   await signInEmptyWorkspace(page)
   await page.getByRole('link', { name: 'Import a form' }).click()

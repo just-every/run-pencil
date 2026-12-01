@@ -9293,7 +9293,7 @@
       "executable": false
     },
     "tests/e2e/docs-site.spec.ts": {
-      "sha256": "1537be74c3628fb1d9519f9292e69db92df7b26332150ca0f3d979501a3d17d6",
+      "sha256": "42e0451c96f3182dd916344a6fa82556fbfd15eafb1312745fc23ad3db349610",
       "executable": false
     },
     "tests/e2e/email-suffix-scenario.ts": {
@@ -9321,7 +9321,7 @@
       "executable": false
     },
     "tests/e2e/form-import.spec.ts": {
-      "sha256": "a27fa0f95973a03925bc29423928c8e261b8f4841e8c48cf5ffb73e01ab8838e",
+      "sha256": "2ae815b3f93cde2c4efff18fb8a1b3350375126a666e9a513ea163caf782f260",
       "executable": false
     },
     "tests/e2e/google-forms-import.spec.ts": {
@@ -9349,7 +9349,7 @@
       "executable": false
     },
     "tests/e2e/import-cancellation.spec.ts": {
-      "sha256": "913171ce5f27723b61a37e5c00e4ebf2cdd85300215222926b23e4f050129280",
+      "sha256": "11d5254027da7488f5cfaee336ee86f352e17d3619332c8b22ca4f053bf59b72",
       "executable": false
     },
     "tests/e2e/import-native-inventory.ts": {

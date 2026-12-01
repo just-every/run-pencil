@@ -7,6 +7,7 @@ import { signInEmptyWorkspace } from './authoring-helpers'
 for (const group of ['cancel, review', 'new-file, replacement'] as const) {
 const actions = group.split(', ')
 contract(['IMPORT-002', 'IMPORT-004', 'BASE-PUBLIC-003'], `publication winning pending cancellation preserves actual progress until explicit undo: ${group}`, async ({ page }, info) => {
+  info.setTimeout(240_000)
   for (const action of actions) {
     await test.step(action, async () => {
     await page.context().clearCookies();

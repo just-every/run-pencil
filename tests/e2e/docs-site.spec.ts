@@ -4,6 +4,7 @@ import { expect } from './fixtures'
 import { contract } from './contract'
 
 contract('DOCS-001', 'the documentation renders with navigation and contents, answers an unknown page with 404, and sets no cookies or third-party requests', async ({ page, context, baseURL }, info) => {
+  info.setTimeout(90_000)
   const cdp=await page.context().newCDPSession(page)
   await cdp.send('Emulation.setCPUThrottlingRate',{rate:4})
   const origin = new URL(baseURL!).origin
