@@ -1,9 +1,11 @@
+import { registerResponseEmailRoutes } from './response-email-routes'
 import type { Hono } from 'hono'
 import { z } from 'zod'
 import type { WorkerEnvironment } from '../../app/environment'
 import type { RequestServices } from '../../app/request-context'
 import { resourceId, validateInput } from '../../shared/validation'
 export function registerNotificationRoutes(app: Hono<WorkerEnvironment>, services: RequestServices) {
+  registerResponseEmailRoutes(app, services)
   app.get('/api/app/answer-alerts',validateInput('query',z.object({flowId:resourceId.optional()})),async c=>{
     const session=c.get('operatorSession')
     return c.json(await services(c).notifications.answerAlerts.read(session.workspaceId,session.operatorId,c.req.valid('query').flowId))

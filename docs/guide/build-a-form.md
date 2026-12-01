@@ -142,6 +142,14 @@ Choose **Preview draft** to try the draft as a respondent. You answer with test 
 
 The preview uses the same rules as the live form, so what you see is what people will get. Preview is unavailable while a step has unsaved changes.
 
+## Conditional response emails
+
+Select a **Completion** screen and open **Conditional response emails**. Add a rule, enter up to five recipient addresses separated by commas and write the email subject and message. Use **Recall value** to insert an answer, a non-identifying hidden value or a calculation. Use **Withhold answers from this email** to keep selected values in the signed-in ledger. Enable **Send only when conditions match** to route different responses to different recipients. Save the rules and publish the form.
+
+The first matching released response triggers a confirmation request for each address. Matching responses wait up to seven days for confirmation. Each later message includes an unsubscribe link for that rule. Use **Refresh recipient status** in the builder to see confirmations, expired responses and unsuccessful deliveries.
+
+On SendGrid and Resend, choose an email question in **Reply-To** to let recipients reply directly to the respondent. Pencil uses the validated address the respondent entered on their path. One-click unsubscribe in the inbox requires the installation’s HTTPS address.
+
 ## Copy, edit and archive
 
 - **Duplicate flow** on a flow's card makes an independent draft with the same questions and paths. Give it a **Copy name** and **Copy public link**, then choose **Create independent copy**. The copy has no responses, invitations or history. The original keeps all of its responses.

@@ -1,5 +1,5 @@
 import { formAnswerContext } from '../../shared/calculationContext'
-import { formSettings } from '../../shared/hiddenFields'
+import { formSettings, respondentFormSettings } from '../../shared/hiddenFields'
 import { publicChoices, publicRules, publicSteps, questionSettings, resolveNextStep, type StoredBranchRule, type StoredChoice, type StoredStep } from '../flows'
 import { visibilityCondition } from '../../shared/screenLayout'
 import { evaluateCondition } from '../../shared/conditions'
@@ -50,7 +50,6 @@ export function validateSavedAnswers(graph: Graph, policy: string | null, curren
 }
 
 export function resumedPublicFlow(flow: { id: string; slug: string }, revision: { id: string; number: number; title: string; publishedAt: string | null; deadlineAt: string | null; targetCompletedResponses: number | null; policySnapshotJson: string | null; formSettingsJson?:string }, graph: Graph, identified: boolean, completionStepId?: string) {
-  const settings=formSettings(revision.formSettingsJson)
-  delete settings.answerAlerts
+  const settings=respondentFormSettings(formSettings(revision.formSettingsJson))
   return { formSettings:settings, reviewBeforeSubmit: revisionReviewEnabled(revision.policySnapshotJson), branchSelection: revisionBranchSelection(revision.policySnapshotJson), flow: { id: flow.id, slug: flow.slug, title: revision.title }, revision: { id: revision.id, number: revision.number, publishedAt: revision.publishedAt, deadlineAt: revision.deadlineAt, targetCompletedResponses: revision.targetCompletedResponses }, steps: publicSteps(graph.steps), choices: publicChoices(graph.steps, graph.choices), branchRules: publicRules(graph.rules), ...(identified ? { identity: 'identified' as const } : {}), ...(completionStepId ? { completedStepId: completionStepId } : {}) }
 }

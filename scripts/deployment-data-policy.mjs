@@ -28,6 +28,10 @@ const retained = {
   chat_deliveries: 'id link_id response_id action_target_id kind due_date review_date idempotency_key state attempts available_at started_at reason updated_at',
   chat_attempts: 'id delivery_id ordinal outcome http_status reason created_at',
   chat_interactions: 'delivery_id action_id created_at',
+  response_email_subscriptions: 'id flow_id rule_id email confirmed_at unsubscribed_at',
+  response_email_evaluations: 'response_id',
+  response_email_deliveries: 'id subscription_id response_id response_updated_at expires_at status available_at attempts first_attempt_at last_attempt_at',
+  response_email_attempts: 'id delivery_id ordinal event created_at',
   answer_alert_evaluations: 'response_id created_at',
   answer_alert_deliveries: 'id response_id rule_id rule_name operator_id status idempotency_key attempts first_attempt_at last_attempt_at available_at reason read_at created_at updated_at',
   answer_alert_attempts: 'id delivery_id ordinal event provider provider_code created_at',
@@ -245,6 +249,7 @@ const retained = {
 const nul = { type: 'null' };
 const captured = { local_mail_outbox: ['message_json'], rer_mail_development_outbox: ['message'], rer_ai_development_outbox: ['record'] };
 export const exclusions = {
+  response_email_subscriptions: { nonce: nul },
   chat_form_links: {armed:{type:'integer',value:'0'}},
   answer_alert_deliveries: { armed: {type:'integer',value:'0'} },
   google_sheet_links: { armed: {type:'integer',value:'0'} },

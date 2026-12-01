@@ -1,4 +1,5 @@
 import type { FlowStep, ChoiceOption } from '../app/api'
+import { respondentFormSettings, type FormSettings } from './hiddenFields'
 import { screenLayout } from './screenLayout'
 
 export type PresentationOrder = { choices: Record<string, string[]>; blocks: Record<string, string[]> }
@@ -42,8 +43,8 @@ export function presentationOrder(graph:Graph,proposed?:PresentationOrder):Prese
 }
 export function presentFlow<T extends Graph>(flow:T,order=presentationOrder(flow)):T&{presentation:PresentationOrder} {
   const choices=flow.choices.map(choice=>({...choice,position:order.choices[choice.stepId]?.indexOf(choice.id) ?? choice.position})).sort((a,b)=>a.position-b.position)
-  const settings=(flow as T & {formSettings?:import('./hiddenFields').FormSettings}).formSettings
-  const publicSettings=settings?{...settings,answerAlerts:undefined,responseEmails:undefined}:undefined
+  const settings=(flow as T & {formSettings?:FormSettings}).formSettings
+  const publicSettings=settings?respondentFormSettings(settings):undefined
   return {...flow,...(publicSettings?{formSettings:publicSettings}:{}),choices,presentation:order}
 }
 export function retainedPresentation(order:PresentationOrder,reached:string[]):PresentationOrder {

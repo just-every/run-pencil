@@ -2,7 +2,7 @@ import type { NotificationLogo } from './brand'
 import { validateLogo } from '../brand'
 import type { MailConfiguration } from '../../platform/mail'
 const logoExtensions: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }
-const escape = (value: string) => value.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!)
+export const escapeNotificationHtml = (value: string) => value.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!)
 const header = (value: string) => value.replace(/[\r\n\u0000-\u001f\u007f]/g, ' ').slice(0, 180)
 export function buttonTextColor(accent: string) {
   if (!/^#[a-f\d]{6}$/i.test(accent)) throw new Error('Notification accent must be a six-digit hex color.')
@@ -11,7 +11,7 @@ export function buttonTextColor(accent: string) {
   return (luminance+.05)/.05 >= 4.5 ? '#000000' : '#ffffff'
 }
 /** Only explicit public brand and notification fields cross the mail boundary. */
-export function composeResponseNotification(input: { businessName: string; flowTitle: string; submittedAt: string; timeZone: string; resultsUrl: string; accentColor: string; supportingLine?: string; logo?: NotificationLogo; digest?: {day:string;count:number} }) {
+export function composeResponseNotification(input: { businessName: string; flowTitle: string; submittedAt: string; timeZone: string; resultsUrl: string; accentColor: string; supportingLine?: string; logo?: NotificationLogo; digest?: {day:string;count:number}; details?: {subject:string;body:string;replyTo?:string;unsubscribeUrl:string} }) {
   const url = new URL(input.resultsUrl)
   if (!['https:','http:'].includes(url.protocol) || url.username || url.password || url.search || url.hash || !/^\/app\/flows\/[^/]+\/results$/.test(url.pathname)) throw new Error('Notification links must use the authenticated results page.')
   const submitted = new Intl.DateTimeFormat('en', { timeZone: input.timeZone, dateStyle: 'medium', timeStyle: 'long' }).format(new Date(input.submittedAt))
@@ -26,11 +26,15 @@ export function composeResponseNotification(input: { businessName: string; flowT
     const extension = logoExtensions[input.logo.contentType]
     attachment = { filename: `business-logo.${extension}`, contentType: input.logo.contentType, content: input.logo.content, disposition: 'inline' as const, contentId: 'business-logo@pencil' }
   }
+  const details = input.details
+  const closing = details?.replyTo ? 'Reply to this message to reach the respondent.' : 'This is an automated notification. Replies are not monitored.'
+  const extraText = details ? `\n\n${details.body}\n\nUnsubscribe from this rule: ${details.unsubscribeUrl}` : ''
+  const extraHtml = details ? `<p dir="auto" style="white-space:pre-wrap">${escapeNotificationHtml(details.body)}</p><p><a href="${escapeNotificationHtml(details.unsubscribeUrl)}">Unsubscribe from this rule</a></p>` : ''
   return {
     ...(attachment ? { attachments: [attachment] } : {}),
-    subject: `${business}: ${input.digest ? `daily digest (${input.digest.count})` : 'new response'} to ${title}`,
-    text: `${input.businessName}\n${supportingLine ? `${supportingLine}\n` : ''}${heading}\n${timing}\n\nSign in to view results: ${url.href}\n\nThis is an automated notification. Replies are not monitored.`,
-    html: `<!doctype html><html><body style="margin:0;background:#f7f7f5;color:#202720;font-family:Arial,sans-serif"><main style="max-width:560px;margin:32px auto;padding:24px;background:#fff;overflow-wrap:anywhere">${attachment ? `<img src="cid:${attachment.contentId}" alt="${escape(input.businessName)}" style="display:block;max-width:160px;max-height:80px" />` : ''}<p dir="auto">${escape(input.businessName)}</p>${supportingLine ? `<p dir="auto">${escape(supportingLine)}</p>` : ''}<h1 style="font-size:24px" dir="auto">${escape(heading)}</h1><p>${escape(timing)}</p><p><a href="${escape(url.href)}" style="display:inline-block;padding:14px 20px;background:${input.accentColor};color:${foreground};text-decoration:underline;border-radius:6px">Sign in to view results</a></p><p style="font-size:14px">This is an automated notification. Replies are not monitored.</p></main></body></html>`,
+    subject: details?.subject || `${business}: ${input.digest ? `daily digest (${input.digest.count})` : 'new response'} to ${title}`,
+    text: `${input.businessName}\n${supportingLine ? `${supportingLine}\n` : ''}${heading}\n${timing}\n\nSign in to view results: ${url.href}${extraText}\n\n${closing}`,
+    html: `<!doctype html><html><body style="margin:0;background:#f7f7f5;color:#202720;font-family:Arial,sans-serif"><main style="max-width:560px;margin:32px auto;padding:24px;background:#fff;overflow-wrap:anywhere">${attachment ? `<img src="cid:${attachment.contentId}" alt="${escapeNotificationHtml(input.businessName)}" style="display:block;max-width:160px;max-height:80px" />` : ''}<p dir="auto">${escapeNotificationHtml(input.businessName)}</p>${supportingLine ? `<p dir="auto">${escapeNotificationHtml(supportingLine)}</p>` : ''}<h1 style="font-size:24px" dir="auto">${escapeNotificationHtml(heading)}</h1><p>${escapeNotificationHtml(timing)}</p><p><a href="${escapeNotificationHtml(url.href)}" style="display:inline-block;padding:14px 20px;background:${input.accentColor};color:${foreground};text-decoration:underline;border-radius:6px">Sign in to view results</a></p>${extraHtml}<p style="font-size:14px">${closing}</p></main></body></html>`,
     headers: { 'Auto-Submitted': 'auto-generated' },
   }
 }

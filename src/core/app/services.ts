@@ -20,6 +20,7 @@ import { eraseResponseAndImportCustody } from '../features/importing/erasure'
 import { readNotificationBrand } from '../features/notifications/brand'
 import type { MailSender } from '../../base/operator-auth/index.mjs'
 import { notificationConfigurationFailure } from '../features/notifications/failure'
+import { ResponseEmailDispatcher } from '../features/notifications/response-email-dispatcher'
 import { NotificationDispatcher } from '../features/notifications/dispatcher'
 import { NotificationRepository } from '../features/notifications/repository'
 import { notificationSenderError } from '../features/notifications/compose'
@@ -107,6 +108,7 @@ export function createPencilServices(platform: PencilPlatform) {
     payments,
     webhooks: { endpoints: new ResponseWebhooks(platform.databaseBinding, platform.configuration.sessionSecret, platform.configuration.isLocalDevelopment), deliveries: new ResponseEventDeliveries(platform.databaseBinding), ledger: new IntegrationLedger(platform.databaseBinding), dispatcher: new ResponseEventDispatcher(platform.databaseBinding, platform.configuration.sessionSecret, platform.configuration.isLocalDevelopment) },
     notifications: {
+      responseEmails: new ResponseEmailDispatcher(platform.databaseBinding, sender, { origin: platform.configuration.appOrigin, secret: platform.configuration.sessionSecret, from, provider: mailProvider, configurationFailure: senderFailure }),
       answerAlerts: new AnswerAlerts(platform.databaseBinding,sender,platform.configuration.appOrigin,from,senderFailure,mailProvider),
       confirmations: new RespondentConfirmationDispatcher(platform.databaseBinding,sender,from,senderFailure,platform.configuration.appOrigin),
       actionReminders: new ActionReminderDispatcher(platform.databaseBinding,sender,platform.configuration.appOrigin,from,senderFailure,mailProvider),

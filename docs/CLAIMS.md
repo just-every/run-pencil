@@ -183,7 +183,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | NOTIFY-003 | Digest | published | done | `tests/managed-mail.test.ts`; `tests/runtime/calculations.worker.test.ts`; `tests/runtime/feedback-digest.worker.test.ts` |
 | NOTIFY-004 | No mail loops | published | done | `tests/e2e/notifications.spec.ts`; `tests/e2e/request-notifications.spec.ts`; `tests/managed-mail.test.ts` |
 | NOTIFY-005 | Answer-based alerts | target | partial | `tests/runtime/notifications.worker.test.ts`; `tests/runtime/answer-alert-proof.ts`; `tests/e2e/notifications.spec.ts`; `src/core/features/notifications/answer-alerts.ts`; `migrations/core/0068_answer_alerts.sql` |
-| NOTIFY-006 | Response emails with answers | target | partial | `src/core/features/notifications/dispatcher.ts`; `src/core/features/notifications/compose.ts`; `tests/runtime/notifications.worker.test.ts`; `tests/e2e/notifications.spec.ts` |
+| NOTIFY-006 | Response emails with answers | target | partial | `src/core/features/notifications/response-email-dispatcher.ts`; `tests/runtime/response-emails.worker.test.ts`; `tests/e2e/response-emails.spec.ts` |
 | DATA-001 | Export contents | published | done | `tests/contract/data-release.contract.test.ts`; `tests/runtime/analysis-safety.worker.test.ts`; `tests/runtime/archive-stream.worker.test.ts` |
 | DATA-002 | Response erasure | published | done | `tests/e2e/answer-results.spec.ts`; `tests/runtime/analysis-safety.worker.test.ts`; `tests/runtime/feedback-digest.worker.test.ts` |
 | GOV-001 | HIPAA mode | target | missing |  |

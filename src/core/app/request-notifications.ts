@@ -9,6 +9,7 @@ export async function deliverRequestNotifications(environment: WorkerBindings) {
   await services.notifications.answerAlerts.run()
   await services.chat.run()
   await services.notifications.confirmations.run()
+  await services.notifications.responseEmails.run()
   await services.webhooks.dispatcher.run()
   await services.sheets.run()
 }

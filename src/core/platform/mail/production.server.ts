@@ -14,7 +14,7 @@ export function productionMailSender(configuration: Exclude<MailConfiguration, {
   // Auto-Submitted and unsubscribe headers supported by the Managed relay.
   return { send(message) {
     const headers = Object.fromEntries(Object.entries(message.headers ?? {}).filter(([name]) =>
-      !/^X-Pencil-(?:Notification-(?:Attempt|Claim)|Digest-(?:Attempt|Claim|Count))$/i.test(name)))
+      !/^X-Pencil-(?:Notification-(?:Attempt|Claim)|Digest-(?:Attempt|Claim|Count)|Response-Email-Claim)$/i.test(name)))
     return sender.send({ ...message, headers })
   } }
 }
