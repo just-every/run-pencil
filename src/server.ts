@@ -66,7 +66,7 @@ async function fetchPencil(request: Request, bindings: WorkerBindings, execution
       const response = await pencilAgentDoor(bindings, platform, services).handle(request)
       if (response) return response
     }
-    if ((path === '/setup' && request.method === 'POST') || path === '/embed.js' || path === '/health' || path === '/api' || path.startsWith('/api/') || path === '/auth' || path.startsWith('/auth/')) {
+    if ((path === '/setup' && request.method === 'POST') || path === '/embed.js' || path === '/survey.js' || path === '/health' || path === '/api' || path.startsWith('/api/') || path === '/auth' || path.startsWith('/auth/')) {
       return workerApp.fetch(request, bindings, execution)
     }
     let services

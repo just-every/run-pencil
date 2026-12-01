@@ -72,6 +72,50 @@ Copy the code from **Share this flow** rather than typing it, so the address is 
 
 The **script embed** adds the form and resizes it to fit its content. The **iframe** keeps a fixed height that you can change. Both show the same form with the same checks. Responses from either are labelled **Embed** in your results.
 
+### Targeted in-product surveys
+
+1. Add your site to **Allowed embed hosts** and publish a flow with open access.
+2. In the builder, open **Share** and **Targeted in-product surveys**. Enable the survey and set its page path, trigger event, matching attributes, sample percentage and cooldown. Paths match the exact URL pathname. The event name and all attribute values must match exactly, including their types. Set an empty event for a page trigger.
+3. Set **Days between any two surveys** once for the workspace. The first eligible survey opens per trigger. The workspace and survey cooldowns run from the last display, even if the visitor closes the survey without answering. Use 0 to turn a cooldown off. Sampling is stable for a visitor and a survey.
+4. Copy **Survey SDK** onto your site once. Its script, survey requests and form all use your Pencil installation. If your site has a content security policy, allow your Pencil origin for scripts, connections and frames.
+
+On the host, call the SDK after its script loads. With the copied deferred script, you can listen for its ready event during initial page parsing. In a single-page app, call `page` after navigation if you use page targeting.
+
+```js
+window.addEventListener('pencil:surveys-ready', () => {
+  document.querySelector('#checkout-completed').addEventListener('click', async () => {
+    await window.PencilSurveys.track('checkout.completed', {
+      attributes: { plan: 'pro' },
+      hidden: { utm_campaign: 'spring' },
+    })
+  })
+})
+// For a page trigger, call window.PencilSurveys.page({ attributes: { plan: 'pro' } }).
+```
+
+The two methods resolve to `true` when a survey opens, or `false` when the trigger shows nothing. A failed request rejects the promise. Browser storage must be available for cooldowns. Pencil uses a random browser identifier for anonymous cooldowns. It stores matching attributes only long enough to evaluate the trigger. To retain a non-identifying value with answers, pass it in `hidden` and declare it in the published form.
+
+#### Sign identities on the host server
+
+For identified surveys, paste the base64url encoding of your raw 32-byte Ed25519 public key into **Host signing public key**. Keep the private key on the host server. Mint a token for the currently authenticated user, then pass it as `identity` in the options for `track` or `page`. Here is the token format in Node.js, where `privateKey` is your server-held Ed25519 key and the workspace ID appears in the copied SDK URL.
+
+```js
+import { sign } from 'node:crypto'
+
+const claims = {
+  audience: pencilOrigin,
+  origin: hostOrigin,
+  workspaceId,
+  subject: authenticatedUser.id,
+  expiresAt: Date.now() + 5 * 60_000,
+}
+const payload = Buffer.from(JSON.stringify(claims)).toString('base64url')
+const signature = sign(null, Buffer.from('pencil-survey-identity.v1.' + payload), privateKey)
+const identity = payload + '.' + signature.toString('base64url')
+```
+
+Use exact origins without trailing slashes and a stable subject. A valid signature lets Pencil count the same account across devices. The form discloses the subject before the first answer and shows it on the response ledger. Missing, invalid and expired signatures yield anonymous responses. Use signed `hidden` claims if you need to collect identifying values declared on an identified revision. If you set up known-data prefill, include an optional signed `contactId` for the corresponding Pencil Audience contact. Only the mapped answers are prefilled. Respondents complete these surveys in the host page.
+
 ### Campaign values in a plain iframe
 
 To attach a non-identifying campaign value, open **Publication options** in the builder, then **Hidden fields and identity**. Declare `utm_campaign` as a text field with the campaign purpose, keep the form anonymous, save, and publish. Your website's page template can then put the value directly in the plain iframe's `src`:

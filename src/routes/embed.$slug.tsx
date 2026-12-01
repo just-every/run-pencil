@@ -3,11 +3,17 @@ import { editorLeaf } from '../editor/leaf'
 import { loadPublicConfig, loadPublicFlow } from '../core/app/loaders'
 import { PublicDocument } from '../core/features/responses/ui/PublicDocument'
 export const Route = createFileRoute('/embed/$slug')({
-  validateSearch:(search:Record<string,unknown>):{collector?:string}=>{
-    if(search.collector!==undefined && (typeof search.collector!=='string' || !/^[a-f0-9]{32}$/.test(search.collector)))throw notFound()
-    return search.collector===undefined?{}:{collector:search.collector as string}
+  validateSearch: (search: Record<string, unknown>): { collector?: string; survey?: string } => {
+    const { collector, survey } = search
+    if (typeof collector !== 'undefined' && (typeof collector !== 'string' || !/^[a-f0-9]{32}$/.test(collector))) throw notFound()
+    if (typeof survey !== 'undefined' && (typeof survey !== 'string' || survey.length > 14000 || !/^survey1\.[\w-]+\.[\w-]+$/.test(survey) || collector !== undefined)) throw notFound()
+    return { collector, survey }
   },
-  loaderDeps:({search})=>({collector:search.collector}),
-  loader:async({params,deps})=>({config:await loadPublicConfig(),data:await loadPublicFlow({data:{slug:params.slug,source:'embed',collectorKey:deps.collector}})}),component:editorLeaf(Page),
+  loaderDeps: ({ search }) => ({ collector: search.collector, survey: search.survey }),
+  loader: async ({ params, deps }) => ({
+    config: await loadPublicConfig(),
+    data: await loadPublicFlow({ data: { slug: params.slug, source: 'embed', collectorKey: deps.collector, survey: deps.survey } }),
+  }),
+  component: editorLeaf(Page),
 })
 function Page(){const {config,data}=Route.useLoaderData();return <PublicDocument config={config} data={data} slug={Route.useParams().slug} embedded/>}

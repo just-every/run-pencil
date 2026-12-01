@@ -1,3 +1,4 @@
+import { isSurveyGrant, readSurveyGrant } from '../embedding/survey-credentials'
 import { hiddenValue, normalizeHidden, type FormSettings, type ResponseContext } from '../../shared/hiddenFields'
 import { PencilError, ValidationError } from '../../shared/errors'
 
@@ -49,6 +50,7 @@ export async function identityContext(secret: string, scope: Scope, settings: Fo
     if (!input.identityLink || await identitySessionToken(sessionToken.split('.')[1], input.identityLink) !== sessionToken) throw new IdentityLinkError('The identifying link cannot be replaced or omitted during collection.')
   } else if (input.identityLink) throw new IdentityLinkError('Start this identifying link again before answering.')
   if (!input.identityLink) return normalizeHidden(settings, input.hidden ?? {})
+  if (isSurveyGrant(input.identityLink)) return (await readSurveyGrant(secret, scope, input.identityLink)).context
   const fixed = await readIdentityLink(secret, input.identityLink, scope, settings)
   const raw = input.hidden ?? {}
   for (const field of settings.hiddenFields.filter(field => field.category === 'identifying')) {

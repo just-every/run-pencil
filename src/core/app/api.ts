@@ -27,6 +27,7 @@ export type BranchRule = {
 }
 
 export type PublicFlow = {
+  survey?: boolean
   identityLink?: string
   removeIdentity?: boolean
   prefillProof?: string
@@ -135,6 +136,12 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  targetedSurvey: (flowId: string) => request<import('../features/embedding/survey-model').SurveySettings>(`/api/app/flows/${encodeURIComponent(flowId)}/targeted-survey`),
+  saveTargetedSurvey: (flowId: string, input: import('../features/embedding/survey-model').SurveySettings) =>
+    request<import('../features/embedding/survey-model').SurveySettings>(`/api/app/flows/${encodeURIComponent(flowId)}/targeted-survey`, { method: 'PUT', body: JSON.stringify(input) }),
+  surveyWorkspaceSettings: () => request<import('../features/embedding/survey-model').SurveyWorkspaceSettings & { workspaceId: string }>('/api/app/surveys/settings'),
+  saveSurveyWorkspaceSettings: (input: import('../features/embedding/survey-model').SurveyWorkspaceSettings) =>
+    request<import('../features/embedding/survey-model').SurveyWorkspaceSettings & { workspaceId: string }>('/api/app/surveys/settings', { method: 'PUT', body: JSON.stringify(input) }),
   dashboard: (status?: DashboardFlow['status']) => request<DashboardFlow[]>(`/api/app/dashboard${status ? `?status=${encodeURIComponent(status)}` : ''}`),
   traffic: (flowId:string,revisionId:string,from?:string,to?:string) => request<TrafficReport>(`/api/app/flows/${encodeURIComponent(flowId)}/traffic?${new URLSearchParams({revisionId,...(from?{from}:{}),...(to?{to}:{})})}`),
   teamTemplates: () => request<TeamTemplate[]>('/api/app/templates'),
