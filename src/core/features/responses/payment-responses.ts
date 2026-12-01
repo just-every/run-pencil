@@ -97,7 +97,7 @@ export class PaymentResponses {
     const graph = { steps: publicSteps(steps), choices: publicChoices(steps, choices) }, fresh = presentationOrder(graph)
     const flowView = await withQuestionImageUrls({ ...presentFlow({ formSettings: settings, reviewBeforeSubmit: revisionReviewEnabled(revision.policySnapshotJson), branchSelection: revisionBranchSelection(revision.policySnapshotJson), flow: { id: flow.id, slug: flow.slug, title: revision.title },
       revision: { id: revision.id, number: revision.number, publishedAt: revision.publishedAt, deadlineAt: revision.deadlineAt, targetCompletedResponses: revision.targetCompletedResponses }, ...graph, branchRules: publicRules(rules) },
-      { choices: { ...fresh.choices, ...context.presentedOrder?.choices }, blocks: { ...fresh.blocks, ...context.presentedOrder?.blocks } }), hiddenContext: context }, this.loadTimeSecret)
+      { choices: { ...fresh.choices, ...context.presentedOrder?.choices }, blocks: { ...fresh.blocks, ...context.presentedOrder?.blocks } }), hiddenContext: context }, flow.workspaceId, this.loadTimeSecret)
     const values = answers.map(answer => ({ stepId: answer.stepId, value: runtimeAnswerValue(steps.find(step => step.stableId === answer.stepId), JSON.parse(answer.valueJson)) }))
     if (state === 'cancelled' || state === 'expired') {
       const sessionToken = crypto.randomUUID().replaceAll('-', '') + crypto.randomUUID().replaceAll('-', '')

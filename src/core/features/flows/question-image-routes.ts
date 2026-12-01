@@ -3,7 +3,7 @@ import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import type { WorkerEnvironment } from '../../app/environment'
 import { NotFoundError, ValidationError } from '../../shared/errors'
-import { questionImageKey, questionImageLimits } from '../../shared/questionImages'
+import { publicQuestionImagePath, questionImageKey, questionImageLimits } from '../../shared/questionImages'
 import { resourceId, validateInput } from '../../shared/validation'
 import { verifyQuestionImageUrl } from './question-image-delivery'
 
@@ -23,7 +23,7 @@ export function registerQuestionImageRoutes(app: Hono<WorkerEnvironment>) {
     })
   app.get('/api/app/question-images', validateInput('query', keyQuery), c =>
     c.get('services').questionImages.read(c.req.valid('query').key, c.get('operatorSession').workspaceId))
-  app.get('/api/public/question-images', validateInput('query', keyQuery.extend({
+  app.get(publicQuestionImagePath, validateInput('query', keyQuery.extend({
     expires: z.string().regex(/^\d{13}$/).transform(Number),
     signature: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
   })), async c => {

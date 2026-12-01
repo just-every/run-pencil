@@ -106,13 +106,17 @@ export class ResponseService {
 
   async expireRateWindows(now: string, limit: number) { return this.repository.purgeExpiredRateWindows(now, limit) }
 
-  async enforcePublicRequestRateLimit(input: { clientAddress: string | undefined; scope: 'request' | 'session' | 'submission' }) {
+  async enforcePublicRequestRateLimit(input: { clientAddress: string | undefined; scope: 'request' | 'session' | 'submission' | 'question-image' }) {
     const now = new Date()
     const windowStartedAt = new Date(Math.floor(now.getTime() / 60000) * 60000).toISOString()
     const expiresAt = new Date(new Date(windowStartedAt).getTime() + 60 * 1000).toISOString()
-    const addressHash = await this.hash(`public-rate:${input.clientAddress || 'unknown'}`)
-    const limit = input.scope === 'submission' ? manifest.limits.publicRateLimits.finalSubmissionsPerIpPerMinute : manifest.limits.publicRateLimits.requestsPerIpPerMinute
-    const admitted = await this.repository.incrementPublicRateLimit({ scope: input.scope, addressHash, windowStartedAt, expiresAt, limit, now: now.toISOString() })
+    // Keep image downloads from exhausting the limit for starting or submitting a response.
+    const image = input.scope === 'question-image'
+    const addressHash = await this.hash(`${image ? 'question-image-rate' : 'public-rate'}:${input.clientAddress || 'unknown'}`)
+    const limits = manifest.limits.publicRateLimits
+    const limit = image ? limits.questionImagesPerIpPerMinute
+      : input.scope === 'submission' ? limits.finalSubmissionsPerIpPerMinute : limits.requestsPerIpPerMinute
+    const admitted = await this.repository.incrementPublicRateLimit({ scope: input.scope === 'question-image' ? 'request' : input.scope, addressHash, windowStartedAt, expiresAt, limit, now: now.toISOString() })
     if (!admitted) throw new RateLimitError()
   }
 
@@ -131,7 +135,7 @@ export class ResponseService {
     const { steps, choices, rules } = await this.flowRepository.getRevisionGraph(revision.id)
     const prefilledAnswers = invitation.responseStatus === 'completed' ? {} : resolvePrefills(formSettings(revision.formSettingsJson).prefill ?? [], await this.repository.invitationFields(invitation.id), publicSteps(steps), publicChoices(steps,choices))
     const prefillProof = formSettings(revision.formSettingsJson).prefill?.length ? await issuePrefillProof(this.loadTimeSecret,{participantId:invitation.id,revisionId:revision.id,answers:prefilledAnswers}) : undefined
-    return { invitation, collector, flow, revision, steps, choices, rules, publicFlow: await withQuestionImageUrls(presentFlow({ formSettings: formSettings(revision.formSettingsJson), reviewBeforeSubmit: revisionReviewEnabled(revision.policySnapshotJson), branchSelection: revisionBranchSelection(revision.policySnapshotJson), flow: { id: flow.id, slug: flow.slug, title: revision.title }, revision: { id: revision.id, number: revision.number, publishedAt: revision.publishedAt, deadlineAt: revision.deadlineAt, targetCompletedResponses: revision.targetCompletedResponses }, steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules), prefilledAnswers, prefillProof, identity: 'identified' as const, completedStepId: invitation.responseStatus === 'completed' ? invitation.completionStepId : null }), this.loadTimeSecret) }
+    return { invitation, collector, flow, revision, steps, choices, rules, publicFlow: await withQuestionImageUrls(presentFlow({ formSettings: formSettings(revision.formSettingsJson), reviewBeforeSubmit: revisionReviewEnabled(revision.policySnapshotJson), branchSelection: revisionBranchSelection(revision.policySnapshotJson), flow: { id: flow.id, slug: flow.slug, title: revision.title }, revision: { id: revision.id, number: revision.number, publishedAt: revision.publishedAt, deadlineAt: revision.deadlineAt, targetCompletedResponses: revision.targetCompletedResponses }, steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules), prefilledAnswers, prefillProof, identity: 'identified' as const, completedStepId: invitation.responseStatus === 'completed' ? invitation.completionStepId : null }), flow.workspaceId, this.loadTimeSecret) }
   }
 
   async startPublicSession(input: { slug: string; deviceClass: DeviceClass; source: PublicSource; clientAddress?: string; invitationToken?: string; collectorKey?: string; accessToken?:string; presentation?:PresentationOrder; identityLink?: string }) {
@@ -184,7 +188,7 @@ export class ResponseService {
       throw new ValidationError('This form changed before you began. Please start again using the current version.')
     }
     await this.access.bindSession(session.id,grant)
-    return { sessionId: session.id, sessionToken: token, loadTime: await issueLoadTime(this.loadTimeSecret, revision.id), revisionId: revision.id, flowId: flow.id, flow: await withQuestionImageUrls(presentFlow({ ...(invitationContext ? {prefillProof:invitationContext.publicFlow.prefillProof,prefilledAnswers:invitationContext.publicFlow.prefilledAnswers} : {}), formSettings: formSettings(revision.formSettingsJson), reviewBeforeSubmit: revisionReviewEnabled(revision.policySnapshotJson), branchSelection: revisionBranchSelection(revision.policySnapshotJson), flow: { id: flow.id, slug: flow.slug, title: revision.title }, revision: { id: revision.id, number: revision.number, publishedAt: revision.publishedAt, deadlineAt: revision.deadlineAt, targetCompletedResponses: revision.targetCompletedResponses }, steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules) }, presentation), this.loadTimeSecret) }
+    return { sessionId: session.id, sessionToken: token, loadTime: await issueLoadTime(this.loadTimeSecret, revision.id), revisionId: revision.id, flowId: flow.id, flow: await withQuestionImageUrls(presentFlow({ ...(invitationContext ? {prefillProof:invitationContext.publicFlow.prefillProof,prefilledAnswers:invitationContext.publicFlow.prefilledAnswers} : {}), formSettings: formSettings(revision.formSettingsJson), reviewBeforeSubmit: revisionReviewEnabled(revision.policySnapshotJson), branchSelection: revisionBranchSelection(revision.policySnapshotJson), flow: { id: flow.id, slug: flow.slug, title: revision.title }, revision: { id: revision.id, number: revision.number, publishedAt: revision.publishedAt, deadlineAt: revision.deadlineAt, targetCompletedResponses: revision.targetCompletedResponses }, steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules) }, presentation), flow.workspaceId, this.loadTimeSecret) }
   }
 
   async advancePublicSession(input: { slug: string; sessionId: string; sessionToken: string; stepId: string }) {

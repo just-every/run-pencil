@@ -1,10 +1,12 @@
 import manifest from '../../../seed.json' with { type: 'json' }
 
-export const questionImageTypes = ['image/png', 'image/jpeg', 'image/webp'] as const
+type QuestionImageMime = 'image/png' | 'image/jpeg' | 'image/webp'
 export const questionImageLimits = manifest.limits.questionImages
+export const questionImageTypes = questionImageLimits.mimeTypes as readonly QuestionImageMime[]
 export const questionImageKey = /^question-images\/[A-Za-z0-9_-]{1,128}\/[A-Za-z0-9_-]{1,128}\/[a-f0-9]{64}$/
+export const publicQuestionImagePath = '/api/public/question-images'
 
-export type QuestionImageAsset = { key: string; mime: typeof questionImageTypes[number] }
+export type QuestionImageAsset = { key: string; mime: QuestionImageMime }
 export type QuestionImageReference = QuestionImageAsset & { alt: string }
 
 export function questionImageReference(value: unknown): value is QuestionImageReference {

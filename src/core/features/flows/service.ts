@@ -27,7 +27,7 @@ import { typeSettingsValid } from '../../shared/questionTypes'
 import { withQuestionImageUrls } from './question-image-delivery'
 import type { QuestionImageAssets } from './question-image-assets'
 import { questionImagePublicationIssues, validateDraftQuestionImages } from './question-image-validation'
-import { questionImageReference, type QuestionImageReference } from '../../shared/questionImages'
+import { imageChoicesSupported, questionImageReference, type QuestionImageReference } from '../../shared/questionImages'
 import { questionVideoIssues } from '../../shared/questionVideo'
 import { paymentStepSettingsIssue } from '../../shared/payments'
 import { templateStructure, type FlowTemplateId } from './templates'
@@ -294,13 +294,15 @@ export class FlowService {
     const structured = ['single_choice', 'multiple_choice', 'priority', 'dropdown', 'matrix'].includes(selectedQuestionType ?? '')
     if (input.choices !== undefined && !structured && input.choices.length > 0) throw new ValidationError('Only structured questions can have choices.')
     const existingChoices = publicChoices([selectedRawStep], currentChoices)
-    const requestedChoices: DraftChoiceInput[] = input.choices ?? existingChoices
+    const requestedChoices: DraftChoiceInput[] = input.choices ?? existingChoices.map(({ id, value, label }) => ({ id, value, label }))
     if (input.choices !== undefined && input.choices.some((choice) => !choice.value.trim() || !choice.label.trim())) throw new ValidationError('Every choice needs a value and label.')
     if (requestedChoices.length > choiceLimit(selectedQuestionType)) throw new ValidationError('This question exceeds its configured choice limit.')
     const choicesByStableId = new Map(currentChoices.map((choice) => [choice.stableId, choice]))
     const existingImages = new Map(existingChoices.map(choice => [choice.id, choice.image]))
+    const keepChoiceImages = imageChoicesSupported(selectedQuestionType)
     const choiceEdits = structured ? requestedChoices.map(choice => ({
-      ...choice, image: choice.image === undefined && choice.id ? existingImages.get(choice.id) : choice.image,
+      ...choice,
+      image: keepChoiceImages && choice.image === undefined && choice.id ? existingImages.get(choice.id) : choice.image,
     })) : []
     const images = validateDraftQuestionImages(proposedStep, choiceEdits)
     const previousImages = [selected.questionSettings?.image, ...existingImages.values()].filter(questionImageReference)
@@ -496,7 +498,7 @@ export class FlowService {
     issues.push(...prefillPublicationIssues(draft.formSettings.prefill ?? [],draft.steps))
     issues.push(...hiddenPublicationIssues(formSettings(snapshot.revision.formSettingsJson)))
     issues.push(...linkPreviewPublicationIssues(draft.formSettings))
-    issues.push(...questionImagePublicationIssues(draft.steps, draft.choices, input.workspaceId))
+    issues.push(...await questionImagePublicationIssues(draft.steps, draft.choices, input.workspaceId, this.questionImages))
     if (issues.length > 0) throw new ValidationError('This draft cannot be published until every listed issue is resolved.', issues)
     if (input.targetCompletedResponses !== undefined && input.targetCompletedResponses !== null && (!Number.isInteger(input.targetCompletedResponses) || input.targetCompletedResponses <= 0)) throw new ValidationError('A completion target must be a positive whole number.')
     if (input.deadlineAt && Number.isNaN(Date.parse(input.deadlineAt))) throw new ValidationError('A revision deadline must be an ISO timestamp.')
@@ -571,7 +573,7 @@ export class FlowService {
     const fixed = identityLink ? await readIdentityLink(secret ?? '', identityLink, {workspaceId:flow.workspaceId,flowId:flow.id,revisionId:revision.id}, settings) : undefined
     const { steps, choices, rules } = resolved
     const publicFlow = presentFlow({ ...(identityLink ? {identityLink, hiddenContext:normalizeHidden(settings,fixed!)} : {}), formSettings: formSettings(revision.formSettingsJson), reviewBeforeSubmit: revisionReviewEnabled(revision.policySnapshotJson), branchSelection: revisionBranchSelection(revision.policySnapshotJson), flow: { id: flow.id, slug: flow.slug, title: flow.title }, revision: this.publicRevision(revision), steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules) })
-    return this.questionImageSecret ? withQuestionImageUrls(publicFlow, this.questionImageSecret) : publicFlow
+    return this.questionImageSecret ? withQuestionImageUrls(publicFlow, flow.workspaceId, this.questionImageSecret) : publicFlow
   }
 
   private async requireQuestionImages(workspaceId: string, images: QuestionImageReference[], previous: QuestionImageReference[] = []) {

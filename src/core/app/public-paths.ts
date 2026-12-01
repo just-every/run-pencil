@@ -1,5 +1,6 @@
 import manifest from '../../../seed.json'
 import { PencilError } from '../shared/errors'
+import { publicQuestionImagePath } from '../shared/questionImages'
 import type { PencilServices } from './services'
 
 export function isDeclaredPublicPath(pathname: string) {
@@ -7,9 +8,13 @@ export function isDeclaredPublicPath(pathname: string) {
 }
 
 export async function publicRequestRateLimitResponse(request: Request, responses: PencilServices['responses']) {
-  if (!isDeclaredPublicPath(new URL(request.url).pathname)) return undefined
+  const path = new URL(request.url).pathname
+  if (!isDeclaredPublicPath(path)) return undefined
   try {
-    await responses.enforcePublicRequestRateLimit({ clientAddress: request.headers.get('CF-Connecting-IP') ?? undefined, scope: 'request' })
+    await responses.enforcePublicRequestRateLimit({
+      clientAddress: request.headers.get('CF-Connecting-IP') ?? undefined,
+      scope: path === publicQuestionImagePath ? 'question-image' : 'request',
+    })
   } catch (error) {
     if (error instanceof PencilError && error.code === 'RATE_LIMITED') return Response.json({ error: error.code, message: error.message }, { status: 429, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } })
     throw error

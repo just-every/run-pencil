@@ -1,36 +1,41 @@
 import type { ChoiceOption, FlowStep } from '../../app/api'
-import { imageChoicesSupported, ownsQuestionImage, questionImageReference, type QuestionImageReference } from '../../shared/questionImages'
+import { imageChoicesSupported, ownsQuestionImage, questionImageReference, type QuestionImageAsset, type QuestionImageReference } from '../../shared/questionImages'
 import { ValidationError } from '../../shared/errors'
+import type { QuestionImageAssets } from './question-image-assets'
 
 type ImageStep = Pick<FlowStep, 'id' | 'kind' | 'questionType'> & { questionSettings?: FlowStep['questionSettings'] }
 type ImageChoice = { label: string; image?: QuestionImageReference | null }
 
-function imageIssues(step: ImageStep, choices: ImageChoice[], publicationWorkspace?: string) {
-  const images = [
-    { image: step.questionSettings?.image, label: 'Question image', supported: step.kind === 'question' },
+function mediaPlacements(step: ImageStep, choices: ImageChoice[]) {
+  return [
+    { image: step.questionSettings?.image, label: 'Question image', supported: step.kind === 'question', stepId: step.id },
     ...choices.map(choice => ({
       image: choice.image ?? undefined, label: `Image for choice “${choice.label}”`,
-      supported: step.kind === 'question' && imageChoicesSupported(step.questionType),
+      supported: step.kind === 'question' && imageChoicesSupported(step.questionType), stepId: step.id,
     })),
   ]
-  return images.flatMap(({ image, label, supported }) => {
-    if (image === undefined) return []
-    let reason: string | undefined
-    if (!supported) reason = `${label} is unavailable for this question type.`
-    else if (!questionImageReference(image)) reason = `${label} must be a PNG, JPEG or WebP uploaded to Pencil with valid alt text.`
-    else if (publicationWorkspace && !ownsQuestionImage(publicationWorkspace, image.key)) reason = `${label} must belong to this workspace.`
-    else if (publicationWorkspace && !image.alt.trim()) reason = `${label} needs alt text.`
-    return reason ? [{ stepId: step.id, reason }] : []
-  })
+}
+
+function imageIssue({ image, label, supported }: ReturnType<typeof mediaPlacements>[number], workspaceId?: string, available?: Map<string, QuestionImageAsset['mime']>) {
+  if (image === undefined) return
+  if (!supported) return `${label} is unavailable for this question type.`
+  if (!questionImageReference(image)) return `${label} must be a PNG, JPEG or WebP uploaded to Pencil with valid alt text.`
+  if (workspaceId && !ownsQuestionImage(workspaceId, image.key)) return `${label} must belong to this workspace.`
+  if (workspaceId && !image.alt.trim()) return `${label} needs alt text.`
+  if (available && available.get(image.key) !== image.mime) return `${label} is missing from storage. Upload it again or remove it.`
 }
 
 export function validateDraftQuestionImages(step: ImageStep, choices: ImageChoice[]) {
-  const issues = imageIssues(step, choices)
+  const placements = mediaPlacements(step, choices)
+  const issues = placements.flatMap(placement => {
+    const reason = imageIssue(placement)
+    return reason ? [{ stepId: placement.stepId, reason }] : []
+  })
   if (issues.length) throw new ValidationError('Question image settings are invalid.', issues)
-  return [step.questionSettings?.image, ...choices.map(choice => choice.image)].filter(questionImageReference)
+  return placements.map(placement => placement.image).filter(questionImageReference)
 }
 
-export function questionImagePublicationIssues(steps: FlowStep[], choices: ChoiceOption[], workspaceId: string) {
+export async function questionImagePublicationIssues(steps: FlowStep[], choices: ChoiceOption[], workspaceId: string, assets?: QuestionImageAssets) {
   const choicesByStep = new Map<string, ChoiceOption[]>()
   for (const choice of choices) {
     if (!choice.image) continue
@@ -38,5 +43,11 @@ export function questionImagePublicationIssues(steps: FlowStep[], choices: Choic
     options.push(choice)
     choicesByStep.set(choice.stepId, options)
   }
-  return steps.flatMap(step => imageIssues(step, choicesByStep.get(step.id) ?? [], workspaceId))
+  const placements = steps.flatMap(step => mediaPlacements(step, choicesByStep.get(step.id) ?? []))
+  const images = placements.filter(placement => !imageIssue(placement, workspaceId)).map(placement => placement.image).filter(questionImageReference)
+  const available = images.length && assets ? await assets.availableImages(workspaceId, images) : new Map<string, QuestionImageAsset['mime']>()
+  return placements.flatMap(placement => {
+    const reason = imageIssue(placement, workspaceId, available)
+    return reason ? [{ stepId: placement.stepId, reason }] : []
+  })
 }

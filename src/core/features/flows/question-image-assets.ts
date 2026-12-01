@@ -40,6 +40,40 @@ export class QuestionImageAssets {
     }
   }
 
+  async availableImages(workspaceId: string, images: QuestionImageAsset[]) {
+    const byPrefix = new Map<string, Set<string>>()
+    for (const { key } of images) {
+      if (!ownsQuestionImage(workspaceId, key)) continue
+      const prefix = key.slice(0, key.lastIndexOf('/') + 1)
+      const keys = byPrefix.get(prefix) ?? new Set<string>()
+      keys.add(key)
+      byPrefix.set(prefix, keys)
+    }
+    const available = new Map<string, QuestionImageAsset['mime']>()
+    for (const [prefix, keys] of byPrefix) {
+      // A form may have hundreds of images. Use a paged listing for a shared
+      // prefix to stay within Worker request limits.
+      if (keys.size === 1) {
+        const [key] = keys
+        const object = await this.bucket.head(key)
+        const mime = object && this.metadata(key, object)
+        if (mime) available.set(key, mime)
+        continue
+      }
+      let cursor: string | undefined
+      do {
+        const page: R2Objects = await this.bucket.list({ prefix, cursor, include: ['httpMetadata', 'customMetadata'] })
+        for (const object of page.objects) {
+          if (!keys.delete(object.key)) continue
+          const mime = this.metadata(object.key, object)
+          if (mime) available.set(object.key, mime)
+        }
+        cursor = page.truncated ? page.cursor : undefined
+      } while (cursor && keys.size)
+    }
+    return available
+  }
+
   async read(key: string, workspaceId?: string) {
     if (!questionImageKey.test(key) || workspaceId !== undefined && !ownsQuestionImage(workspaceId, key)) {
       throw new NotFoundError('This question image is unavailable.')
