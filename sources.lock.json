@@ -6085,7 +6085,7 @@
       "executable": false
     },
     "src/core/features/flows/routes.ts": {
-      "sha256": "92de842ed4b4470e4d23be02cda4f189f06f72eaac09aea85a536cf7fe2a97f2",
+      "sha256": "d2e5da1775bc2cbb1cac2dda2135137d4a883d72e617ac90690bceefc0de4389",
       "executable": false
     },
     "src/core/features/flows/screen-authoring.ts": {
@@ -9093,7 +9093,7 @@
       "executable": false
     },
     "tests/e2e/step-accessibility.spec.ts": {
-      "sha256": "6a775aa9a4c2243eeb22bab80a4dda8f3b08130f389498728fe02165b4ee69d3",
+      "sha256": "6c97cdd28c6f4e0b6294c0e27e27de1ce8fb459f8badeb633fd2d60b5a79a27b",
       "executable": false
     },
     "tests/e2e/stripe-receiver.ts": {
@@ -9805,7 +9805,7 @@
       "executable": false
     },
     "tests/runtime/step-accessibility.worker.test.ts": {
-      "sha256": "b0c31632fd987ba5037c9decdbd23ad98151fda5c12b3d8ab660e8f2e0045757",
+      "sha256": "d2dd8206363709dba5221e0c4e3d930b808501b4b86cfe545e73bbc864757dd7",
       "executable": false
     },
     "tests/runtime/stripe-receiver.global.ts": {

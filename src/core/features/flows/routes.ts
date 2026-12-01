@@ -291,7 +291,8 @@ export function registerFlowRoutes(app: Hono<WorkerEnvironment>, services: Reque
         const invitationToken = context.req.header('x-pencil-invitation')
         return invitationToken ? responses.hasQuestionImageInvitation(params.slug, params.revisionId, invitationToken, accessToken) : false
       } })
-      return await previewAssets.read(key, 'attachment')
+      const image = await previewAssets.read(key, 'attachment')
+      return context.newResponse(image.body, image)
     } catch (error) {
       return failure(context, error)
     }

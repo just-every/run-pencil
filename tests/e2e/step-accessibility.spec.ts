@@ -4,7 +4,7 @@ import { signInEmptyWorkspace } from './authoring-helpers'
 import { logo } from './brand-helpers'
 import type { BuilderDraft } from '../../src/core/app/api'
 
-contract('A11Y-002', 'fixes image alt text and low contrast from the checklist, then publishes', async ({ page, browser }, info) => {
+contract('A11Y-002', 'fixes image alt text and low contrast from the checklist, then publishes', async ({ page, browser, extraHTTPHeaders }, info) => {
   info.setTimeout(90_000)
   await signInEmptyWorkspace(page)
   const slug = `accessible-checklist-${info.project.name}-${crypto.randomUUID()}`
@@ -72,9 +72,7 @@ contract('A11Y-002', 'fixes image alt text and low contrast from the checklist, 
   await publish.click()
   await expect(page.getByText('Published. New visitors see this version.')).toBeVisible()
 
-  const respondent = await browser.newPage({ viewport: page.viewportSize()!, extraHTTPHeaders: {
-    'CF-Connecting-IP': info.project.name === 'desktop' ? '198.18.240.33' : '198.18.240.34',
-  } })
+  const respondent = await browser.newPage({ viewport: page.viewportSize()!, extraHTTPHeaders })
   try {
     const thirdParty: string[] = []
     const origin = new URL(page.url()).origin

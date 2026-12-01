@@ -92,8 +92,16 @@ contract('A11Y-002', 'reports both accessibility blockers by stable step ID and 
   const unlocked = await f.call(`/api/public/flows/${f.slug}/access`, { revisionId: revision.id, password }, { auth: false })
   expect(unlocked.status).toBe(200)
   const { accessToken } = await unlocked.json() as { accessToken: string }
-  const authorized = await f.call(imagePath(revision.id), undefined, { auth: false, headers: { 'x-pencil-access': accessToken } })
+  const preflight = await f.call(imagePath(revision.id), undefined, {
+    auth: false, method: 'OPTIONS', headers: { Origin: 'null', 'Access-Control-Request-Method': 'GET' },
+  })
+  expect(preflight.status).toBe(204)
+  expect(preflight.headers.get('access-control-allow-origin')).toBe('null')
+  expect(preflight.headers.get('access-control-allow-headers')).toContain('X-Pencil-Response-Proof')
+  const authorized = await f.call(imagePath(revision.id), undefined, { auth: false, headers: { Origin: 'null', 'x-pencil-access': accessToken } })
   expect(authorized.status).toBe(200)
+  expect(authorized.headers.get('access-control-allow-origin')).toBe('null')
+  expect(authorized.headers.get('vary')).toBe('Origin')
   expect(new Uint8Array(await authorized.arrayBuffer())).toEqual(decodeLogo(previewImage.base64))
 })
 
