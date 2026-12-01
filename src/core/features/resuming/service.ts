@@ -1,4 +1,4 @@
-import { isSurveyGrant } from '../embedding/survey-credentials'
+import { isSurveyGrant } from '../embedding'
 import { identitySessionToken, type IdentityInput } from '../flows'
 import { presentFlow } from '../../shared/presentationOrder'
 import { formSettings, hiddenAnswers } from '../../shared/hiddenFields'

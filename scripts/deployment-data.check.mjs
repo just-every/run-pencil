@@ -35,6 +35,9 @@ function fixture() {
   insert('local_fixture_initializations', { id: 'sample-data', initialized_at: stamp });
   insert('integration_connections', { kind: 'analysis', sealed: 'synthetic-private-ciphertext', updated_at: stamp });
   insert('flows', { id: 'flow', workspace_id: 'workspace', slug: 'recovery-review', title: 'Synthetic recovery', status: 'closed', draft_version: 3, last_activity_at: stamp, created_at: stamp, updated_at: stamp });
+  insert('survey_workspace_settings', { workspace_id: 'workspace', cooldown_days: 14, public_key: null, version: 1 });
+  insert('targeted_surveys', { flow_id: 'flow', enabled: 1, page_path: '/checkout', event_name: 'purchased', attributes_json: '{"plan":"pro"}', sample_percent: 50, cooldown_days: 30, version: 1 });
+  insert('survey_impressions', { id: 'impression', workspace_id: 'workspace', flow_id: 'flow', visitor_hash: 'synthetic-browser-hash', subject_hash: null, shown_at: Date.parse(stamp) });
   for (const [id, number, current] of [['old-revision', 1, 0], ['revision', 2, 1]]) {
     insert('flow_revisions', { id, flow_id: 'flow', number, state: 'published', title: `Revision ${number}`, published_at: stamp, created_at: stamp, updated_at: stamp, is_current: current, admission_closed_at: stamp, admission_close_reason: 'manual', policy_snapshot_json: '{"rule":"synthetic"}' });
     insert('revision_link_previews', { revision_id: id, preview_json: JSON.stringify({title: `Revision ${number}`, description: '', image: null, allowIndexing: false, background: '#fbfaf6'}) });
@@ -145,6 +148,10 @@ const archiveCase1 = { name: "full current-data roundtrip preserves prefill mark
     assert.deepEqual(database.prepare('SELECT id,device_class FROM responses ORDER BY id').all().map(row=>[row.id,row.device_class]), [['completed','mobile'],['suspected','tablet']]);
     assert.deepEqual(JSON.parse(database.prepare("SELECT response_context_json AS context FROM responses WHERE id='completed'").get().context).prefill, {'stable-question':'edited'});
     assert.deepEqual(database.prepare("SELECT number,answers_json,context_json FROM response_versions WHERE response_id='completed' ORDER BY number").all().map(row=>({number:row.number,answers:JSON.parse(row.answers_json),context:JSON.parse(row.context_json)})),Array.from({length:102},(_,index)=>({number:index+1,answers:[{stepId:'question',value:`Synthetic answer ${index+1}`}],context:{prefill:{'stable-question':`version ${index+1}`},calculations:{total:(index+1)*2}}})));
+    assert.deepEqual({ ...database.prepare('SELECT page_path, event_name, sample_percent, cooldown_days FROM targeted_surveys WHERE flow_id=?').get('flow') },
+      { page_path: '/checkout', event_name: 'purchased', sample_percent: 50, cooldown_days: 30 });
+    assert.equal(database.prepare('SELECT cooldown_days FROM survey_workspace_settings WHERE workspace_id=?').get('workspace').cooldown_days, 14);
+    assert.equal(database.prepare('SELECT count(*) AS n FROM survey_impressions').get().n, 0);
     assert.equal(database.prepare('SELECT count(*) AS n FROM response_edit_links').get().n,0);
     assert.deepEqual({...database.prepare("SELECT status,armed,attempts FROM answer_alert_deliveries WHERE id='synthetic-pencil-alert'").get()},{status:'pending',armed:0,attempts:1});
     assert.equal(database.prepare("SELECT count(*) AS n FROM answer_alert_evaluations WHERE response_id='completed'").get().n,1);

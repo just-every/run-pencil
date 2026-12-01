@@ -66,7 +66,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | FIELD-015 | Date entry and display format | target | done | `src/core/shared/dateFormat.ts`; `src/core/shared/ui/CalendarDateInput.tsx`; `src/core/shared/answerRecall.ts`; `src/core/features/reporting/repository.ts`; `tests/runtime/new-question-types.worker.test.ts`; `tests/runtime/form-import.worker.test.ts`; `tests/e2e/date-format.spec.ts` |
 | FIELD-016 | Opinion scales with labels | target | done | `src/core/shared/ratingScale.ts`; `src/core/shared/ui/RatingInput.tsx`; `tests/runtime/new-question-types.worker.test.ts`; `tests/runtime/form-import.worker.test.ts`; `tests/e2e/opinion-scale.spec.ts` |
 | LOGIC-001 | Answer recall | target | done | `src/core/shared/answerRecall.ts`; `src/core/features/flows/ui/RecallHelp.tsx`; `tests/runtime/answer-recall.worker.test.ts`; `tests/e2e/answer-recall.spec.ts` |
-| LOGIC-002 | Known-data prefill | target | partial | `tests/runtime/distribution.worker.test.ts`; `tests/e2e/distribution-foundation.spec.ts`; `scripts/deployment-data.check.mjs` |
+| LOGIC-002 | Known-data prefill | target | partial | `tests/runtime/distribution.worker.test.ts`; `tests/e2e/distribution-foundation.spec.ts`; `scripts/deployment-data.check.mjs`; `tests/e2e/targeted-surveys.spec.ts` |
 | LOGIC-003 | Variables and calculations | target | done | `src/core/shared/calculations.ts`; `src/core/shared/calculationValidation.ts`; `src/core/features/flows/calculation-proof.ts`; `tests/runtime/calculations.worker.test.ts`; `tests/e2e/calculations.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs` |
 | LOGIC-004 | Quizzes and outcomes | target | missing |  |
 | LOGIC-005 | Conditional completion and redirect | published | done | `src/core/shared/completionRedirect.ts`; `tests/runtime/completion-redirects.worker.test.ts`; `tests/e2e/completion-redirects.spec.ts` |
@@ -96,7 +96,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | DIST-012 | QR codes and kiosk mode | published | done | `src/core/features/collectors/qr.ts`; `src/core/features/responses/ui/KioskFlow.tsx`; `tests/runtime/qr.worker.test.ts`; `tests/e2e/kiosk.spec.ts` |
 | DIST-013 | Embed modes and site plugins | target | partial | `tests/e2e/script-embed.spec.ts` |
 | DIST-014 | Email-embedded first question | target | partial | `tests/runtime/distribution.worker.test.ts`; `tests/invitation-links.test.ts`; `tests/e2e/distribution-foundation.spec.ts` |
-| DIST-015 | In-product and website surveys | target | missing |  |
+| DIST-015 | In-product and website surveys | target | done | `tests/e2e/targeted-surveys.spec.ts` |
 | DIST-016 | Recurring surveys | target | missing |  |
 | DIST-017 | Collectors and source labels | target | done | `migrations/core/0041_collectors.sql`; `src/core/features/collectors/`; `src/core/features/reporting/scope.ts`; `tests/runtime/collectors-trends.worker.test.ts`; `tests/runtime/calculations.worker.test.ts` |
 | DIST-018 | Form addresses | target | partial | `tests/e2e/rendering-migration.spec.ts`; `src/core/features/addresses/`; `migrations/core/0064_form_addresses.sql` |

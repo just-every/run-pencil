@@ -1,4 +1,4 @@
-import { isSurveyGrant, readSurveyGrant } from '../embedding/survey-credentials'
+import { isSurveyGrant, readSurveyGrant } from '../embedding'
 import { hiddenValue, normalizeHidden, type FormSettings, type ResponseContext } from '../../shared/hiddenFields'
 import { PencilError, ValidationError } from '../../shared/errors'
 

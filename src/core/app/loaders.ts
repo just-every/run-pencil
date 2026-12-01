@@ -1,4 +1,3 @@
-import type { PublicFlow } from './api'
 import { decodePublicSlug } from './public-slug'
 import { createServerFn } from '@tanstack/react-start'
 import { notFound, redirect } from '@tanstack/react-router'
@@ -30,23 +29,24 @@ export const loadPublicFlow = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     const { requestServices } = await import('../platform/request.server')
     const { services, platform, request } = await requestServices()
-    let flow: PublicFlow | undefined
+    let flow: Awaited<ReturnType<typeof services.flows.getPublicFlow>> | undefined
     try {
       flow=await services.flows.getPublicFlow(data.slug,undefined,data.identityLink,platform.configuration.sessionSecret)
       await services.collectors.requireOpen(flow.flow.id,data.source,data.collectorKey)
       if (data.survey) {
-        const { SurveyGrantError } = await import('../features/embedding/survey-credentials')
+        const { SurveyGrantError } = await import('../features/embedding')
         const workspaceId = await services.flows.getFlowWorkspaceId(data.slug)
         let origin: string | undefined
         try { origin = new URL(request.headers.get('Referer') ?? '').origin } catch { /* missing parent fails closed */ }
         if (!workspaceId || !origin || data.source !== 'embed' || data.collectorKey || data.identityLink) throw new SurveyGrantError()
         if (!(await services.workspace.getSettings(workspaceId)).embedAllowedOrigins.includes(origin)) throw new SurveyGrantError()
-        flow = await services.responses.surveyDocument(flow, workspaceId, data.survey, origin)
+        const survey = await services.responses.surveyDocument(flow, workspaceId, data.survey, origin)
+        return { state: 'open' as const, flow: survey, collectorKey: undefined }
       }
       return { state: 'open' as const, flow, collectorKey:data.collectorKey }
     } catch (error) {
       const {IdentityLinkError}=await import('../features/flows/identity-link')
-      const { SurveyGrantError } = await import('../features/embedding/survey-credentials')
+      const { SurveyGrantError } = await import('../features/embedding')
       if (error instanceof SurveyGrantError) return { state: 'closed' as const, flow: { title: 'Survey unavailable', slug: data.slug, message: error.message } }
       if(error instanceof IdentityLinkError)return {state:'closed' as const,flow:{title:'Identifying link unavailable',slug:data.slug,message:error.message}}
       const {AccessRequiredError}=await import('../features/restricted-access/service')

@@ -23,7 +23,7 @@ export const defaultSurvey: SurveySettings = { enabled: false, path: '', event: 
 
 export const surveyWorkspaceSettings = z.object({
   cooldownDays,
-  publicKey: z.string().regex(/^[A-Za-z0-9_-]{43}$/).nullable(),
+  publicKey: z.string().regex(/^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/).nullable(),
   version: z.number().int().nonnegative(),
 }).strict()
 export type SurveyWorkspaceSettings = z.infer<typeof surveyWorkspaceSettings>

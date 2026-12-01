@@ -1,4 +1,4 @@
-import { isSurveyGrant, readSurveyGrant, SurveyGrantError } from '../embedding/survey-credentials'
+import { isSurveyGrant, readSurveyGrant, SurveyGrantError } from '../embedding'
 import type { PublicFlow } from '../../app/api'
 import { identityContext, identitySessionToken, readIdentityLink, type IdentityInput } from '../flows'
 import { hasStraightLinedMatrix } from '../../shared/responseQuality'
@@ -98,8 +98,10 @@ export class ResponseService {
 
   async resolveIdentityContext(context: NonNullable<Awaited<ReturnType<ResponseRepository['findSubmissionContext']>>>, input: IdentityInput & {sessionToken:string}) {
     const {flow,revision}=context
-    const current = input.identityLink || input.sessionToken.startsWith('i.') ? await this.flowRepository.findCurrentPublishedRevision(flow.id) : revision
-    return identityContext(this.loadTimeSecret,{workspaceId:flow.workspaceId,flowId:flow.id,revisionId:current?.id ?? ''},formSettings(revision.formSettingsJson),input,input.sessionToken)
+    // Survey grants bind to the revision at session admission. Public identifying links still retire on republish.
+    const useCurrent = !isSurveyGrant(input.identityLink) && (input.identityLink || input.sessionToken.startsWith('i.'))
+    const boundRevision = useCurrent ? await this.flowRepository.findCurrentPublishedRevision(flow.id) : revision
+    return identityContext(this.loadTimeSecret,{workspaceId:flow.workspaceId,flowId:flow.id,revisionId:boundRevision?.id ?? ''},formSettings(revision.formSettingsJson),input,input.sessionToken)
   }
 
   async sessionAccessIdentity(sessionId:string,settings:import('../../shared/hiddenFields').FormSettings){return this.access.sessionIdentity(sessionId,settings)}
@@ -136,7 +138,7 @@ export class ResponseService {
     return { invitation, collector, flow, revision, steps, choices, rules, publicFlow: presentFlow({ formSettings: formSettings(revision.formSettingsJson), reviewBeforeSubmit: revisionReviewEnabled(revision.policySnapshotJson), branchSelection: revisionBranchSelection(revision.policySnapshotJson), flow: { id: flow.id, slug: flow.slug, title: revision.title }, revision: { id: revision.id, number: revision.number, publishedAt: revision.publishedAt, deadlineAt: revision.deadlineAt, targetCompletedResponses: revision.targetCompletedResponses }, steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules), prefilledAnswers, prefillProof, identity: 'identified' as const, completedStepId: invitation.responseStatus === 'completed' ? invitation.completionStepId : null }) }
   }
 
-  async surveyDocument(flow: PublicFlow, workspaceId: string, token: string, origin?: string): Promise<PublicFlow> {
+  async surveyDocument<T extends PublicFlow>(flow: T, workspaceId: string, token: string, origin: string) {
     const grant = await readSurveyGrant(this.loadTimeSecret, { workspaceId, flowId: flow.flow.id, revisionId: flow.revision.id }, token)
     if (origin !== grant.origin) throw new SurveyGrantError()
     const mappings = flow.formSettings?.prefill ?? []

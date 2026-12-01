@@ -71,6 +71,9 @@ export class SurveyRepository {
   async reserve(input: { id: string; workspaceId: string; flowId: string; revisionId: string; visitorHash: string; subjectHash: string | null;
     origin: string; now: number; survey: SurveySettings; workspace: SurveyWorkspaceSettings }) {
     const { id, workspaceId, flowId, revisionId, visitorHash, subjectHash, origin, now, survey, workspace } = input
+    const globalCutoff = now - workspace.cooldownDays * days
+    const surveyCutoff = now - survey.cooldownDays * days
+    const cutoff = Math.min(globalCutoff, surveyCutoff)
     // D1 executes the cooldown checks and the impression as one write, including concurrent triggers in separate tabs.
     const result = await this.db.prepare(`INSERT INTO survey_impressions (id, workspace_id, flow_id, visitor_hash, subject_hash, shown_at)
       SELECT ?, f.workspace_id, f.id, ?, ?, ? FROM flows f
@@ -82,11 +85,15 @@ export class SurveyRepository {
         AND r.admission_closed_at IS NULL AND t.version=? AND COALESCE(s.version, 0)=?
         AND EXISTS (SELECT 1 FROM json_each(w.embed_allowed_origins_json) WHERE value=?)
         AND NOT EXISTS (
-          SELECT 1 FROM survey_impressions WHERE workspace_id=f.workspace_id
-            AND (visitor_hash=? OR subject_hash=?)
+          SELECT 1 FROM survey_impressions WHERE workspace_id=f.workspace_id AND visitor_hash=? AND shown_at>?
             AND ((?>0 AND shown_at>?) OR (?>0 AND flow_id=f.id AND shown_at>?))
-        )`).bind(id, visitorHash, subjectHash, now, revisionId, workspaceId, flowId, survey.version, workspace.version,
-      origin, visitorHash, subjectHash, workspace.cooldownDays, now - workspace.cooldownDays * days, survey.cooldownDays, now - survey.cooldownDays * days).run()
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM survey_impressions WHERE workspace_id=f.workspace_id AND subject_hash=? AND shown_at>?
+            AND ((?>0 AND shown_at>?) OR (?>0 AND flow_id=f.id AND shown_at>?))
+        )`).bind(id, visitorHash, subjectHash, now, revisionId, workspaceId, flowId, survey.version, workspace.version, origin,
+      visitorHash, cutoff, workspace.cooldownDays, globalCutoff, survey.cooldownDays, surveyCutoff,
+      subjectHash, cutoff, workspace.cooldownDays, globalCutoff, survey.cooldownDays, surveyCutoff).run()
     return result.meta.changes === 1
   }
 }

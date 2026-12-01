@@ -42,13 +42,18 @@ function show(path) {
   active=dialog;
 }
 
-async function trigger(event, options, path) {
-  if (active) return false;
+function browserVisitor() {
   let visitor=localStorage.getItem(storageKey);
   if (!visitor) {
     visitor=crypto.randomUUID();
     localStorage.setItem(storageKey,visitor);
   }
+  return visitor;
+}
+
+async function trigger(event, options, path) {
+  if (active) return false;
+  const visitor=navigator.locks ? await navigator.locks.request(storageKey,browserVisitor) : browserVisitor();
   const response=await fetch(install+'/api/public/surveys/'+encodeURIComponent(workspace)+'/trigger',{
     method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({path,event,visitor,attributes:options.attributes,hidden:options.hidden,identity:options.identity})

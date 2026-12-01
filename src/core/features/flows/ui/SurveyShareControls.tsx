@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { api } from '../../../app/api'
-import { surveySettings, surveyWorkspaceSettings, type SurveySettings, type SurveyWorkspaceSettings } from '../../embedding/survey-model'
+import { surveySettings, surveyWorkspaceSettings, type SurveySettings, type SurveyWorkspaceSettings } from '../../embedding'
 import { CopyField } from './CopyField'
 
 type Workspace = SurveyWorkspaceSettings & { workspaceId: string }

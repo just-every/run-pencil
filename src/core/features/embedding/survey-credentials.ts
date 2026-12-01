@@ -1,4 +1,4 @@
-import { verifySignedPayload } from '../restricted-access/credentials'
+import { verifySignedPayload } from '../restricted-access'
 import type { ResponseContext } from '../../shared/hiddenFields'
 import { PencilError } from '../../shared/errors'
 import { surveyIdentity } from './survey-model'
