@@ -122,6 +122,7 @@
   .builder-canvas .answer-stack { max-height: 40svh; overflow-y: auto; }
 }
 @media (max-width: 620px) {
+  .operator-content:has(.flow-authoring) { padding-bottom: 48px; }
   .builder-header { display: grid; gap: 14px; margin-bottom: 18px; }
   .builder-header h1 { margin-top: 10px; font-size: 38px; }
   .builder-header .builder-actions { gap: 8px; }
