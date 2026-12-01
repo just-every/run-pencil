@@ -7829,7 +7829,7 @@
       "executable": false
     },
     "src/core/features/results/ui/ResultsPage.tsx": {
-      "sha256": "e57228866a90895d5ccc4205781ee816755b318a20765d26c440acbfe625c845",
+      "sha256": "93e6f72d96cbc54806a68bdabe260cecac8c3a9a2073695147df1b784bf4c985",
       "executable": false
     },
     "src/core/features/results/ui/RevisionComparison.tsx": {

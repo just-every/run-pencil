@@ -11,7 +11,7 @@ import { CrosstabPanel } from './CrosstabPanel'
 import { NotificationsPanel } from '../../notifications'
 import { ArrowLeft, PencilLine } from 'lucide-react'
 import { Link, useParams } from '@tanstack/react-router'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { QuestionResults } from './QuestionResults'
 import { RevisionComparison } from './RevisionComparison'
 import { ResponseLedger } from './ResponseLedger'
@@ -19,6 +19,17 @@ import { QuarantineReview } from './QuarantineReview'
 import { api, reportingApi, type QuestionReport, type FlowResults, type LedgerFilter, type Ledger } from '../../../app/api'
 import { LoadProblem, loadFailure, type LoadFailure } from '../../../app/ui/LoadProblem'
 import { keepIfSame, useQuietRefresh } from '../../../shared/ui/useQuietRefresh'
+
+async function readSelection(flowId: string, selectedRevision: string | undefined, filter: LedgerFilter) {
+  const all = selectedRevision === 'all'
+  const result = await api.results(flowId, all ? undefined : selectedRevision, filter, all)
+  const revisionId = all ? undefined : result.revision.id
+  const [questions, devices] = await Promise.all([
+    reportingApi.questions(flowId, revisionId, filter),
+    reportingApi.devices(flowId, { ...filter, revisionId }),
+  ])
+  return { result, questions, devices }
+}
 
 export function ResultsPage() {
   const { flowId } = useParams({ from: '/app/flows/$flowId/results' })
@@ -40,6 +51,9 @@ export function ResultsPage() {
 
   const unpublished = metadataLoaded && revisions.length === 0
   const selectionKey = JSON.stringify({...responseFilter,offset:undefined})
+  const selection = useMemo(() => ({ flowId, selectedRevision, selectionKey, refresh }), [flowId, selectedRevision, selectionKey, refresh])
+  const latestSelection = useRef(selection)
+  latestSelection.current = selection
   useEffect(() => {
     let active = true
     void api.workspace().then(workspace=>{if(active)setTimeZone(workspace.timeZone)}).catch(reason=>{if(active)setError(loadFailure(reason,'Results metadata could not load.'))})
@@ -59,33 +73,22 @@ export function ResultsPage() {
   useEffect(() => {
     let active = true
     setError(undefined); setBusy(true)
-    const all = selectedRevision === 'all'
-    void api.results(flowId,all?undefined:selectedRevision,responseFilter,all)
-      .then(async result=>({result,questions:await reportingApi.questions(flowId,all?undefined:result.revision.id,responseFilter)}))
-      .then(report=>{if(active){setResults(report.result);setQuestions(report.questions)}})
+    void readSelection(flowId, selectedRevision, responseFilter)
+      .then(report=>{if(active){setResults(report.result);setQuestions(report.questions);setDevices(report.devices)}})
       .catch(reason=>{if(active)setError(loadFailure(reason,'Results could not load.'))})
       .finally(()=>{if(active)setBusy(false)})
     return ()=>{active=false}
-  },[flowId,refresh,selectedRevision,selectionKey])
+  },[selection])
 
   const filter = useMemo(() => ({ ...responseFilter, revisionId: selectedRevision === 'all' ? undefined : selectedRevision ?? results?.revision.id }),[responseFilter,selectedRevision,results?.revision.id])
-  const filterKey = JSON.stringify({ ...filter, offset: undefined })
-  useEffect(() => {
-    if (!results) return
-    let active = true; setDevices(undefined)
-    void reportingApi.devices(flowId, filter).then(report => { if (active) setDevices(report) }).catch(reason => { if (active) setError(loadFailure(reason, 'Device counts could not load.')) })
-    return () => { active = false }
-  }, [flowId, filterKey, refresh, results?.revision.id])
 
   useQuietRefresh(async () => {
     if (!results || busy || comparing || showPartial) return
-    const all = selectedRevision === 'all'
-    const result = await api.results(flowId, all ? undefined : selectedRevision, responseFilter, all)
-    const [nextQuestions, nextDevices] = await Promise.all([
-      reportingApi.questions(flowId, all ? undefined : result.revision.id, responseFilter),
-      reportingApi.devices(flowId, { ...responseFilter, revisionId: all ? undefined : selectedRevision ?? result.revision.id }),
-    ])
-    setResults(current => keepIfSame(current, result, ['cutoff'])); setQuestions(current => keepIfSame(current, nextQuestions)); setDevices(current => keepIfSame(current, nextDevices))
+    const report = await readSelection(flowId, selectedRevision, responseFilter)
+    if (latestSelection.current !== selection) return
+    setResults(current => keepIfSame(current, report.result, ['cutoff']))
+    setQuestions(current => keepIfSame(current, report.questions))
+    setDevices(current => keepIfSame(current, report.devices))
   })
 
   return (
