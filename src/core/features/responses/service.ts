@@ -1,4 +1,4 @@
-import { completedPartialPath, type PartialAdvance } from './partial-capture'
+import { completedPartialPath, partialInvitationSessionToken, type PartialAdvance } from './partial-capture'
 import { identityContext, identitySessionToken, readIdentityLink, type IdentityInput } from '../flows'
 import { hasStraightLinedMatrix } from '../../shared/responseQuality'
 import { consentRecords } from '../../shared/marketingConsent'
@@ -148,13 +148,17 @@ export class ResponseService {
     }
     const collector = invitationContext?.collector ?? await this.collectors.requireOpen(flow.id, input.source, input.collectorKey)
       .catch(error => collectorFlowFailure(error, { title: revision.title, slug: flow.slug }))
-    const grant=await this.access.require(formSettings(revision.formSettingsJson),revision.id,revision.title,flow.slug,input.accessToken)
+    const settings = formSettings(revision.formSettingsJson)
+    const grant=await this.access.require(settings,revision.id,revision.title,flow.slug,input.accessToken)
     let presentation:PresentationOrder
     try { presentation=presentationOrder({steps:publicSteps(steps),choices:publicChoices(steps,choices)},input.presentation) } catch(error) { throw new ValidationError((error as Error).message) }
     const firstStep = steps[0]
     if (!firstStep) throw new ValidationError('This published flow has no first screen.')
     const now = new Date()
-    const token = await identitySessionToken(crypto.randomUUID().replaceAll('-', '') + crypto.randomUUID().replaceAll('-', ''),input.identityLink)
+    const nonce = crypto.randomUUID().replaceAll('-', '') + crypto.randomUUID().replaceAll('-', '')
+    const token = invitationContext && settings.partialResponses === true
+      ? await partialInvitationSessionToken(nonce, invitationContext.invitation.id)
+      : await identitySessionToken(nonce, input.identityLink)
     const session = {
       id: ulid(),
       presentationJson:JSON.stringify(presentation),
@@ -214,6 +218,10 @@ export class ResponseService {
     if (settings.partialResponses !== true) throw new ValidationError('This published form does not keep partial responses.')
     const invitation = session.source === 'invitation' && capture.invitationToken ? await this.repository.findInvitation(capture.invitationToken) : undefined
     if (session.source === 'invitation' && (!invitation || invitation.revisionId !== revision.id || invitation.responseStatus === 'completed')) throw new SessionUnavailableError()
+    if (invitation) {
+      const nonce = input.sessionToken.split('.')[1]
+      if (!nonce || await partialInvitationSessionToken(nonce, invitation.id) !== input.sessionToken) throw new SessionUnavailableError()
+    }
     try {
       await this.collectors.requireSessionOpen(flow.id, session.id, session.source)
     } catch (error) {

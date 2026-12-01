@@ -112,7 +112,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | RESP-007 | Final submission | published | done | `tests/e2e/journey.spec.ts`; `tests/runtime/distribution.worker.test.ts` |
 | RESP-008 | Admission per invitation | published | done | `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/distribution.worker.test.ts` |
 | RESP-009 | Concurrent closure | published | done | `tests/e2e/closed-flow.spec.ts`; `tests/runtime/journey.worker.test.ts` |
-| RESP-010 | No silent partials | published | done | `tests/runtime/foundation.worker.test.ts`; `tests/runtime/journey.worker.test.ts`; `tests/runtime/partial-responses.worker.test.ts`; `tests/runtime/resuming.worker.test.ts`; `tests/e2e/partial-responses.spec.ts` |
+| RESP-010 | No silent partials | published | done | `tests/runtime/foundation.worker.test.ts`; `tests/runtime/journey.worker.test.ts`; `tests/runtime/partial-responses.worker.test.ts`; `tests/runtime/resuming.worker.test.ts`; `tests/e2e/save-resume.spec.ts`; `tests/e2e/partial-responses.spec.ts` |
 | RESP-011 | Completion | published | done | `tests/e2e/public-flow.spec.ts` |
 | RESP-012 | Submission retry | published | done | `tests/runtime/journey.worker.test.ts` |
 | RESP-013 | Session metrics | published | done | `tests/runtime/distribution.worker.test.ts`; `tests/runtime/journey.worker.test.ts`; `tests/runtime/transition.worker.test.ts` |
@@ -122,7 +122,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | RESP-017 | Suspected submissions are quarantined, not lost | published | done | `tests/runtime/journey.worker.test.ts` |
 | RESP-018 | Quarantine review | published | done | `tests/runtime/journey.worker.test.ts` |
 | RESP-019 | Retained flow metrics | published | done | `tests/runtime/journey.worker.test.ts`; `tests/runtime/transition.worker.test.ts` |
-| PART-001 | Consented partial-response capture | published | done | `src/core/features/responses/partial-capture.ts`; `src/core/features/results/ui/PartialResponses.tsx`; `migrations/core/0080_partial_responses.sql`; `tests/runtime/partial-responses.worker.test.ts`; `tests/e2e/partial-responses.spec.ts`; `tests/runtime/archive-stream.worker.test.ts` |
+| PART-001 | Consented partial-response capture | published | done | `src/core/features/responses/partial-capture.ts`; `src/core/features/results/ui/PartialResponses.tsx`; `migrations/core/0080_partial_responses.sql`; `tests/runtime/partial-responses.worker.test.ts`; `tests/e2e/partial-responses.spec.ts`; `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/archive-stream.worker.test.ts` |
 | RESP-020 | Respondent confirmation email | target | partial | `tests/runtime/respondent-confirmations.worker.test.ts`; `tests/runtime/notification-restore.worker.test.ts`; `tests/e2e/distribution-foundation.spec.ts`; `scripts/deployment-data.check.mjs` |
 | RESP-021 | Edit after submission | target | done | `tests/runtime/response-webhooks.worker.test.ts`; `tests/runtime/respondent-confirmations.worker.test.ts`; `tests/e2e/save-resume.spec.ts`; `scripts/deployment-data.check.mjs`; `src/core/features/responses/edits.ts`; `migrations/core/0067_response_edits.sql` |
 | PART-002 | Save and resume | target | done | `src/core/features/resuming/`; `src/core/features/responses/ui/SaveResponse.tsx`; `src/core/features/responses/ui/ResumeFlowPage.tsx`; `migrations/core/0043_saved_responses.sql`; `tests/runtime/resuming.worker.test.ts`; `tests/e2e/save-resume.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs` |

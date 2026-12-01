@@ -136,6 +136,30 @@ contract(['PART-001', 'RESP-010', 'GOV-003', 'GOV-006'], 'only an opted-in revis
     expect(await env.DB.prepare("SELECT actor_operator_id AS actor,subject_id AS flow FROM audit_entries WHERE kind='partial.erased' AND workspace_id=?")
       .bind(owner.workspaceId).first()).toEqual({ actor: owner.operatorId, flow: on.id })
 
+    const invited = await makeForm('invited', true)
+    const contacts = await Promise.all(['first', 'second'].map(name => owner.services.distribution.contacts.save(owner.workspaceId, {
+      name, email: `${name}@example.test`,
+    }) as Promise<{ id: string }>))
+    const launch = await owner.services.distribution.launches.launch({ workspaceId: owner.workspaceId,
+      flowId: invited.id, operatorId: owner.operatorId, contactIds: contacts.map(({ id }) => id), commandKey: crypto.randomUUID() })
+    const invitations = await Promise.all(contacts.map(({ id }) => env.DB.prepare(
+      'SELECT token FROM invitation_participants WHERE launch_id=? AND contact_id=?',
+    ).bind(launch.id, id).first<{ token: string }>()))
+    const invitationToken = invitations[0]!.token
+    const credentials = await json<{ sessionId: string; sessionToken: string }>(await owner.call(`${invited.publicPath}/sessions`, {
+      invitationToken, deviceClass: 'desktop',
+    }), 201)
+    const invitedAnswers = [{ stepId: invited.questions[0].id, value: 'Kept with the first invitation' }]
+    const advanceInvited = (token: string) => owner.call(`${invited.publicPath}/sessions/advance`, {
+      ...credentials, stepId: invited.questions[1].id, partial: { answers: invitedAnswers, invitationToken: token },
+    })
+    expect((await advanceInvited(invitations[1]!.token)).status).toBe(400)
+    expect((await list(invited)).items).toEqual([])
+    expect((await advanceInvited(invitationToken)).status).toBe(204)
+    expect((await list(invited)).items).toHaveLength(1)
+    await owner.services.distribution.contacts.erase(owner.workspaceId, contacts[0].id, owner.operatorId)
+    expect((await list(invited)).items).toEqual([])
+
     const held = await makeForm('held', true)
     const heldCapture = await held.abandon('Held for notice')
     const retention = `${held.path}/retention`

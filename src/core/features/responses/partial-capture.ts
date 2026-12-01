@@ -12,6 +12,12 @@ export type PartialAdvance = IdentityInput & { answers: AnswerInput[]; invitatio
 
 type PartialPath = Pick<PublicFlow, 'steps' | 'choices' | 'branchRules' | 'branchSelection' | 'hiddenContext' | 'formSettings' | 'presentation' | 'reviewBeforeSubmit'>
 
+/** Bind automatic capture to the respondent's invitation without putting a participant ID in session metrics. */
+export async function partialInvitationSessionToken(nonce: string, participantId: string) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${nonce}\0${participantId}`))
+  return `p.${nonce}.${Buffer.from(digest).toString('hex')}`
+}
+
 export function completedPartialPath(flow: PartialPath, stepId: string, answers: AnswerInput[]) {
   const values = Object.fromEntries(answers.map(answer => [answer.stepId, answer.value]))
   const screens = responseScreens(flow.steps, visiblePath(flow, values), flow.presentation)
