@@ -9525,7 +9525,7 @@
       "executable": false
     },
     "tests/runtime/calculations.worker.test.ts": {
-      "sha256": "09dc796593c40efb3a40e7d5bf4ed48425d31c445ecc6915d9ef7b9c38565465",
+      "sha256": "dfe47af0e34cdc5a87c5bff9c1eb644bc7af3a99540be93ae42b184cc1c9b403",
       "executable": false
     },
     "tests/runtime/chat-integrations-proof.ts": {
