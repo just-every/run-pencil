@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { openStateDatabase } from './state-database'
 import type { DatabaseSync } from 'node:sqlite'
 import { createHash } from 'node:crypto'
-import manifest from '../../seed.json' with { type: 'json' }
+import { seedManifest as manifest } from './seed-manifest'
 import { expect, test } from './fixtures'
 
 const emitted = !process.env.PENCIL_MIGRATION_DEV

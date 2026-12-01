@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
-import manifest from '../../seed.json' with { type: 'json' }
+import { seedManifest as manifest } from './seed-manifest'
 import type { Page, Response } from '@playwright/test'
 import type { BuilderDraft, Ledger } from '../../src/core/app/api'
 import { parseCsv } from '../../src/core/features/importing/csv'

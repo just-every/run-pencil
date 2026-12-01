@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { decodePDFRawStream, PDFDocument, PDFRawStream, type PDFPage } from 'pdf-lib'
 import type { BuilderDraft } from '../../src/core/app/api'
-import manifest from '../../seed.json' with { type: 'json' }
+import { seedManifest as manifest } from './seed-manifest'
 import { addStep, signInEmptyWorkspace } from './authoring-helpers'
 import { contract } from './contract'
 import { expect, test } from './fixtures'

@@ -120,7 +120,7 @@ const archiveCase0 = { name: "complete archive restores R2 bytes and ownership m
     await proxy.env.SOURCE.put(questionKey,bytes,{httpMetadata:{contentType:mime},customMetadata});
     const source=new DatabaseSync(f.source);
     source.prepare(`INSERT INTO flow_steps (id,revision_id,position,kind,question_type,prompt,required,stable_id,created_at,updated_at,question_settings_json)
-      VALUES ('pdf-question','old-revision',2,'question','file_upload','Document',0,'pdf-question',?,?,?)`)
+      VALUES ('pdf-question','old-revision',3,'question','file_upload','Document',0,'pdf-question',?,?,?)`)
       .run(stamp,stamp,JSON.stringify({upload:{maxFiles:1,maxBytes:512*1024,mimeTypes:[pdfMime]}}));
     source.prepare("INSERT INTO response_answers (id,response_id,step_id,value_json,created_at,updated_at) VALUES ('pdf-answer','completed','pdf-question','1',?,?)").run(stamp,stamp);
     source.prepare("INSERT INTO response_attachments (id,response_id,step_id,object_key,name,mime,size_bytes) VALUES (?,'completed','pdf-question',?,'document.pdf',?,?)").run(attachmentId,pdfKey,pdfMime,pdf.length);

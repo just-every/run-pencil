@@ -1,8 +1,8 @@
 import type { LedgerFilter, LedgerResponse } from '../../src/core/features/reporting/repository'
-import { startExport, exportPart } from '../../src/core/features/reporting/export'
 type Snapshot = {cutoff:string;filter:LedgerFilter;excludedQuarantined:number;responses:LedgerResponse[]}
 /** Collect only bounded synthetic test exports to assert the unchanged records. */
 export async function fixtureExport(db: D1Database, workspaceId: string, flowId: string, filter: LedgerFilter): Promise<Snapshot> {
+  const { startExport, exportPart } = await import('../../src/core/features/reporting/export')
   const identity = {workspaceId,flowId,sessionId:'synthetic-export-session'}
   const secret = 'synthetic-export-test-key-never-used-in-production'
   const start = await startExport(db,secret,identity,filter,'json')

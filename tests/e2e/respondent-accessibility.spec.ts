@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Locator, Page } from '@playwright/test'
 import type { BuilderDraft, FlowStep } from '../../src/core/app/api'
-import { responseScreens } from '../../src/core/shared/screenLayout'
+import { samplePdf } from '../file-upload-fixtures'
 import { contrastRatio } from '../../src/core/features/brand/brand'
 import { questionTypes } from '../../src/core/shared/questionKinds'
 import { contract } from './contract'
@@ -20,6 +20,17 @@ async function press(page:Page,control:Locator,key='Space') {await tabTo(page,co
 async function answer(page:Page,step:FlowStep,region:Locator) {
   const name={name:step.prompt,exact:true}
   switch(step.questionType) {
+    case 'file_upload': {
+      const input = region.getByLabel(step.prompt, { exact: true })
+      await tabTo(page, input)
+      await input.setInputFiles({ name: 'details.pdf', mimeType: 'application/pdf', buffer: samplePdf() })
+      break
+    }
+    case 'signature':
+      await type(page, region.getByRole('textbox', { name: 'Signer name' }), 'Jo West')
+      await type(page, region.getByRole('textbox', { name: 'Signer email' }), 'jo@example.com')
+      await press(page, region.getByRole('checkbox', { name: 'I agree to sign electronically' }))
+      break
     case 'matrix':await press(page,region.getByRole('radiogroup',{name:'Service quality',exact:true}).getByRole('radio',{name:'Online',exact:true}));break
     case 'short_text':case 'long_text':case 'email': await type(page,region.getByRole('textbox',name),step.questionType==='email'?'jo@example.com':'Excellent service');break
     case 'single_choice': await press(page,region.getByRole('radio',{name:'Online',exact:true}));break
@@ -84,17 +95,25 @@ contract(['A11Y-001', 'RESP-003', 'BASE-PUBLIC-003'],'completes every shipped ty
   const slug=`accessibility-${info.project.name}-${Date.now()}`,{id}=await call<{id:string}>('/api/app/flows',{title:'Plan your next visit',slug})
   const base=`/api/app/flows/${id}`,read=()=>call<BuilderDraft>(`${base}/draft`)
   await call(`${base}/draft/steps`,{expectedVersion:(await read()).flow.draftVersion,step:{kind:'welcome',questionType:null,prompt:'Plan your next visit',helperText:'Tell us what works for you.'}})
-  const prompts:Record<typeof questionTypes[number],string>={short_text:'What should we improve?',long_text:'Tell us about your visit',email:'Your work email',single_choice:'How will you attend?',multiple_choice:'Which services interest you?',rating:'How useful was your visit?',priority:'Rank your preferred channels',dropdown:'Preferred appointment channel',yes_no:'Would you visit again?',nps:'Would you recommend us?',number:'How many people will attend?',date:'Preferred visit date',consent:'Accept the visit terms',csat:'How satisfied are you?',ces:'How easy was it to get help?',emoji_rating:'How did your visit feel?',thumbs_rating:'Was this helpful?',phone:'Your phone number',postal_address:'Your mailing address',full_name:'Your name',url:'Your website',currency:'Your budget in USD',matrix:'How did our services compare?'}
+  const prompts:Record<typeof questionTypes[number],string>={short_text:'What should we improve?',long_text:'Tell us about your visit',email:'Your work email',single_choice:'How will you attend?',multiple_choice:'Which services interest you?',rating:'How useful was your visit?',priority:'Rank your preferred channels',dropdown:'Preferred appointment channel',yes_no:'Would you visit again?',nps:'Would you recommend us?',number:'How many people will attend?',date:'Preferred visit date',consent:'Accept the visit terms',csat:'How satisfied are you?',ces:'How easy was it to get help?',emoji_rating:'How did your visit feel?',thumbs_rating:'Was this helpful?',phone:'Your phone number',postal_address:'Your mailing address',full_name:'Your name',url:'Your website',currency:'Your budget in USD',matrix:'How did our services compare?',file_upload:'Upload visit details',signature:'Sign the visit record'}
   for(const questionType of questionTypes) {
-    const settings=questionType==='rating'?{min:0,max:10,lowLabel:'Not at all',middleLabel:'Neutral',highLabel:'Completely'}:questionType==='consent'?{statement:'I agree to the visit terms.'}:questionType==='short_text'?{maxLength:30}:questionType==='matrix'?{matrixMode:'single',matrixRows:[{id:'synthetic-pencil-1',label:'Service quality'}]}:{}
+    const settings=questionType==='rating'?{min:0,max:10,lowLabel:'Not at all',middleLabel:'Neutral',highLabel:'Completely'}:questionType==='signature'?{statement:'I accept electronic records and signatures for this request under the ESIGN Act and UETA.'}:questionType==='file_upload'?{upload:{maxFiles:1,maxBytes:64*1024,mimeTypes:['application/pdf']}}:questionType==='consent'?{statement:'I agree to the visit terms.'}:questionType==='short_text'?{maxLength:30}:questionType==='matrix'?{matrixMode:'single',matrixRows:[{id:'synthetic-pencil-1',label:'Service quality'}]}:{}
     const choices = [{ label: 'Online', value: 'online' }, { label: 'In person', value: 'in-person' }]
     if (questionType === 'priority') choices.push({ label: 'Phone', value: 'phone' })
     await call(`${base}/draft/steps`,{expectedVersion:(await read()).flow.draftVersion,step:{kind:'question',questionType,prompt:prompts[questionType],required:true,questionSettings:settings,...(['single_choice','multiple_choice','priority','dropdown','matrix'].includes(questionType)?{choices}:{})}})
   }
   await call(`${base}/draft/steps`,{expectedVersion:(await read()).flow.draftVersion,step:{kind:'completion',questionType:null,prompt:'Your visit preferences are saved'}})
   const questions=(await read()).steps.filter(step=>step.kind==='question')
-  for(const [kind,title,members] of [['group','About your visit',questions.slice(0,3)],['page','Your preferences',questions.slice(3,7)]] as const)await call(`${base}/draft/screen`,{expectedVersion:(await read()).flow.draftVersion,stepId:members[0].id,layout:{kind,title,questionIds:members.map(step=>step.id)}},'PUT')
-  const draft=await read(),screens=responseScreens(draft.steps,draft.steps)
+  const groupedScreens = [
+    { layout: { kind: 'group', title: 'About your visit' }, steps: questions.slice(0, 3) },
+    { layout: { kind: 'page', title: 'Your preferences' }, steps: questions.slice(3, 7) },
+  ]
+  for (const { layout, steps } of groupedScreens) {
+    await call(`${base}/draft/screen`, { expectedVersion: (await read()).flow.draftVersion, stepId: steps[0].id,
+      layout: { ...layout, questionIds: steps.map(step => step.id) } }, 'PUT')
+  }
+  const screens = [...groupedScreens, ...questions.slice(7).map(step => ({ layout: undefined, steps: [step] }))]
+  const draft = await read()
   await call(`${base}/publish`,{expectedVersion:draft.flow.draftVersion})
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto(`/f/${slug}`)
@@ -113,7 +132,7 @@ contract(['A11Y-001', 'RESP-003', 'BASE-PUBLIC-003'],'completes every shipped ty
   await check()
   await press(page,page.getByRole('button',{name:'Keep answering',exact:true}),'Enter')
   await press(page,primary(),'Enter')
-  for(const screen of screens.filter(screen=>screen.steps[0].kind==='question')) {
+  for(const screen of screens) {
     const title=screen.layout?.title??screen.steps[0].prompt
     await expect(page.getByRole('heading',{name:title,exact:true})).toBeFocused()
     await expect(page.locator('fieldset [data-selected=true]')).toHaveCount(0)

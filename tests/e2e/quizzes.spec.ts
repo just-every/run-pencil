@@ -1,4 +1,4 @@
-import manifest from '../../seed.json' with { type: 'json' }
+import { seedManifest as manifest } from './seed-manifest'
 import type { BuilderDraft } from '../../src/core/app/api'
 import { signInEmptyWorkspace } from './authoring-helpers'
 import { contract } from './contract'

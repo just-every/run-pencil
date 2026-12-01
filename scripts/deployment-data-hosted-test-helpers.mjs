@@ -44,7 +44,7 @@ export async function application(directory, db) {
   const {build} = require('esbuild');
   const output = resolve(directory, `app-${crypto.randomUUID()}.mjs`);
   const bindingKey = Symbol.for(output);
-  await build({entryPoints:[resolve('src/core/app/worker.ts')], bundle:true, platform:'node', format:'esm', outfile:output, logLevel:'silent', plugins:[{
+  await build({entryPoints:[resolve('src/core/app/worker.ts')], bundle:true, platform:'node', format:'esm', outfile:output, loader:{'.ttf':'dataurl'}, logLevel:'silent', plugins:[{
     name:'vite-raw', setup(build) {
       build.onResolve({filter:/^virtual:pencil-backup-manifest$/},()=>({path:'backup-manifest',namespace:'backup-manifest'}));
       build.onLoad({filter:/.*/,namespace:'backup-manifest'},()=>({contents:'export default '+JSON.stringify(createBackupManifest())+';',loader:'js'}));

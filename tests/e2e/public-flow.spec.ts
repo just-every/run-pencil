@@ -6,7 +6,7 @@ import AxeBuilder from '@axe-core/playwright'
 import type { FrameLocator, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { contract } from './contract'
-import manifest from '../../seed.json' with { type: 'json' }
+import { seedManifest as manifest } from './seed-manifest'
 
 const slug = 'aurora-coffee-post-visit'
 type FlowSurface = Page | FrameLocator
