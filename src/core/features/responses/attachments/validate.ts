@@ -23,7 +23,7 @@ export async function validateAttachments(steps: StoredStep[], answers: AnswerIn
     const settings = questionSettings(step, []).value
     if (step.questionType === 'recording') {
       const { mode, maxSeconds, transcribe } = recordingSettingsSchema.parse(settings.recording)
-      const mime = mode === 'video' ? 'video/webm' : 'audio/webm'
+      const mime = uploadLimits.recordingMimeTypes[mode] as 'audio/webm' | 'video/webm'
       const file = received[0]?.file
       if (received.length !== 1 || answer.value !== 1 || !file?.size || file.size > uploadLimits.bytesPerFile || file.type !== mime) {
         throw reject('Send one valid recording within the file size limit.')

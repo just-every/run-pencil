@@ -4,6 +4,8 @@ import { contract } from '../../src/test/contract'
 import type { BuilderDraft, LedgerResponse } from '../../src/core/app/api'
 import { runScheduledMaintenance } from '../../src/core/app/maintenance'
 import type { BackupArchive } from '../../src/core/features/backup/model'
+import { IntegrationConnections } from '../../src/core/platform/config/connections'
+import { createPencilPlatform } from '../../src/core/platform/runtime'
 import { ai, aiBindings, answer, theme } from './analysis-fixture'
 import { googleHttp } from './google-import-http'
 import { recordingBytes } from './recording-fixture'
@@ -89,10 +91,18 @@ contract(['FIELD-009'], 'validates recording custody and sends only opted-in rel
 
     await tick({})
     expect((await ai.requests()).length).toBe(0)
+    const connections = new IntegrationConnections(createPencilPlatform('http://localhost', env))
+    const connection = { provider: 'compatible' as const, model: aiBindings.AI_MODEL, baseUrl: aiBindings.AI_BASE_URL, apiKey: aiBindings.AI_API_KEY }
+    await connections.saveAnalysis(connection, foreign.workspace)
+    await tick({})
+    expect((await ai.requests()).length).toBe(0)
+    expect((await detail()).attachments.find(file => file.id === clip.id)?.transcription).toBe('queued')
+
+    await connections.saveAnalysis(connection, owner.workspace)
     await ai.script(...submitted.map(() => ({ status: 200, body: { text: transcript } })))
-    await tick()
-    await tick()
-    await tick()
+    await tick({})
+    await tick({})
+    await tick({})
     const requests = await ai.requests()
     expect(requests.map(request => request.path)).toEqual(submitted.map(() => '/v1/audio/transcriptions'))
     for (const request of requests) {
@@ -127,6 +137,12 @@ contract(['FIELD-009'], 'validates recording custody and sends only opted-in rel
     expect(evidence.responses.every((item: { answers: unknown }) => JSON.stringify(item.answers) === JSON.stringify({ [recording.id]: transcript }))).toBe(true)
     const behind = await (await owner.call(`/api/app/analysis/${run.id}/themes/${run.themes[0].id}/responses`)).json<{ responses: Array<{ id: string; answers: Array<{ text: string }> }> }>()
     expect(behind.responses.find(item => item.id === submitted[0])?.answers[0].text).toBe(transcript)
+    await connections.saveAnalysis(connection, foreign.workspace)
+    const foreignProvider = await owner.call('/api/app/analysis', { flowId, revisionId: revision.id, questionIds: [recording.id] })
+    expect(foreignProvider.status).toBe(201)
+    expect(await foreignProvider.json()).toMatchObject({ state: 'failed', errorCode: 'ai_misconfigured' })
+    expect(await ai.requests()).toHaveLength(submitted.length + 1)
+
     const signed = (await owner.call(link)).headers.get('location')!
     expect((await owner.call(signed)).status).toBe(200)
     expect((await owner.call('/api/app/responses/' + submitted[0], undefined, { method: 'DELETE' })).status).toBe(204)

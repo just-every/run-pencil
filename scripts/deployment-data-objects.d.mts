@@ -1,5 +1,6 @@
 import { z } from 'zod';
-export type ArchiveObject = { bucket: 'FORM_ASSETS'; key: string; mime: 'image/png' | 'image/jpeg' | 'image/webp' | 'application/pdf'; customMetadata: {workspaceId: string; flowId: string; mime: 'image/png' | 'image/jpeg' | 'image/webp' | 'application/pdf'}; data: string };
+type ArchiveMime = 'image/png' | 'image/jpeg' | 'image/webp' | 'application/pdf' | 'audio/webm' | 'video/webm';
+export type ArchiveObject = { bucket: 'FORM_ASSETS'; key: string; mime: ArchiveMime; customMetadata: {workspaceId: string; flowId: string; mime: ArchiveMime}; data: string };
 export class MissingArchiveAttachment extends Error {}
 export const objectBytesLimit: number;
 export const archiveObject: z.ZodType<ArchiveObject>;

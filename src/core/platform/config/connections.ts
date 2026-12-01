@@ -26,7 +26,7 @@ export const smsConnectionSchema = z.object({accountId:secret,authToken:secret,f
 export type SmsConnection = z.infer<typeof smsConnectionSchema>
 export const googleConnectionSchema=z.object({clientId:secret,clientSecret:secret,authOrigin:address.default('https://accounts.google.com'),tokenOrigin:address.default('https://oauth2.googleapis.com'),apiOrigin:address.default('https://sheets.googleapis.com')}).strict()
 export type GoogleConnection=z.infer<typeof googleConnectionSchema>&{accessToken?:string;refreshToken?:string;expiresAt?:number}
-type AnalysisConnection = z.infer<typeof analysisConnectionSchema>
+type AnalysisConnection = z.infer<typeof analysisConnectionSchema> & { workspaceId?: string }
 type TaskConnection = z.infer<typeof taskConnectionSchema>
 export type PaymentConnection = z.infer<typeof paymentConnectionSchema>
 type Kind = 'analysis' | 'task' | 'payment' | 'sms' | 'google' | 'slack' | 'teams'
@@ -54,10 +54,10 @@ export class IntegrationConnections {
     await this.platform.databaseBinding.prepare('INSERT INTO integration_connections (kind, sealed, updated_at) VALUES (?, ?, ?) ON CONFLICT(kind) DO UPDATE SET sealed=excluded.sealed, updated_at=excluded.updated_at').bind(kind, sealed, new Date().toISOString()).run()
   }
   async remove(kind: Kind) { await this.platform.databaseBinding.prepare('DELETE FROM integration_connections WHERE kind = ?').bind(kind).run() }
-  async saveAnalysis(input: AnalysisConnection) {
+  async saveAnalysis(input: z.infer<typeof analysisConnectionSchema>, workspaceId: string) {
     validateAddress(input.baseUrl, this.platform.configuration.isLocalDevelopment)
     if (input.provider === 'openai' && input.baseUrl !== 'https://api.openai.com/v1') throw new ValidationError('OpenAI uses https://api.openai.com/v1. Choose a compatible provider to use another address.')
-    await this.save('analysis', input)
+    await this.save('analysis', { ...input, workspaceId })
   }
   async saveTask(input: TaskConnection) {
     validateAddress(input.url, this.platform.configuration.isLocalDevelopment)
@@ -129,10 +129,17 @@ export class IntegrationConnections {
     for (const result of [analysisResult, taskResult]) if (result.status === 'rejected' && !(result.reason instanceof ValidationError)) throw result.reason
     const analysis = analysisResult.status === 'fulfilled' ? analysisResult.value : undefined
     const task = taskResult.status === 'fulfilled' ? taskResult.value : undefined
-    const ai = analysis ? readAiProvider({ AI_ENABLED: 'true', AI_MODEL: analysis.model,
+    let ai = analysis ? readAiProvider({ AI_ENABLED: 'true', AI_MODEL: analysis.model,
       ...(analysis.provider === 'models' ? { MODELS_SERVICE: analysis.baseUrl, MODELS_KEY: analysis.apiKey } : { AI_BASE_URL: analysis.baseUrl, AI_API_KEY: analysis.apiKey }),
       ...(analysis.inputRate !== undefined && analysis.outputRate !== undefined ? { AI_INPUT_USD_PER_MILLION_TOKENS: String(analysis.inputRate), AI_OUTPUT_USD_PER_MILLION_TOKENS: String(analysis.outputRate) } : {}),
     } as Parameters<typeof readAiProvider>[0], this.platform.configuration.isLocalDevelopment) : this.platform.ai
+    if (analysis && ai.state === 'on') {
+      // Older saved connections recorded their owner workspace only in the audit log.
+      const workspaceId = analysis.workspaceId ?? (await this.platform.databaseBinding.prepare(
+        "SELECT workspace_id AS workspaceId FROM audit_entries WHERE kind='connection.saved' AND json_extract(details_json,'$.connection')='analysis' ORDER BY created_at DESC,id DESC LIMIT 1",
+      ).first<{ workspaceId: string }>())?.workspaceId ?? null
+      ai = { ...ai, recordingWorkspaceId: workspaceId }
+    }
     const message = 'Saved connection cannot be unlocked. Remove it and reconnect, or restore the installation session secret.'
     return { ...this.platform, ai: analysisResult.status === 'rejected' ? { state: 'misconfigured', code: 'ai_misconfigured', setup: message } : ai,
       configuration: { ...this.platform.configuration, task: taskResult.status === 'rejected' ? { kind: 'unavailable', message } : task ? readTaskDestination({ TASK_PROVIDER: 'webhook', TASK_WEBHOOK_URL: task.url, TASK_API_KEY: task.apiKey }, this.platform.configuration.isLocalDevelopment) : this.platform.configuration.task } }

@@ -98,7 +98,7 @@ Choose **Audio or video recording**, select **Audio** or **Video with sound**, a
 
 Open the response in the **Submission inbox** and choose **Open recording player**. Playback uses a signed, expiring link tied to your operator session. Recordings are included in backups and follow response erasure and retention.
 
-Turn on **Transcribe using the connected AI provider** for questions that need searchable text. The form discloses that the provider receives the recording. Pencil transcribes released responses using the connection on the Analysis page. The connection must support `whisper-1` on the OpenAI-compatible transcription endpoint. When the transcript is ready, it appears in the ledger and can be selected as evidence in Analysis. The inbox shows pending, empty and failed transcriptions beside the clip.
+Turn on **Transcribe using the connected AI provider** for questions that need searchable text. The form discloses that the provider receives the recording. Pencil transcribes released responses using the workspace owner's saved Analysis connection or the installation's deployment settings. The connection must support `whisper-1` on the OpenAI-compatible transcription endpoint. When the transcript is ready, it appears in the ledger and can be selected as evidence in Analysis. The inbox shows pending, empty and failed transcriptions beside the clip.
 
 Submit the completed response to save the clips. Forms with recordings cannot use payments or editing after submission.
 

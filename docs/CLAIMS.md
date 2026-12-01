@@ -57,7 +57,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | FIELD-006 | Randomized order | published | done | `src/core/shared/presentationOrder.ts`; `migrations/core/0051_presentation_order.sql`; `tests/runtime/randomized-order.worker.test.ts`; `tests/e2e/randomized-order.spec.ts` |
 | FIELD-007 | Scheduling handoff | target | missing |  |
 | FIELD-008 | Classic page layout | target | done | `src/core/shared/screenLayout.ts`; `src/core/features/flows/screen-validation.ts`; `tests/runtime/pages.worker.test.ts`; `tests/e2e/pages.spec.ts` |
-| FIELD-009 | Video and audio answers | target | done | `tests/e2e/recordings.spec.ts`; `tests/runtime/recordings.worker.test.ts` |
+| FIELD-009 | Video and audio answers | target | done | `tests/e2e/recordings.spec.ts`; `tests/runtime/recordings.worker.test.ts`; `scripts/deployment-data.check.mjs` |
 | FIELD-010 | "Other (please specify)" and "None of the above" | target | partial | `src/core/shared/otherChoices.ts`; `src/core/shared/ui/ChoiceQuestionInput.tsx`; `src/core/features/importing/choice-response.ts`; `tests/runtime/other-choices.worker.test.ts`; `tests/e2e/other-choices.spec.ts` |
 | FIELD-011 | Statement screens anywhere in the flow | target | partial | `src/core/features/importing/fields.ts`; `tests/e2e/journey.spec.ts`; `tests/runtime/form-import.worker.test.ts` |
 | FIELD-012 | Question groups | target | partial | `src/core/shared/screenLayout.ts`; `src/core/features/importing/typeform-groups.ts`; `tests/runtime/groups.worker.test.ts`; `tests/e2e/groups.spec.ts` |

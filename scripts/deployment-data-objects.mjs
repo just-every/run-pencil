@@ -9,7 +9,7 @@ const uploadBytesLimit = manifest.limits.upload.bytesPerFile;
 const identifier = '[A-Za-z0-9_-]{1,200}', digest = '[a-f0-9]{64}';
 const previewPattern = new RegExp(`^previews/(${identifier})/(${identifier})/(${digest})$`);
 const uploadPattern = new RegExp(`^uploads/(${identifier})/(${identifier})/(${identifier})/([a-f0-9-]{36})/(${digest})$`);
-const allMime = z.enum([...new Set(['image/png', 'image/jpeg', 'image/webp', 'audio/webm', 'video/webm', ...manifest.limits.upload.mimeTypes])]);
+const allMime = z.enum([...new Set(['image/png', 'image/jpeg', 'image/webp', ...Object.values(manifest.limits.upload.recordingMimeTypes), ...manifest.limits.upload.mimeTypes])]);
 export const archiveObject = z.object({
   bucket: z.literal('FORM_ASSETS'), key: z.string().refine(key => previewPattern.test(key) || uploadPattern.test(key)),
   mime: allMime,

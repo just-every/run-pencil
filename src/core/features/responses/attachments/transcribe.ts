@@ -30,22 +30,24 @@ async function transcriptionText(response: Response) {
 
 export async function transcribeRecordings(platform: PencilPlatform, clock: Date) {
   const { ai, databaseBinding: db, formAssets: bucket } = platform
-  if (ai.state !== 'on' || !ai.client.transcriptions) return
+  if (ai.state !== 'on' || !ai.client.transcriptions || ai.recordingWorkspaceId === null) return
+  const workspaceId = ai.recordingWorkspaceId ?? null
   const now = clock.toISOString()
   const { results } = await db.prepare(`SELECT a.id FROM response_attachments a
     JOIN responses r ON r.id=a.response_id
     WHERE a.transcription_state='queued' AND (a.transcription_after IS NULL OR a.transcription_after<=?)
-      AND r.state='released' AND r.completed_at IS NOT NULL
-    ORDER BY a.transcription_after, a.id LIMIT 4`).bind(now).all<{ id: string }>()
+      AND r.state='released' AND r.completed_at IS NOT NULL AND (? IS NULL OR r.workspace_id=?)
+    ORDER BY a.transcription_after, a.id LIMIT 4`).bind(now, workspaceId, workspaceId).all<{ id: string }>()
 
   // Claim each job before egress. An expired lease can be recovered, and a stale worker cannot write its result.
   for (const { id } of results) {
     const lease = new Date(Date.now() + 45_000).toISOString()
     const job = await db.prepare(`UPDATE response_attachments SET transcription_attempts=transcription_attempts+1, transcription_after=?
       WHERE id=? AND transcription_state='queued' AND (transcription_after IS NULL OR transcription_after<=?)
-      AND EXISTS (SELECT 1 FROM responses r WHERE r.id=response_id AND r.state='released' AND r.completed_at IS NOT NULL)
+      AND EXISTS (SELECT 1 FROM responses r WHERE r.id=response_id AND r.state='released' AND r.completed_at IS NOT NULL
+        AND (? IS NULL OR r.workspace_id=?))
       RETURNING response_id AS responseId, step_id AS stepId, object_key AS key, name, mime, size_bytes AS size, transcription_attempts AS attempt`)
-      .bind(lease, id, now).first<{ responseId: string; stepId: string; key: string; name: string; mime: string; size: number; attempt: number }>()
+      .bind(lease, id, now, workspaceId, workspaceId).first<{ responseId: string; stepId: string; key: string; name: string; mime: string; size: number; attempt: number }>()
     if (!job) continue
     let state = 'failed', transcript = '', next: string | null = null
     try {

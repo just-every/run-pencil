@@ -14,7 +14,7 @@ export function registerAnalysisConnectionRoutes(app: Hono<WorkerEnvironment>) {
   app.get(path, async c => c.json(await c.get('services').connections.analysisStatus()))
   app.put(path, validateInput('json', analysisConnectionSchema), async c => {
     await requireConnectionOwner(c)
-    await c.get('services').connections.saveAnalysis(c.req.valid('json'))
+    await c.get('services').connections.saveAnalysis(c.req.valid('json'), c.get('operatorSession').workspaceId)
     await recordOperatorAudit(c, 'connection.saved', { type: 'connection' }, { connection: 'analysis' })
     return c.json({ message: 'Provider saved. Test the connection before requesting analysis.' })
   })

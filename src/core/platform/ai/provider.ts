@@ -7,7 +7,12 @@ export type AiRates = { inputPerMillion: number; outputPerMillion: number }
 export type AiProvider =
   | { state: 'off'; setup: string }
   | { state: 'misconfigured'; setup: string; code: string }
-  | { state: 'on'; client: AiClient; transport: 'direct' | 'models' | 'dev' | 'demo'; origin: string; model: string; rates: AiRates | null }
+  | { state: 'on'; client: AiClient; transport: 'direct' | 'models' | 'dev' | 'demo'; origin: string; model: string; rates: AiRates | null; recordingWorkspaceId?: string | null }
+
+/** Deployment bindings are installation-wide. Saved credentials may process recordings only for their owner workspace. */
+export function canProcessRecording(provider: AiProvider, workspaceId: string) {
+  return provider.state === 'on' && (provider.recordingWorkspaceId === undefined || provider.recordingWorkspaceId === workspaceId)
+}
 
 /** A local-only client (server.dev.ts): Base's dev double, or a capped Models dev app under `rer dev --models live`. */
 export type DevAiClient = { client: AiClient; transport: 'dev' | 'models'; origin: string }

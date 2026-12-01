@@ -1,6 +1,6 @@
 import { ulid } from 'ulid'
 import { canonicalJson, sha256 } from '../../../base/import-kit/src/d1/index'
-import type { AiProvider } from '../../platform/ai/provider'
+import { canProcessRecording, type AiProvider } from '../../platform/ai/provider'
 import { analysableQuestions, evidenceResponses, providerRequest } from './evidence'
 import { AnalysisFailure, type PolicySnapshot } from './model'
 import { callProvider, type CallUsage } from './provider-call'
@@ -44,6 +44,9 @@ export class AnalysisRunner {
     // ANLY-013: a cohort below the disclosure threshold cannot support a finding; no data leaves for it.
     if (evidence.length < threshold || answered < threshold) return this.finish(run, now, { outcome: 'insufficient_evidence', reason: `Only ${answered} of ${evidence.length} responses answered the selected questions; a finding needs at least ${threshold}, the disclosure threshold.` }, null, null)
     const questions = (await analysableQuestions(this.db, run.revision_id)).filter(question => questionIds.includes(question.id))
+    if (questions.some(question => question.questionType === 'recording') && !canProcessRecording(provider, run.workspace_id)) {
+      throw new AnalysisFailure('ai_misconfigured', 'Connect an AI provider for this workspace to analyse recording transcripts.')
+    }
     const request = providerRequest(provider.model, questions, evidence, threshold)
     const body = canonicalJson(request), digest = sha256(body)
     if (new TextEncoder().encode(body).byteLength > maximumRequestBytes) throw new AnalysisFailure('evidence_too_large', 'The selected answers are too large for one analysis. Select fewer questions.')
