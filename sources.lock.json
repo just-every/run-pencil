@@ -9533,7 +9533,7 @@
       "executable": false
     },
     "tests/e2e/response-webhooks.spec.ts": {
-      "sha256": "f094dba400a5fa5bfeba062220968ed6a55dc5ba343ada21e685c4f3f3b950ad",
+      "sha256": "f31c967df5fa5c015ffdebdccd88a10329e10458d600875b19c251572d404296",
       "executable": false
     },
     "tests/e2e/restricted-access.spec.ts": {
@@ -9633,7 +9633,7 @@
       "executable": false
     },
     "tests/e2e/templates.spec.ts": {
-      "sha256": "5517c4463e3740415a000b7a8bb03a0006a82d8032f3d59174a77710e22c5e82",
+      "sha256": "eae8174ff3b80460a7091b41f5034eaadfc45a45e1a155ccb0cdecd8cd6f4e57",
       "executable": false
     },
     "tests/e2e/text-privacy-foundation.spec.ts": {

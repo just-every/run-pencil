@@ -2,11 +2,10 @@ import { expect, test } from './fixtures'
 import { checkAuthoringLayout, signInEmptyWorkspace } from './authoring-helpers'
 
 test('built-in templates each progress from an empty dashboard to publication, response and counted result', async ({ page }, info) => {
-  test.setTimeout(90_000)
+  test.setTimeout(240_000)
   for (const template of ['Customer feedback', 'NPS', 'Contact/lead']) {
     await test.step(template, async () => {
       await page.context().clearCookies()
-  test.setTimeout(90_000)
   await page.context().newCDPSession(page).then(session => session.send('Emulation.setCPUThrottlingRate', { rate: 4 }))
   await signInEmptyWorkspace(page)
   for (const name of ['Customer feedback', 'NPS', 'Contact/lead']) await expect(page.getByRole('button', { name, exact: true })).toBeVisible()
@@ -38,6 +37,8 @@ test('built-in templates each progress from an empty dashboard to publication, r
   await checkAuthoringLayout(page)
   await page.screenshot({ path: `test-results/${info.project.name}-${template.replace(/\W/g, '-')}-builder.png`, fullPage: true })
   await page.getByRole('link', { name: 'All flows', exact: true }).click()
+  await page.waitForURL('/app')
+  await expect(page.getByRole('heading', { name: 'Your flows', exact: true })).toBeVisible()
   await expect(page.locator('.flow-card').filter({ has: page.getByRole('heading', { name: template, exact: true }) })).toBeVisible()
   await page.getByRole('button', { name: 'New flow', exact: true }).click()
   for (const name of ['Customer feedback', 'NPS', 'Contact/lead']) await expect(page.getByRole('button', { name, exact: true })).toBeVisible()

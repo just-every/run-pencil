@@ -73,7 +73,15 @@ contract(['INTEG-010', 'INTEG-015', 'INTEG-006'], 'an owner adds a response webh
     for (let remaining = 4; remaining >= 0; remaining--) { await hooks.locator('li[data-status="failed"]').first().getByRole('button', { name: 'Replay this event' }).click(); await expect(hooks.locator('li[data-status="failed"]')).toHaveCount(remaining) }
     await alertsCleared
     await expect(hooks.getByTestId('webhook-undelivered')).toHaveCount(0); await expect(page.getByRole('alert', { name: 'Integration delivery alerts' })).toHaveCount(0)
-    await page.reload(); await ledger.getByLabel('Show').selectOption('confirmed'); await expect(ledger.locator('ul.webhook-deliveries > li')).toHaveCount(5)
+    await page.reload()
+    await expect(page.locator('.operator-shell[data-hydrated=true]')).toBeVisible()
+    const confirmedDeliveries = page.waitForResponse(response => {
+      const url = new URL(response.url())
+      return url.pathname === '/api/app/integration-deliveries' && url.searchParams.get('state') === 'confirmed'
+    })
+    await ledger.getByLabel('Show').selectOption('confirmed')
+    expect((await confirmedDeliveries).ok()).toBe(true)
+    await expect(ledger.locator('ul.webhook-deliveries > li')).toHaveCount(5)
     expect(db.prepare(`SELECT count(*) AS n FROM response_event_deliveries WHERE ${mine} AND status = 'confirmed'`).get()).toEqual({ n: 5 })
     await page.screenshot({ path: info.outputPath(`webhook-ledger-repaired-${info.project.name}.png`), fullPage: true })
     // GOV-005: the connection events are in the audit log, without the secret, at both widths.
