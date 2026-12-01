@@ -3,6 +3,7 @@ import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import type { MailMessage } from '../../src/base/operator-auth/index.mjs'
 import type { WorkerBindings } from '../../src/core/app/environment'
 import { runScheduledMaintenance } from '../../src/core/app/maintenance'
+import { ReportScheduleDispatcher } from '../../src/core/features/notifications/report-schedule-dispatcher'
 import type { ReportScheduleSettings, SavedViewDetail, SharedReport } from '../../src/core/features/reporting'
 import { contract } from '../../src/test/contract'
 import { devKeyHeaders } from '../helpers/dev-key.mjs'
@@ -182,4 +183,51 @@ it('opens monthly occurrences on the first across a year boundary and stops mail
     { operator_id: owner.id, due_date: '2027-01-01', status: 'sent' },
     { operator_id: owner.id, due_date: '2027-02-01', status: 'sent' },
   ])
+})
+
+it('releases claims invalidated before transport and refreshes aggregates after erasure between recipients', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  clock('2027-02-02T10:00:00.000Z')
+  cookie = await login(owner.email)
+  await call('/api/app/workspace', { timeZone: 'UTC', sendingWindowStart: '09:00', sendingWindowEnd: '17:00' }, 'PUT')
+  const fixture = await collectSharedReportScenario(call, 'report-delivery-races')
+  const { view } = await call<SavedViewDetail>(fixture.path + '/saved-views', { name: 'Report delivery races', revisionId: fixture.revisionId })
+  const path = `/api/app/saved-views/${view.id}/schedule`
+  const reviewerId = crypto.randomUUID(), reviewerEmail = 'schedule-race-reviewer@example.test'
+  await env.DB.prepare('INSERT INTO operators(id,workspace_id,email,display_name,created_at,updated_at) VALUES(?,?,?,?,?,?)')
+    .bind(reviewerId, owner.workspaceId, reviewerEmail, 'Review operator', new Date().toISOString(), new Date().toISOString()).run()
+  await call(path, { cadence: 'weekly', operatorIds: [owner.id, reviewerId] }, 'PUT')
+  const { revision } = (await env.DB.prepare('SELECT revision FROM saved_report_schedules WHERE view_id=?').bind(view.id).first<{ revision: string }>())!
+  // Emulate a same-cadence save committing between the claim and its final eligibility read.
+  await env.DB.prepare(`CREATE TRIGGER test_report_schedule_edit AFTER INSERT ON saved_report_deliveries
+    WHEN NEW.view_id='${view.id}' BEGIN
+      UPDATE saved_report_schedules SET revision='edited' WHERE view_id=NEW.view_id AND revision='${revision}';
+    END`).run()
+  const sent: MailMessage[] = []
+  const dispatcher = new ReportScheduleDispatcher(env.DB, { async send(message) {
+    sent.push(message)
+    if (sent.length === 1) await call(`/api/app/responses/${fixture.receipts[0]}`, undefined, 'DELETE')
+    return { status: 'development', provider: 'development', providerMessageId: null }
+  } }, origin, 'no-reply@pencil.test', null, 'local-development')
+
+  clock('2027-02-08T09:00:00.000Z')
+  const run = () => dispatcher.run(new Date())
+  try {
+    await run()
+    expect(sent).toHaveLength(0)
+    const saved = await call<ReportScheduleSettings>(path)
+    expect(saved.schedule?.nextDueDate).toBe('2027-02-08')
+    expect(saved.schedule?.recipients.map(recipient => recipient.lastStatus)).toEqual([null, null])
+  } finally {
+    await env.DB.prepare('DROP TRIGGER test_report_schedule_edit').run()
+  }
+  await run()
+  expect(sent).toHaveLength(1)
+  expect(sent[0].text).toContain('Responses: 43')
+  await run()
+  await run()
+  expect(sent).toHaveLength(2)
+  expect(sent[1].text).toContain('Responses: 42')
+  expect(sent.flatMap(message => message.to).sort()).toEqual([owner.email, reviewerEmail].sort())
+  expect((await call<ReportScheduleSettings>(path)).schedule?.nextDueDate).toBe('2027-02-15')
 })

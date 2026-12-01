@@ -6941,7 +6941,7 @@
       "executable": false
     },
     "src/core/features/notifications/report-schedule-dispatcher.ts": {
-      "sha256": "7c5b9a304efb3b214bcf97927d3889be1c4e86c358add835dc1f3d0544746e19",
+      "sha256": "046526c65fabb9f23fdb4c9c40b3ccd44b701c5922dc1138d56df8304728d665",
       "executable": false
     },
     "src/core/features/notifications/report-schedule-mail.ts": {
@@ -7097,7 +7097,7 @@
       "executable": false
     },
     "src/core/features/reporting/cursor.ts": {
-      "sha256": "2dbb7237074884632b7dfe66f0d379e4e3ab12cfe8227584287223350de14242",
+      "sha256": "940b32c59ec46e255005507c953e68ea1750f5bc4a3f99d65567be6ad3096198",
       "executable": false
     },
     "src/core/features/reporting/devices.ts": {
@@ -7205,7 +7205,7 @@
       "executable": false
     },
     "src/core/features/reporting/server/index.ts": {
-      "sha256": "df27bf266d1de1e8da9208be0574aedf64d39c31e00f178bb1dd329de1d5ba7a",
+      "sha256": "d649fce720bc7c703ec4a40923019aeca1c2aaa352fd98f88bca97b4c6f83243",
       "executable": false
     },
     "src/core/features/reporting/service.ts": {
@@ -9761,7 +9761,7 @@
       "executable": false
     },
     "tests/runtime/report-schedules.worker.test.ts": {
-      "sha256": "c7f170ffe62553ca475940c22f8dd73ba56fd3c16805ce6d1537b41982337c2d",
+      "sha256": "bc2127ae33a90368fde3b5ed048832958d9898290367d3bd274d8dc12f3e0d5e",
       "executable": false
     },
     "tests/runtime/reporting-bounded.worker.test.ts": {
