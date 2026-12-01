@@ -23,11 +23,12 @@ contract(["BASE-INPUT-001", "BASE-ACCESS-004", "OPER-001"], "private mutations r
       const cookie = await login('owner@aurora-coffee.test')
       const flow = `/api/app/flows/${f.flow.flowId}`
       const routes: Array<[string, string]> = [
+        ['PUT','/api/app/surveys/settings'],['PUT',`${flow}/targeted-survey`],
         ['PUT','/api/app/workspace'],['POST','/api/app/operators'],['DELETE',`/api/app/operators/${f.operatorId}`],
         ['POST','/api/app/flows'],['POST',`${flow}/duplicate`],['PUT',`${flow}/draft`],['POST',`${flow}/draft/steps`],
         ['POST',`${flow}/draft/steps/nonexistent/duplicate`],['DELETE',`${flow}/draft/steps/nonexistent`],['PUT',`${flow}/draft/order`],
         ['PUT',`${flow}/draft/branches`],['POST',`${flow}/draft/preview`],['POST',`${flow}/publish`],['POST',`${flow}/close`],['POST',`${flow}/reopen`],['POST',`${flow}/archive`],
-        ['POST',`\${flow}/draft/steps/nonexistent/discussion`],['POST',`\${flow}/draft/steps/nonexistent/discussion/resolve`],['POST','/api/app/draft-mentions/nonexistent/read'],
+        ['POST',`${flow}/draft/steps/nonexistent/discussion`],['POST',`${flow}/draft/steps/nonexistent/discussion/resolve`],['POST','/api/app/draft-mentions/nonexistent/read'],
         ['POST','/api/app/responses/nonexistent/release'],['DELETE','/api/app/responses/nonexistent/quarantine'],['DELETE','/api/app/responses/nonexistent'],
         ['POST','/api/app/distribution/contacts'],['POST','/api/app/distribution/contacts/nonexistent/erase'],['POST','/api/app/distribution/contacts/nonexistent/consent'],
         ['POST',`${flow}/distribution`],['POST','/api/app/distribution/deliveries/nonexistent/retry'],
@@ -60,10 +61,32 @@ contract(["BASE-INPUT-001", "BASE-ACCESS-004", "OPER-001"], "private mutations r
       const stamp = new Date().toISOString()
       await env.DB.prepare("INSERT INTO workspaces (id,name,time_zone,created_at,updated_at) VALUES ('foreign-boundary-workspace','Foreign','UTC',?,?)").bind(stamp,stamp).run()
       const other = await f.services.flows.createDraftFlow({ workspaceId: 'foreign-boundary-workspace', title: 'Private foreign title', slug: 'private-foreign-title' })
-      for (const path of ['draft','results','ledger','distribution','responses/export/start?format=json']) {
+      for (const path of ['draft','results','ledger','distribution','responses/export/start?format=json','targeted-survey']) {
         const response = await request(`/api/app/flows/${other.id}/${path}`, 'GET', peer)
         expect(response.status, path).toBe(404)
         expect(await response.text()).not.toContain('Private foreign title')
+      }
+      const targeting = { enabled: true, path: '/account', event: '', attributes: {}, samplePercent: 100, cooldownDays: 30, version: 0 }
+      expect((await request(`/api/app/flows/${other.id}/targeted-survey`, 'PUT', peer, JSON.stringify(targeting))).status).toBe(404)
+      expect(await env.DB.prepare('SELECT 1 FROM targeted_surveys WHERE flow_id=?').bind(other.id).first()).toBeNull()
+      expect((await request(`/api/app/flows/${f.flow.flowId}/targeted-survey`, 'PUT', peer, JSON.stringify(targeting))).status).toBe(200)
+      const sharedHost = 'https://surveys.example.test'
+      const originalHosts = await env.DB.prepare('SELECT embed_allowed_origins_json AS hosts FROM workspaces WHERE id=?')
+        .bind(f.scope.workspaceId).first<string>('hosts')
+      await env.DB.prepare('UPDATE workspaces SET embed_allowed_origins_json=? WHERE id IN (?,?)')
+        .bind(JSON.stringify([sharedHost]), f.scope.workspaceId, 'foreign-boundary-workspace').run()
+      const visitor = crypto.randomUUID()
+      const trigger = (workspaceId: string) => request(`/api/public/surveys/${workspaceId}/trigger`, 'POST', '',
+        JSON.stringify({ path: '/account', event: '', visitor }), sharedHost)
+      try {
+        expect((await trigger('foreign-boundary-workspace')).status).toBe(204)
+        const admitted = await trigger(f.scope.workspaceId)
+        expect(admitted.status).toBe(200)
+        const { path } = await admitted.json() as { path: string }
+        expect(new URL(path, 'http://localhost').pathname).toBe(`/embed/${f.slug}`)
+        expect((await trigger(f.scope.workspaceId)).status).toBe(204)
+      } finally {
+        await env.DB.prepare('UPDATE workspaces SET embed_allowed_origins_json=? WHERE id=?').bind(originalHosts, f.scope.workspaceId).run()
       }
       for (const suffix of ['close','archive','reopen']) expect((await request(`/api/app/flows/${other.id}/${suffix}`, 'POST', peer, '{}')).status).toBe(404)
       expect((await request(`/api/app/flows/${f.flow.flowId}/close`, 'POST', peer, '{}')).status).toBe(204)

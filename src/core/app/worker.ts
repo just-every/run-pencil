@@ -22,6 +22,7 @@ import { registerAnalysisRoutes } from '../features/analysis'
 import { registerWebhookRoutes } from '../features/webhooks'
 import { registerNotificationRoutes } from '../features/notifications/routes'
 import { registerEmbeddingRoutes } from '../features/embedding/script'
+import { registerSurveyRoutes } from '../features/embedding/survey-routes'
 import { registerBrandRoutes } from '../features/brand/routes'
 import { registerImportRoutes } from '../features/importing/routes'
 import { AuthError } from '../../base/operator-auth/index.mjs'
@@ -146,6 +147,7 @@ export function createWorkerApp(services?: PencilServices, platform?: PencilPlat
   registerManagementRoutes(app)
   registerAuthRoutes(app, context => context.get('services'), context => context.get('platform').configuration)
   registerEmbeddingRoutes(app, context => context.get('services'))
+  registerSurveyRoutes(app)
   registerPreviewRoutes(app)
   registerQuestionImageRoutes(app)
   registerBrandRoutes(app, context => context.get('services'))

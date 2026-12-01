@@ -1,3 +1,5 @@
+import { isSurveyGrant, readSurveyGrant, SurveyGrantError } from '../embedding'
+import type { PublicFlow } from '../../app/api'
 import { cleanupAttachments, stageAttachments } from './attachments/storage'
 import { validateAttachments, type AttachmentInput } from './attachments/validate'
 import { withQuestionImageUrls, identityContext, identitySessionToken, readIdentityLink, type IdentityInput } from '../flows'
@@ -99,8 +101,10 @@ export class ResponseService {
 
   async resolveIdentityContext(context: NonNullable<Awaited<ReturnType<ResponseRepository['findSubmissionContext']>>>, input: IdentityInput & {sessionToken:string}) {
     const {flow,revision}=context
-    const current = input.identityLink || input.sessionToken.startsWith('i.') ? await this.flowRepository.findCurrentPublishedRevision(flow.id) : revision
-    return identityContext(this.loadTimeSecret,{workspaceId:flow.workspaceId,flowId:flow.id,revisionId:current?.id ?? ''},formSettings(revision.formSettingsJson),input,input.sessionToken)
+    // Survey grants bind to the revision at session admission. Public identifying links still retire on republish.
+    const useCurrent = !isSurveyGrant(input.identityLink) && (input.identityLink || input.sessionToken.startsWith('i.'))
+    const boundRevision = useCurrent ? await this.flowRepository.findCurrentPublishedRevision(flow.id) : revision
+    return identityContext(this.loadTimeSecret,{workspaceId:flow.workspaceId,flowId:flow.id,revisionId:boundRevision?.id ?? ''},formSettings(revision.formSettingsJson),input,input.sessionToken)
   }
 
   async sessionAccessIdentity(sessionId:string,settings:import('../../shared/hiddenFields').FormSettings){return this.access.sessionIdentity(sessionId,settings)}
@@ -141,6 +145,19 @@ export class ResponseService {
     return { invitation, collector, flow, revision, steps, choices, rules, publicFlow: await withQuestionImageUrls(presentFlow({ formSettings: formSettings(revision.formSettingsJson), reviewBeforeSubmit: revisionReviewEnabled(revision.policySnapshotJson), branchSelection: revisionBranchSelection(revision.policySnapshotJson), flow: { id: flow.id, slug: flow.slug, title: revision.title }, revision: { id: revision.id, number: revision.number, publishedAt: revision.publishedAt, deadlineAt: revision.deadlineAt, targetCompletedResponses: revision.targetCompletedResponses }, steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules), prefilledAnswers, prefillProof, identity: 'identified' as const, completedStepId: invitation.responseStatus === 'completed' ? invitation.completionStepId : null }), flow.workspaceId, this.loadTimeSecret) }
   }
 
+  async surveyDocument<T extends PublicFlow>(flow: T, workspaceId: string, token: string, origin: string) {
+    const grant = await readSurveyGrant(this.loadTimeSecret, { workspaceId, flowId: flow.flow.id, revisionId: flow.revision.id }, token)
+    if (origin !== grant.origin) throw new SurveyGrantError()
+    const mappings = flow.formSettings?.prefill ?? []
+    const prefilledAnswers = grant.contactId && mappings.length
+      ? resolvePrefills(mappings, await this.repository.surveyContactFields(workspaceId, grant.contactId), flow.steps, flow.choices)
+      : {}
+    const prefillProof = mappings.length
+      ? await issuePrefillProof(this.loadTimeSecret, { participantId: grant.id, revisionId: flow.revision.id, answers: prefilledAnswers })
+      : undefined
+    return { ...flow, identityLink: token, survey: true, hiddenContext: grant.context, prefilledAnswers, prefillProof }
+  }
+
   async startPublicSession(input: { slug: string; deviceClass: DeviceClass; source: PublicSource; clientAddress?: string; invitationToken?: string; collectorKey?: string; accessToken?:string; presentation?:PresentationOrder; identityLink?: string }) {
     if (input.invitationToken && input.collectorKey !== undefined) throw new ValidationError('An invitation uses its original collector; remove the collection-link override.')
     await this.enforcePublicRequestRateLimit({ clientAddress: input.clientAddress, scope: 'session' })
@@ -150,7 +167,13 @@ export class ResponseService {
     const { flow, revision, steps, choices, rules } = invitationContext ?? await this.publicRevision(input.slug, input.collectorKey)
     if (input.identityLink) {
       if (invitationContext) throw new ValidationError('An invitation cannot replace its identity with a public identifying link.')
-      await readIdentityLink(this.loadTimeSecret,input.identityLink,{workspaceId:flow.workspaceId,flowId:flow.id,revisionId:revision.id},formSettings(revision.formSettingsJson))
+      const scope = { workspaceId: flow.workspaceId, flowId: flow.id, revisionId: revision.id }
+      if (isSurveyGrant(input.identityLink)) {
+        if (input.source !== 'embed' || input.collectorKey) throw new SurveyGrantError()
+        await readSurveyGrant(this.loadTimeSecret, scope, input.identityLink)
+      } else {
+        await readIdentityLink(this.loadTimeSecret, input.identityLink, scope, formSettings(revision.formSettingsJson))
+      }
     }
     const collector = invitationContext?.collector ?? await this.collectors.requireOpen(flow.id, input.source, input.collectorKey)
       .catch(error => collectorFlowFailure(error, { title: revision.title, slug: flow.slug }))
@@ -262,8 +285,12 @@ export class ResponseService {
     if(accessIdentity?.subject){hiddenContext.verifiedSubject=accessIdentity.subject;hiddenContext.identityMode='identified'}
     if(invitation) hiddenContext.identityMode='identified'
     const { accepted: acceptedAnswers, completionStepId, reachedStepIds, paymentStepId } = validatePathAnswers(steps, choices, rules, input.answers, revisionBranchSelection(revision.policySnapshotJson),hiddenAnswers(hiddenContext),settings)
-    if(invitation) {
-      const prefills = settings.prefill?.length ? await readPrefillProof(this.loadTimeSecret,input.prefillProof ?? '',invitation.id,revision.id) : {}
+    const surveyGrant = input.identityLink && isSurveyGrant(input.identityLink) && settings.prefill?.length
+      ? await readSurveyGrant(this.loadTimeSecret, { workspaceId: flow.workspaceId, flowId: flow.id, revisionId: revision.id }, input.identityLink)
+      : undefined
+    const prefillOwner = invitation?.id ?? surveyGrant?.id
+    if (prefillOwner && settings.prefill?.length) {
+      const prefills = await readPrefillProof(this.loadTimeSecret, input.prefillProof ?? '', prefillOwner, revision.id)
       const onPath = Object.fromEntries(Object.entries(prefills).filter(([id])=>reachedStepIds.includes(id)))
       const markers = prefillMarkers(onPath,acceptedAnswers)
       if(Object.keys(markers).length) hiddenContext.prefill = markers

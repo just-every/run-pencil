@@ -42,6 +42,12 @@ export class ResponseRepository {
     return row ? JSON.parse(row.fields) : {}
   }
 
+  async surveyContactFields(workspaceId: string, contactId: string): Promise<Record<string, string>> {
+    const row = await this.binding.prepare('SELECT fields_json AS fields FROM distribution_contacts WHERE workspace_id=? AND id=? AND opted_out_at IS NULL')
+      .bind(workspaceId, contactId).first<{ fields: string }>()
+    return row ? JSON.parse(row.fields) : {}
+  }
+
   async ensureSession(session: SessionInsert) {
     await this.database.insert(respondentSessions).values(session).onConflictDoNothing()
   }

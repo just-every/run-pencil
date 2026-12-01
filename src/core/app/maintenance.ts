@@ -1,5 +1,6 @@
 import { cleanupAttachments } from '../features/responses'
 import { createPencilServices } from './services'
+import { purgeSurveyImpressions } from '../features/embedding/survey-repository'
 import { createScheduledPencilPlatform } from '../platform/runtime'
 import type { WorkerBindings } from './environment'
 import { configuredIntegrationPlatform } from '../platform/config/connections'
@@ -23,10 +24,11 @@ export async function maintainPencil(environment: WorkerBindings, scheduledTime:
     const respondents = await services.responses.expireSessions(now, batchSize)
     const operators = await services.auth.expireSessions(now, batchSize)
     const rates = await services.responses.expireRateWindows(now, batchSize)
+    const surveyImpressions = await purgeSurveyImpressions(platform.databaseBinding, scheduledTime, batchSize)
     totals.expiredRespondentSessions += respondents
     totals.expiredOperatorSessions += operators
     totals.expiredRateWindows += rates
-    const full = respondents === batchSize || operators === batchSize || rates === batchSize
+    const full = respondents === batchSize || operators === batchSize || rates === batchSize || surveyImpressions === batchSize
     if (!full) return totals
     if (batch === maximumBatches - 1) totals.moreWorkMayRemain = true
   }

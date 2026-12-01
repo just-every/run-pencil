@@ -1,3 +1,4 @@
+import { isSurveyGrant } from '../embedding'
 import { withQuestionImageUrls, identitySessionToken, type IdentityInput } from '../flows'
 import { presentFlow } from '../../shared/presentationOrder'
 import { formSettings, hiddenAnswers } from '../../shared/hiddenFields'
@@ -28,6 +29,7 @@ export class ResumeService {
   }
 
   async save(input: SaveInput) {
+    if (isSurveyGrant(input.identityLink)) throw new ValidationError('Complete this in-product survey on the site where it opened.')
     await this.responseService.enforcePublicRequestRateLimit({clientAddress:input.clientAddress,scope:'submission'})
     const sessionHash = await hashResumeValue(input.sessionToken)
     const context = await this.responses.findSubmissionContext(input.sessionId,sessionHash)

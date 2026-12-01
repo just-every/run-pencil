@@ -139,6 +139,9 @@ const retained = {
   draft_step_comments: 'id thread_id author_id body created_at',
   draft_mention_notifications: 'comment_id operator_id read_at',
   flows: 'id workspace_id slug title status draft_version last_activity_at created_at updated_at',
+  targeted_surveys: 'flow_id enabled page_path event_name attributes_json sample_percent cooldown_days version',
+  survey_workspace_settings: 'workspace_id cooldown_days public_key version',
+  survey_impressions: 'id workspace_id flow_id visitor_hash subject_hash shown_at',
   invitation_launches: 'id workspace_id revision_id command_key policy_json actor_operator_id created_at',
   invitation_participants: 'id launch_id workspace_id revision_id contact_id recurring_contact_id email_snapshot name_snapshot sms_mobile_snapshot delivery_status response_status completed_at completion_step_id created_at',
   local_dev_inbox: 'id to_email expires_at created_at',
@@ -303,7 +306,7 @@ export function classify(table) {
 // Base messages require a real sender and at least one recipient. Captured mail
 // cannot be represented as valid empty-address messages without fabrication.
 // Preserve these tables in the required schema, but exclude their private rows.
-const excludedCaptureTables = new Set(['response_attachment_cleanup', 'notification_timer', 'local_mail_outbox', 'rer_mail_development_outbox', 'oa_dev_credentials', 'oa_setup_links', 'rer_ai_development_outbox', 'integration_connections','google_oauth_states','response_edit_links','submission_approval_links']);
+const excludedCaptureTables = new Set(['survey_impressions', 'response_attachment_cleanup', 'notification_timer', 'local_mail_outbox', 'rer_mail_development_outbox', 'oa_dev_credentials', 'oa_setup_links', 'rer_ai_development_outbox', 'integration_connections','google_oauth_states','response_edit_links','submission_approval_links']);
 // Sign-in authorization never travels: sessions (native, dev, review, provider), sign-in and invitation links, step-up
 // challenges, minted API credentials and the provider bindings of those sessions. A restore cannot revive a session that
 // was signed out or revoked after the backup, so everyone signs in again. Operators, roles and the audit history stay.

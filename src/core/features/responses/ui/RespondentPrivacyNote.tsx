@@ -5,8 +5,8 @@ import type { PublicFlow } from '../../../app/api'
 import type { PublicSeedConfig } from '../../../shared/config'
 
 /** RESP-005: the first screen says whether the answer is anonymous and, behind one control, how answers are used. */
-export function RespondentPrivacyNote({ config, flow, identity, verifiedAs, prefilled, withDestinations }: { config: PublicSeedConfig; flow: PublicFlow; identity: 'invitation' | 'link' | 'anonymous'; verifiedAs?: string; prefilled: boolean; withDestinations: boolean }) {
-  const mode = verifiedAs ? `identified as ${verifiedAs} through verified form access` : identity === 'invitation' ? 'identified through your invitation' : identity === 'link' ? 'identified; values supplied by this link are unverified, and forwarding the link forwards those values' : 'anonymous'
+export function RespondentPrivacyNote({ config, flow, identity, verifiedAs, hostIdentity, prefilled, withDestinations }: { config: PublicSeedConfig; flow: PublicFlow; identity: 'invitation' | 'link' | 'anonymous'; verifiedAs?: string; hostIdentity?: boolean; prefilled: boolean; withDestinations: boolean }) {
+  const mode = verifiedAs ? `identified as ${verifiedAs} through ${hostIdentity ? 'your account on the host site' : 'verified form access'}` : identity === 'invitation' ? 'identified through your invitation' : identity === 'link' ? 'identified; values supplied by this link are unverified, and forwarding the link forwards those values' : 'anonymous'
   return <aside className="privacy-card respondent-privacy"><LockKeyhole aria-hidden="true" size={22} strokeWidth={1.6} /><span>
     Your response is {mode}.{' '}
     <details className="respondent-privacy-details"><summary className="focus-ring">How your answers are used</summary>

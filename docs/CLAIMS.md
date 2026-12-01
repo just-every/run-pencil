@@ -49,7 +49,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | FLOW-019 | Answer values by type | published | done | `tests/e2e/ledger-filters.spec.ts`; `tests/runtime/foundation.worker.test.ts`; `tests/runtime/ledger-filters.worker.test.ts` |
 | FLOW-020 | Required applies to the path taken | published | done | `tests/runtime/journey.worker.test.ts` |
 | FLOW-021 | Deleting a question keeps its answers | published | done | `tests/runtime/journey.worker.test.ts` |
-| FIELD-001 | Hidden fields and URL parameters | target | partial | `src/core/shared/hiddenFields.ts`; `tests/runtime/hidden-fields.worker.test.ts`; `tests/e2e/hidden-fields.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs` |
+| FIELD-001 | Hidden fields and URL parameters | target | partial | `src/core/shared/hiddenFields.ts`; `tests/runtime/hidden-fields.worker.test.ts`; `tests/e2e/hidden-fields.spec.ts`; `tests/e2e/targeted-surveys.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs` |
 | FIELD-002 | Matrix, Likert and scale grids | target | done | `tests/runtime/new-question-types.worker.test.ts`; `tests/runtime/matrix-scenario.ts`; `tests/e2e/new-question-types.spec.ts`; `tests/e2e/matrix-journey.ts` |
 | FIELD-003 | CSAT, CES and visual rating questions | target | done | `src/core/shared/scoreQuestions.ts`; `src/core/shared/ui/ScoreQuestionInput.tsx`; `tests/runtime/contact-scores-scenario.ts`; `tests/runtime/new-question-types.worker.test.ts`; `tests/e2e/satisfaction-scores.spec.ts` |
 | FIELD-004 | US contact fields | target | done | `src/core/shared/contactAnswers.ts`; `src/core/shared/ui/ContactQuestionInput.tsx`; `src/core/features/reporting/contactExport.ts`; `migrations/core/0040_scores_contact_fields.sql`; `tests/runtime/contact-scores-scenario.ts` |
@@ -96,7 +96,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | DIST-012 | QR codes and kiosk mode | published | done | `src/core/features/collectors/qr.ts`; `src/core/features/responses/ui/KioskFlow.tsx`; `tests/runtime/qr.worker.test.ts`; `tests/e2e/kiosk.spec.ts` |
 | DIST-013 | Embed modes and site plugins | target | partial | `tests/e2e/script-embed.spec.ts` |
 | DIST-014 | Email-embedded first question | target | partial | `tests/runtime/distribution.worker.test.ts`; `tests/invitation-links.test.ts`; `tests/e2e/distribution-foundation.spec.ts` |
-| DIST-015 | In-product and website surveys | target | missing |  |
+| DIST-015 | In-product and website surveys | target | done | `tests/e2e/targeted-surveys.spec.ts` |
 | DIST-016 | Recurring surveys | target | done | `src/core/features/distribution/surveySchedules.ts`; `src/core/features/distribution/ui/SurveySchedulesPanel.tsx`; `src/core/features/collectors/surveyCollector.ts`; `src/core/features/reporting/surveyTrendPeriods.ts`; `tests/runtime/recurring-surveys.worker.test.ts`; `tests/e2e/recurring-surveys.spec.ts` |
 | DIST-017 | Collectors and source labels | target | done | `migrations/core/0041_collectors.sql`; `src/core/features/collectors/`; `src/core/features/reporting/scope.ts`; `tests/runtime/collectors-trends.worker.test.ts`; `tests/runtime/calculations.worker.test.ts` |
 | DIST-018 | Form addresses | target | partial | `tests/e2e/rendering-migration.spec.ts`; `src/core/features/addresses/`; `migrations/core/0064_form_addresses.sql` |

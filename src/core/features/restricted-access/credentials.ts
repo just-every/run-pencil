@@ -137,10 +137,16 @@ export async function verifyAdmissionGrant(token: string, sessionSecret: string,
 
 /** Business apps sign the exact base64url JSON payload using their own Ed25519 private key. */
 export async function verifyBusinessAppLink(token: string, publicKey: string, expected: RevisionVerification): Promise<BusinessAppLink | null> {
+  const payload = await verifySignedPayload(token, publicKey, '')
+  return businessLink(payload, expected.now ?? Date.now()) && payload.revisionId === expected.revisionId ? payload : null
+}
+
+/** Verify the encoded payload with caller-specific domain separation before using its claims. */
+export async function verifySignedPayload(token: string, publicKey: string, purpose: string): Promise<unknown> {
   const parsed = parseToken(token, 64), rawKey = decode(publicKey, 32)
-  if (!parsed || !rawKey || !businessLink(parsed.payload, expected.now ?? Date.now()) || parsed.payload.revisionId !== expected.revisionId) return null
+  if (!parsed || !rawKey) return null
   try {
     const key = await crypto.subtle.importKey('raw', rawKey, 'Ed25519', false, ['verify'])
-    return await crypto.subtle.verify('Ed25519', key, parsed.signature, encoder.encode(parsed.encoded)) ? parsed.payload : null
+    return await crypto.subtle.verify('Ed25519', key, parsed.signature, encoder.encode(purpose + parsed.encoded)) ? parsed.payload : null
   } catch { return null }
 }

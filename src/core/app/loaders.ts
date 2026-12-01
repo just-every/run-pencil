@@ -25,17 +25,29 @@ export const loadPublicConfig = createServerFn({ method: 'GET' }).handler(async 
 })
 
 export const loadPublicFlow = createServerFn({ method: 'GET' })
-  .inputValidator(z.object({ slug: z.string().min(1).max(120), identityLink:z.string().max(40000).optional(), collectorKey:z.string().regex(/^[a-f0-9]{32}$/).optional(), source:z.enum(['direct','embed']).default('direct') }))
+  .inputValidator(z.object({ slug: z.string().min(1).max(120), identityLink:z.string().max(40000).optional(), collectorKey:z.string().regex(/^[a-f0-9]{32}$/).optional(), survey:z.string().max(14000).optional(), source:z.enum(['direct','embed']).default('direct') }))
   .handler(async ({ data }) => {
     const { requestServices } = await import('../platform/request.server')
-    const { services, platform } = await requestServices()
+    const { services, platform, request } = await requestServices()
     let flow: Awaited<ReturnType<typeof services.flows.getPublicFlow>> | undefined
     try {
       flow=await services.flows.getPublicFlow(data.slug,undefined,data.identityLink,platform.configuration.sessionSecret,data.collectorKey)
       await services.collectors.requireOpen(flow.flow.id,data.source,data.collectorKey)
+      if (data.survey) {
+        const { SurveyGrantError } = await import('../features/embedding')
+        const workspaceId = await services.flows.getFlowWorkspaceId(data.slug)
+        let origin: string | undefined
+        try { origin = new URL(request.headers.get('Referer') ?? '').origin } catch { /* missing parent fails closed */ }
+        if (!workspaceId || !origin || data.source !== 'embed' || data.collectorKey || data.identityLink) throw new SurveyGrantError()
+        if (!(await services.workspace.getSettings(workspaceId)).embedAllowedOrigins.includes(origin)) throw new SurveyGrantError()
+        const survey = await services.responses.surveyDocument(flow, workspaceId, data.survey, origin)
+        return { state: 'open' as const, flow: survey, collectorKey: undefined }
+      }
       return { state: 'open' as const, flow, collectorKey:data.collectorKey }
     } catch (error) {
       const {IdentityLinkError}=await import('../features/flows/identity-link')
+      const { SurveyGrantError } = await import('../features/embedding')
+      if (error instanceof SurveyGrantError) return { state: 'closed' as const, flow: { title: 'Survey unavailable', slug: data.slug, message: error.message } }
       if(error instanceof IdentityLinkError)return {state:'closed' as const,flow:{title:'Identifying link unavailable',slug:data.slug,message:error.message}}
       const {AccessRequiredError}=await import('../features/restricted-access/service')
       if(error instanceof AccessRequiredError)return {state:'restricted' as const,restriction:error.requirement,collectorKey:data.collectorKey}
