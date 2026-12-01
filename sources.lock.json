@@ -9093,7 +9093,7 @@
       "executable": false
     },
     "tests/e2e/step-accessibility.spec.ts": {
-      "sha256": "6c97cdd28c6f4e0b6294c0e27e27de1ce8fb459f8badeb633fd2d60b5a79a27b",
+      "sha256": "56ee18dfa726649fabc2d3fe948202de34506d1ad7e1f66d76230c735e177f32",
       "executable": false
     },
     "tests/e2e/stripe-receiver.ts": {
