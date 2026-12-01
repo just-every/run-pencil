@@ -62,6 +62,8 @@ The installer does not edit your shell profiles. Use `"$HOME/.local/bin/rer"` fo
 
 If you already have Node.js 22 or later with npm on PATH, you can instead use `npx -y @runeditrun/rer dev just-every/run-pencil`. To set Pencil up without starting it, use `"$HOME/.local/bin/rer" setup just-every/run-pencil`.
 
+In a Git checkout you already have, run `npm install -g @runeditrun/rer`, then `rer dev` from the checkout root. Node 22 or later can run the launcher, and Pencil uses the exact Node and pnpm versions in `package.json`. If rer cannot fetch either pin but npm can reach its registry, see [Use the pinned tools through npm](docs/guide/install.md#use-the-pinned-tools-through-npm).
+
 The global rer installation is the launcher. Inside this checkout, rer uses the exact `@runeditrun/rer` version in `package.json` and its lockfile; `rer --version` can show both versions. A different global launcher version does not change Pencil's pin. Keep that pin when following these instructions.
 
 `rer dev` installs locked dependencies and prepares a local owner on first launch, without a separate setup command. Optional `rer setup --owner-email owner@example.com --owner-name Owner` prepares a local owner with your chosen details; reruns preserve existing owner, data and exact private settings. Dev prints its health-gated application URL and opens signed in: it prints `RER_SIGNED_IN` (who the browser will be) and `RER_OPEN`, a link for this computer that carries this checkout's private dev key in its fragment. Open it and the app signs you in as the local owner and takes you to **`/setup`** to finish your business name and time zone; finished setup enters the app. Open the private `RER_OPEN` link to continue as the owner in one click. Local mail is silently suppressed. Use `rer dev --as operator` or `--as signed-out` to select a different dev persona. The product name and title read **Pencil Dev**, without an injected bar or captured-mail inbox.
@@ -74,14 +76,13 @@ Keep `.dev.vars` private. Use `--port PORT` for an explicit loopback port. Stop 
 
 To upgrade a local install to newer source, stop dev, export, pull, then run `rer install`, `rer setup` and `rer dev`; [Upgrading a local install](docs/guide/install.md#upgrading-a-local-install) has the steps. `rer dev` also applies pending migrations before it serves, and refuses to start with "run rer setup" if it cannot.
 
-The source checks below need Node.js 22 or later with npm on your shell PATH, including when you started with the no-Node installer. Check `node --version` and `npm --version` before continuing. To retry an interrupted first launch with the installer-provided command, run `cd run-pencil && "$HOME/.local/bin/rer" dev`.
+Use the Node and pnpm pins from `package.json` for source checks, including when you started with the no-Node installer. Follow AGENTS.md and run the affected tests and project typecheck locally:
 
 ```sh
-npx --no-install playwright install chromium --only-shell
-rer verify
+pnpm typecheck
 ```
 
-Verify runs the functional and high-stakes wall for source changes; it is separate from deploying an unchanged checkout. After intended source changes, stage them, inspect `node scripts/edition-authoring/cli.mjs changes`, run `node scripts/edition-authoring/cli.mjs lock`, commit with `sources.lock.json`, then run `npm run source:check`; without `lock` it fails with a stale lock.
+Install Chromium with `pnpm exec playwright install chromium --only-shell` if an affected check uses Playwright. CI runs the full functional and high-stakes verification on the candidate head. After intended source changes, stage them, inspect `node scripts/edition-authoring/cli.mjs changes`, run `node scripts/edition-authoring/cli.mjs lock`, commit with `sources.lock.json`, then run `pnpm source:check`.
 
 Backups contain product data, including personal data, but exclude credentials, sessions and private settings. On a hosted copy, the signed-in owner opens **Backup** (`/app/backup`) to download a consistent archive and check the saved file without pausing forms. Choose **Test restoration** on that page to restore the saved file into a new browser database and verify identical re-exported contents; no command or Cloudflare dashboard change is needed. An optional command tests restoration on your computer. Browser exports have an 8 MiB file limit and a conservative workspace size limit; larger exports use the maintainer command. `rer export` and `rer import` operate on local state only. Replacing a hosted deployment still needs a hosting maintainer; a successful file check is not a completed hosted restore. Read [Backup and restore](docs/guide/backup.md) before removing or moving a deployment.
 

@@ -837,7 +837,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "b1e53aecb517f88f50c81bbb082d7c75ae67831067573e6065212db35249908b",
+      "sha256": "0414f4e7dde4e67982581f9b8880f0e8c96f1c45aa6d7b0ba115820ba6121aa4",
       "executable": false
     },
     "ASSET-PROVENANCE.md": {
@@ -1061,7 +1061,7 @@
       "executable": false
     },
     "docs/guide/install.md": {
-      "sha256": "3041c212a7c84c3f94fb3c5acd8d49b7d40f2924f19cb533c390d8f5158d2c88",
+      "sha256": "5ae17af385bc12bbc1245a09c058b7bdca06a44b90ce2b1c1563bc61bc3c6680",
       "executable": false
     },
     "docs/guide/invitations.md": {
@@ -1533,7 +1533,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "9568bff44d296ec32d939925bc203268ba2a4db50a54dfa37b79f8de385ce13c",
+      "sha256": "d7a8d945128ae057395421ec737f053f23d307deaf85cd200334c75b1d2cfceb",
       "executable": false
     },
     "RELEASE.json": {

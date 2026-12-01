@@ -1,6 +1,6 @@
 # Run it locally
 
-For the npm installation route, require Node.js 22+ including npm and Git, then use `npm install -g @runeditrun/rer` as on the Run page. The global launcher delegates to the exact checkout pin in `package.json` and its lockfile; do not change the pin to match the launcher. `rer dev` installs locked dependencies and prepares the local owner automatically; `rer setup --owner-email EMAIL --owner-name NAME` is optional.
+For the npm installation route, use Node.js 22+ with npm and Git, then run `npm install -g @runeditrun/rer` and `rer dev` from the checkout root. The launcher delegates to the checkout's rer pin. Pencil's runtime also requires the exact Node and pnpm pins in `package.json`. The [npm fallback](docs/guide/install.md#use-the-pinned-tools-through-npm) puts both pins on PATH if rer's downloads fail. `rer dev` installs locked dependencies and prepares the local owner automatically. `rer setup --owner-email EMAIL --owner-name NAME` is optional.
 
 Dev opens signed in: open the `RER_OPEN` link it prints (it carries this checkout's private dev key in its fragment) and you are the owner, on `/setup` until first-run is finished. `--as operator` starts as the Dev operator persona and `--as signed-out` signed out. Dev/demo mail is suppressed silently; there is no captured-mail inbox or injected bar. Finish `/setup`. Run affected project-only checks locally; CI is the full wall. Export before `rer reset --yes`.
 

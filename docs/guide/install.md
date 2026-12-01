@@ -6,7 +6,7 @@ This page takes you from the Pencil source code to a working copy on your own co
 
 Use macOS, Linux or Windows with WSL2, as on the Run page. Git is required; rer brings Node and pnpm.
 
-- **Git, for the one line below.** The line installs rer with its own Node when Node 22 or later is missing. The installer does not put npm on your shell PATH. Retry an interrupted first launch with `cd run-pencil && rer dev`; the source checks below require a separate Node.js 22 or later installation with npm.
+- **Git, for the one line below.** The line installs rer with its own Node when Node 22 or later is missing. The installer leaves your shell PATH unchanged. For source checks, use the exact Node and pnpm versions in `package.json`.
 - **rer, the Run Edit Run command.** The one line below fetches it for you. In the source folder it runs the exact `@runeditrun/rer` version in Pencil's `package.json` and lockfile. `rer --version` can show the global launcher and checkout versions separately; a difference does not change the checkout pin. Do not change that pin to match your global launcher.
 - **The source code.** The one line below clones it from https://github.com/just-every/run-pencil into `run-pencil`.
 
@@ -23,6 +23,18 @@ Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-pencil
 `rer dev` installs the exact locked dependencies, applies local migrations and prepares a local owner on first launch. It then prints the app’s address and a `RER_OPEN` link that opens it signed in. Later launches keep your owner, data and private settings, and apply any migration a newer source added before serving. To move to a newer Pencil, follow [Upgrading a local install](#upgrading-a-local-install). To choose local owner details, optionally run `rer setup --owner-email you@example.com --owner-name "Your Name"`; no separate setup command is needed for the normal launch.
 
 Setup writes a private `.dev.vars` file. Keep it private. It holds your local secrets. Stop `dev` with Ctrl-C, or with `rer dev --stop`.
+
+### Use the pinned tools through npm
+
+If you already have a Git checkout, install the launcher with `npm install -g @runeditrun/rer`, then run `rer dev` from the checkout root. The launcher can start under Node 22 or later. The project runs under the exact `engines.node` version and uses the `packageManager` version from `package.json`.
+
+If rer cannot fetch either version and your npm registry is reachable, put both pins on PATH for the command:
+
+```sh
+npm exec --yes --package=node@22.20.0 --package=pnpm@10.12.4 -- rer dev
+```
+
+Use your checkout's pins if they differ from the example. To run source checks the same way, replace `rer dev` with the project command, such as `pnpm typecheck`.
 
 ## Sign in and finish setup
 
@@ -83,10 +95,10 @@ To start again from nothing, run `rer reset --yes`. It prints what it will remov
 
 ## Changing the source
 
-Pencil is the complete product source. You may change the code, the database schema, the interface and the setup. The source checks in this section require Node.js 22 or later with npm on your shell PATH, even after a no-Node installation. Check `node --version` and `npm --version` before continuing. If you change the source:
+Pencil is the complete product source. You may change the code, the database schema, the interface and the setup. Check `node --version` and `pnpm --version` against `package.json` before running source checks. If you change the source:
 
-- After `rer install` or the first `rer dev`, install the test browser once with `npx --no-install playwright install chromium --only-shell`, then run `rer verify`. It is the full local check: types, unit and Worker tests, the command-line journeys, data export and import round trips, migrations, source boundaries, the build and browser journeys on desktop and mobile. The capacity and load workloads are separate: they run with `npm run verify:release` before a release. These source checks are separate from deploying an unchanged checkout.
-- Record your changes before you check them. Stage them with `git add`, run `node scripts/edition-authoring/cli.mjs changes` to inspect what changed, then `node scripts/edition-authoring/cli.mjs lock` to record the new file hashes in `sources.lock.json`. Commit your changes together with `sources.lock.json`, and only then run `npm run source:check`. It checks that the source still matches its recorded provenance, and it fails with "Stale lock" if you skipped `lock`.
+- After `rer install` or the first `rer dev`, run `pnpm typecheck` and the tests for the behavior you changed. Install the test browser with `pnpm exec playwright install chromium --only-shell` when you need a browser test. CI runs the full verification on the candidate head. Before a release, `npm run verify:release` runs the separate capacity and load workloads.
+- Stage changes with `git add`, run `node scripts/edition-authoring/cli.mjs changes` to inspect them, then `node scripts/edition-authoring/cli.mjs lock` to record the new file hashes in `sources.lock.json`. Commit your changes together with `sources.lock.json`, then run `pnpm source:check` to check the recorded provenance.
 - Never edit a migration that has already been applied. Add a new one.
 
 `npm run verify:contract:full` checks the complete product contract. The features listed as [not in this release](overview.md#what-is-not-in-this-release) are outside Pencil's supported scope.
