@@ -82,6 +82,36 @@ contract(['RSLT-013','RESP-016'],'an operator reviews and releases a retained bo
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
 })
 
+contract('RESP-022', 'an operator enables a quality check and reviews its reason in Results', async ({ page }) => {
+  const f = await trainingForm(page)
+  await page.goto(`/app/flows/${f.flow.id}/builder`)
+  await page.getByText('Publication options', { exact: true }).click()
+  const settings = page.getByRole('group', { name: 'Response quality checks' })
+  const gibberish = settings.getByRole('checkbox', { name: 'Likely gibberish' })
+  await expect(gibberish).not.toBeChecked()
+  await gibberish.check()
+  await settings.getByRole('button', { name: 'Save response quality checks' }).click()
+  await expect(page.getByText('Response quality checks saved to the draft. Publish to apply them.')).toBeVisible()
+  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(page.getByText('Published. New visitors see this version.')).toBeVisible()
+
+  await page.goto(`/f/${f.flow.slug}`)
+  await expect(page.locator('.respondent-shell[data-hydrated=true]')).toBeVisible()
+  await page.getByRole('textbox', { name: 'What should we improve?' }).fill('asdfghjkl')
+  await page.waitForTimeout(3200)
+  await page.getByRole('button', { name: 'Submit response', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Thank you for helping the next workshop.' })).toBeVisible()
+
+  await page.goto(`/app/flows/${f.flow.id}/results`)
+  const review = page.getByRole('region', { name: 'Quarantined responses' })
+  await expect(review.getByText('Held for review: an open-text answer looks like gibberish.', { exact: true })).toBeVisible()
+  await expect(review.getByText('asdfghjkl', { exact: true })).toBeVisible()
+  expect(await f.call(f.root + '/results')).toMatchObject({ completedResponses: 0 })
+  await review.getByRole('button', { name: 'Release into results' }).click()
+  await expect(review.getByText('No quarantined responses for this revision.')).toBeVisible()
+  await expect.poll(() => f.call(f.root + '/results')).toMatchObject({ completedResponses: 1 })
+})
+
 contract('RSLT-013','QR-labelled links and a business website popup keep independent source conversion counts',async({page,browser},info)=>{
   test.setTimeout(120_000)
   const f=await trainingForm(page)

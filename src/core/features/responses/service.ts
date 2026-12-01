@@ -1,5 +1,5 @@
 import { identityContext, identitySessionToken, readIdentityLink, type IdentityInput } from '../flows'
-import { hasStraightLinedMatrix } from '../../shared/responseQuality'
+import { submissionQuality } from './submissionQuality'
 import { consentRecords } from '../../shared/marketingConsent'
 import { closedFlowFor } from '../../shared/closedFlow'
 import { issuePrefillProof, readPrefillProof } from './prefillProof'
@@ -198,6 +198,7 @@ export class ResponseService {
   }
 
   async submitPublicResponse(input: IdentityInput & { slug: string; sessionId: string; sessionToken: string; idempotencyKey: string; answers: AnswerInput[]; prefillProof?:string; hidden?:Record<string,unknown>; honeypot?: string; loadTime?: string; clientAddress?: string; invitationToken?: string }) {
+    const receivedAt = Date.now()
     await this.enforcePublicRequestRateLimit({ clientAddress: input.clientAddress, scope: 'submission' })
     if (!input.sessionToken) throw new SessionUnavailableError()
     const tokenHash = await this.hash(input.sessionToken)
@@ -270,10 +271,13 @@ export class ResponseService {
     if (consents.length) hiddenContext.consents = consents
     const responseId = ulid()
     const payment = paymentStepId ? await this.payments.attempt(responseId, 1, steps, choices, { paymentStepId, completionStepId, accepted: acceptedAnswers }, hiddenContext.calculations ?? {}) : undefined
-    const elapsed = Math.max(0, Date.now() - loadedAt)
-    const quarantineReason = input.honeypot?.trim() ? 'honeypot' : elapsed < minimumFillMilliseconds ? 'minimum-fill-time' : settings.responseQuality?.straightLining && hasStraightLinedMatrix(publicSteps(steps), publicChoices(steps, choices), acceptedAnswers) ? 'matrix-straight-lining' : null
-    const state = quarantineReason ? 'quarantined' as const : 'released' as const
-    const created = await this.repository.createCompletedResponse({
+    const elapsed = Math.max(0, receivedAt - loadedAt)
+    const visibleSteps = publicSteps(steps), visibleChoices = publicChoices(steps, choices)
+    const quality = submissionQuality({
+      settings: settings.responseQuality, steps: visibleSteps, choices: visibleChoices, answers: acceptedAnswers,
+      abuseReason: input.honeypot?.trim() ? 'honeypot' : elapsed < minimumFillMilliseconds ? 'minimum-fill-time' : null,
+    })
+    const state = await this.repository.createCompletedResponse({
       response: {
         id: responseId,
         contextJson: JSON.stringify(hiddenContext),
@@ -284,10 +288,6 @@ export class ResponseService {
         sessionId: session.id,
         sessionTokenHash: tokenHash,
         idempotencyKey: input.idempotencyKey,
-        state,
-        quarantineReason,
-        releasedAt: state === 'released' ? now : null,
-        releasedByOperatorId: null,
         completionMilliseconds: elapsed,
         completedAt: now,
         createdAt: now,
@@ -300,8 +300,9 @@ export class ResponseService {
       reachedStepIds,
       completionStepId,
       payment,
+      quality,
     })
-    if (!created) {
+    if (!state) {
       const concurrent = await this.repository.findResponseBySession(session.id)
       if (concurrent?.idempotencyKey === input.idempotencyKey) return settle(concurrent)
       const [latestFlow, latestRevision] = await Promise.all([this.flowRepository.findFlow(flow.id), this.flowRepository.findRevisionById(revision.id)])
@@ -316,7 +317,7 @@ export class ResponseService {
     }
     // PAY-001: the response is committed with payment pending; the respondent now pays on Stripe Checkout.
     if (payment) return this.payments.checkoutReceipt({ id: responseId, state }, flow.slug, false)
-    const redirectUrl = completionRedirect({steps:publicSteps(steps),choices:publicChoices(steps,choices),branchRules:publicRules(rules),formSettings:settings,hiddenContext},completionStepId,Object.fromEntries(acceptedAnswers.map(answer=>[answer.stepId,answer.value])))
+    const redirectUrl = completionRedirect({steps:visibleSteps,choices:visibleChoices,branchRules:publicRules(rules),formSettings:settings,hiddenContext},completionStepId,Object.fromEntries(acceptedAnswers.map(answer=>[answer.stepId,answer.value])))
     return { responseId, idempotent: false, disposition: state, completionStepId, redirectUrl: state === 'released' ? redirectUrl : null }
   }
 

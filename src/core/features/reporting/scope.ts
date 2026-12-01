@@ -8,7 +8,7 @@ export type ResponseSelection = 'released' | 'quarantined' | 'with-automated-exc
 export function responseScope(workspaceId: string, flowId: string, filter: LedgerFilter, cutoff: string, state: ResponseSelection = 'released') {
     const parts = ['r.workspace_id = ?', 'r.flow_id = ?', 'r.completed_at <= ?']
     const bindings: unknown[] = [workspaceId, flowId, cutoff]
-    const automated = "(r.state = 'quarantined' AND r.quarantine_reason IN ('honeypot','minimum-fill-time'))"
+    const automated = "r.state = 'quarantined'"
     if (state === 'with-automated-exclusions') { parts.push(`((r.state = 'released' AND r.released_at <= ?) OR ${automated})`); bindings.push(cutoff) }
     else if (state === 'automated-exclusions') parts.push(automated)
     else { parts.push('r.state = ?'); bindings.push(state) }

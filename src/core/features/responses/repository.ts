@@ -12,6 +12,7 @@ import type { PencilDatabase } from '../../platform/db/repository'
 import { flowRevisions, flows, respondentSessions, responseAnswers, responses, revisionMetricCounters } from '../../platform/db/schema'
 import { admittedResponseSql, unpaidResponseSql } from '../payments/admission'
 import { paymentInsertStatement, type PaymentAttempt } from '../payments'
+import { submissionQualitySql, type submissionQuality } from './submissionQuality'
 
 type SessionInsert = typeof respondentSessions.$inferInsert
 export type ResponseErasureInput = { workspaceId: string; responseId: string; operatorId: string; sessionId?: string }
@@ -273,7 +274,7 @@ export class ResponseRepository {
   }
 
   async createCompletedResponse(input: {
-    response: typeof responses.$inferInsert
+    response: Omit<typeof responses.$inferInsert, 'state' | 'quarantineReason' | 'releasedAt' | 'releasedByOperatorId'>
     answers: Array<typeof responseAnswers.$inferInsert>
     sessionTokenHash: string
     completedAt: string
@@ -281,35 +282,41 @@ export class ResponseRepository {
     reachedStepIds: string[]
     completionStepId?: string
     payment?: PaymentAttempt
+    quality: ReturnType<typeof submissionQuality>
   }) {
     const response = input.response
-    const released = response.state === 'released'
+    const review = submissionQualitySql(input.quality, { workspaceId: response.workspaceId, flowId: response.flowId, elapsed: input.completionMilliseconds })
     const collectorOpen = sessionCollectorAdmissionSql('s.id', 'f.id', input.completedAt, 's.source')
     const statements: D1PreparedStatement[] = [
       this.binding.prepare(`
+        WITH ${review.cte}
         INSERT INTO responses (
           id, workspace_id, flow_id, revision_id, session_id, session_token_hash, idempotency_key, state, quarantine_reason,
           released_at, released_by_operator_id, completion_milliseconds, completed_at, created_at, updated_at, source, started_at, participant_id, notification_eligible, response_context_json, device_class
         )
-        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, s.source, s.created_at, ?, 1, ?, s.device_class
+        SELECT ?, ?, ?, ?, ?, ?, ?, CASE WHEN review.reason IS NULL THEN 'released' ELSE 'quarantined' END,
+          review.reason, CASE WHEN review.reason IS NULL THEN ? END, NULL, ?, ?, ?, ?, s.source, s.created_at, ?, 1, ?, s.device_class
         FROM respondent_sessions s
         JOIN flow_revisions r ON r.id = s.revision_id
         JOIN flows f ON f.id = r.flow_id
+        CROSS JOIN review
         WHERE s.id = ? AND s.revision_id = ? AND s.session_token_hash = ?
           AND s.completed_at IS NULL AND s.expires_at > ?
           AND ((s.source != 'invitation' AND ? IS NULL) OR (s.source = 'invitation' AND EXISTS (SELECT 1 FROM invitation_participants p WHERE p.id = ? AND p.revision_id = r.id AND p.token IS NOT NULL AND p.response_status != 'completed' AND NOT EXISTS (SELECT 1 FROM responses WHERE participant_id = p.id)
             AND EXISTS (SELECT 1 FROM session_collector sc JOIN invitation_launch_collector lc ON lc.collector_id=sc.collector_id WHERE sc.session_id=s.id AND lc.launch_id=p.launch_id))))
           AND f.id = ? AND f.status IN ('open', 'closed') AND r.admission_closed_at IS NULL
           AND (r.deadline_at IS NULL OR r.deadline_at > ?)
-          AND (? = 'quarantined' OR r.target_completed_responses IS NULL OR (
+          AND (review.reason IS NOT NULL OR r.target_completed_responses IS NULL OR (
             SELECT COUNT(*) FROM responses completed
             WHERE completed.revision_id = r.id AND ${admittedResponseSql('completed')}
           ) < r.target_completed_responses)
           AND ${collectorOpen.sql}
+        RETURNING state
       `).bind(
+        ...review.bindings,
         response.id, response.workspaceId, response.flowId, response.revisionId, response.sessionId, input.sessionTokenHash, response.idempotencyKey,
-        response.state, response.quarantineReason, released ? input.completedAt : null, response.completionMilliseconds, response.completedAt, response.createdAt, response.updatedAt, response.participantId ?? null, response.contextJson ?? '{}',
-        response.sessionId, response.revisionId, input.sessionTokenHash, input.completedAt, response.participantId ?? null, response.participantId ?? null, response.flowId, input.completedAt, response.state, ...collectorOpen.params,
+        input.completedAt, response.completionMilliseconds, response.completedAt, response.createdAt, response.updatedAt, response.participantId ?? null, response.contextJson ?? '{}',
+        response.sessionId, response.revisionId, input.sessionTokenHash, input.completedAt, response.participantId ?? null, response.participantId ?? null, response.flowId, input.completedAt, ...collectorOpen.params,
       ),
       // PAY-001: the pending payment commits with its response; it holds no admission place until paid.
       ...(input.payment ? [paymentInsertStatement(this.binding, response.id, input.payment, input.completedAt)] : []),
@@ -327,16 +334,19 @@ export class ResponseRepository {
         FROM responses r WHERE r.id = ? AND r.state = 'released'
       `).bind(`outbox-${response.id}`, `response.completed:${response.id}`, input.completedAt, input.completedAt, input.completedAt, response.id),
       this.binding.prepare(`
-        UPDATE respondent_sessions SET completed_at = ?, completion_outcome = ?, updated_at = ?
-        WHERE id = ? AND session_token_hash = ? AND completed_at IS NULL AND EXISTS (SELECT 1 FROM responses WHERE id = ?)
-      `).bind(input.completedAt, response.state, input.completedAt, response.sessionId, input.sessionTokenHash, response.id),
+        UPDATE respondent_sessions SET completed_at = ?, completion_outcome = completed.state, updated_at = ?
+        FROM responses completed
+        WHERE respondent_sessions.id = ? AND respondent_sessions.session_token_hash = ?
+          AND respondent_sessions.completed_at IS NULL AND completed.id = ?
+      `).bind(input.completedAt, input.completedAt, response.sessionId, input.sessionTokenHash, response.id),
       this.binding.prepare(`
         UPDATE revision_metric_counters
-        SET completions = completions + CASE WHEN ? = 'released' THEN 1 ELSE 0 END,
-            total_completion_milliseconds = total_completion_milliseconds + CASE WHEN ? = 'released' THEN ? ELSE 0 END,
+        SET completions = completions + CASE WHEN completed.state = 'released' THEN 1 ELSE 0 END,
+            total_completion_milliseconds = total_completion_milliseconds + CASE WHEN completed.state = 'released' THEN ? ELSE 0 END,
             updated_at = ?
-        WHERE revision_id = ? AND EXISTS (SELECT 1 FROM responses WHERE id = ?)
-      `).bind(response.state, response.state, input.completionMilliseconds, input.completedAt, response.revisionId, response.id),
+        FROM responses completed
+        WHERE revision_metric_counters.revision_id = ? AND completed.id = ?
+      `).bind(input.completionMilliseconds, input.completedAt, response.revisionId, response.id),
       this.binding.prepare(`
         UPDATE flow_revisions
         SET admission_closed_at = COALESCE(admission_closed_at, ?), admission_close_reason = COALESCE(admission_close_reason, 'target'), updated_at = ?
@@ -369,9 +379,8 @@ export class ResponseRepository {
       this.binding.prepare('DELETE FROM respondent_sessions WHERE id = ? AND EXISTS (SELECT 1 FROM responses WHERE id = ?)').bind(response.sessionId, response.id),
     )
     try {
-      const results = await this.binding.batch(statements)
-      // Trigger writes also contribute to changes; the guarded response insert still creates one row or none.
-      return changes(results[0]) > 0
+      const [insert] = await this.binding.batch<{ state: 'released' | 'quarantined' }>(statements)
+      return insert.results[0]?.state
     } catch (error) {
       if(String(error).includes('ACCESS_ALREADY_COMPLETED') || String((error as Error)?.cause).includes('ACCESS_ALREADY_COMPLETED'))throw new ValidationError('This email address has already completed this form.')
       throwCollectorAdmissionFailure(error)

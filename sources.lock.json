@@ -6169,7 +6169,7 @@
       "executable": false
     },
     "src/core/features/flows/ui/FlowBuilderPage.tsx": {
-      "sha256": "0862fda55043bf1024fc6e6a68b6e871d9c52ed2658eb3f93fd63d50e14eb062",
+      "sha256": "764fddd4fa1b01e89ec3e1844258c9f862d24b1e2785596d45c879fb610652a0",
       "executable": false
     },
     "src/core/features/flows/ui/FlowLifecycle.tsx": {
@@ -6246,6 +6246,10 @@
     },
     "src/core/features/flows/ui/ResponseEditSettings.tsx": {
       "sha256": "2d9c22c0203e4ebd44c4b0e3a158abde80369c7aeb835b2b29d020e2b9b993f0",
+      "executable": false
+    },
+    "src/core/features/flows/ui/ResponseQualityPanel.tsx": {
+      "sha256": "90466c0e9f30d130f8f8a94e2d539ea3a2a9263500e0a17c2748d20a57e24867",
       "executable": false
     },
     "src/core/features/flows/ui/SaveTeamTemplate.tsx": {
@@ -7177,7 +7181,7 @@
       "executable": false
     },
     "src/core/features/reporting/scope.ts": {
-      "sha256": "490c1ab9f6174d852811f363b90925ebb72112eb093bb367537dafe1b65ed259",
+      "sha256": "3fe948592b1fd2f6380ec88340775715356b19577d48e6aff587863622b48f54",
       "executable": false
     },
     "src/core/features/reporting/search.ts": {
@@ -7293,7 +7297,7 @@
       "executable": false
     },
     "src/core/features/responses/repository.ts": {
-      "sha256": "ef66748da59b3540035ecc770ec34d8ea2cd438922ac213d47b6004934806bf2",
+      "sha256": "81b1807afde4c26559843ddc46457dc9bd87df3cd7d639079c3d2eb32388e4f4",
       "executable": false
     },
     "src/core/features/responses/routes.ts": {
@@ -7301,7 +7305,11 @@
       "executable": false
     },
     "src/core/features/responses/service.ts": {
-      "sha256": "8dd322a6dd3b5a3705faae042eb5b914ab0a97551e1f68eb8967f91c71199a6d",
+      "sha256": "072951963c560bffa53a29b53b1611318f87b4d122a56dfcaaf84f52fdbcd0f9",
+      "executable": false
+    },
+    "src/core/features/responses/submissionQuality.ts": {
+      "sha256": "1525669abf27d0650f55db4f3731683df0b01fce24f2620e04a93cb656724ff6",
       "executable": false
     },
     "src/core/features/responses/ui/CompletionDisclosure.tsx": {
@@ -7449,7 +7457,7 @@
       "executable": false
     },
     "src/core/features/results/ui/QuarantineReview.tsx": {
-      "sha256": "2b572ad42ea9163b0a3b88fbdb9aed1985d769f65b3c9c63c4f43cb0ba37c919",
+      "sha256": "51bfa10034be593b91be228afb9665c52ad3ea9c1c333a474d0cfdc8550d5a67",
       "executable": false
     },
     "src/core/features/results/ui/QuestionResults.tsx": {
@@ -8233,7 +8241,7 @@
       "executable": false
     },
     "src/core/shared/responseQuality.ts": {
-      "sha256": "e6d6b9e73b096d2a284aa8536d111cb039fe62a7435248970ebe4f738af7b318",
+      "sha256": "937882579feda86bfdfa5054f094210d0289fc2d2e09e39c9dd6cfc7e1dffbaa",
       "executable": false
     },
     "src/core/shared/scoreQuestions.ts": {
@@ -9117,7 +9125,7 @@
       "executable": false
     },
     "tests/e2e/traffic-review.spec.ts": {
-      "sha256": "4a91ac4a2e1ffd02bd3f0433d1a795af4419a612eba2cb45ef967156a090f26d",
+      "sha256": "e3603e8e0909bbde75cf3940aed6ef3b0bc16f2895c3b66d2aa92e0d00c1d7e6",
       "executable": false
     },
     "tests/e2e/traffic.spec.ts": {
@@ -9746,6 +9754,10 @@
     },
     "tests/runtime/response-quality-scenario.ts": {
       "sha256": "140625c32ae5809819860a1a66a6a1c0922d6e6f0af4568cd8ea7c0088ac9418",
+      "executable": false
+    },
+    "tests/runtime/response-quality.worker.test.ts": {
+      "sha256": "f5572f207604a76d59632f300a4711116942dfd61a3fa1918c49bfea6d08288d",
       "executable": false
     },
     "tests/runtime/response-webhooks.worker.test.ts": {
