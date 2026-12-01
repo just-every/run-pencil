@@ -87,16 +87,47 @@ const archiveCase0 = { name: "complete archive restores R2 bytes and ownership m
   writeFileSync(config,JSON.stringify({name:'synthetic-pencil-archive',compatibility_date:'2026-09-08',r2_buckets:[{binding:'SOURCE',bucket_name:'synthetic-pencil-source'},{binding:'TARGET',bucket_name:'synthetic-pencil-target'}]}));
   const mime='image/png', data='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jU1sAAAAASUVORK5CYII=', bytes=Buffer.from(data,'base64');
   const hash=createHash('sha256').update(mime+'\0').update(bytes).digest('hex'),key=`previews/workspace/flow/${hash}`,customMetadata={workspaceId:'workspace',flowId:'flow',mime};
+  const pdfMime = 'application/pdf';
+  const pdf = Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n' + '% archive fixture\n'.repeat(16_000) + '%%EOF\n');
+  const attachmentId = '8229d80d-e092-4b8c-a37d-fd719efc9895';
+  const pdfHash = createHash('sha256').update(pdfMime + '\0').update(pdf).digest('hex');
+  const pdfKey = `uploads/workspace/flow/completed/${attachmentId}/${pdfHash}`;
+  const pdfMetadata = { workspaceId: 'workspace', flowId: 'flow', mime: pdfMime };
   try {
     proxy=await getPlatformProxy({configPath:config,persist:{path:join(f.directory,'state')},remoteBindings:false});
     await proxy.env.SOURCE.put(key,bytes,{httpMetadata:{contentType:mime},customMetadata});
+    await proxy.env.SOURCE.put(pdfKey,pdf,{httpMetadata:{contentType:pdfMime},customMetadata:pdfMetadata});
+    const pending = pdfKey.replace(attachmentId, '453ef217-3cd7-4253-8fe4-a03e327b4d82');
+    await proxy.env.SOURCE.put(pending,pdf,{httpMetadata:{contentType:pdfMime},customMetadata:pdfMetadata});
     const source=new DatabaseSync(f.source);
+    source.prepare(`INSERT INTO flow_steps (id,revision_id,position,kind,question_type,prompt,required,stable_id,created_at,updated_at,question_settings_json)
+      VALUES ('pdf-question','old-revision',2,'question','file_upload','Document',0,'pdf-question',?,?,?)`)
+      .run(stamp,stamp,JSON.stringify({upload:{maxFiles:1,maxBytes:512*1024,mimeTypes:[pdfMime]}}));
+    source.prepare("INSERT INTO response_answers (id,response_id,step_id,value_json,created_at,updated_at) VALUES ('pdf-answer','completed','pdf-question','1',?,?)").run(stamp,stamp);
+    source.prepare("INSERT INTO response_attachments (id,response_id,step_id,object_key,name,mime,size_bytes) VALUES (?,'completed','pdf-question',?,'document.pdf',?,?)").run(attachmentId,pdfKey,pdfMime,pdf.length);
     source.prepare('UPDATE flow_revisions SET form_settings_json=? WHERE flow_id=?').run(JSON.stringify({linkPreview:{image:{key,mime,alt:'Synthetic image'}}}),'flow');source.close();
     const exported=await exportWithObjects(f.source,f.archive,proxy.env.SOURCE);
     const target=new DatabaseSync(f.restored);initialize(target);target.close();
     assert.deepEqual(await restoreWithObjects(f.archive,f.restored,proxy.env.TARGET),exported);
     const image=await proxy.env.TARGET.get(key);
     assert.deepEqual(Buffer.from(await image.arrayBuffer()),bytes);assert.deepEqual(image.customMetadata,customMetadata);assert.equal(image.httpMetadata.contentType,mime);
+    const restoredPdf = await proxy.env.TARGET.get(pdfKey);
+    assert.deepEqual(Buffer.from(await restoredPdf.arrayBuffer()),pdf);
+    assert.deepEqual(restoredPdf.customMetadata,pdfMetadata);
+    assert.equal(await proxy.env.TARGET.head(pending),null);
+    const foreignKey = pdfKey.replace('uploads/workspace/', 'uploads/another-workspace/');
+    await proxy.env.SOURCE.put(foreignKey,pdf,{httpMetadata:{contentType:pdfMime},customMetadata:{...pdfMetadata,workspaceId:'another-workspace'}});
+    const mismatched = new DatabaseSync(f.source);
+    const setKey = mismatched.prepare('UPDATE response_attachments SET object_key=? WHERE id=?');
+    const refused = join(f.directory, 'mismatched.rer');
+    try {
+      setKey.run(foreignKey,attachmentId);
+      await assert.rejects(exportWithObjects(f.source,refused,proxy.env.SOURCE), { recoveryCode:'CONTENT_MISMATCH' });
+      assert.equal(existsSync(refused),false);
+    } finally {
+      setKey.run(pdfKey,attachmentId);
+      mismatched.close();
+    }
     const after=join(f.directory,'after.rer');assert.deepEqual(await exportWithObjects(f.restored,after,proxy.env.TARGET),exported);
     assert.equal(readFileSync(after,'utf8'),readFileSync(f.archive,'utf8'));
     await assert.rejects(restoreWithObjects(f.archive,f.restored,proxy.env.TARGET),{recoveryCode:'NONEMPTY_TARGET'});
@@ -104,7 +135,8 @@ const archiveCase0 = { name: "complete archive restores R2 bytes and ownership m
     assert.equal(proof.reexportSha256,exported.sha256);
     assert.deepEqual(readFileSync(join(proof.attachmentDirectory,key)),bytes);
     assert.deepEqual(JSON.parse(readFileSync(join(proof.attachmentDirectory,key+'.json'),'utf8')).customMetadata,customMetadata);
-    await proxy.env.TARGET.delete(key);
+    assert.deepEqual(readFileSync(join(proof.attachmentDirectory,pdfKey)),pdf);
+    await proxy.env.TARGET.delete([key,pdfKey]);
     const concurrent=join(f.directory,'concurrent.sqlite'),empty=new DatabaseSync(concurrent);initialize(empty);empty.close();
     const raced={list:options=>proxy.env.TARGET.list(options),async put(key,bytes,options){await proxy.env.TARGET.put(key,bytes,options);return null;},delete:key=>proxy.env.TARGET.delete(key),head:key=>proxy.env.TARGET.head(key)};
     await assert.rejects(restoreWithObjects(f.archive,concurrent,raced),{recoveryCode:'NONEMPTY_TARGET'});

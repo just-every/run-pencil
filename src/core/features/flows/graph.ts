@@ -120,6 +120,11 @@ export function validateRevisionGraph(steps: StoredStep[], choices: StoredChoice
     choicesByStep.set(choice.stepId, current)
   }
 
+  const uploadSteps = steps.filter(step => step.questionType === 'file_upload')
+  if (uploadSteps.length && (settings?.responseEdits?.enabled || steps.some(step => step.kind === 'payment'))) {
+    issues.push({ stepId: uploadSteps[0].stableId, reason: 'File uploads cannot be published with payments or editing after submission.' })
+  }
+
   const welcomeSteps = steps.filter((step) => step.kind === 'welcome')
   const questions = steps.filter((step) => step.kind === 'question')
   const completions = steps.filter((step) => step.kind === 'completion')

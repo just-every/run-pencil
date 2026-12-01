@@ -151,6 +151,13 @@
       ]
     },
     {
+      "id": "file-upload-questions",
+      "description": "File-upload questions with configurable limits, private submission inbox downloads, and attachment backup and erasure.",
+      "clauses": [
+        "FILE-001"
+      ]
+    },
+    {
       "id": "response-ledger",
       "description": "A response ledger with filters, counts, and lossless CSV/JSON export.",
       "clauses": [
@@ -263,7 +270,7 @@
     "Public template marketplace",
     "Survey-panel recruitment",
     "Native mobile apps",
-    "Video, audio, signature, and file-upload questions",
+    "Video, audio, and signature questions",
     "Single sign-on",
     "Advanced fraud scoring",
     "Broad marketing analytics",
@@ -620,6 +627,13 @@
       "dateMaximum": "9999-12-31",
       "consentStatementCharacters": 1000,
       "perRevision": 250
+    },
+    "upload": {
+      "bytesPerFile": 5242880,
+      "filesPerQuestion": 5,
+      "filesPerResponse": 20,
+      "bytesPerResponse": 10485760,
+      "mimeTypes": ["application/pdf", "image/jpeg", "image/png", "image/webp"]
     },
     "import": {
       "combinedBytes": 8388608,

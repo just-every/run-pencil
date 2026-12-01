@@ -1,34 +1,55 @@
 import { z } from 'zod';
 
+import manifest from '../seed.json' with { type: 'json' };
+import { attachmentBase64, attachmentDigest, matchesUploadSignature } from '../src/core/shared/upload-content.mjs';
+
 export const objectBytesLimit = 262_144;
-const identifier = '[A-Za-z0-9_-]{1,200}';
-const keyPattern = new RegExp(`^previews/(${identifier})/(${identifier})/([a-f0-9]{64})$`);
+export class MissingArchiveAttachment extends Error {}
+const uploadBytesLimit = manifest.limits.upload.bytesPerFile;
+const identifier = '[A-Za-z0-9_-]{1,200}', digest = '[a-f0-9]{64}';
+const previewPattern = new RegExp(`^previews/(${identifier})/(${identifier})/(${digest})$`);
+const uploadPattern = new RegExp(`^uploads/(${identifier})/(${identifier})/(${identifier})/([a-f0-9-]{36})/(${digest})$`);
+const allMime = z.enum([...new Set(['image/png', 'image/jpeg', 'image/webp', ...manifest.limits.upload.mimeTypes])]);
 export const archiveObject = z.object({
-  bucket: z.literal('FORM_ASSETS'), key: z.string().regex(keyPattern),
-  mime: z.enum(['image/png', 'image/jpeg', 'image/webp']),
-  customMetadata: z.object({ workspaceId: z.string(), flowId: z.string(), mime: z.enum(['image/png', 'image/jpeg', 'image/webp']) }).strict(),
-  data: z.string().max(Math.ceil(objectBytesLimit / 3) * 4).regex(/^[A-Za-z0-9+/]*={0,2}$/),
+  bucket: z.literal('FORM_ASSETS'), key: z.string().refine(key => previewPattern.test(key) || uploadPattern.test(key)),
+  mime: allMime,
+  customMetadata: z.object({ workspaceId: z.string(), flowId: z.string(), mime: allMime }).strict(),
+  data: z.string().max(Math.ceil(uploadBytesLimit / 3) * 4).regex(/^[A-Za-z0-9+/]*={0,2}$/),
 }).strict();
 
 export function objectBytes(object) {
-  const parsed = archiveObject.parse(object), match = keyPattern.exec(parsed.key);
+  const parsed = archiveObject.parse(object);
+  const upload = uploadPattern.exec(parsed.key), match = upload ?? previewPattern.exec(parsed.key);
   const binary = atob(parsed.data), bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
-  if (!bytes.length || bytes.length > objectBytesLimit || btoa(binary) !== parsed.data || match[1] !== parsed.customMetadata.workspaceId || match[2] !== parsed.customMetadata.flowId || parsed.customMetadata.mime !== parsed.mime) throw Error('Invalid archive attachment custody.');
-  const signature = parsed.mime === 'image/png' ? bytes.length >= 8 && [137,80,78,71,13,10,26,10].every((value,index) => bytes[index] === value)
-    : parsed.mime === 'image/jpeg' ? bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255
-    : bytes.length >= 12 && String.fromCharCode(...bytes.slice(0,4)) === 'RIFF' && String.fromCharCode(...bytes.slice(8,12)) === 'WEBP';
-  if (!signature) throw Error('Invalid archive attachment type.');
+  if (!match || !bytes.length || bytes.length > (upload ? uploadBytesLimit : objectBytesLimit) ||
+    btoa(binary) !== parsed.data || match[1] !== parsed.customMetadata.workspaceId || match[2] !== parsed.customMetadata.flowId ||
+    parsed.customMetadata.mime !== parsed.mime || (!upload && parsed.mime === 'application/pdf')) throw Error('Invalid archive attachment custody.');
+  if (!matchesUploadSignature(parsed.mime, bytes)) throw Error('Invalid archive attachment type.');
   return bytes;
 }
+
 export async function checkObject(object) {
-  const bytes = objectBytes(object), prefix = new TextEncoder().encode(object.mime + '\0'), fingerprint = new Uint8Array(prefix.length + bytes.length);
-  fingerprint.set(prefix); fingerprint.set(bytes,prefix.length);
-  const digest = await crypto.subtle.digest('SHA-256', fingerprint);
-  const hash = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2,'0')).join('');
-  if (!object.key.endsWith('/' + hash)) throw Error('Archive attachment checksum mismatch.');
+  const bytes = objectBytes(object);
+  if (!object.key.endsWith('/' + await attachmentDigest(object.mime, bytes))) throw Error('Archive attachment checksum mismatch.');
   return bytes;
 }
+
+export function uploadKeyMatchesResponse(key, { id, responseId, workspaceId, flowId }) {
+  const match = typeof key === 'string' && uploadPattern.exec(key);
+  return !!match && match[1] === workspaceId && match[2] === flowId && match[3] === responseId && match[4] === id;
+}
+
 export function* objectReferences(table, rows) {
+  if (table.name === 'response_attachments') {
+    const columns = ['id', 'response_id', 'object_key', 'mime', 'size_bytes'].map(name => table.columns.indexOf(name));
+    for (const row of rows) {
+      const [id, responseId, key, mime, size] = columns.map(index => row[index]?.value);
+      const match = typeof key === 'string' && uploadPattern.exec(key);
+      if (!match || match[3] !== responseId || match[4] !== id) throw Error('Invalid response attachment reference.');
+      yield { key, mime, size: Number(size), id, responseId };
+    }
+    return;
+  }
   const names = ['form_settings_json', 'policy_snapshot_json', 'structure_json'];
   if (table.name?.startsWith('ik_')) names.push('plan_json','record_json','value_json','attachment_json');
   const columns = names.map(name => table.columns.indexOf(name)).filter(index => index >= 0);
@@ -44,26 +65,59 @@ export function* objectReferences(table, rows) {
     yield* visit(JSON.parse(row[index].value));
   }
 }
+export function matchesObjectReference(reference, object) {
+  if (!object || reference.mime !== object.mime) return false;
+  if (reference.size === undefined) return true;
+  const data = object.data;
+  const size = data.length / 4 * 3 - (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0);
+  return size === reference.size;
+}
+
 export function requireObjectReferences(tables, objects) {
+  const uploads = new Set();
+  const flows = tables.find(table => table.name === 'flows');
+  const flowIdColumn = flows?.columns.indexOf('id') ?? -1;
+  const flowOwnerColumn = flows?.columns.indexOf('workspace_id') ?? -1;
+  const flowOwners = new Map((flows?.rows ?? []).map(row => [row[flowIdColumn]?.value, row[flowOwnerColumn]?.value]));
+  const responses = tables.find(table => table.name === 'responses');
+  const columns = ['id', 'workspace_id', 'flow_id'].map(name => responses?.columns.indexOf(name) ?? -1);
+  const owners = new Map((responses?.rows ?? []).map(row => {
+    const [id, workspaceId, flowId] = columns.map(index => row[index]?.value);
+    return [id, { workspaceId, flowId }];
+  }));
   for (const table of tables) for (const reference of objectReferences(table, table.rows)) {
     const object = objects.get(reference.key);
-    if (!object || reference.mime !== object.mime) throw Error('Backup is missing a referenced form image. Preserve the deployment and export with FORM_ASSETS.');
+    if (!matchesObjectReference(reference, object)) throw Error('Backup is missing a referenced attachment. Preserve the deployment and export with FORM_ASSETS.');
+    if (reference.size !== undefined) {
+      const owner = owners.get(reference.responseId);
+      if (!owner || flowOwners.get(owner.flowId) !== owner.workspaceId || !uploadKeyMatchesResponse(reference.key, { ...reference, ...owner })) throw Error('Invalid response attachment ownership.');
+      uploads.add(reference.key);
+    }
   }
+  for (const key of objects.keys()) if (key.startsWith('uploads/') && !uploads.has(key)) throw Error('Backup contains an unreferenced response attachment.');
 }
-export async function* bucketObjects(bucket) {
+
+export function* uploadObjectKeys(tables) {
+  const attachments = tables.find(table => table.name === 'response_attachments');
+  if (attachments) for (const reference of objectReferences(attachments, attachments.rows)) yield reference.key;
+}
+
+export async function* bucketObjects(bucket, uploads = []) {
   if (!bucket) throw Error('FORM_ASSETS is required for attachment backup.');
+  async function read(key, limit) {
+    const object = await bucket.get(key);
+    if (!object || object.size > limit) throw new MissingArchiveAttachment('A file is missing or exceeds the attachment limit.');
+    const data = attachmentBase64(new Uint8Array(await object.arrayBuffer()));
+    const record = archiveObject.parse({ bucket: 'FORM_ASSETS', key, mime: object.httpMetadata?.contentType, customMetadata: object.customMetadata, data });
+    await checkObject(record);
+    return record;
+  }
   let cursor;
   do {
-    const page = await bucket.list({ limit: 100, ...(cursor ? { cursor } : {}) });
-    for (const entry of page.objects) {
-      const object = await bucket.get(entry.key);
-      if (!object || object.size > objectBytesLimit) throw Error('A form image is missing or exceeds the attachment limit.');
-      const bytes = new Uint8Array(await object.arrayBuffer());
-      let binary = ''; for (const byte of bytes) binary += String.fromCharCode(byte);
-      const record = archiveObject.parse({ bucket: 'FORM_ASSETS', key: object.key, mime: object.httpMetadata?.contentType, customMetadata: object.customMetadata, data: btoa(binary) });
-      await checkObject(record);
-      yield record;
-    }
+    const page = await bucket.list({ prefix: 'previews/', limit: 100, ...(cursor ? { cursor } : {}) });
+    for (const entry of page.objects) yield await read(entry.key, objectBytesLimit);
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
+  // Copy only uploads referenced in the same D1 snapshot, never staged writes or pending erasures.
+  for (const key of uploads) yield await read(key, uploadBytesLimit);
 }

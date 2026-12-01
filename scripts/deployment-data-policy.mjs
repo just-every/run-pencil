@@ -174,6 +174,8 @@ const retained = {
   saved_report_views: 'id workspace_id flow_id revision_id name definition_json cutoff threshold saved_by saved_by_name created_at',
   saved_report_dashboards: 'id workspace_id name scope flow_id view_ids_json saved_by saved_by_name created_at updated_at',
   saved_report_shares: 'id workspace_id view_id token_hash password_verifier expires_at revoked_at threshold created_at',
+  response_attachments: 'id response_id step_id object_key name mime size_bytes',
+  response_attachment_cleanup: 'object_key workspace_id response_id ready_at erased',
   response_answers: 'id response_id step_id value_json created_at updated_at',
   response_outbox: 'id workspace_id response_id kind idempotency_key payload_json status available_at dispatched_at failure_reason created_at updated_at',
   responses: 'response_context_json id workspace_id flow_id revision_id session_id session_token_hash idempotency_key state quarantine_reason released_at released_by_operator_id completion_milliseconds completed_at created_at updated_at source started_at participant_id device_class',
@@ -284,7 +286,7 @@ export function classify(table) {
 // Base messages require a real sender and at least one recipient. Captured mail
 // cannot be represented as valid empty-address messages without fabrication.
 // Preserve these tables in the required schema, but exclude their private rows.
-const excludedCaptureTables = new Set(['notification_timer', 'local_mail_outbox', 'rer_mail_development_outbox', 'oa_dev_credentials', 'oa_setup_links', 'rer_ai_development_outbox', 'integration_connections','google_oauth_states','response_edit_links']);
+const excludedCaptureTables = new Set(['response_attachment_cleanup', 'notification_timer', 'local_mail_outbox', 'rer_mail_development_outbox', 'oa_dev_credentials', 'oa_setup_links', 'rer_ai_development_outbox', 'integration_connections','google_oauth_states','response_edit_links']);
 // Sign-in authorization never travels: sessions (native, dev, review, provider), sign-in and invitation links, step-up
 // challenges, minted API credentials and the provider bindings of those sessions. A restore cannot revive a session that
 // was signed out or revoked after the backup, so everyone signs in again. Operators, roles and the audit history stay.

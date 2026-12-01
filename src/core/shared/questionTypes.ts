@@ -1,3 +1,4 @@
+import { uploadSettingsSchema } from './fileUploads'
 import { matrixSettingsValid } from './matrix'
 import { consentQuestionPurposeValid } from './marketingConsent'
 import { randomizableChoices } from './presentationOrder'
@@ -32,6 +33,7 @@ export function typeSettingsValid(type: string | null, settings: Record<string, 
   if (['single_choice', 'multiple_choice', 'dropdown'].includes(type ?? '')) return choiceSettingsValid(type!, settings)
   if (settings.otherChoiceId !== undefined || settings.noneChoiceId !== undefined || settings.otherValidation !== undefined) return false
   if ((scoreQuestionTypes as readonly string[]).includes(type ?? '')) return Object.keys(settings).length === 0
+  if (type === 'file_upload') return uploadSettingsSchema.safeParse(settings.upload).success && Object.keys(settings).length === 1
   if (type === 'matrix') return matrixSettingsValid(settings)
   if (type === 'rating') return ratingSettingsValid(settings)
   if (type === 'nps') return ['lowLabel', 'highLabel'].every(key => settings[key] === undefined || text(settings[key]))

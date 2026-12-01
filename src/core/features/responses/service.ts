@@ -1,3 +1,5 @@
+import { cleanupAttachments, stageAttachments } from './attachments/storage'
+import { validateAttachments, type AttachmentInput } from './attachments/validate'
 import { identityContext, identitySessionToken, readIdentityLink, type IdentityInput } from '../flows'
 import { hasStraightLinedMatrix } from '../../shared/responseQuality'
 import { consentRecords } from '../../shared/marketingConsent'
@@ -41,6 +43,7 @@ export class ResponseService {
     private readonly loadTimeSecret: string,
     private readonly access:RestrictedAccess,
     readonly payments: PaymentResponses,
+    private readonly assets: { db: D1Database; bucket: R2Bucket },
   ) {}
 
   async ensureSampleResponses(input: {
@@ -197,7 +200,7 @@ export class ResponseService {
     }
   }
 
-  async submitPublicResponse(input: IdentityInput & { slug: string; sessionId: string; sessionToken: string; idempotencyKey: string; answers: AnswerInput[]; prefillProof?:string; hidden?:Record<string,unknown>; honeypot?: string; loadTime?: string; clientAddress?: string; invitationToken?: string }) {
+  async submitPublicResponse(input: IdentityInput & { slug: string; sessionId: string; sessionToken: string; idempotencyKey: string; answers: AnswerInput[]; prefillProof?:string; hidden?:Record<string,unknown>; honeypot?: string; loadTime?: string; clientAddress?: string; invitationToken?: string; uploads?: AttachmentInput[] }) {
     await this.enforcePublicRequestRateLimit({ clientAddress: input.clientAddress, scope: 'submission' })
     if (!input.sessionToken) throw new SessionUnavailableError()
     const tokenHash = await this.hash(input.sessionToken)
@@ -273,7 +276,12 @@ export class ResponseService {
     const elapsed = Math.max(0, Date.now() - loadedAt)
     const quarantineReason = input.honeypot?.trim() ? 'honeypot' : elapsed < minimumFillMilliseconds ? 'minimum-fill-time' : settings.responseQuality?.straightLining && hasStraightLinedMatrix(publicSteps(steps), publicChoices(steps, choices), acceptedAnswers) ? 'matrix-straight-lining' : null
     const state = quarantineReason ? 'quarantined' as const : 'released' as const
+    const files = await validateAttachments(steps, acceptedAnswers, input.uploads ?? [])
+    const { db, bucket } = this.assets
+    const scope = { workspaceId: flow.workspaceId, flowId: flow.id, responseId }
+    const attachments = await stageAttachments(db, bucket, scope, files)
     const created = await this.repository.createCompletedResponse({
+      attachments,
       response: {
         id: responseId,
         contextJson: JSON.stringify(hiddenContext),
@@ -302,6 +310,7 @@ export class ResponseService {
       payment,
     })
     if (!created) {
+      if (attachments.length) await cleanupAttachments(db, bucket, { ...scope, staged: true })
       const concurrent = await this.repository.findResponseBySession(session.id)
       if (concurrent?.idempotencyKey === input.idempotencyKey) return settle(concurrent)
       const [latestFlow, latestRevision] = await Promise.all([this.flowRepository.findFlow(flow.id), this.flowRepository.findRevisionById(revision.id)])
@@ -327,12 +336,18 @@ export class ResponseService {
 
   async deleteQuarantinedResponse(input: { workspaceId: string; responseId: string; operatorId: string }) {
     const deleted = await this.repository.deleteQuarantinedResponse({ ...input, now: new Date().toISOString() })
-    if (!deleted) throw new NotFoundError('The requested quarantined response does not exist.')
+    const cleaned = await this.cleanupErasure(input)
+    if (!deleted && !cleaned) throw new NotFoundError('The requested quarantined response does not exist.')
   }
 
   async eraseReleasedResponse(input: { workspaceId: string; responseId: string; operatorId: string; sessionId?: string }) {
     const erased = await this.repository.eraseReleasedResponse({ ...input, now: new Date().toISOString() })
-    if (!erased) throw new NotFoundError('The requested released response does not exist.')
+    const cleaned = await this.cleanupErasure(input)
+    if (!erased && !cleaned) throw new NotFoundError('The requested released response does not exist.')
+  }
+
+  private cleanupErasure(input: { workspaceId: string; responseId: string }) {
+    return cleanupAttachments(this.assets.db, this.assets.bucket, input)
   }
 
   async listQuarantinedResponses(input: { workspaceId: string; revisionId: string }) {

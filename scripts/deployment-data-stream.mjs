@@ -10,7 +10,7 @@ import { checkedLedger, keepsHistory, validateLedger } from './deployment-data-l
 import { classify, sanitize, rowsNeverTravel, refuseAuthorization } from './deployment-data-policy.mjs';
 import { refuseDevRows } from './deployment-data-dev.mjs';
 import { readArchiveJSON } from './deployment-data-json.mjs';
-import { objectBytes, objectReferences } from './deployment-data-objects.mjs';
+import { matchesObjectReference, objectBytes, objectReferences, uploadKeyMatchesResponse, uploadObjectKeys } from './deployment-data-objects.mjs';
 
 export function privateDatabase(path) {
   closeSync(openSync(path, 'wx', 0o600));
@@ -132,6 +132,14 @@ export function populateStore(database, store) {
       if (JSON.stringify(readCells(stored.cells)) !== JSON.stringify(row)) throw failure('CONTENT_MISMATCH', 'Archive values do not round-trip through the committed schema.');
     }
   }
+  if (store.payload.tables.some(table => table.name === 'response_attachments')) {
+    for (const { key, flowOwner, ...owner } of database.prepare(`SELECT a.object_key AS key,a.id,a.response_id AS responseId,
+      f.workspace_id AS flowOwner,
+      r.workspace_id AS workspaceId,r.flow_id AS flowId FROM response_attachments a
+      LEFT JOIN responses r ON r.id=a.response_id LEFT JOIN flows f ON f.id=r.flow_id`).iterate()) {
+      if (flowOwner !== owner.workspaceId || !uploadKeyMatchesResponse(key, owner)) throw failure('CONTENT_MISMATCH', 'Invalid response attachment ownership.');
+    }
+  }
   for (const trigger of triggers) database.exec(trigger.sql);
   integrity(database);
 }
@@ -173,9 +181,21 @@ export function readStore(path) {
   } catch (error) { store.close(); throw error; }
 }
 
+export function storeUploadKeys(store) {
+  const index = store.payload.tables.findIndex(table => table.name === 'response_attachments');
+  return uploadObjectKeys(index < 0 ? [] : [{ ...store.payload.tables[index], rows: store.rows(index) }]);
+}
+
 export function requireStoreObjects(store) {
+  let uploads = 0;
+  const lookup = store.db.prepare('SELECT value FROM objects WHERE key=?');
   for (const [index,table] of store.payload.tables.entries()) for (const reference of objectReferences(table, store.rows(index))) {
-    const found = store.db.prepare('SELECT value FROM objects WHERE key=?').get(reference.key);
-    if (!found || JSON.parse(found.value).mime !== reference.mime) throw failure('ATTACHMENT_REQUIRED', 'Backup is missing a referenced form image. Export with FORM_ASSETS before removing the deployment.');
+    const found = lookup.get(reference.key);
+    if (!found || !matchesObjectReference(reference, JSON.parse(found.value))) throw failure('ATTACHMENT_REQUIRED', 'Backup is missing a referenced attachment. Export with FORM_ASSETS before removing the deployment.');
+    if (reference.size !== undefined) uploads++;
+  }
+  // Every reference exists and SQLite enforces unique attachment keys during population.
+  if (store.db.prepare("SELECT count(*) AS n FROM objects WHERE key GLOB 'uploads/*'").get().n !== uploads) {
+    throw failure('CONTENT_MISMATCH', 'Backup contains an unreferenced or duplicate response attachment.');
   }
 }

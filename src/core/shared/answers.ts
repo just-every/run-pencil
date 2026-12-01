@@ -1,3 +1,4 @@
+import { attachmentCount, uploadSettingsSchema } from './fileUploads'
 import { respondentString, type RespondentText } from './respondentText'
 import { matrixAnswerIssue } from './matrix'
 import { otherChoiceIssue } from './otherChoices'
@@ -31,6 +32,11 @@ export function answerIssue(step: AnswerQuestion, choiceIds: string[], value: un
   if ((contactQuestionTypes as readonly string[]).includes(step.questionType ?? '')) return contactAnswerIssue(step.questionType!, value)
   if ((scoreQuestionTypes as readonly string[]).includes(step.questionType ?? '')) return scoreAnswerIssue(step.questionType!, value)
   switch (step.questionType) {
+    case 'file_upload': {
+      const count = attachmentCount(value)
+      const { maxFiles } = uploadSettingsSchema.parse(settings.upload)
+      return typeof count === 'number' && Number.isInteger(count) && count >= 1 && count <= maxFiles ? undefined : `Select up to ${maxFiles} files.`
+    }
     case 'matrix': return matrixAnswerIssue(settings, choiceIds, value, step.required)
     case 'short_text':
     case 'long_text': return textAnswerIssue(step.questionType, settings, value)

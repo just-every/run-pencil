@@ -2,7 +2,7 @@ import { summarizeMatrixAnswers, type MatrixRowSummary } from './matrixReport'
 import { finiteMidpoint } from './finiteMidpoint'
 import { retainedContactAnswer, isContactType } from './contactReports'
 
-export type SummaryType = 'short_text' | 'long_text' | 'email' | 'single_choice' | 'multiple_choice' | 'dropdown' | 'rating' | 'nps' | 'csat' | 'ces' | 'emoji_rating' | 'thumbs_rating' | 'phone' | 'postal_address' | 'full_name' | 'url' | 'currency' | 'number' | 'date' | 'yes_no' | 'consent' | 'priority' | 'matrix'
+export type SummaryType = 'short_text' | 'long_text' | 'email' | 'single_choice' | 'multiple_choice' | 'dropdown' | 'rating' | 'nps' | 'csat' | 'ces' | 'emoji_rating' | 'thumbs_rating' | 'phone' | 'postal_address' | 'full_name' | 'url' | 'currency' | 'number' | 'date' | 'yes_no' | 'consent' | 'priority' | 'matrix' | 'file_upload'
 export type AnswerSummary = {
   average?: number; minimum?: number; median?: number; maximum?: number
   earliest?: string; latest?: string; score?: number
@@ -66,7 +66,7 @@ export function summarizeAnswers(type: string | null, values: unknown[], choices
     const rankings = values.filter((value): value is unknown[] => Array.isArray(value))
     return { positions: choices.map(choice => ({ ...choice, average: rankings.length ? rankings.reduce((sum, value) => sum + value.indexOf(choice.id) + 1, 0) / rankings.length : 0 })) }
   }
-  if (type === null || ['single_choice', 'multiple_choice', 'dropdown', 'yes_no', 'consent'].includes(type)) return {}
+  if (type === 'file_upload' || type === null || ['single_choice', 'multiple_choice', 'dropdown', 'yes_no', 'consent'].includes(type)) return {}
   throw new Error(`Unsupported stored question type: ${type}`)
 }
 export function booleanAnswer(value: unknown): boolean {
