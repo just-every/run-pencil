@@ -1,3 +1,4 @@
+import type { FormLanguage } from './formLanguage'
 /** Matrix row IDs remain unchanged when labels or row order change. */
 export type MatrixRow = { id: string; label: string }
 export const matrixModes = ['single', 'multiple', 'likert5', 'likert7'] as const
@@ -15,18 +16,19 @@ export function matrixScaleIssue(settings: Record<string, unknown>, choices: str
   const count = settings.matrixMode === 'likert5' ? 5 : settings.matrixMode === 'likert7' ? 7 : undefined
   return choices.length < 1 || count !== undefined && choices.length !== count ? 'Choose the complete shared scale for this matrix.' : undefined
 }
-export function matrixAnswerIssue(settings: Record<string, unknown>, choices: string[], value: unknown, required: boolean): string | undefined {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return 'Answer the matrix using its available rows and scale.'
-  if (new TextEncoder().encode(JSON.stringify(value)).length > 30002) return 'This matrix answer exceeds the response size limit.'
+export function matrixAnswerIssue(settings: Record<string, unknown>, choices: string[], value: unknown, required: boolean, language: FormLanguage = 'en-US'): string | undefined {
+  const spanish = language === 'es-US'
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return (spanish ? 'Responde la cuadrícula con sus filas y opciones.' : 'Answer the matrix using its available rows and scale.')
+  if (new TextEncoder().encode(JSON.stringify(value)).length > 30002) return (spanish ? 'Esta respuesta supera el tamaño permitido.' : 'This matrix answer exceeds the response size limit.')
   const answer = value as Record<string, unknown>, rows = matrixRows(settings)
-  if (Object.keys(answer).some(id => !rows.some(row => row.id === id))) return 'This matrix answer contains an unknown row.'
+  if (Object.keys(answer).some(id => !rows.some(row => row.id === id))) return (spanish ? 'Esta respuesta contiene una fila desconocida.' : 'This matrix answer contains an unknown row.')
   for (const row of rows) {
     const selected = Object.hasOwn(answer, row.id) ? answer[row.id] : undefined
     if (selected === undefined || selected === null || Array.isArray(selected) && !selected.length) {
-      if (required) return `Choose an answer for “${row.label}”.`
-      if (selected !== undefined) return `Omit unanswered row “${row.label}”.`
+      if (required) return (spanish ? `Elige una respuesta para «${row.label}».` : `Choose an answer for “${row.label}”.`)
+      if (selected !== undefined) return (spanish ? `Omite la fila «${row.label}» si no tiene respuesta.` : `Omit unanswered row “${row.label}”.`)
       continue
     }
-    if (matrixMultiple(settings) ? !Array.isArray(selected) || !selected.length || selected.some(id => typeof id !== 'string' || !choices.includes(id)) || new Set(selected).size !== selected.length : typeof selected !== 'string' || !choices.includes(selected)) return `Choose valid, distinct scale options for “${row.label}”.`
+    if (matrixMultiple(settings) ? !Array.isArray(selected) || !selected.length || selected.some(id => typeof id !== 'string' || !choices.includes(id)) || new Set(selected).size !== selected.length : typeof selected !== 'string' || !choices.includes(selected)) return (spanish ? `Elige opciones válidas y distintas para «${row.label}».` : `Choose valid, distinct scale options for “${row.label}”.`)
   }
 }

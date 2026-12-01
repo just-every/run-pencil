@@ -1,3 +1,4 @@
+import { useSpanish } from '../../../shared/ui/RespondentLanguage'
 import type { PublicFlow } from '../../../app/api'
 import { formattedAnswer, interpolateAnswerRecall } from '../../../shared/answerRecall'
 import { isUnanswered } from '../../../shared/answers'
@@ -9,14 +10,16 @@ import './review-answers.css'
 export function ReviewAnswers({ flow, steps, answers, disabled, onEdit }: {
   flow: PublicFlow; steps: FlowStep[]; answers: Record<string, unknown>; disabled: boolean; onEdit: (stepId: string) => void
 }) {
-  return <section aria-label="Your answers" className="response-review">
-    <p className="respondent-helper">Check your answers before sending. You can edit any answer and follow the updated questions.</p>
+  const spanish = useSpanish()
+  const edit = spanish ? 'Editar' : 'Edit'
+  return <section aria-label={spanish ? 'Tus respuestas' : 'Your answers'} className="response-review">
+    <p className="respondent-helper">{spanish ? 'Revisa tus respuestas antes de enviarlas. Puedes editar cualquier respuesta y seguir con las preguntas correspondientes.' : 'Check your answers before sending. You can edit any answer and follow the updated questions.'}</p>
     <dl>{steps.map(step => {
       const recall = (text: string) => interpolateAnswerRecall(text, flow, answers, step.id)
       const value = answers[step.id]
-      let display = 'Not answered'
+      let display = spanish ? 'Sin respuesta' : 'Not answered'
       if (!isUnanswered(value)) {
-        display = formattedAnswer(step, flow.choices.filter(choice => choice.stepId === step.id), value, recall)
+        display = formattedAnswer(step, flow.choices.filter(choice => choice.stepId === step.id), value, recall, spanish ? 'es-US' : 'en-US')
         if (isOtherAnswer(value)) {
           display = selectedChoiceIds(value).map(id => {
             const label = recall(flow.choices.find(choice => choice.id === id)!.label)
@@ -30,7 +33,7 @@ export function ReviewAnswers({ flow, steps, answers, disabled, onEdit }: {
         }
       }
       return <div className="response-review-row" key={step.id}>
-        <dt><span>{recall(step.prompt)}</span><a className="quiet-button focus-ring" href="#respondent-title" aria-label={`Edit ${recall(step.prompt)}`} aria-disabled={disabled} onClick={event => { event.preventDefault(); if (!disabled) onEdit(step.id) }}>Edit</a></dt>
+        <dt><span>{recall(step.prompt)}</span><a className="quiet-button focus-ring" href="#respondent-title" aria-label={`${edit} ${recall(step.prompt)}`} aria-disabled={disabled} onClick={event => { event.preventDefault(); if (!disabled) onEdit(step.id) }}>{edit}</a></dt>
         <dd>{display}</dd>
       </div>
     })}</dl>

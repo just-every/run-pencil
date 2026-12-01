@@ -1,3 +1,5 @@
+import type { FormLanguage } from '../../shared/formLanguage'
+import { localizedFlow, responseLanguage } from '../flows'
 import { identityContext, identitySessionToken, readIdentityLink, type IdentityInput } from '../flows'
 import { hasStraightLinedMatrix } from '../../shared/responseQuality'
 import { consentRecords } from '../../shared/marketingConsent'
@@ -197,7 +199,7 @@ export class ResponseService {
     }
   }
 
-  async submitPublicResponse(input: IdentityInput & { slug: string; sessionId: string; sessionToken: string; idempotencyKey: string; answers: AnswerInput[]; prefillProof?:string; hidden?:Record<string,unknown>; honeypot?: string; loadTime?: string; clientAddress?: string; invitationToken?: string }) {
+  async submitPublicResponse(input: IdentityInput & { slug: string; sessionId: string; sessionToken: string; idempotencyKey: string; answers: AnswerInput[]; language?: FormLanguage; prefillProof?:string; hidden?:Record<string,unknown>; honeypot?: string; loadTime?: string; clientAddress?: string; invitationToken?: string }) {
     await this.enforcePublicRequestRateLimit({ clientAddress: input.clientAddress, scope: 'submission' })
     if (!input.sessionToken) throw new SessionUnavailableError()
     const tokenHash = await this.hash(input.sessionToken)
@@ -249,12 +251,14 @@ export class ResponseService {
 
     const { steps, choices, rules } = await this.flowRepository.getRevisionGraph(revision.id)
     const settings = formSettings(revision.formSettingsJson)
+    const language = responseLanguage(settings, input.language)
     const hiddenContext = await this.resolveIdentityContext(context,input)
+    if (language) hiddenContext.language = language
     const accessIdentity=await this.access.sessionIdentity(session.id,settings)
     if(accessIdentity?.email){hiddenContext.verifiedEmail=accessIdentity.email;hiddenContext.identityMode='identified'}
     if(accessIdentity?.subject){hiddenContext.verifiedSubject=accessIdentity.subject;hiddenContext.identityMode='identified'}
     if(invitation) hiddenContext.identityMode='identified'
-    const { accepted: acceptedAnswers, completionStepId, reachedStepIds, paymentStepId } = validatePathAnswers(steps, choices, rules, input.answers, revisionBranchSelection(revision.policySnapshotJson),hiddenAnswers(hiddenContext),settings)
+    const { accepted: acceptedAnswers, completionStepId, reachedStepIds, paymentStepId } = validatePathAnswers(steps, choices, rules, input.answers, revisionBranchSelection(revision.policySnapshotJson),hiddenAnswers(hiddenContext),settings,language)
     if(invitation) {
       const prefills = settings.prefill?.length ? await readPrefillProof(this.loadTimeSecret,input.prefillProof ?? '',invitation.id,revision.id) : {}
       const onPath = Object.fromEntries(Object.entries(prefills).filter(([id])=>reachedStepIds.includes(id)))
@@ -266,7 +270,8 @@ export class ResponseService {
     const presentedOrder=retainedPresentation({choices:order.choices ?? {},blocks:order.blocks ?? {}},reachedStepIds)
     if(Object.keys(presentedOrder.choices).length || Object.keys(presentedOrder.blocks).length) hiddenContext.presentedOrder=presentedOrder
     const now = new Date().toISOString()
-    const consents = consentRecords(settings.marketing, steps.map(step => ({ id: step.stableId, questionType: step.questionType, questionSettings: step.questionSettingsJson ? JSON.parse(step.questionSettingsJson) : null })), acceptedAnswers, now)
+    const disclosed = localizedFlow({ steps: publicSteps(steps), choices: publicChoices(steps, choices), formSettings: settings }, language ?? 'en-US')
+    const consents = consentRecords(disclosed.formSettings.marketing, disclosed.steps, acceptedAnswers, now)
     if (consents.length) hiddenContext.consents = consents
     const responseId = ulid()
     const payment = paymentStepId ? await this.payments.attempt(responseId, 1, steps, choices, { paymentStepId, completionStepId, accepted: acceptedAnswers }, hiddenContext.calculations ?? {}) : undefined

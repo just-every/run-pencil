@@ -1,3 +1,4 @@
+import type { FormLanguage } from '../shared/formLanguage'
 import type { Condition, ConditionTrace } from '../shared/conditions'
 import type { QuestionType } from '../shared/questionKinds'
 import type { PaymentState } from '../shared/payments'
@@ -113,7 +114,8 @@ export type Operator = {
   createdAt: string
 }
 
-export type ClosedFlow = { title: string; slug: string; collectionClosed?: boolean; message?: string }
+export type { ClosedFlow } from '../shared/errors'
+import type { ClosedFlow } from '../shared/errors'
 
 export class ApiError extends Error {
   constructor(readonly code: string, message: string, readonly status: number, readonly details?: Array<{ stepId: string; reason: string }>, readonly closedFlow?: ClosedFlow) {
@@ -176,7 +178,7 @@ export const api = {
   saveResponse: (slug: string, input: import('../features/flows/identity-link').IdentityInput & { sessionId: string; sessionToken: string; commandKey: string; email: string; currentStepId: string; answers: Array<{ stepId: string; value: unknown }>; invitationToken?: string; hidden?:Record<string,unknown> }) =>
     request<{ state: 'saved'; expiresAt: string }>(`/api/public/flows/${encodeURIComponent(slug)}/sessions/save`, { method: 'POST', body: JSON.stringify(input) }),
   resumeResponse: (slug: string, token: string) => request<SavedResponseState>(`/api/public/flows/${encodeURIComponent(slug)}/resume`, { method: 'POST', body: JSON.stringify({ token }) }),
-  submitResponse: (slug: string, input: import('../features/flows/identity-link').IdentityInput & { sessionId: string; sessionToken: string; loadTime: string; prefillProof?:string; idempotencyKey: string; answers: Array<{ stepId: string; value: unknown }>; honeypot?: string; invitationToken?: string; hidden?:Record<string,unknown> }) =>
+  submitResponse: (slug: string, input: import('../features/flows/identity-link').IdentityInput & { sessionId: string; sessionToken: string; loadTime: string; language?: FormLanguage; prefillProof?:string; idempotencyKey: string; answers: Array<{ stepId: string; value: unknown }>; honeypot?: string; invitationToken?: string; hidden?:Record<string,unknown> }) =>
     request<{ responseId: string; idempotent: boolean; completionStepId: string | null; redirectUrl?: string | null; disposition: 'released' | 'quarantined'; payment?: { state: PaymentState; checkoutUrl?: string; checkoutSessionId?: string } }>(`/api/public/flows/${encodeURIComponent(slug)}/responses`, { method: 'POST', body: JSON.stringify(input) }),
   paymentReturn: (slug: string, input: { token: string; outcome: 'success' | 'cancel' }) => request<PaymentReturnView>(`/api/public/flows/${encodeURIComponent(slug)}/payments/return`, { method: 'POST', body: JSON.stringify(input) }),
   quarantinedResponses: (revisionId: string) => request<Array<{ id: string; quarantineReason: string | null; completedAt: string; answers: Array<{ stepId: string; value: unknown }> }>>(`/api/app/revisions/${encodeURIComponent(revisionId)}/quarantine`),
@@ -196,10 +198,10 @@ export const api = {
 export type ExportFormat = 'json' | 'csv' | 'xlsx' | 'sav'
 import type { LedgerFilter } from '../shared/reportFilters'
 export type { LedgerFilter } from '../shared/reportFilters'
-export type LedgerResponse = { payment?: import('../shared/payments').LedgerPayment; presentedOrder:import('../shared/presentationOrder').PresentationOrder|null;
+export type LedgerResponse = { language?: FormLanguage; payment?: import('../shared/payments').LedgerPayment; presentedOrder:import('../shared/presentationOrder').PresentationOrder|null;
   verifiedEmail?:string
   verifiedSubject?:string; consents?:import('../shared/marketingConsent').ConsentRecord[]; calculations:Array<{id:string;name:string;type:'number'|'text';value:number|string|null}>; hiddenFields:Array<{id:string;name:string;type:import('../shared/hiddenFields').HiddenField['type'];value:string|number|boolean}>;identityMode:'anonymous'|'identified';discardedParameters:number; collector: { id: string; name: string; channel: string }; omittedQuestions: Array<{ stepId: string; label: string; position: number; questionType?: string }>; participant?: { id: string; name: string | null; email: string | null }; id: string; revisionId: string; revisionNumber: number; source: string; startedAt: string | null; completedAt: string; releasedAt: string | null; state: 'released' | 'quarantined'; quarantineReason: string | null; answers: Array<{ prefill?: import('../shared/knownDataPrefill').PrefillMarker; stepId: string; label: string; position: number; questionType: string; value: unknown; displayValue: string }> }
-export type Ledger = { flow: { id: string; title: string; slug: string }; cutoff: string; filter: LedgerFilter; revisions: Array<{ calculations:Array<Pick<import('../shared/calculations').Calculation,'id'|'name'|'type'>>; hiddenFields:Array<Pick<import('../shared/hiddenFields').HiddenField,'id'|'name'|'type'>>; id: string; number: number; isCurrent: number }>; total: number; responses: LedgerResponse[] }
+export type Ledger = { flow: { id: string; title: string; slug: string }; cutoff: string; filter: LedgerFilter; revisions: Array<{ bilingual?: true; calculations:Array<Pick<import('../shared/calculations').Calculation,'id'|'name'|'type'>>; hiddenFields:Array<Pick<import('../shared/hiddenFields').HiddenField,'id'|'name'|'type'>>; id: string; number: number; isCurrent: number }>; total: number; responses: LedgerResponse[] }
 export type QuestionReport = { revisionId?: string; importedAnswered: number; summary: import('../features/reporting/answerSummary').AnswerSummary; id: string; prompt: string; questionType: string | null; reached: number; dropped: number; answered: number; choices: Array<{ id: string; label: string }>; distribution: Array<{ value: unknown; label: string; count: number }>; distributionLabel: string }
 function query(filter: LedgerFilter) { return new URLSearchParams(Object.entries(filter).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)])).toString() }
 export type RevisionComparison = { revisionCount?: number; offset?: number; nextOffset?: number; flow: { id: string; title: string; slug: string }; revisions: Array<{ id: string; number: number; isCurrent: number }>; questions: Array<{ id: string; answered: number; eligibleResponses: number; versions: Array<QuestionReport & { revisionId: string; eligibleResponses: number }> }> }

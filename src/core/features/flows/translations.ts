@@ -1,10 +1,11 @@
 import type { ChoiceOption, FlowStep, PublicFlow } from '../../app/api'
 import { remapAnswerRecall } from '../../shared/answerRecall'
+import { ValidationError } from '../../shared/errors'
 import type { FormLanguage, SpanishTranslations } from '../../shared/formLanguage'
 import type { FormSettings } from '../../shared/hiddenFields'
 import { marketingWordingLimit } from '../../shared/marketingConsent'
 import { matrixRows } from '../../shared/matrix'
-import { respondentTextLimits, type RespondentTextKey } from '../../shared/respondentText'
+import { spanishRespondentText, respondentTextLimits, type RespondentTextKey } from '../../shared/respondentText'
 import { screenLayout } from '../../shared/screenLayout'
 
 type Key = ['step', string, string] | ['choice', string, string] | ['form', string]
@@ -13,33 +14,22 @@ type FormContent = Pick<PublicFlow, 'steps' | 'choices' | 'formSettings'>
 
 export type TranslationField = { key: string; source: string; label: string; max: number; stepId: string }
 
-export const spanishRespondentText = {
-  startLabel: 'Comenzar',
-  nextLabel: 'Continuar',
-  submitLabel: 'Enviar respuesta',
-  closedMessage: 'Gracias por tu interés. Este formulario ya no acepta respuestas.',
-  limitMessage: 'Gracias por tu interés. Este formulario alcanzó su límite de respuestas.',
-  progressText: 'Quedan {remaining}',
-  requiredMessage: 'Responde esta pregunta.',
-} satisfies Record<RespondentTextKey, string>
-
 export function translatedFormSettings(settings: FormSettings, language: FormLanguage): FormSettings {
   if (language !== 'es-US' || !settings.spanish) return settings
-  const text = (key: Key, source: string) => settings.spanish![JSON.stringify(key)] ?? source
-  return { ...translateSettings(settings, text), text: {
-    ...spanishRespondentText,
-    ...Object.fromEntries(Object.entries(settings.text ?? {}).flatMap(([key, source]) =>
-      source.trim() ? [[key, text(['form', key], source)]] : [])),
-  } }
+  const spanish = settings.spanish
+  return translateSettings(settings, (key, source) => spanish[JSON.stringify(key)]?.trim() || source, true)
 }
 
-function translateSettings(settings: FormSettings, text: Text): FormSettings {
+function translateSettings(settings: FormSettings, text: Text, localize = false): FormSettings {
+  const respondentText = { ...spanishRespondentText }
   for (const [key, source] of Object.entries(settings.text ?? {})) {
     if (source.trim()) {
+      const field = key as RespondentTextKey
       const limit = key.endsWith('Label') ? respondentTextLimits.labelCharacters : respondentTextLimits.messageCharacters
-      text(['form', key], source, 'Respondent text · ' + respondentTextLabels[key as RespondentTextKey], limit)
+      respondentText[field] = text(['form', key], source, 'Respondent text · ' + respondentTextLabels[field], limit)
     }
   }
+  if (localize) settings = { ...settings, text: respondentText }
   return settings.marketing ? { ...settings, marketing: {
     ...settings.marketing,
     wording: text(['form', 'marketing'], settings.marketing.wording, 'Marketing opt-in', marketingWordingLimit),
@@ -79,6 +69,10 @@ function translateStep(step: FlowStep, text: Text): FlowStep {
       const source = settings[key]
       if (typeof source === 'string' && source.trim()) settings[key] = field(key, source, name, max)
     }
+    const other = settings.otherValidation as Record<string, unknown> | undefined
+    if (typeof other?.validationMessage === 'string' && other.validationMessage.trim()) {
+      settings.otherValidation = { ...other, validationMessage: field('otherValidationMessage', other.validationMessage, 'Other validation message') }
+    }
     if (step.questionType === 'matrix') settings.matrixRows = matrixRows(settings).map((row, index) => ({
       ...row,
       label: field(`matrixRow:${row.id}`, row.label, `Matrix row ${index + 1}`, 300),
@@ -102,7 +96,12 @@ export function translationFields(flow: FormContent): TranslationField[] {
     return source
   }
   if (flow.formSettings) translateSettings(flow.formSettings, collect)
-  const choices = Map.groupBy(flow.choices, choice => choice.stepId)
+  const choices = new Map<string, ChoiceOption[]>()
+  for (const choice of flow.choices) {
+    const options = choices.get(choice.stepId)
+    if (options) options.push(choice)
+    else choices.set(choice.stepId, [choice])
+  }
   for (const step of flow.steps) {
     translateStep(step, collect)
     for (const choice of choices.get(step.id) ?? []) translateChoice(choice, step.position, collect)
@@ -118,16 +117,26 @@ export function translationPublication(flow: FormContent) {
   for (const field of translationFields(flow)) {
     const translated = spanish[field.key]?.trim()
     if (!translated) issues.push({ stepId: field.stepId, reason: `Spanish translation missing for ${field.label.toLowerCase()} (“${field.source.slice(0, 80)}”).` })
+    else if (field.key.startsWith('["form",') && /[<>]/.test(translated)) issues.push({ stepId: field.stepId, reason: `Spanish translation for ${field.label.toLowerCase()} must be plain text without markup.` })
     else if (translated.length > field.max) issues.push({ stepId: field.stepId, reason: `Spanish translation for ${field.label.toLowerCase()} exceeds ${field.max} characters.` })
     else retained[field.key] = translated
   }
   return { issues, spanish: retained }
 }
 
+export function localizedStep(step: FlowStep, spanish: SpanishTranslations | undefined, language: FormLanguage) {
+  return language === 'es-US' && spanish ? translateStep(step, (key, source) => spanish[JSON.stringify(key)] ?? source) : step
+}
+
+export function responseLanguage(settings: FormSettings, requested?: FormLanguage): FormLanguage | undefined {
+  if (requested === 'es-US' && !settings.spanish) throw new ValidationError('Spanish is not available on this published revision.')
+  return settings.spanish ? requested ?? 'en-US' : undefined
+}
+
 export function localizedFlow<T extends FormContent>(flow: T, language: FormLanguage): T {
   const spanish = flow.formSettings?.spanish
   if (language !== 'es-US' || !spanish) return flow
-  const text: Text = (key, source) => spanish[JSON.stringify(key)] ?? source
+  const text: Text = (key, source) => spanish[JSON.stringify(key)]?.trim() || source
   return {
     ...flow,
     formSettings: translatedFormSettings(flow.formSettings!, language),

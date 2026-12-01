@@ -190,3 +190,90 @@ contract(['DIST-017','RSLT-007','RSLT-006','LEDG-005','RSLT-008','RSLT-009'],'na
   await proveRankedTrends(call, request, env.DB)
   await proveSavedReports(call, request, env.DB)
 },120000)
+
+contract('LANG-001', 'language attribution survives retries and crosses against stable choices under the existing disclosure policy', async () => {
+  const slug = 'language-crosstab'
+  const form = await call<{ id: string }>('/api/app/flows', { title: 'Bilingual feedback', slug })
+  const root = `/api/app/flows/${form.id}`
+  const draft = () => call<BuilderDraft>(root + '/draft')
+  for (const step of [
+    { kind: 'question', questionType: 'single_choice', required: true, prompt: 'Preferred channel',
+      choices: [{ value: 'phone', label: 'Phone' }, { value: 'email', label: 'Email' }] },
+    { kind: 'question', questionType: 'short_text', required: true, prompt: 'Reference number',
+      questionSettings: { minLength: 3, inputMask: '###-####' } },
+    { kind: 'completion', questionType: null, prompt: 'Thank you' },
+  ]) await call(root + '/draft/steps', { expectedVersion: (await draft()).flow.draftVersion, step })
+  const authored = await draft()
+  const [choice, reference, completion] = authored.steps
+  const spanish = Object.fromEntries([
+    [['step', choice.id, 'prompt'], 'Canal preferido'],
+    [['choice', choice.id, authored.choices[0].id], 'Teléfono'],
+    [['choice', choice.id, authored.choices[1].id], 'Correo electrónico'],
+    [['step', reference.id, 'prompt'], 'Número de referencia'],
+    [['step', completion.id, 'prompt'], 'Gracias'],
+  ].map(([key, value]) => [JSON.stringify(key), value]))
+  const saveSpanish = async (translations: Record<string, string>) => call(root + '/draft/settings', {
+    expectedVersion: (await draft()).flow.draftVersion,
+    settings: { ...authored.formSettings!, spanish: translations },
+  }, 'PUT')
+  await saveSpanish(spanish)
+  const published = await call<{ revision: { id: string } }>(root + '/publish', { expectedVersion: (await draft()).flow.draftVersion })
+  await saveSpanish({ ...spanish, [JSON.stringify(['step', completion.id, 'prompt'])]: 'Texto del borrador' })
+  const publicRoot = `/api/public/flows/${slug}`
+  const start = async () => {
+    const session = await call<Session & { flow: BuilderDraft }>(publicRoot + '/sessions', { deviceClass: 'desktop', source: 'direct' })
+    await matureLoad(session)
+    expect(session.revisionId).toBe(published.revision.id)
+    expect(session.flow.formSettings?.spanish).toEqual(spanish)
+    return session
+  }
+  const body = (session: Session, language: string, index: number, value = '555-0100') => ({
+    ...session, language, idempotencyKey: `language-${session.sessionId}`,
+    answers: [{ stepId: choice.id, value: authored.choices[index].id }, { stepId: reference.id, value }],
+  })
+  const invalidSession = await start()
+  const unsupported = await request(publicRoot + '/responses', body(invalidSession, 'fr-FR', 0))
+  expect(unsupported.status).toBe(400)
+  const invalid = await request(publicRoot + '/responses', body(invalidSession, 'es-US', 0, '12'))
+  expect(invalid.status).toBe(400)
+  expect(await invalid.json()).toMatchObject({ details: [{ stepId: reference.id, reason: 'Escribe al menos 3 caracteres.' }] })
+  expect((await call<Ledger>(root + '/ledger')).total).toBe(0)
+
+  for (const [language, index, count] of [['en-US', 0, 9], ['en-US', 1, 3], ['es-US', 0, 3], ['es-US', 1, 9]] as const) {
+    for (let n = 0; n < count; n++) {
+      const session = await start()
+      const receipt = await call<{ responseId: string; disposition: string }>(publicRoot + '/responses', body(session, language, index))
+      expect(receipt.disposition).toBe('released')
+      if (language === 'es-US' && index === 0 && n === 0) {
+        const retry = await call(publicRoot + '/responses', body(session, 'en-US', index))
+        expect(retry).toMatchObject({ responseId: receipt.responseId, idempotent: true })
+      }
+    }
+  }
+  expect((await call<Ledger>(root + '/ledger')).total).toBe(24)
+  const onlySpanish = await call<Ledger>(root + '/ledger?language=es-US')
+  expect(onlySpanish.total).toBe(12)
+  expect(onlySpanish.responses.every(row => row.language === 'es-US')).toBe(true)
+  const cross = () => call<Crosstab>(root + '/crosstab?' + new URLSearchParams({
+    revisionId: published.revision.id, rows: 'language', columns: `question:${choice.id}`,
+  }))
+  const setThreshold = (disclosureThreshold: number) => call('/api/app/analysis/policies',
+    { disclosureThreshold, autorunEnabled: true, autorunMinimum: 5, selection: 'highest-impact' }, 'PUT')
+  await setThreshold(1)
+  const open = await cross()
+  expect(open.rows.map(row => row.label)).toEqual(['English', 'Spanish'])
+  expect(open.columns.map(column => column.label)).toEqual(['Phone', 'Email'])
+  expect(open.cells.map(row => row.map(cell => cell.suppressed ? null : cell.count))).toEqual([[9, 3], [3, 9]])
+  expect(open.cells[0][0]).toMatchObject({
+    rowShare: { numerator: 9, denominator: 12, percentage: 75 },
+    columnShare: { numerator: 9, denominator: 12, percentage: 75 },
+  })
+  expect(open.chiSquare).toMatchObject({ offered: true, withheld: false, flagged: true, statistic: 6, minimumExpected: 6 })
+  await setThreshold(5)
+  const guarded = await cross()
+  expect(guarded.cells[0][1]).toEqual({ suppressed: true })
+  expect(guarded.cells[1][0]).toEqual({ suppressed: true })
+  expect(guarded.cells[0][0]).toMatchObject({ rowShare: null, columnShare: null })
+  expect(guarded.total).toEqual({ withheld: true })
+  expect(guarded.chiSquare).toMatchObject({ offered: true, withheld: true })
+})

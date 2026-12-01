@@ -1,3 +1,4 @@
+import { languageLabels } from '../../../shared/formLanguage'
 import { workflowChips, type SubmissionOptions } from '../../submissions'
 import type { LedgerFilter, QuestionReport } from '../../../app/api'
 import type { Collector } from '../../collectors'
@@ -19,6 +20,7 @@ export function ledgerChips({ filter, onChange, options, collectors, questions, 
   if (filter.deviceClass) chips.push({ key: 'Device class', label: `Device: ${filter.deviceClass[0].toUpperCase()}${filter.deviceClass.slice(1)}`, onRemove: drop({ deviceClass: undefined }) })
   chips.push(...workflowChips(options, filter, onChange))
   if (filter.collectorId) chips.push({ key: 'Collector', label: `Collector: ${collectors.find(item => item.id === filter.collectorId)?.name ?? 'Unavailable collector'}`, onRemove: drop({ collectorId: undefined }) })
+  if (filter.language) chips.push({ key: 'Language', label: `Language: ${filter.language === 'unrecorded' ? 'Not recorded' : languageLabels[filter.language]}`, onRemove: drop({ language: undefined }) })
   if (filter.source) chips.push({ key: 'Source', label: `Source: ${sourceLabels[filter.source] ?? filter.source}`, onRemove: drop({ source: undefined }) })
   if (filter.participantStatus) chips.push({ key: 'Participant status', label: `Participants: ${participantLabels[filter.participantStatus]}`, onRemove: drop({ participantStatus: undefined }) })
   if (filter.from) chips.push({ key: 'From', label: `From: ${civilParts(new Date(filter.from), timeZone).day}`, onRemove: drop({ from: undefined }) })

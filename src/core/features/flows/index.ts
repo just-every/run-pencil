@@ -5,3 +5,5 @@ export { flowTemplates, starterTemplateIds, templatePreview, type FlowTemplateId
 export { TeamTemplates } from './team-templates'
 export type { FlowService } from './service'
 export { identityContext, identitySessionToken, readIdentityLink, type IdentityInput } from './identity-link'
+
+export { localizedFlow, localizedStep, responseLanguage, translatedFormSettings } from './translations'

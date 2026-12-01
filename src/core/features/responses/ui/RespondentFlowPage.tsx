@@ -1,3 +1,7 @@
+import { LanguagePicker } from './LanguagePicker'
+import { localizedFlow } from '../../flows'
+import { browserFormLanguage, type FormLanguage } from '../../../shared/formLanguage'
+import { RespondentLanguage } from '../../../shared/ui/RespondentLanguage'
 import { respondentString } from '../../../shared/respondentText'
 import { useCompletionPrivacy } from '../../link-preview'
 import { ReviewAnswers } from './ReviewAnswers'
@@ -49,16 +53,24 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   const [unconfirmedClosedFlow, setUnconfirmedClosedFlow] = useState<ClosedFlow>()
   const [closedRestart, setClosedRestart] = useState(false)
   const [baseFlow, setFlow] = useState<PublicFlow>(initialFlow)
+  const [languagePreference, setLanguage] = useState<FormLanguage>(initialFlow.hiddenContext?.language ?? 'en-US')
+  const bilingual = baseFlow.formSettings?.spanish !== undefined
+  const language = bilingual ? languagePreference : 'en-US'
+  const spanish = language === 'es-US'
+  const localFlow = useMemo(() => localizedFlow(baseFlow, language), [baseFlow, language])
   const [removeIdentity,setRemoveIdentity]=useState(initialFlow.removeIdentity===true)
   const [hidden, setHidden] = useState<Record<string,unknown>>(() => Object.fromEntries((initialFlow.formSettings?.hiddenFields ?? []).flatMap(field => initialFlow.hiddenContext?.hidden[field.id] === undefined ? [] : [[field.name,initialFlow.hiddenContext.hidden[field.id]]])))
   useEffect(() => { if (!resume && !restoredAnswers && !editToken) setHidden(Object.fromEntries([...new URLSearchParams(window.location.search)].filter(([name])=>!['identity','collector','resume','source','challenge','kiosk','payment-return','payment-key','__pencil_first'].includes(name) && !(initialFlow.identityLink && initialFlow.formSettings?.hiddenFields.some(field=>field.name===name&&field.category==='identifying'))).concat(initialFlow.identityLink ? (initialFlow.formSettings?.hiddenFields ?? []).filter(field=>field.category==='identifying'&&initialFlow.hiddenContext?.hidden[field.id]!==undefined).map(field=>[field.name,String(initialFlow.hiddenContext!.hidden[field.id])]) : []))) }, [])
   const hiddenContext = normalizeHidden(baseFlow.formSettings ?? {hiddenFields:[],identityMode:'anonymous'},hidden)
-  const flow = {...baseFlow,hiddenContext}
+  const flow = {...localFlow,hiddenContext}
   const emailSelection=invitationToken && !resume && !restoredAnswers && !initialFlow.completedStepId ? initialEmailAnswer : undefined
   const [interacted,setInteracted]=useState(false)
   const view = useViewCounter({slug,revisionId:flow.revision.id,source:embedded?'embed':'direct',collectorKey,invitationToken,accessToken},!editToken&&!resume&&!initialFlow.completedStepId&&(!(invitationToken&&emailLanding)||interacted), resume?.loadTime)
   const [hydrated, setHydrated] = useState(false)
-  useEffect(() => { setHydrated(true) }, [])
+  useEffect(() => {
+    setLanguage(initialFlow.hiddenContext?.language ?? browserFormLanguage(navigator.languages.length ? navigator.languages : [navigator.language]))
+    setHydrated(true)
+  }, [])
   const responseContext = useRef(0)
   useEffect(() => {
     responseContext.current += 1
@@ -150,7 +162,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   const screens = responseScreens(flow.steps,path,flow.presentation)
   const screen = screens[Math.min(index,Math.max(0,screens.length-1))]
   useRespondentFocus(completedStepId ?? (reviewing ? 'review' : screen?.id),hydrated && !closedFlow)
-  if (closedFlow) return <PublicClosedPage config={config} flow={closedFlow} landing={landing} embedded={embedded} />
+  if (closedFlow) return <PublicClosedPage config={config} flow={closedFlow} initialLanguage={language} landing={landing} embedded={embedded} />
   const current = completedStepId ? flow.steps.find((step) => step.id === completedStepId && step.kind === 'completion') : screen?.steps[0]
   if (!current) return <main className="pencil-canvas respondent-shell"><p className="status-note" data-tone="error">This published flow has no visible steps.</p></main>
   const questionSteps = path.filter((step) => step.kind === 'question')
@@ -165,7 +177,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   const charge = quote && !('issue' in quote) ? quote.total : undefined
   const nextCandidate = screens[index + 1]?.steps[0]
   const questionScreens = screens.filter(entry => entry.steps[0]?.kind === 'question')
-  const answered = (step: typeof questionSteps[number]) => (!step.required && skipped.has(step.id) && isUnanswered(answers[step.id])) || (!isUnanswered(answers[step.id]) && !answerIssue(step, choicesForStep(flow.choices, step.id).map(choice => choice.id), answers[step.id]))
+  const answered = (step: typeof questionSteps[number]) => (!step.required && skipped.has(step.id) && isUnanswered(answers[step.id])) || (!isUnanswered(answers[step.id]) && !answerIssue(step, choicesForStep(flow.choices, step.id).map(choice => choice.id), answers[step.id], flow.formSettings?.text, language))
   const units = (entry: typeof screens[number]) => entry.layout?.kind === 'page' ? 1 : entry.steps.filter(step => step.kind === 'question').length
   const progressTotal = questionScreens.reduce((total, entry) => total + units(entry), 0)
   const progressDone = questionScreens.reduce((total, entry) => total + (entry.layout?.kind === 'page' ? (entry.steps.every(answered) ? 1 : 0) : entry.steps.filter(answered).length), 0)
@@ -229,7 +241,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
     if (isCompletion) return
     if (!pendingFinal && current.kind === 'question') {
       const issues = Object.fromEntries((screen?.steps ?? [current]).filter(step=>step.kind==='question').flatMap(step=>{
-        const issue=answerIssue({...step,prompt:interpolateAnswerRecall(step.prompt,flow,answers,step.id)},choicesForStep(flow.choices,step.id).map(choice=>choice.id),answers[step.id],flow.formSettings?.text)
+        const issue=answerIssue({...step,prompt:interpolateAnswerRecall(step.prompt,flow,answers,step.id)},choicesForStep(flow.choices,step.id).map(choice=>choice.id),answers[step.id],flow.formSettings?.text,language)
         return issue?[[step.id,issue]]:[]
       }))
       setFieldErrors(issues)
@@ -254,7 +266,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
           return
         }
         const submittedAnswers = questionSteps.flatMap((step) => filled(answers[step.id]) ? [{ stepId: step.id, value: answers[step.id] }] : [])
-        const attempt = { input: { ...credentials, idempotencyKey: idempotencyKey.current, answers: submittedAnswers, prefillProof:initialFlow.prefillProof, hidden, identityLink:initialFlow.identityLink,removeIdentity, honeypot, loadTime: editToken?'':await view.token(), ...(invitationToken ? { invitationToken } : {}) } }
+        const attempt = { input: { ...credentials, idempotencyKey: idempotencyKey.current, answers: submittedAnswers, ...(bilingual ? { language } : {}), prefillProof:initialFlow.prefillProof, hidden, identityLink:initialFlow.identityLink,removeIdentity, honeypot, loadTime: editToken?'':await view.token(), ...(invitationToken ? { invitationToken } : {}) } }
         attemptedFinal = attempt
         setPendingFinal(attempt)
         await confirmFinal(attempt)
@@ -287,7 +299,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
     } finally { navigating.current = false; setSubmitting(false) }
   }
 
-  if (unconfirmedClosedFlow && (pendingFinal || closedRestart)) return <PublicClosedPage config={config} flow={unconfirmedClosedFlow} landing={landing} embedded={embedded} recovery={{ mode: pendingFinal ? 'submission' : 'session', busy: submitting, error, onRetry: () => void (pendingFinal ? next() : restart()) }} />
+  if (unconfirmedClosedFlow && (pendingFinal || closedRestart)) return <PublicClosedPage config={config} flow={unconfirmedClosedFlow} initialLanguage={language} landing={landing} embedded={embedded} recovery={{ mode: pendingFinal ? 'submission' : 'session', busy: submitting, error, onRetry: () => void (pendingFinal ? next() : restart()) }} />
 
   const backTo = (target: number) => {
     setInteracted(true)
@@ -298,15 +310,36 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
     setIndex(target)
   }
   const needsAdmission = sessionUnavailable || formChanged
-  const primaryLabel = pendingFinal ? 'Retry submission' : formChanged ? 'Use current form' : sessionUnavailable ? 'Start again' : isWelcome ? respondentString(flow.formSettings?.text, 'startLabel') : nextCandidate?.kind === 'completion' ? flow.reviewBeforeSubmit && !reviewing ? 'Review answers' : !editToken && isPayment && charge !== undefined ? `Pay ${formatUsd(charge)} with Stripe` : respondentString(flow.formSettings?.text, 'submitLabel') : respondentString(flow.formSettings?.text, 'nextLabel')
+  const primaryLabel = pendingFinal ? (spanish ? 'Reintentar el envío' : 'Retry submission') : formChanged ? (spanish ? 'Usar el formulario actual' : 'Use current form') : sessionUnavailable ? (spanish ? 'Empezar de nuevo' : 'Start again') : isWelcome ? respondentString(flow.formSettings?.text, 'startLabel') : nextCandidate?.kind === 'completion' ? flow.reviewBeforeSubmit && !reviewing ? (spanish ? 'Revisar respuestas' : 'Review answers') : !editToken && isPayment && charge !== undefined ? `Pay ${formatUsd(charge)} with Stripe` : respondentString(flow.formSettings?.text, 'submitLabel') : respondentString(flow.formSettings?.text, 'nextLabel')
+
+  const questionCount = questionSteps.length
+  const screenCount = questionScreens.length
+  const screenNumber = questionScreens.findIndex(entry => entry.id === screen?.id) + 1
+  const remaining = respondentString(flow.formSettings?.text, 'progressText').replaceAll('{remaining}', String(Math.max(0, progressTotal - progressDone)))
+  const questionCountLabel = spanish ? `${questionCount} pregunta${questionCount === 1 ? '' : 's'}` : `${questionCount} question${questionCount === 1 ? '' : 's'}`
+  const screenKind = screen?.layout?.kind === 'page' ? (spanish ? 'Página' : 'Page') : (spanish ? 'Grupo' : 'Group')
+  const progressHeading = reviewing ? (spanish ? 'Antes de enviar' : 'Before you submit')
+    : isWelcome ? (spanish ? 'Antes de empezar' : 'Before you begin')
+      : isPayment ? (spanish ? 'Pago' : 'Payment')
+        : screen?.layout ? `${screenKind} ${screenNumber} ${spanish ? 'de' : 'of'} ${screenCount} · ${screen.steps.length} ${spanish ? 'pregunta' : 'question'}${screen.steps.length === 1 ? '' : 's'}`
+          : spanish ? `Pregunta ${questionPosition + 1} de ${questionCount}` : `Question ${questionPosition + 1} of ${questionCount}`
+  const progressDetail = reviewing ? questionCountLabel
+    : isWelcome ? (spanish ? `A continuación: ${questionCountLabel}` : `${questionCountLabel} ahead`)
+      : isPayment ? (spanish ? 'Último paso' : 'Last step') : remaining
 
   return (
-    <main className="pencil-canvas respondent-shell brand-surface" data-hydrated={hydrated} data-embedded={embedded ? 'true' : undefined} data-landing={landing ? 'true' : undefined} style={configuredTheme}>
+    <RespondentLanguage.Provider value={language}>
+    <main lang={bilingual ? language : undefined} className="pencil-canvas respondent-shell brand-surface" data-hydrated={hydrated} data-embedded={embedded ? 'true' : undefined} data-landing={landing ? 'true' : undefined} style={configuredTheme}>
       {landing ? <header className="respondent-landing-header"><span className="eyebrow">{config.publicFlowBusinessName}</span><a className="secondary-button focus-ring" href="/signin">Operator sign in</a></header> : null}
       <article className="respondent-card respondent-note-sheet" aria-labelledby="respondent-title">
         <BrandIdentity config={config} />
-        {!isCompletion ? <><div className="respondent-top"><span>{reviewing ? 'Before you submit' : isWelcome ? 'Before you begin' : isPayment ? 'Payment' : screen?.layout ? `${screen.layout.kind === 'page' ? 'Page' : 'Group'} ${screens.filter(entry=>entry.steps[0]?.kind==='question').findIndex(entry=>entry.id===screen.id)+1} of ${screens.filter(entry=>entry.steps[0]?.kind==='question').length} · ${screen.steps.length} question${screen.steps.length===1?'':'s'}` : `Question ${questionPosition + 1} of ${questionSteps.length}`}</span><span>{reviewing ? `${questionSteps.length} question${questionSteps.length === 1 ? '' : 's'}` : isWelcome ? `${questionSteps.length} question${questionSteps.length === 1 ? '' : 's'} ahead` : isPayment ? 'Last step' : respondentString(flow.formSettings?.text, 'progressText').replaceAll('{remaining}', String(Math.max(0, progressTotal - progressDone)))}</span></div><div aria-label="Response progress" aria-valuemax={100} aria-valuemin={0} aria-valuenow={Math.round(progress)} className="progress-track" role="progressbar"><span style={{ width: `${progress}%` }} />{!isWelcome && current.kind === 'question' ? <span className="progress-track__here" style={{ left: `${progressPosition / Math.max(1, progressTotal) * 100}%`, width: `${(screen ? units(screen) : 1)*100 / Math.max(1, progressTotal)}%` }} /> : null}</div></> : null}
-        <h1 className="display" id="respondent-title" tabIndex={-1}>{reviewing ? 'Review your answers' : screen?.layout && !isCompletion ? screen.layout.title : displayedStep.prompt}</h1>
+        {bilingual ? <LanguagePicker language={language} disabled={!hydrated || submitting || !!pendingFinal} onChange={value => {
+          setLanguage(value)
+          setFieldErrors({})
+          setError(undefined)
+        }} /> : null}
+        {!isCompletion ? <><div className="respondent-top"><span>{progressHeading}</span><span>{progressDetail}</span></div><div aria-label={spanish ? 'Progreso de la respuesta' : 'Response progress'} aria-valuemax={100} aria-valuemin={0} aria-valuenow={Math.round(progress)} className="progress-track" role="progressbar"><span style={{ width: `${progress}%` }} />{!isWelcome && current.kind === 'question' ? <span className="progress-track__here" style={{ left: `${progressPosition / Math.max(1, progressTotal) * 100}%`, width: `${(screen ? units(screen) : 1)*100 / Math.max(1, progressTotal)}%` }} /> : null}</div></> : null}
+        <h1 className="display" id="respondent-title" tabIndex={-1}>{reviewing ? (spanish ? 'Revisa tus respuestas' : 'Review your answers') : screen?.layout && !isCompletion ? screen.layout.title : displayedStep.prompt}</h1>
         {reviewing ? null : screen?.layout && !isCompletion ? screen.layout.description ? <p className="respondent-helper">{screen.layout.description}</p> : null : current.helperText ? <p className="respondent-helper">{displayedStep.helperText}</p> : null}
         {!reviewing && (isWelcome || (!path.some((step) => step.kind === 'welcome') && current.kind === 'question' && (index === 0 || emailSelection && index === initialIndex))) ? <RespondentPrivacyNote config={config} flow={flow} prefilled={Object.keys(prefills).length>0} withDestinations={!editToken} verifiedAs={verifiedIdentity??initialFlow.hiddenContext?.verifiedEmail??initialFlow.hiddenContext?.verifiedSubject} identity={initialFlow.identity === 'identified' ? 'invitation' : hiddenContext.identityMode === 'identified' ? 'link' : 'anonymous'} /> : null}
         {!isCompletion && hiddenContext.identityMode === 'identified' && Object.entries(hiddenContext.hidden).some(([id])=>flow.formSettings?.hiddenFields.some(field=>field.id===id&&field.category==='identifying')) ? <aside className="privacy-card"><span>Answering as {flow.formSettings?.hiddenFields.filter(field=>field.category==='identifying'&&hiddenContext.hidden[field.id]!==undefined).map(field=>String(hiddenContext.hidden[field.id])).join(', ')}. These link-supplied values are unverified. <button type="button" className="quiet-button" disabled={submitting||!!pendingFinal} onClick={()=>{setRemoveIdentity(true);setHidden(previous=>Object.fromEntries(Object.entries(previous).filter(([name])=>!flow.formSettings?.hiddenFields.some(field=>field.name===name&&field.category==='identifying'))))}}>This isn’t me</button></span></aside> : null}
@@ -314,7 +347,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
         {!editToken && !isCompletion && flow.formSettings?.confirmation?.enabled ? <p className="status-note">After you submit, a confirmation will be emailed to {flow.formSettings.confirmation.emailStepId ? 'the address you enter in the marked question' : 'your invitation address'}, if eligible. {flow.formSettings.confirmation.includeAnswers ? 'It includes a copy of the answer types selected for this form.' : 'It does not include your answers.'}</p> : null}
         {!editToken && !reviewing && current.kind==='question' && flow.formSettings?.confirmation?.enabled && flow.formSettings.confirmation.emailStepId===current.id ? <p className="respondent-required">Send my confirmation here</p> : null}
         {!reviewing && !screen?.layout && prefills[current.id] ? <p className="respondent-required">Prefilled{prefills[current.id].locked ? ' · locked by the operator' : ' · you can edit this answer'}</p> : null}
-        {!reviewing && !screen?.layout && current.kind === 'question' && current.required ? <p className="respondent-required">Required</p> : null}
+        {!reviewing && !screen?.layout && current.kind === 'question' && current.required ? <p className="respondent-required">{spanish ? 'Obligatorio' : 'Required'}</p> : null}
         {!reviewing && !screen?.layout && current.kind === 'question' ? <QuestionVideo key={`${flow.revision.id}-${current.id}`} value={current.questionSettings?.video} disabled={!hydrated || submitting || !!pendingFinal || needsAdmission} /> : null}
         {reviewing ? <ReviewAnswers flow={flow} steps={questionSteps} answers={answers} disabled={!hydrated || submitting || !!pendingFinal || needsAdmission} onEdit={id=>backTo(screens.findIndex(entry=>entry.steps.some(step=>step.id===id)))} /> : current.kind === 'question' && screen?.layout ? <ScreenQuestions confirmationStepId={!editToken&&flow.formSettings?.confirmation?.enabled?flow.formSettings.confirmation.emailStepId:undefined} prefills={prefills} steps={screen.steps} choices={flow.choices} answers={answers} errors={fieldErrors} disabled={!hydrated || submitting || !!pendingFinal || needsAdmission} recall={(text,id)=>interpolateAnswerRecall(text,flow,answers,id)} onChange={changeAnswer}/> : current.kind === 'question' ? <AnswerFieldset id={current.id} disabled={prefills[current.id]?.locked || !hydrated || submitting || !!pendingFinal || needsAdmission} labelledBy="respondent-title" error={fieldErrors[current.id]}><QuestionInput key={`${flow.revision.id}-${current.id}`} choices={currentChoices} onChange={(value) => changeAnswer(current.id, value)} step={displayedStep} value={answers[current.id]} /></AnswerFieldset> : null}
         {isPayment && payment?.notice ? <p className="status-note" role="status">{payment.notice}</p> : null}
@@ -326,10 +359,11 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
         {pendingFinal && !submitting && !checkoutFallback ? <p className="status-note">Retry to confirm the answers already submitted.</p> : null}
         {error ? <p className="status-note" data-tone="error" role="alert">{error}</p> : null}
         {!isCompletion && nextCandidate?.kind === 'completion' && flow.formSettings?.marketing?.purpose === 'email_marketing' ? <p className="respondent-marketing" data-testid="marketing-opt-in">{flow.formSettings.marketing.wording}</p> : null}
-        {!isCompletion ? <footer className="respondent-actions">{index > 0 || reviewing ? <button className="secondary-button focus-ring" disabled={!hydrated || submitting || !!pendingFinal || needsAdmission} onClick={() => backTo(reviewing ? index : Math.max(0, index - 1))} type="button"><ArrowLeft aria-hidden="true" size={17} /> Back</button> : null}<button className="primary-button focus-ring" disabled={!hydrated || submitting || leaving || !!checkoutFallback || (isPayment && !reviewing && charge === undefined)} onClick={needsAdmission && !pendingFinal ? restart : next} type="button">{leaving ? 'Opening Stripe Checkout…' : submitting ? (needsAdmission ? 'Starting again…' : pendingFinal || nextCandidate?.kind === 'completion' ? 'Submitting…' : 'Continuing…') : primaryLabel} <ArrowRight aria-hidden="true" size={17} /></button></footer> : null}
+        {!isCompletion ? <footer className="respondent-actions">{index > 0 || reviewing ? <button className="secondary-button focus-ring" disabled={!hydrated || submitting || !!pendingFinal || needsAdmission} onClick={() => backTo(reviewing ? index : Math.max(0, index - 1))} type="button"><ArrowLeft aria-hidden="true" size={17} /> {spanish ? 'Atrás' : 'Back'}</button> : null}<button className="primary-button focus-ring" disabled={!hydrated || submitting || leaving || !!checkoutFallback || (isPayment && !reviewing && charge === undefined)} onClick={needsAdmission && !pendingFinal ? restart : next} type="button">{leaving ? 'Opening Stripe Checkout…' : submitting ? (needsAdmission ? 'Starting again…' : pendingFinal || nextCandidate?.kind === 'completion' ? (spanish ? 'Enviando…' : 'Submitting…') : (spanish ? 'Continuando…' : 'Continuing…')) : primaryLabel} <ArrowRight aria-hidden="true" size={17} /></button></footer> : null}
         {!editToken && !isCompletion && !isPayment && !onKioskComplete && !(invitationToken && flow.formSettings?.prefill?.length) ? <SaveResponse disabled={!hydrated || submitting || !!pendingFinal || needsAdmission} onSave={saveForLater} /> : null}
       </article>
       {landing && config.showPoweredByCredit ? <footer className="respondent-landing-credit">Powered by {config.productName} · <a href="https://runeditrun.com">runeditrun.com</a></footer> : null}
     </main>
+    </RespondentLanguage.Provider>
   )
 }

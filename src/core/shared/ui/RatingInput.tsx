@@ -1,3 +1,4 @@
+import { useSpanish } from './RespondentLanguage'
 import { useAnswerAccessibility } from './AnswerFieldset'
 import type { CSSProperties } from 'react'
 import { Star } from 'lucide-react'
@@ -9,6 +10,7 @@ import './rating-scale.css'
 type Props = { step: FlowStep; value: unknown; onChange: (value: unknown) => void }
 
 export function RatingInput({ step, value, onChange }: Props) {
+  const spanish = useSpanish()
   const accessibility = useAnswerAccessibility()
   const settings = step.questionSettings ?? {}
   if (!ratingSettingsValid(settings)) return <p role="status">Choose a scale starting at 0 or 1, with 2 to 11 steps and labels up to 100 characters.</p>
@@ -25,12 +27,12 @@ export function RatingInput({ step, value, onChange }: Props) {
       <span className="rating-scale__middle">{middleLabel}</span>
       <span className="rating-scale__high">{highLabel}</span>
     </div> : null}
-    <div {...accessibility()} role="radiogroup" aria-required={step.required} className="rating-row rating-scale__options" aria-label={`${step.prompt} rating`}>
+    <div {...accessibility()} role="radiogroup" aria-required={step.required} className="rating-row rating-scale__options" aria-label={`${step.prompt} ${spanish ? 'calificación' : 'rating'}`}>
       {Array.from({ length: steps }, (_, offset) => min + offset).map(rating => {
         // With an even count the middle label belongs to the two adjacent steps.
         const labels = [rating === min ? lowLabel : '', Math.abs(rating - middle) <= 0.5 ? middleLabel : '', rating === max ? highLabel : ''].filter(Boolean)
         return <button
-          aria-label={`${rating} out of ${max}${labels.length ? `, ${labels.join(', ')}` : ''}`}
+          aria-label={`${rating} ${spanish ? 'de' : 'out of'} ${max}${labels.length ? `, ${labels.join(', ')}` : ''}`}
           role="radio"
           aria-checked={value === rating}
           tabIndex={value === rating || (!selected && rating === min) ? 0 : -1}

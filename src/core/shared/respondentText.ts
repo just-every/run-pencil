@@ -11,6 +11,16 @@ export const respondentTextDefaults = {
   requiredMessage: 'Please answer this question.',
 } as const
 export type RespondentTextKey = keyof typeof respondentTextDefaults
+export const spanishRespondentText = {
+  startLabel: 'Comenzar',
+  nextLabel: 'Continuar',
+  submitLabel: 'Enviar respuesta',
+  closedMessage: 'Gracias por tu interés. Este formulario ya no acepta respuestas.',
+  limitMessage: 'Gracias por tu interés. Este formulario alcanzó su límite de respuestas.',
+  progressText: 'Quedan {remaining}',
+  requiredMessage: 'Responde esta pregunta.',
+} satisfies Record<RespondentTextKey, string>
+
 export type RespondentText = Partial<Record<RespondentTextKey, string>>
 export const respondentTextLimits = manifest.limits.respondentText
 const labels: readonly RespondentTextKey[] = ['startLabel', 'nextLabel', 'submitLabel']

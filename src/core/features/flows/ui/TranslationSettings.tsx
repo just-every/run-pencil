@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { BuilderDraft } from '../../../app/api'
 import type { SpanishTranslations } from '../../../shared/formLanguage'
 import { translationFields } from '../translations'
@@ -13,7 +13,7 @@ export function TranslationSettings({ draft, disabled, onDirtyChange, onSave }: 
   const [enabled, setEnabled] = useState(initial !== undefined)
   const [strings, setStrings] = useState<SpanishTranslations>(initial ?? {})
   const [open, setOpen] = useState(false)
-  const fields = open && enabled ? translationFields(draft) : []
+  const fields = useMemo(() => open && enabled ? translationFields(draft) : [], [draft, enabled, open])
   const update = (nextEnabled: boolean, nextStrings: SpanishTranslations) => {
     setEnabled(nextEnabled)
     setStrings(nextStrings)

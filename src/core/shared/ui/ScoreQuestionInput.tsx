@@ -1,3 +1,4 @@
+import { useSpanish } from './RespondentLanguage'
 import { useAnswerAccessibility } from './AnswerFieldset'
 import { ThumbsDown, ThumbsUp } from 'lucide-react'
 import type { FlowStep } from '../../app/api'
@@ -8,8 +9,9 @@ import './score-questions.css'
 const faces = ['😞', '🙁', '😐', '🙂', '😃']
 
 export function ScoreQuestionInput({ step, value, onChange }: { step: FlowStep; value: unknown; onChange: (value: unknown) => void }) {
+  const spanish = useSpanish()
   const accessibility = useAnswerAccessibility()
-  const options = scoreOptions(step.questionType ?? '')
+  const options = scoreOptions(step.questionType ?? '', spanish ? 'es-US' : 'en-US')
   const thumbs = step.questionType === 'thumbs_rating'
   const selected = options.some(option => option.value === value)
   return <div className="answer-stack">

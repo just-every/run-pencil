@@ -1,3 +1,4 @@
+import type { FormLanguage } from './formLanguage'
 import manifest from '../../../seed.json' with { type: 'json' }
 
 export const TEXT_PATTERN_LIMIT = 256
@@ -133,26 +134,27 @@ export function textSettingsValid(type: string | null, settings: Record<string, 
 }
 
 /** Required/optional empty-answer handling belongs to the shared answer validator. */
-export function textAnswerIssue(type: string | null, settings: Record<string, unknown>, value: unknown): string | undefined {
+export function textAnswerIssue(type: string | null, settings: Record<string, unknown>, value: unknown, language: FormLanguage = 'en-US'): string | undefined {
   if (type !== 'short_text' && type !== 'long_text') return undefined
-  if (!textSettingsValid(type, settings)) return 'This question has invalid text settings.'
+  const spanish = language === 'es-US'
+  if (!textSettingsValid(type, settings)) return spanish ? 'La configuración de texto de esta pregunta no es válida.' : 'This question has invalid text settings.'
   const message = typeof settings.validationMessage === 'string' ? settings.validationMessage : undefined
-  if (typeof value !== 'string') return message ?? 'Enter a text response.'
+  if (typeof value !== 'string') return message ?? (spanish ? 'Escribe una respuesta.' : 'Enter a text response.')
   const min = typeof settings.minLength === 'number' ? settings.minLength : 0
   const max = typeof settings.maxLength === 'number' ? settings.maxLength : textTypeLimit(type)
-  if (value.length < min) return message ?? `Enter at least ${min.toLocaleString('en-US')} characters.`
-  if (value.length > max) return message ?? `Enter no more than ${max.toLocaleString('en-US')} characters.`
+  if (value.length < min) return message ?? (spanish ? `Escribe al menos ${min.toLocaleString(language)} caracteres.` : `Enter at least ${min.toLocaleString(language)} characters.`)
+  if (value.length > max) return message ?? (spanish ? `Escribe como máximo ${max.toLocaleString(language)} caracteres.` : `Enter no more than ${max.toLocaleString(language)} characters.`)
   if (typeof settings.inputMask === 'string') {
     const mask = settings.inputMask
     const valid = value.length === mask.length && Array.from({ length: mask.length }, (_, index) => {
       const token = mask[index], character = value[index]
       return token === '#' ? /[0-9]/.test(character) : token === '@' ? /[A-Za-z]/.test(character) : token === '*' ? /[A-Za-z0-9]/.test(character) : character === token
     }).every(Boolean)
-    if (!valid) return message ?? `Use this format: ${mask} (# digit, @ letter, * letter or digit).`
+    if (!valid) return message ?? (spanish ? `Usa este formato: ${mask} (# dígito, @ letra, * letra o dígito).` : `Use this format: ${mask} (# digit, @ letter, * letter or digit).`)
   }
   if (typeof settings.pattern === 'string') {
     const pattern = parsePattern(settings.pattern)
-    if (!pattern || !patternMatches(pattern, value)) return message ?? 'Enter a response matching the required pattern.'
+    if (!pattern || !patternMatches(pattern, value)) return message ?? (spanish ? 'Escribe una respuesta que coincida con el patrón requerido.' : 'Enter a response matching the required pattern.')
   }
   return undefined
 }

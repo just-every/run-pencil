@@ -1,3 +1,4 @@
+import { localizedFlow } from './translations'
 import { matrixScaleIssue } from '../../shared/matrix'
 import { completionRedirectIssues } from '../../shared/completionRedirect'
 import { calculationOperands, calculationInputs } from '../../shared/calculationInputs'
@@ -183,10 +184,16 @@ export function validateRevisionGraph(steps: StoredStep[], choices: StoredChoice
   const first = steps.slice().sort((left, right) => left.position - right.position)[0]
   if (!first) return issues
   if (first.kind === 'completion') issues.push({ stepId: first.stableId, reason: 'The first screen must be a welcome screen or question.' })
+  const recallIssues = (edges: Map<string, string[]>) => {
+    const graph = { formSettings: settings, steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(validRules), branchSelection: selection }
+    const original = validateAnswerRecall(graph, edges)
+    if (!settings?.spanish) return original
+    return [...original, ...validateAnswerRecall(localizedFlow(graph, 'es-US'), edges).map(issue => ({ ...issue, reason: `Spanish: ${issue.reason}` }))]
+  }
   if (validRules.some(rule => rule.conditionJson) || steps.some(step => visibilityCondition(publicSteps([step])[0]))) {
     const proof = validateConditionPaths(steps, choices, validRules, selection, hidden, calculations)
     issues.push(...proof.issues)
-    issues.push(...validateAnswerRecall({ formSettings:settings, steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(validRules), branchSelection: selection }, proof.edges))
+    issues.push(...recallIssues(proof.edges))
     issues.push(...paymentIssues(steps, choices, settings, proof.edges))
     return issues
   }
@@ -197,7 +204,7 @@ export function validateRevisionGraph(steps: StoredStep[], choices: StoredChoice
     const destinations = settings.valid ? reachableDestinations(step, stepChoices.map((choice) => choice.stableId), settings.value, validRules.filter((rule) => rule.sourceStepStableId === step.stableId), selection) : []
     edges.set(step.stableId, destinations)
   }
-  issues.push(...validateAnswerRecall({ formSettings:settings, steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(validRules), branchSelection: selection }, edges))
+  issues.push(...recallIssues(edges))
   issues.push(...paymentIssues(steps, choices, settings, edges))
   const visiting = new Set<string>()
   const visited = new Map<string, boolean>()

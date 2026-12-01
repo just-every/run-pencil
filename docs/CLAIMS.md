@@ -71,7 +71,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | LOGIC-004 | Quizzes and outcomes | target | missing |  |
 | LOGIC-005 | Conditional completion and redirect | published | done | `src/core/shared/completionRedirect.ts`; `tests/runtime/completion-redirects.worker.test.ts`; `tests/e2e/completion-redirects.spec.ts` |
 | LOGIC-006 | Conditions across the form | target | partial | `src/core/shared/conditions.ts`; `src/core/features/flows/condition-paths.ts`; `src/core/features/flows/ui/ConditionEditor.tsx`; `tests/runtime/conditions.worker.test.ts`; `tests/e2e/conditions.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs` |
-| LANG-001 | Multi-language forms | target | missing |  |
+| LANG-001 | Multi-language forms | target | partial | `src/core/features/flows/translations.ts`; `src/core/features/responses/ui/RespondentFlowPage.tsx`; `src/core/features/reporting/crosstabDimensions.ts`; `tests/e2e/multilingual-forms.spec.ts`; `tests/runtime/collectors-trends.worker.test.ts` |
 | AI-002 | Reviewed AI translation | target | missing |  |
 | LANG-002 | Editable closed and system text | target | partial | `src/core/shared/respondentText.ts`; `src/core/shared/closedFlow.ts`; `src/core/features/flows/ui/RespondentTextSettings.tsx`; `tests/runtime/foundation.worker.test.ts`; `tests/e2e/closed-flow.spec.ts`; `tests/runtime/foundation.worker.test.ts` |
 | A11Y-001 | WCAG 2.2 AA respondent experience | published | done | `src/core/shared/ui/AnswerFieldset.tsx`; `src/core/shared/ui/useRespondentFocus.ts`; `tests/e2e/respondent-accessibility.spec.ts` |

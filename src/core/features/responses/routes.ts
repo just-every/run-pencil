@@ -1,3 +1,4 @@
+import { formLanguages } from '../../shared/formLanguage'
 import { downloadResponseVersions } from './version-download'
 import { recordOperatorAudit } from '../audit'
 import { ResponseEdits } from './edits'
@@ -28,6 +29,7 @@ const sessionCredentials = z.object({
 })
 
 const submitResponseSchema = sessionCredentials.extend({
+  language: z.enum(formLanguages).optional(),
   identityLink:z.string().max(40000).optional(),removeIdentity:z.boolean().optional(),
   hidden:z.record(z.string().max(64),z.union([z.string().max(1000),z.number(),z.boolean()])).refine(value=>Object.keys(value).length<=100).optional(),
   // Missing credentials reach the named session refusal; present credentials

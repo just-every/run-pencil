@@ -1,3 +1,4 @@
+import { formLanguages } from '../../shared/formLanguage'
 import { z } from 'zod'
 import { calculationLimits } from '../../shared/calculations'
 import { resourceId } from '../../shared/validation'
@@ -5,6 +6,7 @@ import { workflowTag } from '../submissions'
 import { searchPhrase } from './search'
 
 export const ledgerFilterSchema = z.object({
+  language: z.enum([...formLanguages, 'unrecorded']).optional(),
   deviceClass: z.enum(['mobile', 'tablet', 'desktop', 'unknown']).optional(),
   codeId: resourceId.optional(), search: searchPhrase.optional(),
   workflowStatus: resourceId.optional(), workflowAssignee: resourceId.optional(), workflowTag: workflowTag.optional(),

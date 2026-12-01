@@ -1,5 +1,8 @@
+import type { FormLanguage } from './formLanguage'
+
 /** The same response selection drives results, the ledger and exports. */
 export type LedgerFilter = {
+  language?: FormLanguage | 'unrecorded'
   deviceClass?: 'mobile' | 'tablet' | 'desktop' | 'unknown'
   codeId?: string; workflowStatus?: string; workflowAssignee?: string; workflowTag?: string
   search?: string; collectorId?: string; revisionId?: string

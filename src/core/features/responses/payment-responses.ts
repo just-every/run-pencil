@@ -1,3 +1,4 @@
+import type { FormLanguage } from '../../shared/formLanguage'
 import { closedFlowFor } from '../../shared/closedFlow'
 import { ulid } from 'ulid'
 import { evaluateCalculations } from '../../shared/calculations'
@@ -7,7 +8,7 @@ import { revisionBranchSelection, revisionReviewEnabled } from '../../shared/flo
 import { formSettings, hiddenAnswers, normalizeHidden, type ResponseContext } from '../../shared/hiddenFields'
 import type { PaymentState } from '../../shared/payments'
 import { presentationOrder, presentFlow } from '../../shared/presentationOrder'
-import { publicChoices, publicRules, publicSteps, type FlowRepository, type StoredChoice, type StoredStep } from '../flows'
+import { publicChoices, publicRules, publicSteps, responseLanguage, type FlowRepository, type StoredChoice, type StoredStep } from '../flows'
 import type { PaymentAttempt, PaymentRow, PaymentService } from '../payments'
 import { issueLoadTime } from '../traffic'
 import { runtimeAnswerValue, storedAnswerValue } from './answerStorage'
@@ -16,7 +17,7 @@ import { completionReceipt } from './receipt'
 import type { ResponseRepository } from './repository'
 
 type ResponseRow = NonNullable<Awaited<ReturnType<ResponseRepository['findResponseBySession']>>>
-export type PaymentSubmission = { slug: string; idempotencyKey: string; answers: AnswerInput[]; hidden?: Record<string, unknown> }
+export type PaymentSubmission = { slug: string; idempotencyKey: string; answers: AnswerInput[]; language?: FormLanguage; hidden?: Record<string, unknown> }
 const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('')
 const unpaidEnd = (payment: PaymentRow) => payment.state === 'cancelled' || payment.state === 'expired'
   || ((payment.state === 'pending' || payment.state === 'failed') && !!payment.checkoutExpiresAt && payment.checkoutExpiresAt <= new Date().toISOString())
@@ -52,16 +53,19 @@ export class PaymentResponses {
   /** The next attempt replaces a cancelled or expired one. Stripe ends any open checkout first, so it can never be paid
    * afterwards; final admission is rechecked as for a first submission. */
   async replace(response: ResponseRow, payment: PaymentRow, input: PaymentSubmission, rebind?: { sessionId: string; sessionTokenHash: string }) {
+    const [{ steps, choices, rules }, revision, flow] = await Promise.all([this.flows.getRevisionGraph(response.revisionId), this.flows.findRevisionById(response.revisionId), this.flows.findFlow(response.flowId)])
+    if (!revision || !flow || flow.slug !== input.slug) throw new NotFoundError('This response does not belong to the requested flow.')
+    const settings = formSettings(revision.formSettingsJson), previous = JSON.parse(response.contextJson ?? '{}') as ResponseContext
+    const language = responseLanguage(settings, input.language ?? previous.language)
     if ((payment.state === 'pending' || payment.state === 'failed') && !await this.payments.cancel(payment)) return { ...await completionReceipt(this.flows, this.responses, response), payment: { state: payment.state } }
     const current = await this.payments.forResponse(response.id)
-    const [{ steps, choices, rules }, revision, flow] = await Promise.all([this.flows.getRevisionGraph(response.revisionId), this.flows.findRevisionById(response.revisionId), this.flows.findFlow(response.flowId)])
-    if (!current || !revision || !flow || flow.slug !== input.slug) throw new NotFoundError('This response does not belong to the requested flow.')
-    const settings = formSettings(revision.formSettingsJson), previous = JSON.parse(response.contextJson ?? '{}') as ResponseContext
+    if (!current) throw new NotFoundError('This payment is no longer available.')
     const context: ResponseContext = { ...normalizeHidden(settings, input.hidden ?? {}), identityMode: previous.identityMode ?? settings.identityMode }
+    if (language) context.language = language
     if (previous.verifiedEmail) context.verifiedEmail = previous.verifiedEmail
     if (previous.verifiedSubject) context.verifiedSubject = previous.verifiedSubject
     if (previous.presentedOrder) context.presentedOrder = previous.presentedOrder
-    const path = validatePathAnswers(steps, choices, rules, input.answers, revisionBranchSelection(revision.policySnapshotJson), hiddenAnswers(context), settings)
+    const path = validatePathAnswers(steps, choices, rules, input.answers, revisionBranchSelection(revision.policySnapshotJson), hiddenAnswers(context), settings, language)
     if (settings.calculations?.length) context.calculations = evaluateCalculations(settings.calculations, Object.fromEntries(path.accepted.map(answer => [answer.stepId, answer.value])), context.hidden)
     const next = path.paymentStepId ? await this.attempt(response.id, current.attempt + 1, steps, choices, { ...path, paymentStepId: path.paymentStepId }, context.calculations ?? {}) : undefined
     const now = new Date().toISOString()

@@ -1,3 +1,4 @@
+import type { FormLanguage } from './formLanguage'
 import { addressIssues, nameIssues, normalizeAddress, normalizeName } from './contactAddress'
 import { currencyIssues, displayCurrency, normalizeCurrency } from './contactCurrency'
 import { displayPhone, normalizePhone, phoneIssues } from './contactPhone'
@@ -7,7 +8,7 @@ export { contactAnswerObject } from './contactSchemas'
 export const contactQuestionTypes = ['phone', 'postal_address', 'full_name', 'url', 'currency'] as const
 export type ContactQuestionType = typeof contactQuestionTypes[number]
 
-export function contactFieldIssues(type: string, value: unknown): ContactFieldIssues {
+function englishContactFieldIssues(type: string, value: unknown): ContactFieldIssues {
   if (type === 'phone') return phoneIssues(value)
   if (type === 'postal_address') return addressIssues(value)
   if (type === 'full_name') return nameIssues(value)
@@ -20,8 +21,34 @@ export function contactFieldIssues(type: string, value: unknown): ContactFieldIs
   return { _form: 'This question has no valid contact answer type.' }
 }
 
-export function contactAnswerIssue(type: string, value: unknown): string | undefined {
-  return Object.values(contactFieldIssues(type, value))[0]
+const spanishContactIssues: Record<string, string> = {
+  'Enter a valid US phone number, or an international number beginning with + and its country code.': 'Escribe un número de EE. UU. válido o un número internacional que empiece con + y el código del país.',
+  'Enter an extension using up to 10 digits.': 'Escribe una extensión de hasta 10 dígitos.',
+  'Enter a street address.': 'Escribe una dirección.',
+  'Enter a city.': 'Escribe una ciudad.',
+  'Enter text without line breaks or control characters.': 'Escribe texto sin saltos de línea ni caracteres de control.',
+  'Choose a valid two-letter country code.': 'Elige un código de país válido de dos letras.',
+  'Enter a valid two-letter US state or territory code.': 'Escribe un código válido de dos letras para un estado o territorio de EE. UU.',
+  'Enter a five-digit ZIP or nine-digit ZIP+4.': 'Escribe un código ZIP de cinco dígitos o un ZIP+4 de nueve dígitos.',
+  'Enter a given name.': 'Escribe un nombre.',
+  'Enter a family name.': 'Escribe un apellido.',
+  'Enter a name without line breaks or control characters.': 'Escribe un nombre sin saltos de línea ni caracteres de control.',
+  'Enter a USD amount with no more than two decimal places, such as 123.45.': 'Escribe un importe en USD con un máximo de dos decimales, por ejemplo 123.45.',
+  'Enter a USD amount within the supported range, with no more than two decimal places.': 'Escribe un importe en USD dentro del intervalo permitido, con un máximo de dos decimales.',
+  'Enter an absolute HTTP or HTTPS website URL, such as https://example.com.': 'Escribe una URL completa que empiece con HTTP o HTTPS, por ejemplo https://example.com.',
+  'Use only the fields defined for this question.': 'Usa solo los campos de esta pregunta.',
+  'This question has no valid contact answer type.': 'Esta pregunta de contacto no tiene un tipo de respuesta válido.',
+}
+
+export function contactFieldIssues(type: string, value: unknown, language: FormLanguage = 'en-US'): ContactFieldIssues {
+  const issues = englishContactFieldIssues(type, value)
+  if (language === 'en-US') return issues
+  return Object.fromEntries(Object.entries(issues).map(([field, issue]) =>
+    [field, spanishContactIssues[issue] ?? 'Escribe un valor válido dentro del límite de caracteres.']))
+}
+
+export function contactAnswerIssue(type: string, value: unknown, language: FormLanguage = 'en-US'): string | undefined {
+  return Object.values(contactFieldIssues(type, value, language))[0]
 }
 
 export function normalizeContactAnswer(type: string, value: unknown): unknown {

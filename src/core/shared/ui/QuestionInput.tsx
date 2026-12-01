@@ -1,3 +1,4 @@
+import { useSpanish } from './RespondentLanguage'
 import { MatrixQuestionInput } from './MatrixQuestionInput'
 import { useAnswerAccessibility } from './AnswerFieldset'
 import { ChoiceQuestionInput } from './ChoiceQuestionInput'
@@ -11,6 +12,7 @@ import { ExtendedQuestionInput } from './ExtendedQuestionInput'
 import type { FlowStep, ChoiceOption } from '../../app/api'
 
 export function QuestionInput({ step, choices, value, onChange }: { step: FlowStep; choices: ChoiceOption[]; value: unknown; onChange: (value: unknown) => void }) {
+  const spanish = useSpanish()
   const accessibility = useAnswerAccessibility()
   const required = step.required
   if (step.questionType === 'matrix') return <MatrixQuestionInput step={step} choices={choices} value={value} onChange={onChange} />
@@ -26,9 +28,9 @@ export function QuestionInput({ step, choices, value, onChange }: { step: FlowSt
         const rank = ordered.indexOf(choice.id)
         return <button role="checkbox" aria-required={required} aria-checked={rank >= 0} className="choice-button focus-ring" data-selected={rank >= 0} key={choice.id} onClick={() => onChange(rank >= 0 ? ordered.filter((item) => item !== choice.id) : [...ordered, choice.id])} type="button"><span className="choice-indicator">{rank >= 0 ? rank + 1 : null}</span>{choice.label}</button>
       })}
-      <p className="status-note">Select each option in priority order.</p>
+      <p className="status-note">{spanish ? 'Selecciona cada opción en orden de prioridad.' : 'Select each option in priority order.'}</p>
     </div>
   }
   if (step.questionType === 'short_text' || step.questionType === 'long_text') return <TextQuestionInput step={step} choices={choices} value={value} onChange={onChange} />
-  return <input {...accessibility()} aria-label={step.prompt} aria-required={required} className="text-input" onChange={event => onChange(event.target.value)} placeholder="Write your response…" type="email" value={typeof value === 'string' ? value : ''} />
+  return <input {...accessibility()} aria-label={step.prompt} aria-required={required} className="text-input" onChange={event => onChange(event.target.value)} placeholder={spanish ? 'Escribe tu respuesta…' : 'Write your response…'} type="email" value={typeof value === 'string' ? value : ''} />
 }

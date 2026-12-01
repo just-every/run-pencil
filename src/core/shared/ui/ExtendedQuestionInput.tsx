@@ -1,3 +1,4 @@
+import { useSpanish } from './RespondentLanguage'
 import { useAnswerAccessibility } from './AnswerFieldset'
 import { CalendarDateInput } from './CalendarDateInput'
 import { useId } from 'react'
@@ -5,13 +6,14 @@ import type { FlowStep, ChoiceOption } from '../../app/api'
 
 type Props = { step: FlowStep; choices: ChoiceOption[]; value: unknown; onChange: (value: unknown) => void }
 export function ExtendedQuestionInput({ step, value, onChange }: Props) {
+  const spanish = useSpanish()
   const accessibility = useAnswerAccessibility()
   const controlId = useId()
   const required = step.required
   const settings = step.questionSettings ?? {}
   if (step.questionType === 'yes_no') return <div className="answer-stack" role="radiogroup" {...accessibility()} aria-label={step.prompt} aria-required={required}>
     {[true, false].map(answer => <label className="choice-button" key={String(answer)}>
-      <input type="radio" name={controlId} checked={value === answer} onChange={() => onChange(answer)} />{answer ? 'Yes' : 'No'}
+      <input type="radio" name={controlId} checked={value === answer} onChange={() => onChange(answer)} />{answer ? (spanish ? 'Sí' : 'Yes') : 'No'}
     </label>)}
   </div>
   if (step.questionType === 'consent') return <label className="choice-button">
@@ -35,7 +37,7 @@ export function ExtendedQuestionInput({ step, value, onChange }: Props) {
         <input type="radio" name={controlId} checked={value === score} onChange={() => onChange(score)} />{score}
       </label>)}
     </div>
-    <div className="respondent-top"><span id={`${controlId}-low`}>{String(settings.lowLabel ?? 'Not at all likely')}</span><span id={`${controlId}-high`}>{String(settings.highLabel ?? 'Extremely likely')}</span></div>
+    <div className="respondent-top"><span id={`${controlId}-low`}>{String(settings.lowLabel ?? (spanish ? 'Nada probable' : 'Not at all likely'))}</span><span id={`${controlId}-high`}>{String(settings.highLabel ?? (spanish ? 'Muy probable' : 'Extremely likely'))}</span></div>
   </div>
   return null
 }

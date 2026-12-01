@@ -16,6 +16,7 @@ export function CrosstabPanel({ flowId, revision, questions, onSelection }: { on
     ...revision.hiddenFields.map(field => ({ key: `hidden:${field.id}`, label: `Hidden field ${field.name}` })),
     ...revision.calculations.map(calculation => ({ key: `variable:${calculation.id}`, label: `Calculated ${calculation.name}` })),
     { key: 'collector', label: 'Collector' },
+    ...(revision.bilingual ? [{ key: 'language', label: 'Response language' }] : []),
   ]
   const [rows, setRows] = useState(dimensions[0]?.key ?? ''), [columns, setColumns] = useState(dimensions[1]?.key ?? '')
   const [collectorId, setCollectorId] = useState(''), [collectors, setCollectors] = useState<CollectorOption[]>([])

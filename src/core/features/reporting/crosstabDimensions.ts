@@ -1,3 +1,4 @@
+import { formLanguages, languageLabels } from '../../shared/formLanguage'
 import { matrixRows, matrixMultiple } from '../../shared/matrix'
 import { matrixValidity } from './matrixValidity'
 import { ValidationError } from '../../shared/errors'
@@ -7,14 +8,14 @@ import { scoreOptions } from '../../shared/scoreQuestions'
 import { formSettings } from '../../shared/hiddenFields'
 import type { CrosstabCategory } from './crosstabStats'
 
-/** `question:<stable step ID>`, `hidden:<field ID>`, `variable:<calculation ID>` `matrix:<stable step ID>:<stable row ID>` or `collector`. */
+/** `question:<stable step ID>`, `hidden:<field ID>`, `variable:<calculation ID>` `matrix:<stable step ID>:<stable row ID>` or `collector` or `language`. */
 export type DimensionKey = string
-export type DimensionKind = 'question' | 'matrix' | 'hidden' | 'variable' | 'collector'
+export type DimensionKind = 'question' | 'matrix' | 'hidden' | 'variable' | 'collector' | 'language'
 /** Fixed categories come from the published revision; observed ones are the distinct retained values. */
 export type Dimension = { key: DimensionKey; kind: DimensionKind; label: string; questionType?: string; multipleSelect: boolean; categories?: CrosstabCategory[]; observed?: 'text' | 'number' | 'mixed'; omitEmpty?: boolean; valueSql: string; bindings: unknown[]; note?: string }
 export const observedCategoryLimit = 50
 export const crossableQuestionTypes = ['single_choice', 'dropdown', 'multiple_choice', 'priority', 'yes_no', 'consent', 'thumbs_rating', 'rating', 'nps', 'csat', 'ces', 'emoji_rating', 'number', 'date']
-export const dimensionPattern = /^(?:(?:question|hidden|variable):[^\u0000-\u001f\u007f]{1,200}|matrix:[^:\u0000-\u001f\u007f]{1,200}:[^:\u0000-\u001f\u007f]{1,200}|collector)$/
+export const dimensionPattern = /^(?:(?:question|hidden|variable):[^\u0000-\u001f\u007f]{1,200}|matrix:[^:\u0000-\u001f\u007f]{1,200}:[^:\u0000-\u001f\u007f]{1,200}|collector|language)$/
 
 const answerJoin = 'LEFT JOIN response_answers a ON a.response_id = s.rid AND a.step_id = ?'
 const integerKey = "CAST(CAST(json_extract(a.value_json, '$') AS INTEGER) AS TEXT)"
@@ -23,6 +24,11 @@ const contextKey = (alias: string) => `CASE WHEN ${alias}.key IS NULL THEN NULL 
 
 /** Each dimension yields `(rid, v)` rows over the scoped responses; `v` is NULL when unanswered. */
 export async function resolveDimension(db: D1Database, flowId: string, revisionId: string, key: DimensionKey): Promise<Dimension> {
+  if (key === 'language') {
+    return { key, kind: 'language', label: 'Response language', multipleSelect: false, omitEmpty: true,
+      categories: [...formLanguages.map(key => ({ key, label: languageLabels[key] })), { key: 'unrecorded', label: 'Language not recorded' }],
+      valueSql: "SELECT s.rid, COALESCE(json_extract(s.ctx, '$.language'), 'unrecorded') AS v FROM scoped s", bindings: [] }
+  }
   if (key === 'collector') {
     const collectors = (await db.prepare('SELECT id, name FROM collectors WHERE flow_id = ? ORDER BY created_at, id').bind(flowId).all<{ id: string; name: string }>()).results
     return { key, kind: 'collector', label: 'Collector', multipleSelect: false, omitEmpty: true, note: 'Collectors with no responses in this selection are not listed.', categories: collectors.map(collector => ({ key: collector.id, label: collector.name })),

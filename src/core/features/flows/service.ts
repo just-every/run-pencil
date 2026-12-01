@@ -1,5 +1,4 @@
-import { localizedFlow, remapTranslations, translationPublication } from './translations'
-import { validateAnswerRecall } from '../../shared/answerRecall'
+import { remapTranslations, translationPublication } from './translations'
 import { issueIdentityLink, readIdentityLink } from './identity-link'
 import { answerAlertPublicationIssues, remapAnswerAlerts } from '../../shared/answerAlerts'
 import type { LedgerFilter } from '../reporting'
@@ -465,9 +464,6 @@ export class FlowService {
     const issues = validateRevisionGraph(rawSteps, rawChoices, rawRules, evaluateFlowPolicies(this.policyConfiguration)['flow.branch-selection.v1'], formSettings(snapshot.revision.formSettingsJson))
     const translation = translationPublication(draft)
     issues.push(...translation.issues)
-    if (translation.spanish && !translation.issues.length) {
-      issues.push(...validateAnswerRecall(localizedFlow(draft, 'es-US')).map(issue => ({ ...issue, reason: `Spanish: ${issue.reason}` })))
-    }
     issues.push(...respondentTextPublicationIssues(draft.formSettings.text))
     issues.push(...marketingPublicationIssues(draft.formSettings.marketing,draft.steps))
     for(const rule of draft.formSettings.answerAlerts??[]) {

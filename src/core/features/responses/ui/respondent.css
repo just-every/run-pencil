@@ -95,3 +95,10 @@
 .respondent-privacy-details summary { display: inline; color: var(--ink); text-decoration: underline; cursor: pointer; list-style: none; }
 .respondent-privacy-details summary::-webkit-details-marker { display: none; }
 .respondent-privacy-body { display: block; margin-top: 8px; }
+
+.respondent-language {
+  align-self: end;
+  width: max-content;
+  max-width: 100%;
+  margin-inline-start: auto;
+}

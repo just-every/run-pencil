@@ -1,3 +1,4 @@
+import type { FormLanguage } from './formLanguage'
 import { calculationInputs } from './calculationInputs'
 import { evaluateCalculations } from './calculations'
 import type { ChoiceOption, FlowStep, PublicFlow } from '../app/api'
@@ -24,12 +25,12 @@ function runtimeValue(step: FlowStep, value: unknown): unknown {
   return typeof consent.accepted === 'boolean' && typeof consent.statement === 'string' && consent.statement === step.questionSettings?.statement ? consent.accepted : undefined
 }
 
-export function formattedAnswer(step: FlowStep, choices: ChoiceOption[], value: unknown, choiceLabel: (text: string) => string): string {
+export function formattedAnswer(step: FlowStep, choices: ChoiceOption[], value: unknown, choiceLabel: (text: string) => string, language: FormLanguage = 'en-US'): string {
   if ((contactQuestionTypes as readonly string[]).includes(step.questionType ?? '')) return displayContactAnswer(step.questionType!, value)
   if (step.questionType === 'date') return displayCalendarDate(value as string, step.questionSettings ?? {})
-  if ((scoreQuestionTypes as readonly string[]).includes(step.questionType ?? '')) return scoreOptions(step.questionType!).find(option => option.value === value)!.label
-  if (step.questionType === 'yes_no') return value ? 'Yes' : 'No'
-  if (step.questionType === 'consent') return value ? 'Accepted' : 'Declined'
+  if ((scoreQuestionTypes as readonly string[]).includes(step.questionType ?? '')) return scoreOptions(step.questionType!, language).find(option => option.value === value)!.label
+  if (step.questionType === 'yes_no') return value ? (language === 'es-US' ? 'Sí' : 'Yes') : 'No'
+  if (step.questionType === 'consent') return language === 'es-US' ? (value ? 'Aceptado' : 'Rechazado') : (value ? 'Accepted' : 'Declined')
   if (['single_choice', 'multiple_choice', 'dropdown', 'priority'].includes(step.questionType ?? '')) {
     // Admission validates the complete Other shape before it reaches formatting.
     const other = isOtherAnswer(value) ? value : undefined

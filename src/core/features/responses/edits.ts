@@ -46,7 +46,7 @@ export class ResponseEdits {
  async submit(slug:string,token:string,answers:AnswerInput[]) {
   const {tokenHash,link,revision,settings,graph}=await this.context(slug,token)
   const context=JSON.parse(link.contextJson) as ResponseContext
-  const path=validatePathAnswers(graph.steps,graph.choices,graph.rules,answers,revisionBranchSelection(revision.policySnapshotJson),hiddenAnswers(context),settings)
+  const path=validatePathAnswers(graph.steps,graph.choices,graph.rules,answers,revisionBranchSelection(revision.policySnapshotJson),hiddenAnswers(context),settings,context.language)
   const values=Object.fromEntries(path.accepted.map(answer=>[answer.stepId,answer.value]))
   context.calculations=evaluateCalculations(settings.calculations??[],values,context.hidden)
   const payment=await this.db.prepare('SELECT step_id AS stepId,amount FROM response_payments WHERE response_id=?').bind(link.responseId).first<{stepId:string;amount:number}>()

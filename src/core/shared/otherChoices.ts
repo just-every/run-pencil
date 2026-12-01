@@ -1,3 +1,4 @@
+import type { FormLanguage } from './formLanguage'
 import { textAnswerIssue, textSettingsValid } from './textValidation'
 
 export type OtherAnswer = { choiceIds: string[]; otherText: string }
@@ -16,26 +17,27 @@ export function choiceSettingsValid(type: string, settings: Record<string, unkno
     (otherChoiceId === undefined || otherChoiceId !== noneChoiceId) &&
     (settings.otherValidation === undefined || !!settings.otherValidation && typeof settings.otherValidation === 'object' && !Array.isArray(settings.otherValidation) && textSettingsValid('short_text', settings.otherValidation as Record<string, unknown>))
 }
-export function otherChoiceIssue(type: string, settings: Record<string, unknown>, ids: string[], value: unknown): string | undefined {
-  if (Array.isArray(value) && value.some(id => typeof id !== 'string')) return 'Choose valid available options.'
+export function otherChoiceIssue(type: string, settings: Record<string, unknown>, ids: string[], value: unknown, language: FormLanguage = 'en-US'): string | undefined {
+  const spanish = language === 'es-US'
+  if (Array.isArray(value) && value.some(id => typeof id !== 'string')) return (spanish ? 'Elige opciones válidas.' : 'Choose valid available options.')
   const selected = selectedChoiceIds(value)
   if (!selected.length || selected.some(id => !ids.includes(id)) || new Set(selected).size !== selected.length ||
     (!isOtherAnswer(value) && !(typeof value === 'string' && type !== 'multiple_choice') && !(Array.isArray(value) && type === 'multiple_choice')) ||
-    (type !== 'multiple_choice' && selected.length !== 1)) return 'Choose valid, distinct available options.'
+    (type !== 'multiple_choice' && selected.length !== 1)) return (spanish ? 'Elige opciones válidas y distintas.' : 'Choose valid, distinct available options.')
   if (settings.noneChoiceId && selected.includes(String(settings.noneChoiceId))) {
-    if (selected.length !== 1 || isOtherAnswer(value)) return 'None of the above must be selected alone.'
+    if (selected.length !== 1 || isOtherAnswer(value)) return (spanish ? 'Selecciona «Ninguna de las anteriores» por separado.' : 'None of the above must be selected alone.')
     return undefined
   }
   const hasOther = settings.otherChoiceId !== undefined && selected.includes(String(settings.otherChoiceId))
   if (hasOther) {
-    if (!isOtherAnswer(value) || !value.otherText.trim()) return 'Please specify your Other answer.'
-    const issue = textAnswerIssue('short_text', settings.otherValidation as Record<string, unknown> ?? {}, value.otherText)
+    if (!isOtherAnswer(value) || !value.otherText.trim()) return (spanish ? 'Especifica tu respuesta en «Otra opción».' : 'Please specify your Other answer.')
+    const issue = textAnswerIssue('short_text', settings.otherValidation as Record<string, unknown> ?? {}, value.otherText, language)
     if (issue) return issue
-  } else if (isOtherAnswer(value)) return 'Other text requires the Other option.'
+  } else if (isOtherAnswer(value)) return (spanish ? 'Selecciona «Otra opción» para escribir tu respuesta.' : 'Other text requires the Other option.')
   if (type === 'multiple_choice') {
     const min = typeof settings.minSelections === 'number' ? settings.minSelections : 1
     const max = typeof settings.maxSelections === 'number' ? settings.maxSelections : ids.length
-    if (selected.length < min || selected.length > max) return `Choose between ${min} and ${max} distinct options.`
+    if (selected.length < min || selected.length > max) return (spanish ? `Elige entre ${min} y ${max} opciones distintas.` : `Choose between ${min} and ${max} distinct options.`)
   }
 }
 

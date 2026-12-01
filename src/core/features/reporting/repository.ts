@@ -1,3 +1,4 @@
+import type { FormLanguage } from '../../shared/formLanguage'
 import { matrixRows } from '../../shared/matrix'
 import type { Calculation, CalculationValue } from '../../shared/calculations'
 import { formSettings, hiddenValue, type HiddenField, type ResponseContext } from '../../shared/hiddenFields'
@@ -17,7 +18,7 @@ export type { LedgerFilter } from '../../shared/reportFilters'
 export type LedgerHiddenField = Pick<HiddenField, 'id' | 'name' | 'type'> & { value: string | number | boolean }
 export type LedgerCalculation = Pick<Calculation, 'id' | 'name' | 'type'> & { value: CalculationValue }
 import type { LedgerPayment } from '../../shared/payments'
-export type LedgerResponse = { consents: import('../../shared/marketingConsent').ConsentRecord[]; payment?: LedgerPayment; presentedOrder:import('../../shared/presentationOrder').PresentationOrder|null; verifiedEmail?:string;verifiedSubject?:string; calculations: LedgerCalculation[]; hiddenFields: LedgerHiddenField[]; identityMode: 'anonymous' | 'identified'; discardedParameters: number; collector: { id: string; name: string; channel: string }; omittedQuestions: Array<{ stepId: string; label: string; position: number; questionType?: string }>; participant?: { id: string; name: string | null; email: string | null }; id: string; revisionId: string; revisionNumber: number; source: string; startedAt: string | null; completedAt: string; releasedAt: string | null; state: 'released' | 'quarantined'; quarantineReason: string | null; answers: Array<{ prefill?: import('../../shared/knownDataPrefill').PrefillMarker; stepId: string; label: string; position: number; questionType: string; value: unknown; displayValue: string }> }
+export type LedgerResponse = { language?: FormLanguage; consents: import('../../shared/marketingConsent').ConsentRecord[]; payment?: LedgerPayment; presentedOrder:import('../../shared/presentationOrder').PresentationOrder|null; verifiedEmail?:string;verifiedSubject?:string; calculations: LedgerCalculation[]; hiddenFields: LedgerHiddenField[]; identityMode: 'anonymous' | 'identified'; discardedParameters: number; collector: { id: string; name: string; channel: string }; omittedQuestions: Array<{ stepId: string; label: string; position: number; questionType?: string }>; participant?: { id: string; name: string | null; email: string | null }; id: string; revisionId: string; revisionNumber: number; source: string; startedAt: string | null; completedAt: string; releasedAt: string | null; state: 'released' | 'quarantined'; quarantineReason: string | null; answers: Array<{ prefill?: import('../../shared/knownDataPrefill').PrefillMarker; stepId: string; label: string; position: number; questionType: string; value: unknown; displayValue: string }> }
 
 function retainedContext(contextJson: string, settingsJson: string, participantId: string | null) {
   const context = JSON.parse(contextJson) as Partial<ResponseContext>
@@ -36,7 +37,7 @@ function retainedContext(contextJson: string, settingsJson: string, participantI
     if (value !== null && (calculation.type === 'number' ? typeof value !== 'number' || !Number.isFinite(value) : typeof value !== 'string')) throw new Error('A retained calculation does not match its published type.')
     return [{ id: calculation.id, name: calculation.name, type: calculation.type, value }]
   })
-  return { presentedOrder:context.presentedOrder ?? null, ...(context.verifiedEmail?{verifiedEmail:context.verifiedEmail}:{}), ...(context.verifiedSubject?{verifiedSubject:context.verifiedSubject}:{}), hiddenFields, calculations, consents: context.consents ?? [], identityMode: participantId ? 'identified' as const : context.identityMode ?? 'anonymous' as const, discardedParameters: context.discarded ?? 0 }
+  return { ...(context.language ? { language: context.language } : {}), presentedOrder:context.presentedOrder ?? null, ...(context.verifiedEmail?{verifiedEmail:context.verifiedEmail}:{}), ...(context.verifiedSubject?{verifiedSubject:context.verifiedSubject}:{}), hiddenFields, calculations, consents: context.consents ?? [], identityMode: participantId ? 'identified' as const : context.identityMode ?? 'anonymous' as const, discardedParameters: context.discarded ?? 0 }
 }
 
 export class ReportingRepository {
@@ -45,9 +46,9 @@ export class ReportingRepository {
     return this.binding.prepare('SELECT id, title, slug FROM flows WHERE id = ? AND workspace_id = ?').bind(flowId, workspaceId).first<{ id: string; title: string; slug: string }>()
   }
   async revisions(flowId: string) {
-    return (await this.binding.prepare("SELECT id, number, is_current AS isCurrent, form_settings_json AS settingsJson FROM flow_revisions WHERE flow_id = ? AND state = 'published' ORDER BY number DESC").bind(flowId).all<{ id: string; number: number; isCurrent: number; settingsJson: string }>()).results.map(({ settingsJson, ...revision }) => {
+    return (await this.binding.prepare("SELECT id, number, is_current AS isCurrent, json_remove(form_settings_json, '$.spanish') AS settingsJson, json_type(form_settings_json, '$.spanish') = 'object' AS bilingual FROM flow_revisions WHERE flow_id = ? AND state = 'published' ORDER BY number DESC").bind(flowId).all<{ id: string; number: number; isCurrent: number; settingsJson: string; bilingual: 1 | null }>()).results.map(({ settingsJson, bilingual, ...revision }) => {
       const settings = formSettings(settingsJson)
-      return { ...revision, hiddenFields: settings.hiddenFields.map(({ id, name, type }) => ({ id, name, type })), calculations: (settings.calculations ?? []).map(({ id, name, type }) => ({ id, name, type })) }
+      return { ...revision, ...(bilingual ? { bilingual: true as const } : {}), hiddenFields: settings.hiddenFields.map(({ id, name, type }) => ({ id, name, type })), calculations: (settings.calculations ?? []).map(({ id, name, type }) => ({ id, name, type })) }
     })
   }
   async ledger(workspaceId: string, flowId: string, filter: LedgerFilter, cutoff: string, state: ResponseSelection = 'released', limit = 50, continuation?: { total: number; after?: { time: string; id: string } }, signal?: AbortSignal, answerFormat: 'stored' | 'export' = 'stored') {
@@ -62,7 +63,7 @@ export class ReportingRepository {
     const rows = (await this.binding.prepare(`WITH candidates AS (
       SELECT r.id, r.revision_id AS revisionId, revision.number AS revisionNumber, r.source, r.started_at AS startedAt,
       r.completed_at AS completedAt, r.released_at AS releasedAt, r.state, r.quarantine_reason AS quarantineReason,
-      r.response_context_json AS contextJson, revision.form_settings_json AS settingsJson, r.participant_id AS participantId,
+      r.response_context_json AS contextJson, json_remove(revision.form_settings_json, '$.spanish') AS settingsJson, r.participant_id AS participantId,
       32768 + 12 * (
         MAX(0, COALESCE(length(CAST(json_extract(r.response_context_json, '$.hidden') AS BLOB)), 2) - 2)
         + MAX(0, COALESCE(length(CAST(json_extract(revision.form_settings_json, '$.hiddenFields') AS BLOB)), 2) - 2)
