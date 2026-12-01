@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { challengePattern, checkoutHandoff, isEmbedInitialization, type EmbedEvent, type EmbedHiddenValues } from './messages'
+import { challengePattern, checkoutHandoff, isEmbedEvent, isEmbedInitialization, type EmbedEvent, type EmbedHiddenValues } from './messages'
 
 /** Admit initialization from the server-approved parent. Checkout messages use that same verified channel. */
 export function useEmbedProtocol(embedded: boolean, completed: boolean, hostOrigin?: string, initialize?: (hidden: EmbedHiddenValues) => void) {
@@ -14,8 +14,8 @@ export function useEmbedProtocol(embedded: boolean, completed: boolean, hostOrig
     const fragment = new URLSearchParams(window.location.hash.slice(1))
     const challenge = fragment.get('pencil-embed') ?? ''
     const inFrame = window.parent !== window && challengePattern.test(challenge)
-    // Plain iframes and older hand-authored checkout snippets have no initialization contract.
-    if (!inFrame || fragment.get('pencil-init') !== '1') setReady(true)
+    const expectsInitialization = inFrame && fragment.get('pencil-init') === '1'
+    if (!expectsInitialization) setReady(true)
     if (!inFrame) return
     if (!hostOrigin) return
     let admitted = false, sentComplete = false, lastHeight = 0
@@ -29,10 +29,17 @@ export function useEmbedProtocol(embedded: boolean, completed: boolean, hostOrig
       if (complete.current && !sentComplete) { sentComplete = true; send({ type: 'pencil:completed', challenge }) }
     }
     const receive = (event: MessageEvent) => {
-      if (admitted || event.source !== window.parent || event.origin !== hostOrigin || !isEmbedInitialization(event.data, challenge)) return
-      initialize?.(event.data.hidden)
-      setReady(true)
-      admitted = true; measure()
+      if (admitted || event.source !== window.parent || event.origin !== hostOrigin) return
+      if (expectsInitialization) {
+        if (!isEmbedInitialization(event.data, challenge)) return
+        initialize?.(event.data.hidden)
+        setReady(true)
+      } else {
+        // Older script frames can still acknowledge events without changing their URL-supplied fields.
+        if (!isEmbedEvent(event.data, challenge) || event.data.type !== 'pencil:loaded') return
+      }
+      admitted = true
+      measure()
     }
     notify.current = measure
     checkout.current = handoff => {

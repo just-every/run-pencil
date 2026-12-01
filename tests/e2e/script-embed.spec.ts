@@ -38,7 +38,7 @@ contract(['DIST-021', 'FIELD-001'], 'inline and popup embeds branch and export c
     { kind: 'question', questionType: 'number', prompt: 'How many people visited?', required: true },
     ...['General feedback received', ...scenarios.map(scenario => scenario.heading)].map(prompt => ({ kind: 'completion', questionType: null, prompt })),
   ]) await call(`${base}/draft/steps`, 'POST', { expectedVersion: (await read()).flow.draftVersion, step })
-  const campaignFields = ['utm_campaign', 'utm_source', 'utm_unlisted'].map(name => ({ id: name, name, type: 'text', category: 'campaign' }))
+  const campaignFields = ['utm_campaign', 'utm_source', 'utm_medium', 'utm_unlisted'].map(name => ({ id: name, name, type: 'text', category: 'campaign' }))
   const clickFields = ['gclid', 'fbclid', 'ga_client_id'].map(name => ({ id: name, name, type: 'text', category: 'click_id' }))
   const formSettings = { identityMode: 'anonymous', hiddenFields: [...campaignFields, ...clickFields] }
   await call(`${base}/draft/settings`, 'PUT', { expectedVersion: (await read()).flow.draftVersion, settings: formSettings })
@@ -62,7 +62,10 @@ contract(['DIST-021', 'FIELD-001'], 'inline and popup embeds branch and export c
   const privateParameter = 'synthetic-pencil-undeclared-campaign'
   try {
     for (const { mode, campaign, heading } of scenarios) {
-      const fixed = campaign === 'fixed' ? ' data-pencil-utm_campaign="fixed"' : ''
+      const fixed = campaign === 'fixed' ? ` data-pencil-utm_campaign="fixed" data-pencil-utm_medium="${'x'.repeat(1001)}"` : ''
+      const queuedMedium = campaign === 'fixed' ? ", utm_medium: 'email'" : ''
+      const forwarded = ['utm_campaign', 'gclid', 'fbclid', 'secret']
+      if (campaign === 'fixed') forwarded.push('utm_campaign', ...Array.from({ length: 16 }, (_, index) => `unused_${index}`), 'utm_unlisted')
       const hold = mode === 'inline' ? `window.holdInitialization = true;
         addEventListener('message', event => {
           if (window.holdInitialization && event.data?.type === 'pencil:loaded') {
@@ -71,10 +74,10 @@ contract(['DIST-021', 'FIELD-001'], 'inline and popup embeds branch and export c
           }
         }, true);` : ''
       const host = await nativeHost(`<script>${hold}
-        window.pencil = [['hidden', {utm_source: 'newsletter', secret: '${privateParameter}'}]];
+        window.pencil = [['hidden', {utm_source: 'newsletter', secret: '${privateParameter}'${queuedMedium}}]];
         document.cookie = '_ga=GA1.1.123456789.1700000000; path=/';</script>
         <script async src="${origin}/embed.js?flow=${slug}" referrerpolicy="origin" data-pencil-mode="${mode}"
-          data-pencil-forward="utm_campaign, gclid, fbclid, secret" data-pencil-ga4="cookie" data-pencil-secret="${privateParameter}"${fixed}></script>`)
+          data-pencil-forward="${forwarded.join(', ')}" data-pencil-ga4="cookie" data-pencil-secret="${privateParameter}"${fixed}></script>`)
       const visitor = await visitorContext.newPage()
       try {
         await call('/api/app/workspace', 'PUT', { ...workspace, embedAllowedOrigins: [host.origin] })
@@ -117,7 +120,10 @@ contract(['DIST-021', 'FIELD-001'], 'inline and popup embeds branch and export c
         expect(initializations.length).toBeGreaterThan(0)
         for (const initialization of initializations) expect(initialization).toEqual({
           type: 'pencil:init', challenge,
-          hidden: { utm_campaign: campaign, utm_source: 'newsletter', gclid: 'G1', fbclid: 'F1', ga_client_id: '123456789.1700000000' },
+          hidden: {
+            utm_campaign: campaign, utm_source: 'newsletter', gclid: 'G1', fbclid: 'F1', ga_client_id: '123456789.1700000000',
+            ...(campaign === 'fixed' ? { utm_medium: '' } : {}),
+          },
         })
         await answer.fill('3')
         await visitor.waitForTimeout(3200)
@@ -138,14 +144,41 @@ contract(['DIST-021', 'FIELD-001'], 'inline and popup embeds branch and export c
       } finally { await visitor.close(); await host.close() }
     }
 
+    // A plain iframe uses its URL fields even when a legacy checkout challenge is present.
+    const legacyChallenge = 'a'.repeat(32)
+    const plainHost = await nativeHost(`<iframe title="Feedback form" sandbox="allow-scripts allow-forms"
+      referrerpolicy="origin" src="${origin}/embed/${slug}?utm_campaign=spring&amp;secret=${privateParameter}#pencil-embed=${legacyChallenge}"></iframe>`)
+    const plain = await visitorContext.newPage()
+    try {
+      await call('/api/app/workspace', 'PUT', { ...workspace, embedAllowedOrigins: [plainHost.origin] })
+      await plain.goto(plainHost.origin)
+      const frame = plain.frameLocator('iframe')
+      const answer = frame.getByRole('spinbutton')
+      await answer.fill('3')
+      const child = plain.frames().find(candidate => candidate.url().includes(`/embed/${slug}`))!
+      await child.evaluate(() => {
+        addEventListener('message', event => {
+          if (event.data?.type === 'pencil:init') document.body.dataset.initSeen = 'yes'
+        })
+      })
+      await plain.locator('iframe').evaluate((iframe: HTMLIFrameElement, challenge) => {
+        iframe.contentWindow!.postMessage({ type: 'pencil:init', challenge, hidden: { utm_campaign: 'fixed' } }, '*')
+      }, legacyChallenge)
+      await expect(frame.locator('body')).toHaveAttribute('data-init-seen', 'yes')
+      await plain.waitForTimeout(3200)
+      await frame.getByRole('button', { name: 'Submit response', exact: true }).click()
+      await expect(frame.getByRole('heading', { name: 'Spring feedback received', exact: true })).toBeVisible()
+    } finally { await plain.close(); await plainHost.close() }
+
     const storedFields = (campaign: string) => [
       { id: 'utm_campaign', name: 'utm_campaign', type: 'text', value: campaign },
       { id: 'utm_source', name: 'utm_source', type: 'text', value: 'newsletter' },
     ]
+    const expectedFields = [...scenarios.map(({ campaign }) => storedFields(campaign)), storedFields('spring').slice(0, 1)]
     const ledger = await call<Ledger>(`${base}/ledger`)
-    expect(ledger.total).toBe(scenarios.length)
-    expect(ledger.responses.map(response => response.hiddenFields)).toEqual(expect.arrayContaining(scenarios.map(({ campaign }) => storedFields(campaign))))
-    expect(ledger.responses.map(response => response.discardedParameters)).toEqual([3, 3, 3])
+    expect(ledger.total).toBe(expectedFields.length)
+    expect(ledger.responses.map(response => response.hiddenFields)).toEqual(expect.arrayContaining(expectedFields))
+    expect(ledger.responses.map(response => response.discardedParameters).sort()).toEqual([1, 3, 3, 4])
     const { token } = await call<{ token: string }>(`${base}/responses/export/start?format=csv`)
     const exported = await page.request.get(`${base}/responses/export?token=${encodeURIComponent(token)}`)
     expect(exported.status()).toBe(200)
@@ -153,8 +186,8 @@ contract(['DIST-021', 'FIELD-001'], 'inline and popup embeds branch and export c
     const parsed = parseCsv(csv)
     expect(parsed.errors).toEqual([])
     const [header, ...rows] = parsed.rows
-    expect(rows).toHaveLength(scenarios.length)
-    expect(rows.map(row => JSON.parse(row[header.indexOf('hidden_fields_json')]))).toEqual(expect.arrayContaining(scenarios.map(({ campaign }) => storedFields(campaign))))
+    expect(rows).toHaveLength(expectedFields.length)
+    expect(rows.map(row => JSON.parse(row[header.indexOf('hidden_fields_json')]))).toEqual(expect.arrayContaining(expectedFields))
     expect(csv).not.toMatch(/secret|undeclared-campaign|unlisted-value/)
   } finally {
     await visitorContext.close()

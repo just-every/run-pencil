@@ -15,10 +15,13 @@ const script=document.currentScript;
 if (!script || new URL(script.src).origin !== install || location.origin !== host) return;
 const fieldNames=${literal(fieldNames)};
 const options=new Set(['forward','ga4','mode','trigger','delay','scroll','cap','label','target']);
-const validValue=value=>typeof value==='string' ? value.length<=${hiddenFieldLimits.textCharacters} :
- typeof value==='boolean' || (typeof value==='number' && Number.isFinite(value));
 const collectHidden=()=>{
  const hidden=Object.create(null);
+ const retain=(name,value)=>{
+  // An oversized value remains discarded without restoring a lower-priority attribution.
+  if (typeof value==='string') hidden[name]=value.length<=${hiddenFieldLimits.textCharacters} ? value : '';
+  else if (typeof value==='boolean' || (typeof value==='number' && Number.isFinite(value))) hidden[name]=value;
+ };
  const params=new URLSearchParams(location.search);
  const names=(script.getAttribute('data-pencil-forward') || '').split(',').map(name=>name.trim());
  const forward=new Set([...new Set(names.filter(name=>${hiddenNamePattern}.test(name)))].slice(0,${manifest.limits.embed.forwardedParameters}));
@@ -26,12 +29,11 @@ const collectHidden=()=>{
   let cookie=''; try { cookie=document.cookie; } catch { /* attribution can be unavailable */ }
   const ga=cookie.split(';').map(part=>part.trim()).find(part=>part.startsWith('_ga='));
   const clientId=ga?.match(/^_ga=GA[0-9]+[.][0-9]+[.]([0-9]+[.][0-9]+)$/)?.[1];
-  if(validValue(clientId)) hidden.ga_client_id=clientId;
+  retain('ga_client_id',clientId);
  }
  for(const name of fieldNames) {
   if(!forward.has(name)) continue;
-  const value=params.getAll(name).at(-1);
-  if(validValue(value)) hidden[name]=value;
+  retain(name,params.getAll(name).at(-1));
  }
  const commands=window.pencil;
  if(Array.isArray(commands)) {
@@ -40,14 +42,13 @@ const collectHidden=()=>{
    const values=command[1];
    if(!values || typeof values!=='object' || Array.isArray(values)) continue;
    for(const name of fieldNames) {
-    if(Object.hasOwn(values,name) && validValue(values[name])) hidden[name]=values[name];
+    if(Object.hasOwn(values,name)) retain(name,values[name]);
    }
   }
  }
  for(const name of fieldNames) {
   const attribute=options.has(name) ? 'data-pencil-fixed-'+name : 'data-pencil-'+name;
-  const value=script.getAttribute(attribute);
-  if(validValue(value)) hidden[name]=value;
+  retain(name,script.getAttribute(attribute));
  }
  return hidden;
 };
