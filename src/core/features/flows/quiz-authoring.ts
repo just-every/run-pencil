@@ -1,16 +1,27 @@
 import type { ChoiceOption, PublicFlow } from '../../app/api'
 import { calculationOperands } from '../../shared/calculationInputs'
 import { conditionValueValid } from '../../shared/conditionValidation'
-import { conditionTests, remapCondition } from '../../shared/conditions'
+import { conditionTests, evaluateCondition, remapCondition, type Condition } from '../../shared/conditions'
 import { hiddenOperands } from '../../shared/hiddenFields'
 import { quizChoiceTypes, quizOperands, quizOutcomeChoices, type QuizSettings } from '../../shared/quiz'
 import { quizSettingsIssue } from '../../shared/quizValidation'
+import { numericCandidates } from './ordered-answer-domain'
+
+function possibleAtScore(condition: Condition, score: number): boolean {
+  if (condition.kind === 'test') {
+    return condition.stepId !== 'quiz:score' || evaluateCondition(condition, { 'quiz:score': score }).matched
+  }
+  return condition.join === 'and'
+    ? condition.conditions.every(child => possibleAtScore(child, score))
+    : condition.conditions.some(child => possibleAtScore(child, score))
+}
 
 export function quizPublicationIssues(quiz: QuizSettings | undefined, flow: Pick<PublicFlow, 'steps' | 'choices' | 'formSettings'>) {
   if (!quiz) return []
   const malformed = quizSettingsIssue(quiz)
   if (malformed) return [{ stepId: 'flow', reason: malformed }]
   const issues: Array<{ stepId: string; reason: string }> = []
+  let scoreCeiling = 0
   const add = (stepId: string, reason: string) => issues.push({ stepId, reason })
   const unique = (values: string[]) => new Set(values).size === values.length
   if (!unique(quiz.questions.map(question => question.stepId))) add('flow', 'Score each quiz question only once.')
@@ -23,6 +34,10 @@ export function quizPublicationIssues(quiz: QuizSettings | undefined, flow: Pick
     const choices = flow.choices.filter(choice => choice.stepId === step.id)
     const choiceIds = question.choices.map(choice => choice.choiceId)
     if (!unique(choiceIds) || choiceIds.some(id => !choices.some(choice => choice.id === id))) add(step.id, 'Quiz scoring references a missing or repeated choice.')
+    const points = question.choices.map(choice => choice.points)
+    scoreCeiling += step.questionType === 'multiple_choice'
+      ? points.reduce((total, value) => total + value, 0)
+      : Math.max(0, ...points)
   }
   if (quiz.mode === 'graded') {
     for (const question of quiz.questions) {
@@ -45,9 +60,19 @@ export function quizPublicationIssues(quiz: QuizSettings | undefined, flow: Pick
   const choices = [...flow.choices, ...quizOutcomeChoices(quiz)]
   quiz.rules.forEach((rule, index) => {
     if (!flow.steps.some(step => step.id === rule.completionStepId && step.kind === 'completion')) add('flow', `Quiz rule ${index + 1} needs an existing completion screen.`)
-    for (const [conditionIndex, test] of conditionTests(rule.condition).entries()) {
+    const tests = conditionTests(rule.condition)
+    for (const [conditionIndex, test] of tests.entries()) {
       const operand = operands.find(step => step.id === test.stepId)
       if (!operand || !conditionValueValid(test, operand, choices)) add('flow', `Quiz rule ${index + 1}, condition ${conditionIndex + 1} uses a missing value, incompatible operator or invalid choice.`)
+    }
+    const scoreTests = tests.filter(test => test.stepId === 'quiz:score')
+    if (!scoreTests.length) return
+    // A ceiling is enough to refuse impossible score expressions while allowing
+    // combinations that also depend on the respondent's answers or hidden fields.
+    const boundaries = scoreTests.flatMap(test => typeof test.value === 'number' ? [test.value] : [])
+    const scores = numericCandidates([0, scoreCeiling, ...boundaries], 0)
+    if (!scores.some(score => Number.isInteger(score) && score >= 0 && score <= scoreCeiling && possibleAtScore(rule.condition, score))) {
+      add(rule.completionStepId, `Quiz rule ${index + 1} cannot match any score within this quiz's point limits.`)
     }
   })
   return issues

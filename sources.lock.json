@@ -825,7 +825,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "30e6a696d667300ce659bdf3f49bb0222521bf609992a0553b62ef0901954b35",
+      "sha256": "1f90576114fd16ef1d92f9dcfb57e71d31cc7d3b2495d8baa9d9fd1e1b304f71",
       "executable": false
     },
     "agent-surface.json": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "b8a274b15bdf1a10c3a1672be588fcc08226b6656b0c00a6880e714b7dae4565",
+      "sha256": "5a4c99516e429549b9d84adbf5149705d6c358fa24bf1e10d954f23762a2104e",
       "executable": false
     },
     "DEMO.md": {
@@ -6073,7 +6073,7 @@
       "executable": false
     },
     "src/core/features/flows/quiz-authoring.ts": {
-      "sha256": "0ccd479d504d4efaa8a3e28a0fef80f65d31a965b1423ec1e50c3f5df64f64de",
+      "sha256": "7115d53ffc4442f3e2cb91202c958e78013197e687734778571d684d16349ce7",
       "executable": false
     },
     "src/core/features/flows/reachable-destinations.ts": {
@@ -9753,7 +9753,7 @@
       "executable": false
     },
     "tests/runtime/quizzes.worker.test.ts": {
-      "sha256": "2d967d507e524a754e2b67cfda61c981d94c5d55d61d8445973875685f2bf99f",
+      "sha256": "4629d7aa4ef5df6ba5fb75dca4977fdef1a270249ec52da86f78c0ba4c1af7e1",
       "executable": false
     },
     "tests/runtime/randomized-order.worker.test.ts": {

@@ -121,6 +121,11 @@ contract('LOGIC-004', 'grades only on-path choices, returns feedback and complet
   const refusal = await f.publishRequest()
   expect(refusal.status).toBe(400)
   expect(await refusal.text()).toContain('Quiz scoring references a missing or repeated choice.')
+  await f.setQuiz({ ...quiz, rules: [{ completionStepId: pass.id,
+    condition: { kind: 'test', stepId: 'quiz:score', operator: 'greater_than', value: 100 } }] }, hidden)
+  const impossible = await f.publishRequest()
+  expect(impossible.status).toBe(400)
+  expect(await impossible.text()).toContain('Quiz rule 1 cannot match any score')
   await f.setQuiz({ ...quiz, passPoints: 10, questions: [{ ...quiz.questions[0], choices: [{ choiceId: blue, points: 8, correct: true }] }, quiz.questions[1]] }, hidden)
   const secondRevision = await f.publish()
   const retainedSession = await f.submit(answerKey, { session })
