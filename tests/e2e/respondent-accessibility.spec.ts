@@ -21,7 +21,7 @@ async function answer(page:Page,step:FlowStep,region:Locator) {
   const name={name:step.prompt,exact:true}
   switch(step.questionType) {
     case 'file_upload': {
-      const input = region.getByLabel(step.prompt, { exact: true })
+      const input = region.locator('input[type="file"]').and(region.getByLabel(step.prompt, { exact: true }))
       await tabTo(page, input)
       await input.setInputFiles({ name: 'details.pdf', mimeType: 'application/pdf', buffer: samplePdf() })
       break

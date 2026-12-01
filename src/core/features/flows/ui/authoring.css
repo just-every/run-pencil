@@ -178,7 +178,7 @@
   .builder-step-tools { gap: 6px; margin-top: 10px; padding-bottom: 10px; }
   .builder-step-tools .secondary-button { min-height: 32px; padding: 0 10px; font-size: 13px; }
   .branch-editor { margin-top: 10px; }
-  .branch-rule { margin: 8px 0; padding: 10px; }
+  .branch-rule { margin: 6px 0; padding: 6px 10px; }
   .builder-save { margin-top: 12px; }
   .publication-options, .builder-lifecycle { margin-top: 12px; }
   .builder-lifecycle { gap: 8px; padding: 12px 14px; }

@@ -6,9 +6,15 @@ import { webhooksApi, webhooksChanged, type WebhookAlert } from './webhooksApi'
 export function WebhookAlerts() {
   const [alerts, setAlerts] = useState<WebhookAlert[]>([])
   useEffect(() => {
-    const load = () => { void webhooksApi.alerts().then(result => setAlerts(result.alerts)).catch(() => setAlerts([])) }
+    let version = 0
+    const load = () => {
+      const request = ++version
+      void webhooksApi.alerts()
+        .then(result => { if (request === version) setAlerts(result.alerts) })
+        .catch(() => { if (request === version) setAlerts([]) })
+    }
     load(); window.addEventListener(webhooksChanged, load)
-    return () => window.removeEventListener(webhooksChanged, load)
+    return () => { version++; window.removeEventListener(webhooksChanged, load) }
   }, [])
   if (!alerts.length) return null
   return <div className="webhook-alerts" role="alert" aria-label="Integration delivery alerts">{alerts.map(alert => <p className="status-note" data-tone="error" key={`${alert.endpointId}-${alert.kind}`}>{alert.message} <Link className="focus-ring" to="/app/settings">Open settings</Link></p>)}</div>
