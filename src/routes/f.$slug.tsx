@@ -7,10 +7,10 @@ import { ResumeFlowPage } from '../core/features/responses/ui/ResumeFlowPage'
 import { PaymentReturnPage } from '../core/features/responses/ui/PaymentReturnPage'
 import { PublicDocument } from '../core/features/responses/ui/PublicDocument'
 export const Route = createFileRoute('/f/$slug')({
-  validateSearch:(search:Record<string,unknown>):{handoff?:1;identity?:string;edit?:string;collector?:string;resume?:string;kiosk?:number;'payment-return'?:'success'|'cancel';'payment-key'?:string}=>{
+  validateSearch:(search:Record<string,unknown>):{handoff?:1;completed?:1;identity?:string;edit?:string;collector?:string;resume?:string;kiosk?:number;'payment-return'?:'success'|'cancel';'payment-key'?:string}=>{
     if (search.handoff !== undefined) {
       if (String(search.handoff) !== '1' || Object.keys(search).some(key => key !== 'handoff' && (key !== 'completed' || String(search.completed) !== '1'))) throw notFound()
-      return { handoff: 1 }
+      return { handoff: 1, ...(search.completed === undefined ? {} : { completed: 1 }) }
     }
     if(search.edit!==undefined && (typeof search.edit!=='string' || !/^[a-f0-9]{64}$/.test(search.edit) || search.resume!==undefined || search.kiosk!==undefined || search['payment-key']!==undefined))throw notFound()
     if(search.collector!==undefined && (typeof search.collector!=='string' || !/^[a-f0-9]{32}$/.test(search.collector)))throw notFound()

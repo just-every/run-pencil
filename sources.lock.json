@@ -825,7 +825,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "9ff7580af2018cdfea37ecf961e6d718f9ecd68c6a331b05eba5e6440f264f8d",
+      "sha256": "e6d885b9d02522a990cf73bf5d44c559447bb2690e78367a223e5516d15c2391",
       "executable": false
     },
     "agent-surface.json": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dbd7b800b4377018e0e69b5c450112de0a76caa2214e8882505b907f651f19e7",
+      "sha256": "8a162690e4d91558245d0cd586143e1da536efd19a8baaeab0f28c366ce9a9fa",
       "executable": false
     },
     "DEMO.md": {
@@ -897,7 +897,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "9980408330f1817f4d403f3f249907aac76f1eb4d33cdd48b24ff96a0411c5bc",
+      "sha256": "4871861314761257d317d89f812c786e68342e17bad91576908a198293d13272",
       "executable": false
     },
     "docs/contract-changes-20261002.json": {
@@ -1461,7 +1461,7 @@
       "executable": false
     },
     "migrations/core/0080_respondent_handoffs.sql": {
-      "sha256": "b6bdb82fa5d3b76d12c651a8170f0c0f6c82c5c559b85e30696b21e4aebc5e83",
+      "sha256": "6faedec94d3332ce6f88af1106d510be39145cee4016035bf0b1041c8fddef53",
       "executable": false
     },
     "migrations/released-rewrites.json": {
@@ -1781,7 +1781,7 @@
       "executable": false
     },
     "scripts/deployment-data-custody-replay.check.mjs": {
-      "sha256": "d55fa60d9673cfc5699a40e6d41b7083096fd9bddddf32ddb052e1eeca9bfd4f",
+      "sha256": "f61db72d8218d5e48d216d0389a675ff8b55272c1aedeccf6c6fffa87636666c",
       "executable": false
     },
     "scripts/deployment-data-dev.check.mjs": {
@@ -1857,7 +1857,7 @@
       "executable": false
     },
     "scripts/deployment-data-policy.mjs": {
-      "sha256": "0a5b34389b45df7c176ad9a31845c571f109d1660d1d416bad7b6c68b4e77876",
+      "sha256": "ccfb33f2ef972078550ec0621dabe707284c989c2d9a84dcad8f65d108725b90",
       "executable": false
     },
     "scripts/deployment-data-pre-device-proof.mjs": {
@@ -7289,7 +7289,7 @@
       "executable": false
     },
     "src/core/features/responses/handoff-service.ts": {
-      "sha256": "877910fdca0ea4e50c96e6213d9ffb2f3788f5654d361d464d66dd77cff200d0",
+      "sha256": "30e93684a2cc49b983c122df2b2b6aa87ae42f4805648b66e9fee667e3887c6f",
       "executable": false
     },
     "src/core/features/responses/index.ts": {
@@ -7313,7 +7313,7 @@
       "executable": false
     },
     "src/core/features/responses/repository.ts": {
-      "sha256": "e675cade2bbef2c5179c8ebfacc3dff33958748a06b2c5ff5ef2cd4a61ce3df3",
+      "sha256": "cb55deff9fcab1ce47eb6a0a92fb44ebf4836ee53f8082790566b90a84c75880",
       "executable": false
     },
     "src/core/features/responses/response-abuse.ts": {
@@ -7589,7 +7589,7 @@
       "executable": false
     },
     "src/core/features/resuming/index.ts": {
-      "sha256": "1a513aba835f9e33a98d318fe8fce1b57592dc5a09ef9aac15fcca5054d1fd56",
+      "sha256": "deee82501f0043e373617f88f990531d5f74cbc9dbc6c7ccd19b4bfb9bfd04c6",
       "executable": false
     },
     "src/core/features/resuming/message.ts": {
@@ -8589,7 +8589,7 @@
       "executable": false
     },
     "src/routes/f.$slug.tsx": {
-      "sha256": "47446c7fb0d9ef02041e3217d765ee78af19885dcaf12b0e4bdb82960053030d",
+      "sha256": "51e80df45201c80eeefaefd3b2a730e8798a5e131b9fd932000fb6434d3223ec",
       "executable": false
     },
     "src/routes/i.$token.tsx": {
@@ -9158,6 +9158,10 @@
     },
     "tests/e2e/traffic.spec.ts": {
       "sha256": "e9d14a9cc90f1b40aea32f81c78845d56a6cceed716c593f99de0a034cc44e73",
+      "executable": false
+    },
+    "tests/e2e/two-person-forms.spec.ts": {
+      "sha256": "7a4a6a1333b53b623f2fd1fcb31f40378005812d53dfd750dcd3afd58c47d7a6",
       "executable": false
     },
     "tests/e2e/wordpress-embed.ts": {
@@ -9845,7 +9849,7 @@
       "executable": false
     },
     "tests/runtime/two-person-forms.worker.test.ts": {
-      "sha256": "473c52a276852da7da40f8e153286865888730b63354d287e530aaa7f05261d4",
+      "sha256": "45628efd598b933f6a3d374f67a3f575e52456689a94545d20671dd30aec784c",
       "executable": false
     },
     "tests/runtime/typeform-definition.worker.test.ts": {

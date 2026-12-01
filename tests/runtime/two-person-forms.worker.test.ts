@@ -131,7 +131,15 @@ contract('WORK-003', 'a private continuation locks the first section, shares onl
   ))
   expect(completed.responses[0].answers).toHaveLength(4)
 
-  await request(`/api/app/responses/${receipts[0].responseId}`, {}, 'DELETE').then(response => expect(response.status).toBe(204))
+  const retained = await env.DB.prepare('SELECT answers_json,token_hash FROM respondent_handoffs WHERE session_id=?').bind(sessionId).first()
+  expect(retained).toMatchObject({ answers_json: null, token_hash: expect.any(String) })
+  expect(retained?.token_hash).not.toBe(token)
+  await env.DB.prepare("UPDATE respondent_handoffs SET expires_at='2000-01-01T00:00:00.000Z' WHERE session_id=?").bind(sessionId).run()
   expect(await ok(publicFlow + '/handoff', { token })).toEqual({ state: 'unavailable' })
+  expect((await request(publicFlow + '/responses', submission)).status).toBe(400)
+  expect((await ledger()).total).toBe(1)
+
+  await request(`/api/app/responses/${receipts[0].responseId}`, {}, 'DELETE').then(response => expect(response.status).toBe(204))
+  expect(await env.DB.prepare('SELECT session_id FROM respondent_handoffs WHERE session_id=?').bind(sessionId).first()).toBeNull()
   expect((await ledger()).total).toBe(0)
 }, 90_000)

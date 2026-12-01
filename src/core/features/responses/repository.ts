@@ -276,7 +276,9 @@ export class ResponseRepository {
     const [response] = await this.database
       .select()
       .from(responses)
-      .where(and(eq(responses.sessionId, sessionId), eq(responses.sessionTokenHash, sessionTokenHash)))
+      .where(and(eq(responses.sessionId, sessionId), eq(responses.sessionTokenHash, sessionTokenHash), sql`NOT EXISTS (
+        SELECT 1 FROM respondent_handoffs h WHERE h.response_id = ${responses.id} AND h.expires_at <= ${new Date().toISOString()}
+      )`))
       .limit(1)
     return response
   }

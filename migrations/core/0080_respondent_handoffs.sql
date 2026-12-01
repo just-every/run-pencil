@@ -1,9 +1,9 @@
 CREATE TABLE respondent_handoffs (
   session_id TEXT PRIMARY KEY NOT NULL,
   revision_id TEXT NOT NULL REFERENCES flow_revisions(id),
-  first_token_hash TEXT NOT NULL,
-  token_hash TEXT NOT NULL UNIQUE,
-  request_hash TEXT NOT NULL,
+  first_token_hash TEXT,
+  token_hash TEXT UNIQUE,
+  request_hash TEXT,
   answers_json TEXT,
   quarantine_reason TEXT,
   response_id TEXT REFERENCES responses(id) ON DELETE CASCADE,
@@ -11,7 +11,8 @@ CREATE TABLE respondent_handoffs (
 );
 
 -- Admission and transfer of write access are one statement.
-CREATE TRIGGER respondent_handoff_created AFTER INSERT ON respondent_handoffs BEGIN
+CREATE TRIGGER respondent_handoff_created AFTER INSERT ON respondent_handoffs
+WHEN NEW.token_hash IS NOT NULL BEGIN
   UPDATE respondent_sessions SET session_token_hash = NEW.token_hash WHERE id = NEW.session_id;
 END;
 
