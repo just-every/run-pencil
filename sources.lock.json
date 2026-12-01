@@ -9085,7 +9085,7 @@
       "executable": false
     },
     "src/routeTree.gen.ts": {
-      "sha256": "ff8e58881dd6d62c4f1a5a3b2cd8c16159c5d95fa79938ead6e0d72161a378ce",
+      "sha256": "f4432fc2a21bd7469cba6107962cdf57711f4af982358bfa6c41f16871c75ee9",
       "executable": false
     },
     "src/server.dev.ts": {
