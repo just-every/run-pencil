@@ -1,3 +1,4 @@
+import { signatureStatements, signedVersionStatement, type StoredSignatures } from './signatures'
 import { resultSummary, type LedgerFilter } from '../reporting'
 import { responseErasureStatements } from './erasure'
 import { ungovernedSaveSql } from '../retention'
@@ -211,6 +212,7 @@ export class ResponseRepository {
     attempt: number
     contextJson: string
     answers: Array<typeof responseAnswers.$inferInsert>
+    signatures?: StoredSignatures
     payment?: PaymentAttempt
     completionStepId: string
     rebind?: { sessionId: string; sessionTokenHash: string; idempotencyKey: string; reachedStepIds: string[] }
@@ -239,6 +241,8 @@ export class ResponseRepository {
       ...input.answers.map(answer => this.binding.prepare(`INSERT INTO response_answers (id, response_id, step_id, value_json, created_at, updated_at) SELECT ?, ?, ?, ?, ?, ? WHERE ${replaced}`)
         .bind(answer.id, id, answer.stepId, answer.valueJson, answer.createdAt, answer.updatedAt, auditId)),
     ]
+    statements.push(signedVersionStatement(this.binding, id, !!input.signatures?.length, replaced, [auditId]))
+    if (input.signatures?.length) statements.push(...signatureStatements(this.binding, id, input.signatures, replaced, [auditId]))
     if (!input.payment) statements.push(
       this.binding.prepare(`UPDATE invitation_participants SET response_status = 'completed', completed_at = ?, completion_step_id = ? WHERE id = (SELECT participant_id FROM responses WHERE id = ?) AND ${replaced}`).bind(input.now, input.completionStepId, id, auditId),
       this.binding.prepare(`UPDATE mail_deliveries SET status = 'cancelled', reason = 'Response completed.', updated_at = ? WHERE kind = 'reminder' AND status = 'pending' AND participant_id = (SELECT participant_id FROM responses WHERE id = ?) AND ${replaced}`).bind(input.now, id, auditId),
@@ -275,6 +279,7 @@ export class ResponseRepository {
   async createCompletedResponse(input: {
     response: typeof responses.$inferInsert
     answers: Array<typeof responseAnswers.$inferInsert>
+    signatures?: StoredSignatures
     sessionTokenHash: string
     completedAt: string
     completionMilliseconds: number
@@ -354,6 +359,10 @@ export class ResponseRepository {
         )
       `).bind(input.completedAt, input.completedAt, response.flowId, response.revisionId),
     ]
+    if (input.signatures?.length) statements.push(
+      signedVersionStatement(this.binding, response.id, true, '1', []),
+      ...signatureStatements(this.binding, response.id, input.signatures, '1', []),
+    )
     statements.push(
       this.binding.prepare(`INSERT INTO audit_entries (id,workspace_id,kind,actor_operator_id,subject_type,subject_id,details_json,created_at)
         SELECT ?,workspace_id,'response.quarantined',NULL,'flow-revision',revision_id,json_object('defence',quarantine_reason),?

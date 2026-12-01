@@ -31,6 +31,7 @@ const retained = {
   answer_alert_evaluations: 'response_id created_at',
   answer_alert_deliveries: 'id response_id rule_id rule_name operator_id status idempotency_key attempts first_attempt_at last_attempt_at available_at reason read_at created_at updated_at',
   answer_alert_attempts: 'id delivery_id ordinal event provider provider_code created_at',
+  response_signatures: 'response_id version step_id signer_email evidence_json',
   response_versions: 'response_id number answers_json context_json created_at',
   response_edit_links: 'hash response_id version expires_at used_claim created_at',
   google_oauth_states: 'hash operator_id workspace_id sealed expires_at',

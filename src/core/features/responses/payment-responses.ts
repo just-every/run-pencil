@@ -1,3 +1,4 @@
+import { isSignedAnswer } from '../../shared/signatures'
 import { closedFlowFor } from '../../shared/closedFlow'
 import { ulid } from 'ulid'
 import { evaluateCalculations } from '../../shared/calculations'
@@ -11,6 +12,7 @@ import { publicChoices, publicRules, publicSteps, type FlowRepository, type Stor
 import type { PaymentAttempt, PaymentRow, PaymentService } from '../payments'
 import { issueLoadTime } from '../traffic'
 import { runtimeAnswerValue, storedAnswerValue } from './answerStorage'
+import { signatureEvidence } from './signatures'
 import { validatePathAnswers, type AnswerInput } from './path'
 import { completionReceipt } from './receipt'
 import type { ResponseRepository } from './repository'
@@ -65,9 +67,12 @@ export class PaymentResponses {
     if (settings.calculations?.length) context.calculations = evaluateCalculations(settings.calculations, Object.fromEntries(path.accepted.map(answer => [answer.stepId, answer.value])), context.hidden)
     const next = path.paymentStepId ? await this.attempt(response.id, current.attempt + 1, steps, choices, { ...path, paymentStepId: path.paymentStepId }, context.calculations ?? {}) : undefined
     const now = new Date().toISOString()
+    const stored = path.accepted.map(answer => ({ stepId: answer.stepId, value: storedAnswerValue(steps.find(step => step.stableId === answer.stepId)!, answer.value) }))
+    const signatures = await signatureEvidence(steps, revision.id, path.accepted, stored, now)
     const replaced = await this.responses.replaceUnpaidResponse({
       response, attempt: current.attempt, contextJson: JSON.stringify(context), completionStepId: path.completionStepId, payment: next, now,
-      answers: path.accepted.map(answer => ({ id: ulid(), responseId: response.id, stepId: answer.stepId, valueJson: JSON.stringify(storedAnswerValue(steps.find(step => step.stableId === answer.stepId)!, answer.value)), createdAt: now, updatedAt: now })),
+      answers: stored.map(answer => ({ id: ulid(), responseId: response.id, stepId: answer.stepId, valueJson: JSON.stringify(answer.value), createdAt: now, updatedAt: now })),
+      signatures,
       ...(rebind ? { rebind: { ...rebind, idempotencyKey: input.idempotencyKey, reachedStepIds: path.reachedStepIds } } : {}),
     })
     if (!replaced) {
@@ -102,7 +107,8 @@ export class PaymentResponses {
     if (state === 'cancelled' || state === 'expired') {
       const sessionToken = crypto.randomUUID().replaceAll('-', '') + crypto.randomUUID().replaceAll('-', '')
       await this.responses.rotateSessionToken(response.id, hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sessionToken))))
-      return { state: 'open' as const, payment: { state }, flow: flowView, sessionId: response.sessionId, sessionToken, revisionId: revision.id, answers: values, currentStepId: payment.stepId, idempotencyKey: response.idempotencyKey, loadTime: await issueLoadTime(this.loadTimeSecret, revision.id) }
+      const toSign = steps.find(step => values.some(answer => answer.stepId === step.stableId && isSignedAnswer(answer.value)))
+      return { state: 'open' as const, payment: { state }, flow: flowView, sessionId: response.sessionId, sessionToken, revisionId: revision.id, answers: values.filter(answer => !isSignedAnswer(answer.value)), currentStepId: toSign?.stableId ?? payment.stepId, idempotencyKey: response.idempotencyKey, loadTime: await issueLoadTime(this.loadTimeSecret, revision.id) }
     }
     const receipt = await completionReceipt(this.flows, this.responses, response)
     return { state: 'completed' as const, payment: { state }, flow: flowView, answers: values, completionStepId: receipt.completionStepId, redirectUrl: receipt.redirectUrl }

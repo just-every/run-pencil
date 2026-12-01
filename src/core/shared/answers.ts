@@ -1,4 +1,5 @@
 import { respondentString, type RespondentText } from './respondentText'
+import { signatureAnswerSchema } from './signatures'
 import { matrixAnswerIssue } from './matrix'
 import { otherChoiceIssue } from './otherChoices'
 import type { QuestionType } from './questionKinds'
@@ -31,6 +32,7 @@ export function answerIssue(step: AnswerQuestion, choiceIds: string[], value: un
   if ((contactQuestionTypes as readonly string[]).includes(step.questionType ?? '')) return contactAnswerIssue(step.questionType!, value)
   if ((scoreQuestionTypes as readonly string[]).includes(step.questionType ?? '')) return scoreAnswerIssue(step.questionType!, value)
   switch (step.questionType) {
+    case 'signature': return signatureAnswerSchema.safeParse(value).success ? undefined : 'Enter your name and email, agree to electronic signing, and enter your signature.'
     case 'matrix': return matrixAnswerIssue(settings, choiceIds, value, step.required)
     case 'short_text':
     case 'long_text': return textAnswerIssue(step.questionType, settings, value)

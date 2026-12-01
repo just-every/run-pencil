@@ -14,6 +14,7 @@ import { issueLoadTime, verifyLoadTime } from '../traffic'
 import { type CollectorService } from '../collectors'
 import { collectorFlowFailure } from './collectorFailure'
 import { runtimeAnswerValue, storedAnswerValue } from './answerStorage'
+import { signatureEvidence } from './signatures'
 import { revisionReviewEnabled, revisionBranchSelection, type BranchSelection } from '../../shared/flowPolicies'
 import manifest from '../../../../seed.json' with { type: 'json' }
 import { visibilityCondition } from '../../shared/screenLayout'
@@ -273,6 +274,8 @@ export class ResponseService {
     const elapsed = Math.max(0, Date.now() - loadedAt)
     const quarantineReason = input.honeypot?.trim() ? 'honeypot' : elapsed < minimumFillMilliseconds ? 'minimum-fill-time' : settings.responseQuality?.straightLining && hasStraightLinedMatrix(publicSteps(steps), publicChoices(steps, choices), acceptedAnswers) ? 'matrix-straight-lining' : null
     const state = quarantineReason ? 'quarantined' as const : 'released' as const
+    const stored = acceptedAnswers.map(answer => ({ stepId: answer.stepId, value: storedAnswerValue(steps.find(step => step.stableId === answer.stepId)!, answer.value) }))
+    const signatures = await signatureEvidence(steps, revision.id, acceptedAnswers, stored, now)
     const created = await this.repository.createCompletedResponse({
       response: {
         id: responseId,
@@ -293,7 +296,8 @@ export class ResponseService {
         createdAt: now,
         updatedAt: now,
       },
-      answers: acceptedAnswers.map((answer) => ({ id: ulid(), responseId, stepId: answer.stepId, valueJson: JSON.stringify(storedAnswerValue(steps.find(step => step.stableId === answer.stepId)!, answer.value)), createdAt: now, updatedAt: now })),
+      answers: stored.map(answer => ({ id: ulid(), responseId, stepId: answer.stepId, valueJson: JSON.stringify(answer.value), createdAt: now, updatedAt: now })),
+      signatures,
       sessionTokenHash: tokenHash,
       completedAt: now,
       completionMilliseconds: elapsed,

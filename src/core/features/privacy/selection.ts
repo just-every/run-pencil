@@ -16,6 +16,7 @@ export async function selectPrivacyData(db: D1Database, workspaceId: string, inp
   const responses = (await db.prepare(`${identifierCte} SELECT r.id,r.flow_id AS flowId,r.revision_id AS revisionId,r.state,r.completed_at AS completedAt,r.response_context_json AS contextJson FROM responses r
     WHERE r.workspace_id=? AND (r.participant_id IN(SELECT value FROM json_each(?)) OR ${matchingJson('r.response_context_json')}
       OR EXISTS(SELECT 1 FROM response_answers a WHERE a.response_id=r.id AND ${matchingJson('a.value_json')})
+      OR EXISTS(SELECT 1 FROM response_signatures s JOIN identifiers i ON i.kind='email' AND i.value=s.signer_email WHERE s.response_id=r.id)
       OR EXISTS(SELECT 1 FROM response_versions v WHERE v.response_id=r.id AND (${matchingJson('v.answers_json')} OR ${matchingJson('v.context_json')}))) ORDER BY r.id`)
     .bind(known, workspaceId, participantIds).all<PrivacyResponse>()).results
   const hashes = JSON.stringify(await Promise.all(identifiers.filter(identity => identity.kind === 'email').map(identity => privacyEmailHash(identity.value))))

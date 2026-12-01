@@ -14,7 +14,9 @@ export async function privacyBundle(db: D1Database, selected: PrivacySelection, 
       const options = (await db.prepare('SELECT stable_id AS id,value,label FROM choice_options WHERE step_id=? ORDER BY position,id').bind(questionId).all()).results
       portableAnswers.push({...answer, value: JSON.parse(answer.value), options})
     }
-    responses.push({ ...record, context: JSON.parse(contextJson), answers: portableAnswers, versions: versions.map(version => ({ ...version, answers: JSON.parse(version.answers), context: JSON.parse(version.context) })) })
+    const signatures = (await db.prepare('SELECT version,step_id AS stepId,evidence_json AS evidence FROM response_signatures WHERE response_id=? ORDER BY version,step_id')
+      .bind(response.id).all<{ version: number; stepId: string; evidence: string }>()).results
+    responses.push({ ...record, ...(signatures.length ? { signatures: signatures.map(signature => ({ ...signature, evidence: JSON.parse(signature.evidence) })) } : {}), context: JSON.parse(contextJson), answers: portableAnswers, versions: versions.map(version => ({ ...version, answers: JSON.parse(version.answers), context: JSON.parse(version.context) })) })
   }
   const contactIds = JSON.stringify(selected.contacts.map(row => row.id))
   const consent = (await db.prepare('SELECT contact_id AS contactId,consent,source,created_at AS createdAt FROM contact_consent_events WHERE contact_id IN(SELECT value FROM json_each(?)) ORDER BY created_at,id').bind(contactIds).all()).results
@@ -26,6 +28,6 @@ export async function privacyBundle(db: D1Database, selected: PrivacySelection, 
     partials: selected.partials.map(({ answersJson, contextJson, ...row }) => ({ ...row, answers: JSON.parse(answersJson), context: JSON.parse(contextJson ?? '{}') })),
     paymentReferences: selected.payments, integrations,
     // These data classes have no collection door yet; this is no claim that a provider removed data.
-    uncollected: ['File-upload answers (FILE-001)', 'Signature answers (SIGN-001)', 'Automatic partial capture (PART-001)'],
+    uncollected: ['File-upload answers (FILE-001)', 'Automatic partial capture (PART-001)'],
   }
 }

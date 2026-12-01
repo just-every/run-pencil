@@ -134,6 +134,7 @@ export class ReportingRepository {
       }
       if (isOtherAnswer(value)) return value.choiceIds.map(id => `${label(id)}${id === settings.otherChoiceId ? `: ${value.otherText}` : ''}`).join('\n')
       if (['single_choice', 'multiple_choice', 'dropdown', 'priority'].includes(questionType)) return Array.isArray(value) ? value.map((id, index) => `${questionType === 'priority' ? `${index + 1}. ` : ''}${label(id)}`).join('\n') : label(value)
+      if (questionType === 'signature') return 'Signed'
       if (questionType === 'yes_no') return booleanAnswer(value) ? 'Yes' : 'No'
       if (questionType === 'thumbs_rating') return booleanAnswer(value) ? 'Thumbs up' : 'Thumbs down'
       if (questionType === 'consent') {

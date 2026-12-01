@@ -9,6 +9,8 @@ import { paymentQuote, paymentSettings } from '../../shared/payments'
 import { presentFlow } from '../../shared/presentationOrder'
 import { validatePathAnswers, type AnswerInput } from './path'
 import { storedAnswerValue, runtimeAnswerValue } from './answerStorage'
+import { signatureEvidence, signatureStatements } from './signatures'
+import { isSignedAnswer } from '../../shared/signatures'
 
 const hash = async (token:string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)))].map(value=>value.toString(16).padStart(2,'0')).join('')
 /** Called only after RESP-020 has selected a permitted confirmation recipient. */
@@ -41,7 +43,7 @@ export class ResponseEdits {
  async read(slug:string,token:string) {
   const {link,revision,settings,graph,answers}=await this.context(slug,token)
   const context=JSON.parse(link.contextJson) as ResponseContext
-  return {flow:presentFlow({flow:{id:revision.flowId,slug,title:revision.title},revision:{id:revision.id,number:revision.number,publishedAt:revision.publishedAt,deadlineAt:revision.deadlineAt,targetCompletedResponses:revision.targetCompletedResponses},steps:publicSteps(graph.steps),choices:publicChoices(graph.steps,graph.choices),branchRules:publicRules(graph.rules),formSettings:settings,hiddenContext:context,branchSelection:revisionBranchSelection(revision.policySnapshotJson),reviewBeforeSubmit:true}),answers:answers.map(answer=>({stepId:answer.stepId,value:runtimeAnswerValue(graph.steps.find(step=>step.stableId===answer.stepId),JSON.parse(answer.valueJson))})),deadline:link.expiresAt}
+  return {flow:presentFlow({flow:{id:revision.flowId,slug,title:revision.title},revision:{id:revision.id,number:revision.number,publishedAt:revision.publishedAt,deadlineAt:revision.deadlineAt,targetCompletedResponses:revision.targetCompletedResponses},steps:publicSteps(graph.steps),choices:publicChoices(graph.steps,graph.choices),branchRules:publicRules(graph.rules),formSettings:settings,hiddenContext:context,branchSelection:revisionBranchSelection(revision.policySnapshotJson),reviewBeforeSubmit:true}),answers:answers.filter(answer=>!isSignedAnswer(JSON.parse(answer.valueJson))).map(answer=>({stepId:answer.stepId,value:runtimeAnswerValue(graph.steps.find(step=>step.stableId===answer.stepId),JSON.parse(answer.valueJson))})),deadline:link.expiresAt}
  }
  async submit(slug:string,token:string,answers:AnswerInput[]) {
   const {tokenHash,link,revision,settings,graph}=await this.context(slug,token)
@@ -58,17 +60,20 @@ export class ResponseEdits {
   }
   const now=new Date().toISOString(),claim=crypto.randomUUID()
   const gate=`EXISTS(SELECT 1 FROM response_edit_links WHERE hash=? AND used_claim=?)`
+  const stored = path.accepted.map(answer => ({ stepId: answer.stepId, value: storedAnswerValue(graph.steps.find(step => step.stableId === answer.stepId)!, answer.value) }))
+  const signatures = await signatureEvidence(graph.steps, revision.id, path.accepted, stored, now)
   const statements=[
    this.db.prepare(`UPDATE response_edit_links SET used_claim=? WHERE hash=? AND used_claim IS NULL AND expires_at>? AND version=COALESCE((SELECT MAX(number) FROM response_versions WHERE response_id=response_edit_links.response_id),1)
     AND EXISTS(SELECT 1 FROM responses r JOIN flows f ON f.id=r.flow_id JOIN flow_revisions v ON v.id=r.revision_id WHERE r.id=response_edit_links.response_id AND r.updated_at=? AND r.state='released' AND f.status='open' AND v.admission_closed_at IS NULL AND (v.deadline_at IS NULL OR v.deadline_at>?))`).bind(claim,tokenHash,now,link.updatedAt,now),
    this.db.prepare(`INSERT OR IGNORE INTO response_versions(response_id,number,answers_json,context_json,created_at)
     SELECT r.id,1,(SELECT json_group_array(json_object('stepId',step_id,'value',json(value_json))) FROM response_answers WHERE response_id=r.id),response_context_json,completed_at FROM responses r WHERE id=? AND ${gate}`).bind(link.responseId,tokenHash,claim),
    this.db.prepare(`DELETE FROM response_answers WHERE response_id=? AND ${gate}`).bind(link.responseId,tokenHash,claim),
-   ...path.accepted.map(answer=>this.db.prepare(`INSERT INTO response_answers(id,response_id,step_id,value_json,created_at,updated_at) SELECT ?,?,?,?,?,? WHERE ${gate}`).bind(crypto.randomUUID(),link.responseId,answer.stepId,JSON.stringify(storedAnswerValue(graph.steps.find(step=>step.stableId===answer.stepId)!,answer.value)),now,now,tokenHash,claim)),
+   ...stored.map(answer=>this.db.prepare(`INSERT INTO response_answers(id,response_id,step_id,value_json,created_at,updated_at) SELECT ?,?,?,?,?,? WHERE ${gate}`).bind(crypto.randomUUID(),link.responseId,answer.stepId,JSON.stringify(answer.value),now,now,tokenHash,claim)),
    this.db.prepare(`UPDATE responses SET response_context_json=?,updated_at=? WHERE id=? AND ${gate}`).bind(JSON.stringify(context),now,link.responseId,tokenHash,claim),
    this.db.prepare(`INSERT INTO response_versions(response_id,number,answers_json,context_json,created_at)
     SELECT id,?,(SELECT json_group_array(json_object('stepId',step_id,'value',json(value_json))) FROM response_answers WHERE response_id=r.id),response_context_json,? FROM responses r WHERE id=? AND ${gate}`).bind(link.version+1,now,link.responseId,tokenHash,claim),
   ]
+  statements.push(...signatureStatements(this.db, link.responseId, signatures, gate, [tokenHash,claim]))
   const result=await this.db.batch(statements)
   if(!result[0].meta.changes)throw new ValidationError('This edit link was used or the response changed. Your edit was refused.')
   return {responseId:link.responseId,completionStepId:path.completionStepId,version:link.version+1}

@@ -1,8 +1,13 @@
+import { isSignedAnswer } from '../../shared/signatures'
 import { matrixAnswerIssue } from '../../shared/matrix'
 import { answerIssue, type AnswerQuestion } from '../../shared/answers'
 import { isContactType, retainedContactAnswer } from './contactReports'
 export function retainedAnswer(type: string, value: unknown, choices: string[], settings: Record<string,unknown>, required: boolean) {
   const fail = () => { throw new Error('Invalid retained answer. It cannot be exported faithfully.') }
+  if (type === 'signature') {
+    if (!isSignedAnswer(value)) fail()
+    return
+  }
   if (type === 'matrix') {
     if (matrixAnswerIssue(settings, choices, value, required)) fail()
     return
