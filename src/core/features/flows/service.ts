@@ -209,6 +209,17 @@ export class FlowService {
     return (await this.repository.findFlowBySlug(slug))?.workspaceId
   }
 
+  async getEmbedSettings(slug: string) {
+    const flow = await this.repository.findFlowBySlug(slug)
+    if (!flow || flow.status === 'draft' || flow.status === 'archived') return
+    const revision = await this.repository.findCurrentPublishedRevision(flow.id)
+    if (!revision) return
+    return {
+      workspaceId: flow.workspaceId,
+      fieldNames: formSettings(revision.formSettingsJson).hiddenFields.map(field => field.name),
+    }
+  }
+
   private async requireDraftSnapshot(workspaceId: string, flowId: string) {
     const { flow, revision, steps, choices, rules } = await this.repository.getWorkspaceDraftSnapshot(workspaceId, flowId)
     if (!flow) throw new NotFoundError('The requested flow does not exist in this workspace.')

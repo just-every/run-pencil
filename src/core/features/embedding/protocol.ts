@@ -1,18 +1,20 @@
-import { useEffect, useRef } from 'react'
-import { challengePattern, checkoutHandoff, isEmbedAcknowledgement, type EmbedEvent } from './messages'
+import { useEffect, useRef, useState } from 'react'
+import { challengePattern, checkoutHandoff, isEmbedInitialization, type EmbedEvent, type EmbedHiddenValues } from './messages'
 
 /** The server admits the parent origin; an opaque child only answers that parent. The returned function asks the host
  * page to open a Stripe Checkout page at top level (PAY-001); it does nothing until the host admitted this frame. */
-export function useEmbedProtocol(embedded: boolean, completed: boolean, hostOrigin?: string) {
+export function useEmbedProtocol(embedded: boolean, completed: boolean, hostOrigin?: string, initialize?: (hidden: EmbedHiddenValues) => void) {
+  const [ready, setReady] = useState(false)
   const complete = useRef(completed)
   const notify = useRef<(() => void) | undefined>(undefined)
   const checkout = useRef<((handoff: {url:string;sessionId:string}) => boolean) | undefined>(undefined)
   const handedOff = useRef(new Set<string>())
   useEffect(() => { complete.current = completed; notify.current?.() }, [completed])
   useEffect(() => {
-    if (!embedded || !hostOrigin || window.parent === window) return
+    if (!embedded) return
     const challenge = new URLSearchParams(window.location.hash.slice(1)).get('pencil-embed') ?? ''
-    if (!challengePattern.test(challenge)) return
+    if (window.parent === window || !challengePattern.test(challenge)) { setReady(true); return }
+    if (!hostOrigin) return
     let admitted = false, sentComplete = false, lastHeight = 0
     const send = (data: EmbedEvent) => window.parent.postMessage(data, hostOrigin)
     const measure = () => {
@@ -24,7 +26,9 @@ export function useEmbedProtocol(embedded: boolean, completed: boolean, hostOrig
       if (complete.current && !sentComplete) { sentComplete = true; send({ type: 'pencil:completed', challenge }) }
     }
     const receive = (event: MessageEvent) => {
-      if (event.source !== window.parent || event.origin !== hostOrigin || !isEmbedAcknowledgement(event.data, challenge) || admitted) return
+      if (admitted || event.source !== window.parent || event.origin !== hostOrigin || !isEmbedInitialization(event.data, challenge)) return
+      initialize?.(event.data.hidden)
+      setReady(true)
       admitted = true; measure()
     }
     notify.current = measure
@@ -40,13 +44,14 @@ export function useEmbedProtocol(embedded: boolean, completed: boolean, hostOrig
     const main = document.querySelector('main[data-embedded="true"]')
     if (main) observer.observe(main)
     return () => { observer.disconnect(); window.removeEventListener('message', receive); notify.current = undefined; checkout.current = undefined }
-  }, [embedded, hostOrigin])
-  return (payment: unknown): 'sent' | 'duplicate' | 'unavailable' | 'invalid' => {
+  }, [embedded, hostOrigin, initialize])
+  const requestCheckout = (payment: unknown): 'sent' | 'duplicate' | 'unavailable' | 'invalid' => {
     const handoff = checkoutHandoff(payment)
     if (!handoff) return 'invalid'
     if (handedOff.current.has(handoff.sessionId)) return 'duplicate'
     return checkout.current?.(handoff) ? 'sent' : 'unavailable'
   }
+  return { ready: !embedded || ready, requestCheckout }
 }
 
 /** Plain iframe snippets do not grant top navigation; their PAY-001 gap stays explicit. */

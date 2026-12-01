@@ -74,9 +74,9 @@ contract(['DIST-013', 'DIST-002', 'DIST-009', 'BASE-PUBLIC-001', 'BASE-PUBLIC-00
       addEventListener('message',event=>observed.acknowledgements.push(event.data))
       parent.postMessage({type:'pencil:loaded',challenge:new URLSearchParams(location.hash.slice(1)).get('pencil-embed')},'*')
     })
-    await expect.poll(()=>child.evaluate(()=>(window as unknown as {acknowledgements:{type:string}[]}).acknowledgements.some(message=>message.type==='pencil:loaded'))).toBe(true)
+    await expect.poll(()=>child.evaluate(()=>(window as unknown as {acknowledgements:{type:string}[]}).acknowledgements.some(message=>message.type==='pencil:init'))).toBe(true)
     const acknowledgements=await child.evaluate(()=>(window as unknown as {acknowledgements:unknown[]}).acknowledgements)
-    expect(acknowledgements).toEqual([{type:'pencil:loaded',challenge:new URLSearchParams(new URL((await iframe.getAttribute('src'))!).hash.slice(1)).get('pencil-embed')}])
+    expect(acknowledgements).toEqual([{type:'pencil:init',hidden:{},challenge:new URLSearchParams(new URL((await iframe.getAttribute('src'))!).hash.slice(1)).get('pencil-embed')}])
     expect(await visitor.evaluate(()=>(window as unknown as {events:{type:string}[]}).events.filter(event=>event.type==='pencil:loaded'))).toHaveLength(1)
     if(process.env.PENCIL_CAPTURE_DIR) {
       await mkdir(process.env.PENCIL_CAPTURE_DIR,{recursive:true})
@@ -153,7 +153,7 @@ contract(['DIST-013', 'DIST-002', 'DIST-009', 'BASE-PUBLIC-001', 'BASE-PUBLIC-00
     expect(await visitor.locator('body').innerText()).not.toContain('Private answer')
     let forwardedResponses = 0
     for (const [mode, trigger] of [['full-page','click'],['popup','delay'],['popover','scroll'],['slider','exit'],['side-tab','click']]) {
-      const modalHost = await nativeHost(snippet.replace('<script ', `<script data-pencil-mode="${mode}" data-pencil-trigger="${trigger}" data-pencil-delay="0" data-pencil-scroll="25" `))
+      const modalHost = await nativeHost(snippet.replace('<script ', `<script data-pencil-forward="utm_campaign" data-pencil-mode="${mode}" data-pencil-trigger="${trigger}" data-pencil-delay="0" data-pencil-scroll="25" `))
       const modal = await visitorContext.newPage()
       try {
         await modal.setViewportSize(info.project.name === 'mobile' ? { width: 390, height: 844 } : { width: 1440, height: 900 })
@@ -176,7 +176,7 @@ contract(['DIST-013', 'DIST-002', 'DIST-009', 'BASE-PUBLIC-001', 'BASE-PUBLIC-00
         const modalEvents = await modal.evaluate(() => (window as unknown as { events: { type: string; detail: unknown }[] }).events)
         for (const event of modalEvents) expect(['pencil:loaded','pencil:height','pencil:completed']).toContain(event.type)
         expect(JSON.stringify(modalEvents)).not.toMatch(/answer|responseId|token|Private modal/)
-        expect(await modal.locator('iframe').getAttribute('src')).toContain('utm_campaign=spring')
+        expect(await modal.locator('iframe').getAttribute('src')).not.toContain('utm_campaign')
         const exported = await page.request.post('/api/app/backup/export', { headers, data: {} })
         expect(exported.status()).toBe(200)
         const archive = await exported.json()

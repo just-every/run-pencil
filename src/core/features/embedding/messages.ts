@@ -1,7 +1,12 @@
+import { hiddenFieldLimits } from '../../shared/hiddenFields'
+
 export const challengePattern = /^[a-f0-9]{32}$/
 export const checkoutOrigin = 'https://checkout.stripe.com'
 export type CheckoutHandoff = { url: string; sessionId: string }
 export type EmbedEvent = { type: 'pencil:loaded' | 'pencil:completed'; challenge: string } | { type: 'pencil:height'; challenge: string; height: number } | ({ type: 'pencil:checkout'; challenge: string } & CheckoutHandoff)
+export type EmbedHiddenValues = Record<string, string | number | boolean>
+
+export const hiddenNamePattern = /^[a-z][a-z0-9_]{0,63}$/
 
 export function validCheckoutUrl(value: unknown): value is string {
   if (typeof value !== 'string') return false
@@ -26,6 +31,13 @@ export function isEmbedEvent(data: unknown, challenge: string): data is EmbedEve
   if (value.type === 'pencil:checkout') return Object.keys(value).length === 4 && validCheckoutUrl(value.url) && validSession(value.sessionId)
   return (value.type === 'pencil:loaded' || value.type === 'pencil:completed') && Object.keys(value).length === 2
 }
-export function isEmbedAcknowledgement(data: unknown, challenge: string) {
-  return isEmbedEvent(data,challenge) && data.type === 'pencil:loaded'
+export function isEmbedInitialization(data: unknown, challenge: string): data is { type: 'pencil:init'; challenge: string; hidden: EmbedHiddenValues } {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return false
+  const { type, challenge: received, hidden } = data as Record<string, unknown>
+  if (type !== 'pencil:init' || received !== challenge || !challengePattern.test(challenge) || Object.keys(data).length !== 3) return false
+  if (!hidden || typeof hidden !== 'object' || Object.getPrototypeOf(hidden) !== Object.prototype) return false
+  const entries = Object.entries(hidden)
+  return entries.length <= hiddenFieldLimits.perRevision && entries.every(([name, value]) => hiddenNamePattern.test(name) &&
+    (typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value)) ||
+      (typeof value === 'string' && value.length <= hiddenFieldLimits.textCharacters)))
 }

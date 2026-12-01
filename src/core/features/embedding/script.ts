@@ -1,23 +1,61 @@
 import type { Hono } from 'hono'
 import type { WorkerEnvironment } from '../../app/environment'
 import type { RequestServices } from '../../app/request-context'
-import { checkoutOrigin } from './messages'
+import manifest from '../../../../seed.json' with { type: 'json' }
+import { hiddenFieldLimits } from '../../shared/hiddenFields'
+import { checkoutOrigin, hiddenNamePattern } from './messages'
 
 /** No respondent answer crosses this interface. The dynamic values are layout and, for a payment step, the Stripe
  * Checkout page the host opens at top level (Checkout refuses to load in a frame). */
-export function embeddingScript(install: string, host: string, slug: string, collectorKey?: string) {
-  const literal = (value: string) => JSON.stringify(value).replace(/</g, '\\u003c')
+export function embeddingScript(install: string, host: string, slug: string, fieldNames: string[], collectorKey?: string) {
+  const literal = (value: string | string[]) => JSON.stringify(value).replace(/</g, '\\u003c')
   return `(() => {
 'use strict';
 const install=${literal(install)}, host=${literal(host)}, slug=${literal(slug)}, collector=${literal(collectorKey ?? '')};
 const script=document.currentScript;
 if (!script || new URL(script.src).origin !== install || location.origin !== host) return;
+const fieldNames=${literal(fieldNames)};
+const options=new Set(['forward','ga4','mode','trigger','delay','scroll','cap','label','target']);
+const validValue=value=>typeof value==='string' ? value.length<=${hiddenFieldLimits.textCharacters} :
+ typeof value==='boolean' || (typeof value==='number' && Number.isFinite(value));
+const collectHidden=()=>{
+ const hidden=Object.create(null);
+ const params=new URLSearchParams(location.search);
+ const names=(script.getAttribute('data-pencil-forward') || '').split(',').map(name=>name.trim());
+ const forward=new Set([...new Set(names.filter(name=>${hiddenNamePattern}.test(name)))].slice(0,${manifest.limits.embed.forwardedParameters}));
+ if(fieldNames.includes('ga_client_id') && script.getAttribute('data-pencil-ga4')==='cookie') {
+  let cookie=''; try { cookie=document.cookie; } catch { /* attribution can be unavailable */ }
+  const ga=cookie.split(';').map(part=>part.trim()).find(part=>part.startsWith('_ga='));
+  const clientId=ga?.match(/^_ga=GA[0-9]+[.][0-9]+[.]([0-9]+[.][0-9]+)$/)?.[1];
+  if(validValue(clientId)) hidden.ga_client_id=clientId;
+ }
+ for(const name of fieldNames) {
+  const value=params.get(name);
+  if(forward.has(name) && validValue(value)) hidden[name]=value;
+ }
+ const commands=window.pencil;
+ if(Array.isArray(commands)) for(const command of commands) {
+  if(!Array.isArray(command) || command[0]!=='hidden' || !command[1] || typeof command[1]!=='object' || Array.isArray(command[1])) continue;
+  for(const name of fieldNames) {
+   if(!Object.hasOwn(command[1],name)) continue;
+   const value=command[1][name];
+   if(validValue(value)) hidden[name]=value;
+  }
+ }
+ for(const name of fieldNames) {
+  if(options.has(name)) continue;
+  const value=script.getAttribute('data-pencil-'+name);
+  if(validValue(value)) hidden[name]=value;
+ }
+ return hidden;
+};
 const challenge=Array.from(crypto.getRandomValues(new Uint8Array(16)), n=>n.toString(16).padStart(2,'0')).join('');
 const frame=document.createElement('iframe');
 frame.title='Feedback form'; frame.setAttribute('sandbox','allow-scripts allow-forms allow-top-navigation-by-user-activation');
 frame.referrerPolicy='origin'; frame.style.cssText='display:block;border:0;width:100%;height:700px';
 frame.src=install+'/embed/'+encodeURIComponent(slug)+(collector?'?collector='+encodeURIComponent(collector):'')+'#pencil-embed='+challenge;
 let completed=false, loaded=false;
+let hidden;
 const checkoutSessions=new Set();
 const validCheckout=(value)=>{try{const url=new URL(value);return typeof value==='string' && url.origin==='${checkoutOrigin}' && !url.username && !url.password;}catch{return false;}};
 const receive=(event)=>{
@@ -26,16 +64,17 @@ const receive=(event)=>{
  if(!data || typeof data!=='object' || Array.isArray(data) || data.challenge!==challenge) return;
  const keys=Object.keys(data);
  if(data.type==='pencil:height' && keys.length===3 && Number.isInteger(data.height) && data.height>0 && data.height<=100000 && loaded) { frame.style.height=data.height+'px'; frame.dispatchEvent(new CustomEvent('pencil:height',{detail:{height:data.height},bubbles:true})); }
- else if(data.type==='pencil:loaded' && keys.length===2) { if(!loaded) { loaded=true; frame.dispatchEvent(new CustomEvent('pencil:loaded',{bubbles:true})); } frame.contentWindow.postMessage({type:'pencil:loaded',challenge},'*'); }
+ else if(data.type==='pencil:loaded' && keys.length===2) {
+  hidden ??= collectHidden();
+  frame.contentWindow.postMessage({type:'pencil:init',challenge,hidden},'*');
+  if(!loaded) { loaded=true; frame.dispatchEvent(new CustomEvent('pencil:loaded',{bubbles:true})); }
+ }
  else if(data.type==='pencil:completed' && keys.length===2 && loaded && !completed) { completed=true; frame.dispatchEvent(new CustomEvent('pencil:completed',{bubbles:true})); }
  else if(data.type==='pencil:checkout' && keys.length===4 && loaded && validCheckout(data.url) && typeof data.sessionId==='string' && /^[A-Za-z0-9_-]{1,255}$/.test(data.sessionId) && !checkoutSessions.has(data.sessionId)) { checkoutSessions.add(data.sessionId); frame.dispatchEvent(new CustomEvent('pencil:checkout',{detail:{url:data.url,sessionId:data.sessionId},bubbles:true})); location.assign(data.url); }
 };
 addEventListener('message',receive);
 const mode=script.getAttribute('data-pencil-mode') || 'inline';
 if (!['inline','full-page','popup','popover','slider','side-tab'].includes(mode)) return;
-const campaign=new URLSearchParams();
-for (const [key,value] of new URLSearchParams(location.search)) if (/^utm_[a-z_]{1,50}$/.test(key) && value.length<=1000) campaign.set(key,value);
-if (campaign.size) frame.src=frame.src.replace('#', (frame.src.includes('?')?'&':'?')+campaign.toString()+'#');
 if (mode==='inline') script.insertAdjacentElement('afterend',frame);
 else {
  const shell=document.createElement('section');
@@ -77,11 +116,12 @@ export function registerEmbeddingRoutes(app: Hono<WorkerEnvironment>, services: 
     const slug = params.get('flow') ?? ''
     const collector=params.get('collector') ?? undefined
     if (params.size !== (collector===undefined?1:2) || (collector!==undefined && !/^[a-f0-9]{32}$/.test(collector)) || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 120) return c.json({ error: 'VALIDATION_ERROR', message: 'Choose a published flow.' }, 400)
-    const workspaceId = await services(c).flows.getFlowWorkspaceId(slug)
+    const { flows, workspace } = services(c)
     let host: string | undefined
     try { host = new URL(c.req.header('Referer') ?? '').origin } catch { /* fail closed */ }
-    const origins = workspaceId ? (await services(c).workspace.getSettings(workspaceId)).embedAllowedOrigins : []
-    if (!host || !origins.includes(host)) return c.text('This host is not allowed to embed the flow.', 403, { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' })
-    return c.body(embeddingScript(c.get('platform').configuration.appOrigin, host, slug, collector), 200, { 'Content-Type': 'text/javascript; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Vary': 'Referer' })
+    const settings = host && await flows.getEmbedSettings(slug)
+    const origins = settings ? (await workspace.getSettings(settings.workspaceId)).embedAllowedOrigins : []
+    if (!host || !settings || !origins.includes(host)) return c.text('This host is not allowed to embed the flow.', 403, { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' })
+    return c.body(embeddingScript(c.get('platform').configuration.appOrigin, host, slug, settings.fieldNames, collector), 200, { 'Content-Type': 'text/javascript; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Vary': 'Referer' })
   })
 }

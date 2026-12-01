@@ -2685,7 +2685,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "0462ba71c3db0e3dbd57c1a3e598bb321d3ec982a4dab66bc9501eb0aed2df50",
+      "sha256": "aa0c644ba760aa2298a41569a258da961bc7cc15b5a8c03b9e7c4c053fe2f110",
       "executable": false
     },
     "src/agent-door/flow-tools.ts": {
@@ -6005,19 +6005,19 @@
       "executable": false
     },
     "src/core/features/embedding/index.ts": {
-      "sha256": "7314b5b8ef11ab60d01dc253bd42385b5a4e2aad61056dc2a65c5c8f4a169dd0",
+      "sha256": "9dc8ddfe810723413a406b46e96e0e3d872b8c906bb595079821fc28dd8fca00",
       "executable": false
     },
     "src/core/features/embedding/messages.ts": {
-      "sha256": "614b9edd973e7bc73809c81ec9c7d65cd12dcfc87067ce6191608988ceb51f34",
+      "sha256": "65f969a388e4bb9b803c57bb06f502da5fae2353b204de47392f2b337d314d95",
       "executable": false
     },
     "src/core/features/embedding/protocol.ts": {
-      "sha256": "af747707fee240e45ac69aba9646ef47a727d9ed465307a5e3e3c54bbe0f6871",
+      "sha256": "a7c6f753219a1903de0ad94903f7a44ad7ddb221596027bbc29d0cce428bb946",
       "executable": false
     },
     "src/core/features/embedding/script.ts": {
-      "sha256": "b9ff2bb57385613045a548636761ef23d6d657ef441d9ec9ba3d731e479d353f",
+      "sha256": "81a576229a91dde660e8af5d5d667714d7801b624b598dee2af5bd06967767f8",
       "executable": false
     },
     "src/core/features/flows/authoring.ts": {
@@ -6101,7 +6101,7 @@
       "executable": false
     },
     "src/core/features/flows/service.ts": {
-      "sha256": "8e203752759c13f9a2cc29df14d7be205da6294ce5e026577e71cb236b94ab96",
+      "sha256": "24b74378bdd02356eeb82fd7def30ada6b71fbc116bed4dd99c04398826c3dec",
       "executable": false
     },
     "src/core/features/flows/structure.ts": {
@@ -7337,7 +7337,7 @@
       "executable": false
     },
     "src/core/features/responses/ui/RespondentFlowPage.tsx": {
-      "sha256": "29cb06b0285b66a91ae0118f934c26674b4208005bec62c553cdcc818f27dce5",
+      "sha256": "0c05ccdcd8bf4a8e47c9680cf8dbe6b0d1b710bd0e8f76267a9060896631c943",
       "executable": false
     },
     "src/core/features/responses/ui/RespondentPaymentNotice.tsx": {
@@ -9049,7 +9049,7 @@
       "executable": false
     },
     "tests/e2e/script-embed.spec.ts": {
-      "sha256": "a93a6feafc8396cf0905eaaeab5788263b1199944e456068600f5aa7ee4e5210",
+      "sha256": "f69abbab8c5ac5bce4869e88540496944f54771c8ec58e0bab91e15166c66983",
       "executable": false
     },
     "tests/e2e/session-recovery-http.spec.ts": {

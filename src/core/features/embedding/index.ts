@@ -1,2 +1,2 @@
 export { useEmbedProtocol, checkoutFallbackAvailable } from './protocol'
-export { isEmbedEvent, isEmbedAcknowledgement } from './messages'
+export { isEmbedEvent, isEmbedInitialization } from './messages'
