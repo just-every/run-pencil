@@ -75,7 +75,17 @@ If you skip step 5, `rer dev` applies the pending migrations itself before it se
    git worktree add --detach ../pencil-upgrade-rehearsal <recorded-commit>
    ```
 
-   In that checkout run `rer install`, then `rer import --input /absolute/path/to/before-upgrade.rer --yes`. Re-export before setup and compare the archive checksums as described in [Check the restored data](backup.md#check-the-restored-data). This proves the snapshot can be restored with the original migration history. Keep the primary checkout stopped while rehearsing.
+   From the original checkout, copy the archive into the rehearsal checkout's ignored `exports/` directory:
+
+   ```sh
+   mkdir -m 700 ../pencil-upgrade-rehearsal/exports
+   install -m 600 exports/before-upgrade.rer ../pencil-upgrade-rehearsal/exports/before-upgrade.rer
+   cd ../pencil-upgrade-rehearsal
+   rer install
+   rer import --input exports/before-upgrade.rer --yes
+   ```
+
+   Re-export before setup and compare the archive checksums as described in [Check the restored data](backup.md#check-the-restored-data). This proves the snapshot can be restored with the original migration history. Keep the primary checkout stopped while rehearsing.
 4. In the rehearsal checkout, run `git merge --ff-only <candidate-commit>`, `rer install`, and `rer setup --owner-email OWNER_EMAIL --owner-name "OWNER NAME"` with the archived owner's details. Run `rer dev` and use the rehearsal checkout's private sign-in link. Check an older response and its published revision, the current public form, a filtered export, and any team template or workflow you rely on. Use synthetic answers and leave external connections disconnected in the rehearsal.
 5. Stop rehearsal dev. Once those checks pass, take a fresh backup if the original received more data. Advance the original checkout to the exact candidate you tested, then run `rer install`, `rer setup` and `rer dev` there. Verify the same paths in the upgraded installation before retiring your recovery copy.
 

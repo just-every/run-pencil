@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { databasePath } from './state.mjs';
 import { metadata, readTable } from '../deployment-data-core.mjs';
 import { checkedLedger, platformLedger, validateLedger } from '../deployment-data-ledger.mjs';
+import { privateArchivePath } from '../deployment-data-paths.mjs';
 
 async function platformSchemaApplied(root) {
  const path = await databasePath(root);
@@ -20,6 +21,14 @@ async function platformSchemaApplied(root) {
 }
 async function transfer({ root, path, journal, store, signal, operationToken }, direction) {
  if (/^(?:\.wrangler|\.seed|\.rer)(?:\/|$)/.test(relative(root, path)) || /^\.dev\.vars(?:\.|$)/.test(relative(root, path))) throw refuse('Use an archive path outside local data and settings, such as exports/archive.rer.');
+ const privatePathMessage = 'Use an archive file in this checkout’s ignored exports/ directory or in a private directory outside all Git checkouts. Archive symlinks are refused.';
+ try {
+  privateArchivePath(path);
+  if (journal) privateArchivePath(journal);
+ } catch (error) {
+  if (error.recoveryCode === 'PRIVATE_PATH_REQUIRED') throw refuse(privatePathMessage);
+  throw error;
+ }
  if (direction === 'import') {
   const { readStore } = await import('../deployment-data-stream.mjs');
   // Validate before migrations can create a destination. Restore validates
@@ -37,6 +46,7 @@ async function transfer({ root, path, journal, store, signal, operationToken }, 
  let receipt; try { receipt = JSON.parse(output.trim().split('\n').at(-1)); } catch {}
  // The later archive's erasure checkpoint refuses an older archive whole (rer import --journal).
  if (['ERASURE_EPOCH', 'LATER_JOURNAL'].includes(receipt?.reason)) throw new RerError('restore_refused', receipt.reason === 'ERASURE_EPOCH' ? 'Restore refused (erasure_epoch): the archive was made before a later erasure, so restoring it would bring erased data back. Restore the later archive instead.' : 'Restore refused (later_journal): the --journal archive is not a later archive of this installation.', 4);
+ if (receipt?.reason === 'PRIVATE_PATH_REQUIRED') throw refuse(privatePathMessage);
  if (code !== 0 || !receipt?.ok) throw new RerError('transfer_failed', `Pencil refused the complete database and FORM_ASSETS transfer${receipt?.reason ? ` (${receipt.reason})` : ''}. Preserve the archive and restore only into an empty database and attachment bucket; inspect the private command capture.`, 1);
  if (direction === 'import' && !journal) console.log('After restoring an older archive, erase those people again and record their opt-outs again, or restore it with --journal and a later archive to refuse it if anything was erased since.');
  delete receipt.ok;

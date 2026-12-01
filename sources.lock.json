@@ -1041,7 +1041,7 @@
       "executable": false
     },
     "docs/guide/backup.md": {
-      "sha256": "41977626186cb7a2dfc9b9b1a56c3e945dbecfc84aaa2854f93a26daf39626f5",
+      "sha256": "18f9e35f9a54b0cd1c733c174f9902d511c5d7f9f27e461ccbb038046b1df5af",
       "executable": false
     },
     "docs/guide/branching.md": {
@@ -1061,7 +1061,7 @@
       "executable": false
     },
     "docs/guide/install.md": {
-      "sha256": "210cc2ca387cdd176d13bdb050a5b47363bbcddeadb6aa8a4b91989330198069",
+      "sha256": "1118115d935ff23ff70d62dd356f01b6d279c93fccff91c17fdcfccab8e904f9",
       "executable": false
     },
     "docs/guide/invitations.md": {
@@ -2561,7 +2561,7 @@
       "executable": false
     },
     "scripts/local/portability.mjs": {
-      "sha256": "9222da70f47c22422bf7fede50f60fbde7cd7f33bdce41eac71e6fe0b3b0c5bc",
+      "sha256": "1786e5e85ec20456b758978a1c6f9fac44bbec5db8d8f90cdaa0e8f7fb319052",
       "executable": false
     },
     "scripts/local/state.mjs": {
@@ -9353,7 +9353,7 @@
       "executable": false
     },
     "tests/local-cli/rer-journey.test.mjs": {
-      "sha256": "bc0dc50b5163981b2592be7083587f6349ac876ea5b008cc5fc1f6778ece87b6",
+      "sha256": "afeec6ea53713a38bb09e7e26d3f3efe6ee65bd3ec8c32669cc54c8f73a0dacb",
       "executable": false
     },
     "tests/local/setup.spec.ts": {

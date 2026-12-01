@@ -118,7 +118,7 @@ rer setup --owner-email you@example.com --owner-name "Your Name"
 rer dev
 ```
 
-Use the archived owner’s email. For an upgrade rehearsal, create a separate Git worktree at the recorded commit and use an absolute archive path. Run the re-export check below immediately after import, before setup or dev. Open the private `RER_OPEN` link that dev prints after setup. A previously used destination requires a reset before importing. Keep the original installation intact by using the separate worktree.
+Use the archived owner’s email. Put the file in the destination checkout's ignored `exports/` directory, or in a private directory outside all Git checkouts. Even an absolute path into another checkout's `exports/` directory is refused, as are archive symlinks. Run the re-export check below immediately after import, before setup or dev. Open the private `RER_OPEN` link that dev prints after setup. A previously used destination requires a reset before importing. Keep the original installation intact by using a separate worktree.
 
 Hosted archives use a different database controller and cannot be assumed to work with local `rer import`. Use the restore-test command for those files.
 

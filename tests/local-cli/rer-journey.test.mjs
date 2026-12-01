@@ -5,6 +5,22 @@ import { join } from 'node:path';
 import { request as httpRequest } from 'node:http';
 import { installation } from '../helpers/rer-installation.mjs';
 
+test('local transfer refuses an archive path in another checkout before applying migrations', { timeout: 60_000 }, async () => {
+ const app = await installation();
+ const otherCheckout = join(app.root, '..', 'other-checkout');
+ const archive = join(otherCheckout, 'exports', 'archive.rer');
+ try {
+  await mkdir(join(otherCheckout, '.git'), { recursive: true });
+  await mkdir(join(otherCheckout, 'exports'), { mode: 0o700 });
+  await writeFile(archive, 'unread archive fixture', { mode: 0o600 });
+  const result = await app.run(['import', '--input', archive, '--yes']);
+  assert.notEqual(result.code, 0);
+  assert.match(result.output, /this checkout’s ignored exports\/ directory/);
+  assert.doesNotMatch(result.output, /Applying the current local schema/);
+  await assert.rejects(stat(join(app.root, '.wrangler/state/v3')), { code: 'ENOENT' });
+ } finally { await app.close(); }
+});
+
 test('real rer setup, one-click sign-in, preserved owner/settings, confirmed reset and complete local archive round trip', { timeout: 600_000 }, async () => {
  const app = await installation(); const email = 'synthetic-rer-owner@example.test';
  const setup = ['setup', '--owner-email', email, '--owner-name', 'Synthetic owner', '--port', String(app.port)];
