@@ -1,4 +1,5 @@
 import { issueIdentityLink, readIdentityLink } from './identity-link'
+import { remapResponseEmails, responseEmailPublicationIssues } from '../../shared/responseEmails'
 import { answerAlertPublicationIssues, remapAnswerAlerts } from '../../shared/answerAlerts'
 import type { LedgerFilter } from '../reporting'
 import type { NativeAgentAttribution } from '../audit'
@@ -186,6 +187,7 @@ export class FlowService {
     copiedSettings.hiddenFields = copiedSettings.hiddenFields.map(field => ({...field,id:fieldIds.get(field.id)!}))
     const rowIdByOldRowId = new Map(sourceSteps.map((step) => [step.id, ulid()]))
     const choiceStableIdByOldStableId = new Map(sourceChoices.map((choice) => [choice.stableId, ulid()]))
+    copiedSettings.responseEmails=remapResponseEmails(copiedSettings.responseEmails,stableIdByOldStableId,choiceStableIdByOldStableId)
     copiedSettings.answerAlerts=remapAnswerAlerts(copiedSettings.answerAlerts,stableIdByOldStableId,choiceStableIdByOldStableId)
     copiedSettings.calculations=remapCalculations(copiedSettings.calculations ?? [],stableIdByOldStableId,fieldIds,variableIds,choiceStableIdByOldStableId)
     const created = await this.repository.createStructure({
@@ -467,6 +469,7 @@ export class FlowService {
       if(!await this.repository.validAlertChatTargets(input.workspaceId,input.flowId,rule.chatPlatforms??[]))issues.push({stepId:`alert:${rule.id}`,reason:`${rule.name}: choose connected chat targets for this form. Reconnect paused targets first.`})
     }
     issues.push(...answerAlertPublicationIssues(draft.formSettings.answerAlerts,draft))
+    issues.push(...responseEmailPublicationIssues(draft.formSettings.responseEmails,draft))
     issues.push(...confirmationPublicationIssues(draft.formSettings.confirmation,draft))
     issues.push(...prefillPublicationIssues(draft.formSettings.prefill ?? [],draft.steps))
     issues.push(...hiddenPublicationIssues(formSettings(snapshot.revision.formSettingsJson)))

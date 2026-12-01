@@ -2685,7 +2685,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "0462ba71c3db0e3dbd57c1a3e598bb321d3ec982a4dab66bc9501eb0aed2df50",
+      "sha256": "a8d4f5e9bb5df0383e62e70c90fe5111edc7392c5c5f450db7278ea9ebe2f377",
       "executable": false
     },
     "src/agent-door/flow-tools.ts": {
@@ -6101,7 +6101,7 @@
       "executable": false
     },
     "src/core/features/flows/service.ts": {
-      "sha256": "8e203752759c13f9a2cc29df14d7be205da6294ce5e026577e71cb236b94ab96",
+      "sha256": "e559b4e82d1616e29c306731b32065176b6211f5e3b825927ebb4f0fa81272d9",
       "executable": false
     },
     "src/core/features/flows/structure.ts": {
@@ -6109,7 +6109,7 @@
       "executable": false
     },
     "src/core/features/flows/team-templates.ts": {
-      "sha256": "330a0c027b6d549f27059d2cbf8dcc5cf6361c817242d615bdba2f1b2ee120b9",
+      "sha256": "562b2645225c9ef6d218848c0d1c919f59fb8d0acd43ae49dd6ae5f841fa7706",
       "executable": false
     },
     "src/core/features/flows/templates.ts": {
@@ -8165,7 +8165,7 @@
       "executable": false
     },
     "src/core/shared/hiddenFields.ts": {
-      "sha256": "9781b70667c579cb2d8fb9f54f78413d4face97a162ad3da6e9cc4d2f4940a01",
+      "sha256": "eaecf6ebe253118d85f6e42ab280d88a8dd49e009a6bc507a1356fae9fd612e4",
       "executable": false
     },
     "src/core/shared/ianaTimeZone.ts": {
@@ -8197,7 +8197,7 @@
       "executable": false
     },
     "src/core/shared/presentationOrder.ts": {
-      "sha256": "167445dfd4fc9c7bd3ea7591a5abe7ff5c196d71cb51860a3fec373b3db4d9df",
+      "sha256": "cd8d842833d5a7bd6d716fd96000a023684fed57f7d7aefaf5ece39bf1f66135",
       "executable": false
     },
     "src/core/shared/privacyIdentity.ts": {
@@ -8230,6 +8230,10 @@
     },
     "src/core/shared/responseEdits.ts": {
       "sha256": "b60771fadef209c71090e42b34a38e80518872ac62bb3782ce1f74ea27fad654",
+      "executable": false
+    },
+    "src/core/shared/responseEmails.ts": {
+      "sha256": "adb0f4a9d4f91ee4b870ffd6f3256fa693ffb27b86e3ada0f3a731e0b2501ce6",
       "executable": false
     },
     "src/core/shared/responseQuality.ts": {
