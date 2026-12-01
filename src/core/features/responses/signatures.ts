@@ -43,6 +43,16 @@ export async function signatureEvidence(steps: StoredStep[], revisionId: string,
 
 export type StoredSignatures = Awaited<ReturnType<typeof signatureEvidence>>
 
+export async function paymentRetrySignatures(db: D1Database, responseId: string) {
+  const { results } = await db.prepare(`SELECT s.step_id AS stepId, s.evidence_json AS evidenceJson FROM response_signatures s
+    WHERE s.response_id=? AND s.version=(SELECT MAX(number) FROM response_versions WHERE response_id=s.response_id)`)
+    .bind(responseId).all<{ stepId: string; evidenceJson: string }>()
+  return new Map(results.map(({ stepId, evidenceJson }) => {
+    const { statement, signedAt, revisionId, answersHash, ...answer } = JSON.parse(evidenceJson) as SignatureEvidence
+    return [stepId, signatureAnswerSchema.parse(answer)]
+  }))
+}
+
 export function signatureStatements(db: D1Database, responseId: string, signatures: StoredSignatures, gate: string, bindings: string[]) {
   return signatures.map(({ stepId, evidence }) =>
     db.prepare(`INSERT INTO response_signatures(response_id,version,step_id,signer_email,evidence_json)

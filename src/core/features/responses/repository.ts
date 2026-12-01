@@ -1,4 +1,4 @@
-import { signatureStatements, signedVersionStatement, type StoredSignatures } from './signatures'
+import { paymentRetrySignatures, signatureStatements, signedVersionStatement, type StoredSignatures } from './signatures'
 import { resultSummary, type LedgerFilter } from '../reporting'
 import { responseErasureStatements } from './erasure'
 import { ungovernedSaveSql } from '../retention'
@@ -200,8 +200,11 @@ export class ResponseRepository {
   }
 
   /** PAY-001 cancel return: the reopened tab gets a fresh bearer; the response keeps its RESP-012 key. */
-  async rotateSessionToken(responseId: string, sessionTokenHash: string) {
-    await this.binding.prepare('UPDATE responses SET session_token_hash = ? WHERE id = ?').bind(sessionTokenHash, responseId).run()
+  async rotateSessionToken(responseId: string, sessionTokenHash: string, returnTokenHash: string) {
+    const result = await this.binding.prepare(`UPDATE responses SET session_token_hash=? WHERE id=? AND EXISTS(
+      SELECT 1 FROM response_payments WHERE response_id=responses.id AND return_token_hash=? AND state IN ('cancelled','expired')
+    ) RETURNING id`).bind(sessionTokenHash, responseId, returnTokenHash).first()
+    return !!result
   }
 
   /** PAY-001: a cancelled or expired attempt is replaced under RESP-012's key, so one session (or invitation) keeps one
@@ -265,6 +268,10 @@ export class ResponseRepository {
   async findResponseByParticipant(participantId: string) {
     const [response] = await this.database.select().from(responses).where(eq(responses.participantId, participantId)).limit(1)
     return response
+  }
+
+  paymentRetrySignatures(responseId: string) {
+    return paymentRetrySignatures(this.binding, responseId)
   }
 
   async findResponseBySessionToken(sessionId: string, sessionTokenHash: string) {

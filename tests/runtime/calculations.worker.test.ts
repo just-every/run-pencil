@@ -79,6 +79,60 @@ async function csvRows(call: Awaited<ReturnType<typeof googleHttp>>['call'], bas
   return lines.map(line => Object.fromEntries(cells(line).map((value, index) => [names[index], value])))
 }
 
+contract(['PAY-001', 'SIGN-001'], 'restores a drawn signature after checkout cancellation and creates no edit webhook on retry', async () => {
+  const f = await fixture()
+  await env.DB.prepare("UPDATE oa_operators SET role='owner' WHERE id=?").bind(f.operatorId).run()
+  await env.DB.prepare('UPDATE oa_sessions SET operator_version=(SELECT version FROM oa_operators WHERE id=operator_id) WHERE operator_id=?').bind(f.operatorId).run()
+  await accepted(await f.call('/api/app/connections/payment', { secretKey: stripeKey, webhookSecret }, { method: 'PUT' }))
+  const add = async (step: Record<string, unknown>) => (await accepted<{ step: { id: string } }>(await f.call(`${f.base}/draft/steps`, {
+    expectedVersion: (await f.read()).flow.draftVersion, step,
+  }), 201)).step
+  const payment = await add({ kind: 'payment', questionType: null, prompt: 'Pay for the order', nextStepId: f.ordinary.id,
+    questionSettings: { payment: { products: [{ id: 'order', name: 'Order', unitAmount: 4000 }], options: [], minimum: 50, maximum: 10000 } } })
+  const signature = await add({ kind: 'question', questionType: 'signature', prompt: 'Sign the order', required: true, nextStepId: payment.id,
+    questionSettings: { statement: 'I consent to sign this order electronically under ESIGN and UETA.' } })
+  await accepted(await f.call(`${f.base}/draft`, { expectedVersion: (await f.read()).flow.draftVersion, stepId: f.discount.id, prompt: f.discount.prompt, required: true, nextStepId: signature.id }, { method: 'PUT' }))
+  await accepted(await f.publish(), 201)
+  const flowId = (await f.read()).flow.id
+  await accepted(await f.call('/api/app/webhooks', { url: 'http://127.0.0.1:9/signature-events', flowId }), 201)
+
+  const signer = { method: 'drawn', consent: true, name: 'Signed Buyer', email: 'buyer.signature@example.test', strokes: [[[35, 110], [200, 42], [360, 120]]] }
+  const answers = [{ stepId: f.quantity.id, value: 2 }, { stepId: f.discount.id, value: false }, { stepId: signature.id, value: signer }]
+  const first = await f.submit([], undefined, { answers })
+  const versions = async () => (await env.DB.prepare(`SELECT s.version, s.evidence_json, v.answers_json FROM response_signatures s
+    JOIN response_versions v ON v.response_id=s.response_id AND v.number=s.version WHERE s.response_id=? ORDER BY s.version`)
+    .bind(first.receipt.responseId).all<{ version: number; evidence_json: string; answers_json: string }>()).results
+  const original = await versions()
+  expect(original).toHaveLength(1)
+  const lookupCheckout = async () => {
+    const row = await env.DB.prepare('SELECT checkout_session_id AS session FROM response_payments WHERE response_id=?').bind(first.receipt.responseId).first<{ session: string }>()
+    return (await stripe.state()).sessions[row!.session]
+  }
+  const cancelUrl = new URL((await lookupCheckout()).cancel_url)
+  const returned = await accepted<PaymentReturnView>(await f.call(`/api/public/flows/${f.slug}/payments/return`, {
+    token: cancelUrl.searchParams.get('payment-key'), outcome: 'cancel',
+  }, { auth: false }))
+  expect(returned).toMatchObject({ state: 'open', currentStepId: payment.id, idempotencyKey: first.input.idempotencyKey })
+  if (returned.state !== 'open') throw new Error('The cancellation did not reopen checkout.')
+  expect(returned.answers).toEqual(expect.arrayContaining(answers))
+  expect(returned.answers).toHaveLength(answers.length)
+  const second = await f.submit([], returned, { idempotencyKey: returned.idempotencyKey, answers: returned.answers })
+  expect(second.receipt.responseId).toBe(first.receipt.responseId)
+  const retained = await versions()
+  expect(retained.map(row => row.version)).toEqual([1, 2])
+  expect(retained[0]).toEqual(original[0])
+  expect(JSON.parse(retained[1].evidence_json)).toMatchObject({ ...signer, answersHash: JSON.parse(original[0].evidence_json).answersHash })
+  const updates = () => env.DB.prepare("SELECT id FROM response_event_deliveries WHERE response_id=? AND event_type='response.updated'").bind(first.receipt.responseId).first()
+  expect(await updates()).toBeNull()
+
+  const pdf = `${f.base}/submissions/${first.receipt.responseId}/signed-pdf/2`
+  expect((await f.call(pdf)).status).toBe(404)
+  const checkout = await lookupCheckout()
+  expect(await deliver(await stripeEvent('checkout.session.completed', await stripe.settle('complete', checkout.id)))).toMatchObject({ outcome: 'applied' })
+  expect((await f.call(pdf)).headers.get('content-type')).toBe('application/pdf')
+  expect(await updates()).toBeNull()
+})
+
 contract('LOGIC-003', 'agrees across preview, collection, recall and exports for ten quotes and preserves committed values on replay', async () => {
   const f = await fixture()
   const cases = [[1, false], [4, false], [5, false], [6, false], [100, false], [1, true], [5, true], [6, true], [7, true], [100, true]] as const

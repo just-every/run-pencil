@@ -186,7 +186,8 @@ contract('SIGN-001', 'requires explicit consent, preserves signed versions on ed
   const edit = await call<{ answers: {stepId: string; value: unknown}[] }>(`${publicRoot}/edit?token=${token}`)
   expect(edit.answers).toEqual([{ stepId: question.id, value: 'Original request' }])
   expect((await request(publicRoot + '/edit', { token, answers: edit.answers })).status).toBe(400)
-  expect(await call(publicRoot + '/edit', { token, answers: submission(typed, 'Edited request').answers })).toMatchObject({ version: 2 })
+  const newSigner = { ...typed, name: 'Morgan Rivera', email: 'morgan.signature@example.test' }
+  expect(await call(publicRoot + '/edit', { token, answers: submission(newSigner, 'Edited request').answers })).toMatchObject({ version: 2 })
   const versions = await records()
   expect(versions).toHaveLength(2)
   expect(versions[0]).toEqual(original[0])
@@ -201,10 +202,23 @@ contract('SIGN-001', 'requires explicit consent, preserves signed versions on ed
   expect((await request(`${pdfPath}/3`)).status).toBe(404)
   expect((await request(`/api/app/flows/wrong-form/submissions/${first.responseId}/signed-pdf/1`)).status).toBe(404)
   await expect(env.DB.prepare('UPDATE response_signatures SET evidence_json=? WHERE response_id=?').bind('{}', first.responseId).run()).rejects.toThrow('SIGNATURE_IMMUTABLE')
+  await expect(env.DB.prepare('UPDATE response_versions SET answers_json=? WHERE response_id=? AND number=1').bind('[]', first.responseId).run()).rejects.toThrow('SIGNATURE_IMMUTABLE')
 
-  const bundle = await call<{ responses: { id: string; signatures?: { version: number; evidence: unknown }[] }[] }>('/api/app/privacy/export', { identifier: typed.email.toUpperCase() })
-  expect(bundle.responses).toMatchObject([{ id: first.responseId, signatures: versions.map(row => ({ version: row.version, evidence: JSON.parse(row.evidence) })) }])
+  for (const [email, signedVersion] of [[typed.email, versions[0]], [newSigner.email, versions[1]]] as const) {
+    const bundle = await call<{ responses: { id: string; signatures?: { version: number; evidence: unknown }[] }[] }>('/api/app/privacy/export', { identifier: email.toUpperCase() })
+    expect(bundle.responses).toMatchObject([{ id: first.responseId, signatures: [{ version: signedVersion.version, evidence: JSON.parse(signedVersion.evidence) }] }])
+  }
+  const partial = await call<{ sessionId: string; sessionToken: string }>(publicRoot + '/sessions', { source: 'direct', deviceClass: 'desktop' })
+  const deliveryAddress = 'save.delivery@example.test'
+  await call(publicRoot + '/sessions/save', {
+    ...partial, commandKey: crypto.randomUUID(), email: deliveryAddress, currentStepId: signature.id, answers: submission(typed).answers,
+  })
+  for (const [email, expected] of [[deliveryAddress, [{ stepId: question.id, value: 'Original request' }]], [typed.email, submission(typed).answers]] as const) {
+    const bundle = await call<{ partials: { sessionId: string; answers: unknown[] }[] }>('/api/app/privacy/export', { identifier: email })
+    expect(bundle.partials).toMatchObject([{ sessionId: partial.sessionId, answers: expected }])
+  }
   await call('/api/app/privacy/erase', { identifier: typed.email, confirm: true })
   expect(await records()).toEqual([])
+  expect(await env.DB.prepare('SELECT session_id FROM respondent_saves WHERE session_id=?').bind(partial.sessionId).first()).toBeNull()
   expect((await request(`${pdfPath}/1`)).status).toBe(404)
 })

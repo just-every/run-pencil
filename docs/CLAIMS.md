@@ -210,7 +210,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | FILE-001 | File-upload questions | target | missing |  |
 | FILE-002 | Storage sync | target | missing |  |
 | FILE-003 | Upload scanning | target | missing |  |
-| SIGN-001 | Signature fields | target | partial | `tests/e2e/signatures.spec.ts`; `tests/runtime/submissions.worker.test.ts`; `migrations/core/0080_signature_questions.sql` |
+| SIGN-001 | Signature fields | target | partial | `tests/e2e/signatures.spec.ts`; `tests/runtime/submissions.worker.test.ts`; `tests/runtime/calculations.worker.test.ts`; `migrations/core/0080_signature_questions.sql`; `migrations/core/0081_signature_payment_events.sql` |
 | AI-003 | Document extraction with respondent correction | target | missing |  |
 | PROG-001 | Program setup | target | partial | `src/core/features/flows/templates.ts`; `tests/runtime/new-question-types.worker.test.ts` |
 | PROG-002 | Transactional triggers | target | missing |  |

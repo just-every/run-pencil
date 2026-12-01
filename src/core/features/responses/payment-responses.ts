@@ -90,7 +90,8 @@ export class PaymentResponses {
    * checkout at Stripe, marks it cancelled and reopens the payment step with every answer, under a fresh session token
    * and the response's own key. */
   async returnFromCheckout(input: { slug: string; token: string; outcome: 'success' | 'cancel' }) {
-    const payment = await this.payments.byReturnToken(await this.payments.returnTokenHash(input.token))
+    const returnTokenHash = await this.payments.returnTokenHash(input.token)
+    const payment = await this.payments.byReturnToken(returnTokenHash)
     if (!payment || payment.slug !== input.slug) throw new NotFoundError('This payment link is no longer available. Open the form again to answer it.')
     const response = await this.responses.findResponse(payment.responseId)
     if (!response) throw new NotFoundError('This response is no longer available.')
@@ -105,10 +106,18 @@ export class PaymentResponses {
       { choices: { ...fresh.choices, ...context.presentedOrder?.choices }, blocks: { ...fresh.blocks, ...context.presentedOrder?.blocks } }), hiddenContext: context }
     const values = answers.map(answer => ({ stepId: answer.stepId, value: runtimeAnswerValue(steps.find(step => step.stableId === answer.stepId), JSON.parse(answer.valueJson)) }))
     if (state === 'cancelled' || state === 'expired') {
+      const signatures = values.some(answer => isSignedAnswer(answer.value))
+        ? await this.responses.paymentRetrySignatures(response.id) : undefined
+      const retryAnswers = values.map(answer => {
+        if (!isSignedAnswer(answer.value)) return answer
+        const signature = signatures?.get(answer.stepId)
+        if (!signature) throw new ValidationError('The retained signature could not be restored. Open the form again to answer it.')
+        return { stepId: answer.stepId, value: signature }
+      })
       const sessionToken = crypto.randomUUID().replaceAll('-', '') + crypto.randomUUID().replaceAll('-', '')
-      await this.responses.rotateSessionToken(response.id, hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sessionToken))))
-      const toSign = steps.find(step => values.some(answer => answer.stepId === step.stableId && isSignedAnswer(answer.value)))
-      return { state: 'open' as const, payment: { state }, flow: flowView, sessionId: response.sessionId, sessionToken, revisionId: revision.id, answers: values.filter(answer => !isSignedAnswer(answer.value)), currentStepId: toSign?.stableId ?? payment.stepId, idempotencyKey: response.idempotencyKey, loadTime: await issueLoadTime(this.loadTimeSecret, revision.id) }
+      const rotated = await this.responses.rotateSessionToken(response.id, hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sessionToken))), returnTokenHash)
+      if (!rotated) throw new NotFoundError('This payment link is no longer available. Open the form again to answer it.')
+      return { state: 'open' as const, payment: { state }, flow: flowView, sessionId: response.sessionId, sessionToken, revisionId: revision.id, answers: retryAnswers, currentStepId: payment.stepId, idempotencyKey: response.idempotencyKey, loadTime: await issueLoadTime(this.loadTimeSecret, revision.id) }
     }
     const receipt = await completionReceipt(this.flows, this.responses, response)
     return { state: 'completed' as const, payment: { state }, flow: flowView, answers: values, completionStepId: receipt.completionStepId, redirectUrl: receipt.redirectUrl }
