@@ -9429,7 +9429,7 @@
       "executable": false
     },
     "tests/e2e/notifications.spec.ts": {
-      "sha256": "d23069089a83c8a8a66828e367ca027f9fba3ee5104cb313b256fba01503567b",
+      "sha256": "dbc796943b6ab06d0c5c91ba9294d25914112a0fac9eb7c3c33259f79087f38c",
       "executable": false
     },
     "tests/e2e/operator-custody.spec.ts": {
@@ -9477,7 +9477,7 @@
       "executable": false
     },
     "tests/e2e/publication-zone.spec.ts": {
-      "sha256": "e05471b1576d731efb41cc7a1a1eeaacc656581183d234111fca58b10859cef4",
+      "sha256": "5c717a2338229839a6dd9bf88d1df2aae6bfa68d33acaa7a22491477cdc89f4b",
       "executable": false
     },
     "tests/e2e/question-images.spec.ts": {

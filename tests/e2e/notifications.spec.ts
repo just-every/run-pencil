@@ -159,7 +159,12 @@ contract(['NOTIFY-002','NOTIFY-004','NOTIFY-005','BASE-PUBLIC-003'],'notificatio
     await page.getByRole('button',{name:'Retry',exact:true}).click();await expect(page.getByText('Retry queued with the original delivery key.')).toBeVisible()
     await expect.poll(()=>db.prepare('SELECT status,idempotency_key FROM notification_deliveries WHERE id=?').get(deliveryId)).toEqual({status:'sent',idempotency_key:deliveryId})
     db.prepare("UPDATE notification_deliveries SET status='unknown' WHERE id=?").run(deliveryId)
-    await page.reload();await expect(page.getByRole('button',{name:'Send again'})).toBeVisible()
+    const unknownDelivery = waitForNotifications()
+    await page.reload()
+    const state = await unknownDelivery
+    expect(state.ok()).toBe(true)
+    expect((await state.json()).deliveries).toContainEqual(expect.objectContaining({id:deliveryId,status:'unknown'}))
+    await expect(page.getByRole('button',{name:'Send again'})).toBeVisible()
     page.once('dialog',dialog=>dialog.dismiss());await page.getByRole('button',{name:'Send again'}).click();expect(db.prepare('SELECT status FROM notification_deliveries WHERE id=?').get(deliveryId)?.status).toBe('unknown')
     page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Send again'}).click();await expect(page.getByText('Retry queued with the original delivery key.')).toBeVisible()
     await expect.poll(()=>db.prepare('SELECT status,idempotency_key FROM notification_deliveries WHERE id=?').get(deliveryId)).toEqual({status:'sent',idempotency_key:deliveryId})

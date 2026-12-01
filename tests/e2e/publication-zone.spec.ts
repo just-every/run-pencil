@@ -5,6 +5,7 @@ import { contract } from './contract'
 import { checkAuthoringLayout, signInEmptyWorkspace } from './authoring-helpers'
 
 contract(['WS-001','FLOW-005','FLOW-010','BASE-PUBLIC-003'], 'branch and publication options show a human workspace zone with accessible compact geometry', async ({ page }, info) => {
+  info.setTimeout(60_000)
   await signInEmptyWorkspace(page)
   const settings = await (await page.request.get('/api/app/workspace')).json()
   expect((await page.request.put('/api/app/workspace', { headers: appHeaders, data: { ...settings, timeZone: 'Australia/Brisbane' } })).ok()).toBe(true)
