@@ -1,0 +1,156 @@
+import { applyD1Migrations, createScheduledController, env, SELF, type D1Migration } from 'cloudflare:test'
+import { beforeAll, expect } from 'vitest'
+import { contract } from '../../src/test/contract'
+import worker from '../../src/core/app/worker'
+import type { BuilderDraft, PublicFlow } from '../../src/core/app/api'
+import type { CompletionExperiment, CompletionProposal } from '../../src/core/shared/completionExperiments'
+import { devKeyHeaders } from '../helpers/dev-key.mjs'
+import { developmentInbox } from '../helpers/development-outbox'
+import { matureLoad } from './load-time-fixture'
+
+declare const __PENCIL_CORE_MIGRATIONS__: D1Migration[]
+type Session = { sessionId: string; sessionToken: string; revisionId: string; loadTime: string; flow: PublicFlow }
+type Report = { proposals: CompletionProposal[]; experiments: CompletionExperiment[] }
+
+const origin = 'http://localhost'
+let cookie = ''
+let serial = 0
+function request(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST', sessionCookie = cookie) {
+  return SELF.fetch(origin + path, {
+    method, redirect: 'manual',
+    headers: { Host: 'localhost', Origin: origin, cookie: sessionCookie, 'Content-Type': 'application/json', 'CF-Connecting-IP': `198.18.178.${++serial}` },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+}
+
+async function call<T>(path: string, body?: unknown, method?: string): Promise<T> {
+  const response = await request(path, body, method)
+  const text = await response.text()
+  expect(response.ok, `${path}: ${text}`).toBe(true)
+  return text ? JSON.parse(text) as T : undefined as T
+}
+
+async function tick() {
+  await worker.scheduled(createScheduledController({ scheduledTime: Date.now(), cron: '15 * * * *' }), env)
+}
+
+beforeAll(async () => {
+  await applyD1Migrations(env.DB, __PENCIL_CORE_MIGRATIONS__)
+  await call('/health')
+  const email = 'owner@aurora-coffee.test'
+  await call('/auth/magic-link', { email })
+  const inbox = await developmentInbox(path => SELF.fetch(origin + path, { headers: { Host: 'localhost', ...devKeyHeaders } }), email)
+  const login = await request('/auth/confirm', { token: inbox.messages[0].magicLinkToken })
+  expect(login.status).toBe(303)
+  cookie = login.headers.get('set-cookie')!.split(';')[0]
+})
+
+contract('AGENT-008', 'suggests a specific drop-off edit, enrolls balanced revision-pinned sessions, and freezes rates before a human picks the winner', async () => {
+  const slug = 'checkout-feedback-experiment'
+  const flow = await call<{ id: string }>('/api/app/flows', { title: 'Checkout feedback experiment', slug })
+  const root = `/api/app/flows/${flow.id}`
+  const experiments = root + '/completion-experiments'
+  const respondent = `/api/public/flows/${slug}`
+  const draft = () => call<BuilderDraft>(root + '/draft')
+  const publish = async () => (await call<{ revision: { id: string } }>(root + '/publish', { expectedVersion: (await draft()).flow.draftVersion })).revision.id
+  const update = async (stepId: string, prompt: string, required: boolean) => call(root + '/draft',
+    { stepId, prompt, required, expectedVersion: (await draft()).flow.draftVersion }, 'PUT')
+  for (const step of [
+    { kind: 'question', questionType: 'yes_no', prompt: 'Did you find what you needed?', required: true },
+    { kind: 'question', questionType: 'long_text', prompt: 'Tell us every reason you chose this checkout option', required: true },
+    { kind: 'completion', questionType: null, prompt: 'Thanks for the feedback' },
+  ]) await call(root + '/draft/steps', { step, expectedVersion: (await draft()).flow.draftVersion })
+
+  const [first, dropOff, done] = (await draft()).steps
+  const baseline = await publish()
+  const start = (experimentId?: string) => call<Session>(respondent + '/sessions', { deviceClass: 'desktop', source: 'direct', experimentId })
+  const expire = (session: Session) => env.DB.prepare("UPDATE respondent_sessions SET expires_at = '2000-01-01T00:00:00.000Z' WHERE id = ?").bind(session.sessionId).run()
+  const report = () => call<Report>(experiments)
+  expect((await report()).proposals).toEqual([])
+  for (let index = 0; index < 6; index += 1) {
+    const session = await start()
+    await call(respondent + '/sessions/advance', { sessionId: session.sessionId, sessionToken: session.sessionToken, stepId: dropOff.id })
+    await expire(session)
+  }
+  await tick()
+  expect((await report()).proposals).toEqual([{
+    questionId: dropOff.id, prompt: dropOff.prompt, reached: 6, dropped: 6, baselineRevisionId: baseline, baselineNumber: 1, variants: [],
+  }])
+
+  await update(dropOff.id, dropOff.prompt, false)
+  const variant = await publish()
+  await update(first.id, 'How about this updated question?', true)
+  const unrelatedRevision = await publish()
+  expect((await report()).proposals[0].variants).toContainEqual({ id: variant, number: 2 })
+
+  const approval = { baselineRevisionId: baseline, variantRevisionId: variant, questionId: dropOff.id, startsPerVariant: 3, windowMinutes: 1 }
+  expect((await request(experiments, approval, 'POST', '')).status).toBe(401)
+  expect((await request(experiments, { ...approval, variantRevisionId: unrelatedRevision })).status).toBe(400)
+  expect((await request(experiments, { ...approval, startsPerVariant: 1 })).status).toBe(400)
+  const { id } = await call<{ id: string }>(experiments, approval)
+  const winnerPath = `${experiments}/${id}/winner`
+  const read = async () => (await report()).experiments[0]
+  expect(await read()).toMatchObject({ state: 'enrolling', path: `/f/${slug}?experiment=${id}`, stopsAt: null })
+  expect((await request(winnerPath, { revisionId: variant })).status).toBe(409)
+  expect((await request('/api/public/flows/aurora-visit/sessions', { deviceClass: 'desktop', experimentId: id })).status).toBe(404)
+  expect((await request(respondent + '/sessions', { deviceClass: 'desktop', experimentId: id, source: 'embed' })).status).toBe(400)
+  expect((await start()).revisionId).toBe(unrelatedRevision)
+
+  const sessions: Session[] = []
+  for (let pair = 0; pair < 3; pair += 1) {
+    const [left, right] = await Promise.all([start(id), start(id)])
+    expect(new Set([left.revisionId, right.revisionId])).toEqual(new Set([baseline, variant]))
+    sessions.push(left, right)
+  }
+  for (const session of sessions) {
+    expect(session.flow.revision.id).toBe(session.revisionId)
+    expect(session.flow.steps.map(step => step.prompt)).toContain(first.prompt)
+    expect(session.flow.steps.find(step => step.id === dropOff.id)?.required).toBe(session.revisionId === baseline)
+    await matureLoad(session)
+  }
+  const overCapacity = await request(respondent + '/sessions', { deviceClass: 'desktop', experimentId: id })
+  expect(overCapacity.status).toBe(409)
+  expect(await overCapacity.json()).toMatchObject({ error: 'FLOW_CLOSED', closedFlow: { message: 'This experiment has reached its enrollment target.' } })
+  expect(await read()).toMatchObject({ state: 'observing', baseline: { starts: 3, result: null }, variant: { starts: 3, result: null } })
+
+  const a = sessions.filter(session => session.revisionId === baseline)
+  const b = sessions.filter(session => session.revisionId === variant)
+  const short = [{ stepId: first.id, value: true }]
+  const long = [...short, { stepId: dropOff.id, value: 'It made checkout easy.' }]
+  const submission = (session: Session, answers: unknown[]) => ({
+    sessionId: session.sessionId, sessionToken: session.sessionToken, loadTime: session.loadTime,
+    idempotencyKey: 'experiment-' + session.sessionId, answers,
+  })
+  const submit = (session: Session, answers: unknown[]) => call<{ disposition: string; completionStepId: string }>(respondent + '/responses', submission(session, answers))
+  expect((await request(respondent + '/responses', submission(a[0], short))).status).toBe(400)
+  expect(await submit(a[0], long)).toMatchObject({ disposition: 'released', completionStepId: done.id })
+  expect(await submit(a[0], long)).toMatchObject({ disposition: 'released', idempotent: true })
+  expect(await submit(b[0], short)).toMatchObject({ disposition: 'released', completionStepId: done.id })
+  expect(await submit(b[1], short)).toMatchObject({ disposition: 'released', completionStepId: done.id })
+
+  // Advance the fixed observation cutoff without waiting for a wall clock minute.
+  const past = new Date(Date.now() - 1000).toISOString()
+  await env.DB.batch([
+    env.DB.prepare('UPDATE completion_experiments SET stops_at = ? WHERE id = ?').bind(past, id),
+    env.DB.prepare('UPDATE completion_experiment_sessions SET ends_at = ? WHERE experiment_id = ?').bind(past, id),
+  ])
+  expect(await submit(b[2], short)).toMatchObject({ disposition: 'released' })
+  await expire(a[1])
+  await tick()
+  expect(await env.DB.prepare('SELECT session_id FROM completion_experiment_sessions WHERE session_id = ?').bind(a[1].sessionId).first()).toBeNull()
+
+  const ready = await read()
+  expect(ready).toMatchObject({ state: 'ready', baseline: { starts: 3, result: { completions: 1, rate: 1 / 3 } }, variant: { starts: 3, result: { completions: 2, rate: 2 / 3 } } })
+  expect(ready.baseline.result!.interval.lower).toBeCloseTo(0.06149, 5)
+  expect(ready.baseline.result!.interval.upper).toBeCloseTo(0.79234, 5)
+  expect(ready.variant.result!.interval.lower).toBeCloseTo(0.20766, 5)
+  expect(ready.variant.result!.interval.upper).toBeCloseTo(0.93851, 5)
+
+  expect((await request(winnerPath, { revisionId: unrelatedRevision })).status).toBe(409)
+  await call(winnerPath, { revisionId: variant })
+  expect(await read()).toMatchObject({ state: 'decided', winnerRevisionId: variant, baseline: ready.baseline, variant: ready.variant })
+  expect((await request(winnerPath, { revisionId: baseline })).status).toBe(409)
+  expect((await start(id)).revisionId).toBe(variant)
+  expect((await start()).revisionId).toBe(unrelatedRevision)
+  expect((await read()).variant).toEqual(ready.variant)
+}, 60_000)

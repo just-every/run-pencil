@@ -30,7 +30,7 @@ type AnswerValues = Record<string, unknown>
 type PendingFinal = { input: Parameters<typeof api.submitResponse>[1] }
 type SessionCredentials = { sessionId: string; sessionToken: string; revisionId: string }
 
-function deviceClass(): 'mobile' | 'tablet' | 'desktop' {
+export function deviceClass(): 'mobile' | 'tablet' | 'desktop' {
   if (window.innerWidth < 768) return 'mobile'
   if (window.innerWidth < 1200) return 'tablet'
   return 'desktop'
@@ -44,19 +44,20 @@ function choicesForStep(choices: ChoiceOption[], stepId: string) {
   return choices.filter((choice) => choice.stepId === stepId).sort((left, right) => left.position - right.position)
 }
 
-export function RespondentFlowPage({ config, slug, embedded = false, landing = false, initialFlow, initialEmailAnswer, emailLanding, invitationToken, collectorKey, resume, onKioskComplete, accessToken, verifiedIdentity, restoredAnswers, payment, editToken }: { config: PublicSeedConfig; slug: string; embedded?: boolean; landing?: boolean; initialFlow: PublicFlow; initialEmailAnswer?:{stepId:string;value:number|string}; emailLanding?:boolean; invitationToken?: string; collectorKey?:string; resume?: Extract<SavedResponseState, { state: 'open' }>; onKioskComplete?: () => void; accessToken?:string; verifiedIdentity?:string; restoredAnswers?: Array<{ stepId: string; value: unknown }>; editToken?:string; payment?: { state: PaymentState; notice?: string } }) {
+export function RespondentFlowPage({ config, slug, embedded = false, landing = false, initialFlow, initialEmailAnswer, emailLanding, invitationToken, collectorKey, resume, onKioskComplete, accessToken, verifiedIdentity, restoredAnswers, payment, editToken, admission }: { config: PublicSeedConfig; slug: string; embedded?: boolean; landing?: boolean; initialFlow: PublicFlow; initialEmailAnswer?:{stepId:string;value:number|string}; emailLanding?:boolean; invitationToken?: string; collectorKey?:string; resume?: Extract<SavedResponseState, { state: 'open' }>; onKioskComplete?: () => void; accessToken?:string; verifiedIdentity?:string; restoredAnswers?: Array<{ stepId: string; value: unknown }>; editToken?:string; admission?: { experimentId: string; session: SessionCredentials & { loadTime: string } }; payment?: { state: PaymentState; notice?: string } }) {
   const [closedFlow, setClosedFlow] = useState<ClosedFlow>()
   const [unconfirmedClosedFlow, setUnconfirmedClosedFlow] = useState<ClosedFlow>()
   const [closedRestart, setClosedRestart] = useState(false)
   const [baseFlow, setFlow] = useState<PublicFlow>(initialFlow)
   const [removeIdentity,setRemoveIdentity]=useState(initialFlow.removeIdentity===true)
   const [hidden, setHidden] = useState<Record<string,unknown>>(() => Object.fromEntries((initialFlow.formSettings?.hiddenFields ?? []).flatMap(field => initialFlow.hiddenContext?.hidden[field.id] === undefined ? [] : [[field.name,initialFlow.hiddenContext.hidden[field.id]]])))
-  useEffect(() => { if (!resume && !restoredAnswers && !editToken) setHidden(Object.fromEntries([...new URLSearchParams(window.location.search)].filter(([name])=>!['identity','collector','resume','source','challenge','kiosk','payment-return','payment-key','__pencil_first'].includes(name) && !(initialFlow.identityLink && initialFlow.formSettings?.hiddenFields.some(field=>field.name===name&&field.category==='identifying'))).concat(initialFlow.identityLink ? (initialFlow.formSettings?.hiddenFields ?? []).filter(field=>field.category==='identifying'&&initialFlow.hiddenContext?.hidden[field.id]!==undefined).map(field=>[field.name,String(initialFlow.hiddenContext!.hidden[field.id])]) : []))) }, [])
+  useEffect(() => { if (!resume && !restoredAnswers && !editToken) setHidden(Object.fromEntries([...new URLSearchParams(window.location.search)].filter(([name])=>!['identity','collector','resume','source','experiment','challenge','kiosk','payment-return','payment-key','__pencil_first'].includes(name) && !(initialFlow.identityLink && initialFlow.formSettings?.hiddenFields.some(field=>field.name===name&&field.category==='identifying'))).concat(initialFlow.identityLink ? (initialFlow.formSettings?.hiddenFields ?? []).filter(field=>field.category==='identifying'&&initialFlow.hiddenContext?.hidden[field.id]!==undefined).map(field=>[field.name,String(initialFlow.hiddenContext!.hidden[field.id])]) : []))) }, [])
   const hiddenContext = normalizeHidden(baseFlow.formSettings ?? {hiddenFields:[],identityMode:'anonymous'},hidden)
   const flow = {...baseFlow,hiddenContext}
   const emailSelection=invitationToken && !resume && !restoredAnswers && !initialFlow.completedStepId ? initialEmailAnswer : undefined
   const [interacted,setInteracted]=useState(false)
-  const view = useViewCounter({slug,revisionId:flow.revision.id,source:embedded?'embed':'direct',collectorKey,invitationToken,accessToken},!editToken&&!resume&&!initialFlow.completedStepId&&(!(invitationToken&&emailLanding)||interacted), resume?.loadTime)
+  const [admissionLoadTime, setAdmissionLoadTime] = useState(admission?.session.loadTime)
+  const view = useViewCounter({slug,revisionId:flow.revision.id,source:embedded?'embed':'direct',collectorKey,invitationToken,accessToken},!editToken&&!resume&&!admission&&!initialFlow.completedStepId&&(!(invitationToken&&emailLanding)||interacted), admissionLoadTime ?? resume?.loadTime)
   const [hydrated, setHydrated] = useState(false)
   useEffect(() => { setHydrated(true) }, [])
   const responseContext = useRef(0)
@@ -89,7 +90,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   const [formChanged, setFormChanged] = useState(false)
   const navigating = useRef(false)
   const [honeypot, setHoneypot] = useState('')
-  const sessionStart = useRef<Promise<SessionCredentials> | undefined>(resume ? Promise.resolve({ sessionId: resume.sessionId, sessionToken: resume.sessionToken, revisionId: resume.revisionId }) : undefined)
+  const sessionStart = useRef<Promise<SessionCredentials> | undefined>(admission ? Promise.resolve(admission.session) : resume ? Promise.resolve({ sessionId: resume.sessionId, sessionToken: resume.sessionToken, revisionId: resume.revisionId }) : undefined)
   const restartCandidate = useRef<Awaited<ReturnType<typeof api.startSession>> | undefined>(undefined)
   // A payment's cancel return keeps the response's RESP-012 key, so the next attempt replaces the cancelled one.
   const idempotencyKey = useRef(resume?.idempotencyKey ?? crypto.randomUUID())
@@ -114,11 +115,15 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
     }
   }
 
+  const startCurrentSession = () => admission
+    ? api.startExperimentSession(slug, admission.experimentId, deviceClass())
+    : api.startSession(slug, deviceClass(), !invitationToken && embedded ? 'embed' : 'direct', invitationToken, invitationToken ? undefined : collectorKey, accessToken, flow.presentation, initialFlow.identityLink)
+
   const ensureSession = async () => {
     if(editToken)return {sessionId:'editing',sessionToken:editToken,revisionId:flow.revision.id}
     if (!sessionStart.current) {
       const context = responseContext.current
-      sessionStart.current = (invitationToken ? api.startSession(slug, deviceClass(), 'direct', invitationToken,undefined,accessToken,flow.presentation,initialFlow.identityLink) : api.startSession(slug, deviceClass(), embedded ? 'embed' : 'direct', undefined, collectorKey, accessToken,flow.presentation,initialFlow.identityLink)).then((session) => {
+      sessionStart.current = startCurrentSession().then((session) => {
         if (context === responseContext.current && session.revisionId !== flow.revision.id) {
           restartCandidate.current = session
           setFormChanged(true)
@@ -204,13 +209,14 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
     const context = responseContext.current
     navigating.current = true; setSubmitting(true)
     try {
-      const session = restartCandidate.current ?? await (invitationToken ? api.startSession(slug, deviceClass(), 'direct', invitationToken,undefined,accessToken,flow.presentation,initialFlow.identityLink) : api.startSession(slug, deviceClass(), embedded ? 'embed' : 'direct', undefined, collectorKey, accessToken,flow.presentation,initialFlow.identityLink))
+      const session = restartCandidate.current ?? await startCurrentSession()
       if (context !== responseContext.current) return
       restartCandidate.current = session
       const changed = session.revisionId !== flow.revision.id
       if (changed && Object.values(answers).some(filled) && !window.confirm('The form has changed. Start a new response and clear your unsent answers?')) return
       sessionStart.current = Promise.resolve({ sessionId: session.sessionId, sessionToken: session.sessionToken, revisionId: session.revisionId })
       restartCandidate.current = undefined
+      if (admission) setAdmissionLoadTime(session.loadTime)
       setFlow(session.flow); setIndex(0); setReviewing(false)
       if (changed) { setAnswers({}); setSkipped(new Set()); setHoneypot('') }
       setSessionUnavailable(false); setFormChanged(false); setClosedRestart(false); setUnconfirmedClosedFlow(undefined); setError(undefined)

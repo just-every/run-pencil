@@ -721,7 +721,7 @@ Target. Agents serve the whole job beyond what Typeform, SurveyMonkey, Tally, Fi
 
 **AGENT-007 — Close-the-loop drafter.** For each PROG-004 follow-up item, the agent drafts a personal reply to the respondent that addresses their actual words, citing the excerpt, and a suggested next step. *Human control:* the owner edits and sends it (by email or as a HappyToHelp ticket reply); the agent sends nothing itself and never drafts for anonymous responses. *Acceptance:* a Worker test drafts a reply for an identified detractor citing its excerpt, refuses an anonymous one, and nothing is sent until the owner clicks Send. *Status: missing.*
 
-**AGENT-008 — Completion optimizer.** From drop-off (RSLT-002), time per step and quality flags, the agent identifies the steps losing respondents, proposes specific edits, and can run them as a randomized experiment between two revisions with a stated stopping rule, reporting completion rates with intervals. *Human control:* the operator approves the variant and the experiment, and chooses the winner. *Acceptance:* a Worker test seeds drop-off on one step, receives a proposal for that step, runs an approved two-revision experiment with balanced assignment, and reports both completion rates with intervals. *Status: missing.*
+**AGENT-008 — Completion optimizer.** From drop-off (RSLT-002), time per step and quality flags, the agent identifies the steps losing respondents, proposes specific edits, and can run them as a randomized experiment between two revisions with a stated stopping rule, reporting completion rates with intervals. *Human control:* the operator approves the variant and the experiment, and chooses the winner. *Acceptance:* a Worker test seeds drop-off on one step, receives a proposal for that step, runs an approved two-revision experiment with balanced assignment, and reports both completion rates with intervals. *Status: partial — Results suggests making a high-drop-off required text question optional and runs an operator-approved direct-link experiment between published revisions of the same form. It balances starts, applies the fixed sample and observation rule, and shows each completion rate with a 95% Wilson interval before the operator chooses the winner.*
 
 **AGENT-009 — Migration agent.** Given a connected Typeform, SurveyMonkey, Jotform or Google account, the agent inventories every form, its responses, logic, integrations, webhooks and embeds, proposes a migration plan (which to import, which to archive, what to reconnect), runs the approved imports through IMPORT-001 to IMPORT-008, and tracks the IMPORT-009 checklist to completion. *Human control:* each import batch and each reconnection is approved; undo remains available per IMPORT-004. *Acceptance:* a Worker test with Typeform fixtures inventories three forms, imports the two approved, leaves the third, and reports the checklist. *Status: partial — single Typeform definitions are retrieved by token into the reviewed import (`src/core/features/importing/typeform-definition.ts`, `tests/runtime/typeform-definition.worker.test.ts`).*
 
@@ -792,8 +792,8 @@ These totals are computed from the current Status rows; done targets remain dist
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 117 | 3 | 0 | 120 |
-| Target and push further | 25 | 58 | 49 | 132 |
-| All | 142 | 61 | 49 | 252 |
+| Target and push further | 25 | 59 | 48 | 132 |
+| All | 142 | 62 | 48 | 252 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -1034,7 +1034,7 @@ These totals are computed from the current Status rows; done targets remain dist
 | `AGENT-005` | Feedback-loop sentinel | push-further | partial | `src/core/features/actions/deliveries.ts`, `src/core/features/responses/completionMetrics.ts`, `src/core/features/analysis/attention.ts` | Only the behavior named in Evidence ships; the rest of the clause is not built. |
 | `AGENT-006` | Adaptive probe | push-further | missing |  | No code yet. |
 | `AGENT-007` | Close-the-loop drafter | push-further | missing |  | No code yet. |
-| `AGENT-008` | Completion optimizer | push-further | missing |  | No code yet. |
+| `AGENT-008` | Completion optimizer | push-further | partial | `tests/runtime/completion-experiments.worker.test.ts`, `tests/e2e/completion-experiments.spec.ts` | Suggestions use drop-off and cover one specific edit for required text questions. Per-step time and quality-flag recommendations remain unbuilt. Experiments cover unrestricted direct forms without payments or revision-specific admission limits. |
 | `AGENT-009` | Migration agent | push-further | partial | `src/core/features/importing/typeform-definition.ts`, `tests/runtime/typeform-definition.worker.test.ts` | Only the behavior named in Evidence ships; the rest of the clause is not built. |
 | `BASE-AGENT-001` | One MCP door per seed | target | partial | `agent-surface.json`, `tests/agent-door/native-journey.mjs`, `src/agent-door/flow-tools.ts` — production conformance: 2307/2307 points; native effects, attribution and no-effect witnesses | Prompts and subscriptions families are undeclared; only the declared CORE plus form resources door is proved. |
 | `BASE-AGENT-002` | The seed's jobs are tools, through the UI's own actions | target | partial | `agent-surface.json`, `tests/agent-door/native-journey.mjs`, `src/agent-door/flow-tools.ts` — production conformance: 2307/2307 points; native effects, attribution and no-effect witnesses | Native tools are currently limited to form design and lifecycle; audience, responses, analysis, actions, settings, access and templates remain outside this declared tool set. |

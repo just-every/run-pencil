@@ -1,3 +1,4 @@
+import type { CompletionExperiment, CompletionExperimentInput, CompletionProposal } from '../shared/completionExperiments'
 import type { Condition, ConditionTrace } from '../shared/conditions'
 import type { QuestionType } from '../shared/questionKinds'
 import type { PaymentState } from '../shared/payments'
@@ -168,10 +169,18 @@ export const api = {
   archiveFlow: (flowId: string) => request<void>(`/api/app/flows/${encodeURIComponent(flowId)}/archive`, { method: 'POST' }),
   restoreFlow: (flowId: string) => request<void>(`/api/app/flows/${encodeURIComponent(flowId)}/restore`, { method: 'POST' }),
   results: (flowId: string, revisionId?: string, filter: LedgerFilter = {}, allRevisions = false) => request<FlowResults>(`/api/app/flows/${encodeURIComponent(flowId)}/results?${query({...filter,revisionId})}${allRevisions ? '&allRevisions=true' : ''}`),
+  completionExperiments: (flowId: string) =>
+    request<{ proposals: CompletionProposal[]; experiments: CompletionExperiment[] }>(`/api/app/flows/${encodeURIComponent(flowId)}/completion-experiments`),
+  approveCompletionExperiment: (flowId: string, input: CompletionExperimentInput) =>
+    request<{ id: string }>(`/api/app/flows/${encodeURIComponent(flowId)}/completion-experiments`, { method: 'POST', body: JSON.stringify(input) }),
+  chooseCompletionWinner: (flowId: string, experimentId: string, revisionId: string) =>
+    request<void>(`/api/app/flows/${encodeURIComponent(flowId)}/completion-experiments/${encodeURIComponent(experimentId)}/winner`, { method: 'POST', body: JSON.stringify({ revisionId }) }),
   createIdentityLink:(flowId:string,revisionId:string,values:Record<string,unknown>)=>request<{revisionId:string;path:string}>(`/api/app/flows/${encodeURIComponent(flowId)}/identity-links`,{method:'POST',body:JSON.stringify({revisionId,values})}),
   publicFlow: (slug: string) => request<PublicFlow>(`/api/public/flows/${encodeURIComponent(slug)}`),
   startSession: (slug: string, deviceClass: 'mobile' | 'tablet' | 'desktop', source: 'direct' | 'embed', invitationToken?: string, collectorKey?: string, accessToken?:string, presentation?:import('../shared/presentationOrder').PresentationOrder, identityLink?:string) =>
-    request<{ sessionId: string; sessionToken: string; revisionId: string; flowId: string; flow: PublicFlow }>(`/api/public/flows/${encodeURIComponent(slug)}/sessions`, { method: 'POST', body: JSON.stringify({ deviceClass, source, invitationToken, collectorKey, accessToken, presentation, identityLink }) }),
+    request<{ sessionId: string; sessionToken: string; revisionId: string; loadTime: string; flowId: string; flow: PublicFlow }>(`/api/public/flows/${encodeURIComponent(slug)}/sessions`, { method: 'POST', body: JSON.stringify({ deviceClass, source, invitationToken, collectorKey, accessToken, presentation, identityLink }) }),
+  startExperimentSession: (slug: string, experimentId: string, deviceClass: 'mobile' | 'tablet' | 'desktop') =>
+    request<{ sessionId: string; sessionToken: string; revisionId: string; loadTime: string; flowId: string; flow: PublicFlow }>(`/api/public/flows/${encodeURIComponent(slug)}/sessions`, { method: 'POST', body: JSON.stringify({ deviceClass, source: 'direct', experimentId }) }),
   advanceSession: (slug: string, input: { sessionId: string; sessionToken: string; stepId: string }) => request<void>(`/api/public/flows/${encodeURIComponent(slug)}/sessions/advance`, { method: 'POST', body: JSON.stringify(input) }),
   saveResponse: (slug: string, input: import('../features/flows/identity-link').IdentityInput & { sessionId: string; sessionToken: string; commandKey: string; email: string; currentStepId: string; answers: Array<{ stepId: string; value: unknown }>; invitationToken?: string; hidden?:Record<string,unknown> }) =>
     request<{ state: 'saved'; expiresAt: string }>(`/api/public/flows/${encodeURIComponent(slug)}/sessions/save`, { method: 'POST', body: JSON.stringify(input) }),

@@ -1,3 +1,4 @@
+import { registerCompletionExperimentRoutes } from './completionExperimentRoutes'
 import { recordOperatorAudit } from '../audit'
 import { reportTrends } from './trends'
 import { ValidationError } from '../../shared/errors'
@@ -19,6 +20,7 @@ const encodedFilter = z.string().max(100000).transform((value, context) => {
   catch { context.addIssue({ code: 'custom', message: 'Choose a valid response filter.' }); return z.NEVER }
 }).pipe(filter)
 export function registerReportingRoutes(app: Hono<WorkerEnvironment>, services: RequestServices) {
+  registerCompletionExperimentRoutes(app)
   app.get('/api/app/flows/:flowId/devices', zValidator('param', z.object({ flowId: resourceId })), zValidator('query', filter), async context => context.json(await deviceReport(context.get('platform').databaseBinding, context.get('operatorSession').workspaceId, context.req.param('flowId'), context.req.valid('query'))))
   app.get('/api/app/flows/:flowId/trends', zValidator('param', z.object({flowId:resourceId})), zValidator('query', z.object({
     stepId: resourceId, metric:z.enum(['score','share']), unit:z.enum(['day','week','month','quarter']), minimum:z.coerce.number().int().min(1).max(1000000).default(5),

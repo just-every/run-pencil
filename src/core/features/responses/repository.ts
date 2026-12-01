@@ -1,3 +1,4 @@
+import { chooseExperimentAssignment, experimentAdmissionSql, experimentEnrollmentStatements, type ExperimentAssignment } from './experimentAdmission'
 import { resultSummary, type LedgerFilter } from '../reporting'
 import { responseErasureStatements } from './erasure'
 import { ungovernedSaveSql } from '../retention'
@@ -40,6 +41,10 @@ export class ResponseRepository {
     return row ? JSON.parse(row.fields) : {}
   }
 
+  chooseExperimentAssignment(slug: string, id: string) {
+    return chooseExperimentAssignment(this.binding, slug, id)
+  }
+
   async ensureSession(session: SessionInsert) {
     await this.database.insert(respondentSessions).values(session).onConflictDoNothing()
   }
@@ -70,10 +75,15 @@ export class ResponseRepository {
     return session
   }
 
-  async createSession(input: SessionInsert & { collectorId: string; participantId?: string | null; workspaceId: string; flowId: string; deadlineAt: string | null; targetCompletedResponses: number | null }) {
+  async createSession(input: SessionInsert & { experiment?: ExperimentAssignment; collectorId: string; participantId?: string | null; workspaceId: string; flowId: string; deadlineAt: string | null; targetCompletedResponses: number | null }) {
     const workspace=await this.binding.prepare('SELECT time_zone AS zone FROM workspaces WHERE id=?').bind(input.workspaceId).first<{zone:string}>()
     const day=trafficDay(input.createdAt,workspace!.zone)
     const collectorOpen = collectorAdmissionSql('?', 'f.id', input.createdAt, '?')
+    const admission = input.experiment ? experimentAdmissionSql : `
+      ((? IS NULL AND r.is_current = 1) OR EXISTS (SELECT 1 FROM invitation_participants p WHERE p.id = ? AND p.revision_id = r.id AND p.token IS NOT NULL AND p.response_status != 'completed'
+        AND EXISTS (SELECT 1 FROM invitation_launch_collector lc WHERE lc.launch_id=p.launch_id AND lc.collector_id=?)))
+    `
+    const admissionParams = input.experiment ? [input.experiment.id, input.experiment.slot] : [input.participantId ?? null, input.participantId ?? null, input.collectorId]
     const statements: D1PreparedStatement[] = [
       this.binding.prepare(`
         UPDATE flow_revisions
@@ -102,8 +112,7 @@ export class ResponseRepository {
         WHERE EXISTS (
           SELECT 1 FROM flows f
           JOIN flow_revisions r ON r.id = ?
-          WHERE f.id = ? AND f.status IN ('open', 'closed') AND r.flow_id = f.id AND r.state = 'published' AND ((? IS NULL AND r.is_current = 1) OR EXISTS (SELECT 1 FROM invitation_participants p WHERE p.id = ? AND p.revision_id = r.id AND p.token IS NOT NULL AND p.response_status != 'completed'
-              AND EXISTS (SELECT 1 FROM invitation_launch_collector lc WHERE lc.launch_id=p.launch_id AND lc.collector_id=?)))
+          WHERE f.id = ? AND f.status IN ('open', 'closed') AND r.flow_id = f.id AND r.state = 'published' AND ${admission}
             AND r.admission_closed_at IS NULL
             AND (r.deadline_at IS NULL OR r.deadline_at > ?)
             AND (r.target_completed_responses IS NULL OR (
@@ -114,8 +123,9 @@ export class ResponseRepository {
         ) RETURNING id
       `).bind(
         input.id, input.revisionId, input.source, input.deviceClass, input.furthestStepId, input.sessionTokenHash,
-        input.expiresAt, input.createdAt, input.updatedAt, input.presentationJson ?? '{}', input.revisionId, input.flowId, input.participantId ?? null, input.participantId ?? null, input.collectorId, input.createdAt, input.collectorId, input.source, ...collectorOpen.params,
+        input.expiresAt, input.createdAt, input.updatedAt, input.presentationJson ?? '{}', input.revisionId, input.flowId, ...admissionParams, input.createdAt, input.collectorId, input.source, ...collectorOpen.params,
       ),
+      ...(input.experiment ? experimentEnrollmentStatements(this.binding, input.experiment, input) : []),
       ...bindSessionCollectorSql({ sessionId: input.id, collectorId: input.collectorId, flowId: input.flowId, source: input.source, now: input.createdAt })
         .map(statement => this.binding.prepare(statement.sql).bind(...statement.params)),
       this.binding.prepare(`
@@ -150,6 +160,12 @@ export class ResponseRepository {
         SELECT s.revision_id,t.source,t.day,1 FROM session_traffic t JOIN respondent_sessions s ON s.id=t.session_id WHERE s.id=?
         ON CONFLICT(revision_id,source,day) DO UPDATE SET count=count+1`).bind(input.id),
     )
+    // The experiment reveals a revision only after its explicit Start action.
+    if (input.experiment) statements.push(this.binding.prepare(`
+      INSERT INTO revision_view_counters (revision_id, source, day, count)
+      SELECT revision_id, source, ?, 1 FROM respondent_sessions WHERE id = ?
+      ON CONFLICT(revision_id, source, day) DO UPDATE SET count = count + 1
+    `).bind(day, input.id))
     try {
       const results = await this.binding.batch<{ id: string }>(statements)
       return results[3].results.some(row => row.id === input.id)

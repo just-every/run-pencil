@@ -243,7 +243,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | AGENT-005 | Feedback-loop sentinel | push-further | partial | `src/core/features/actions/deliveries.ts`; `src/core/features/responses/completionMetrics.ts`; `src/core/features/analysis/attention.ts` |
 | AGENT-006 | Adaptive probe | push-further | missing |  |
 | AGENT-007 | Close-the-loop drafter | push-further | missing |  |
-| AGENT-008 | Completion optimizer | push-further | missing |  |
+| AGENT-008 | Completion optimizer | push-further | partial | `tests/runtime/completion-experiments.worker.test.ts`; `tests/e2e/completion-experiments.spec.ts` |
 | AGENT-009 | Migration agent | push-further | partial | `src/core/features/importing/typeform-definition.ts`; `tests/runtime/typeform-definition.worker.test.ts` |
 | BASE-AGENT-001 | One MCP door per seed | target | partial | `agent-surface.json`; `tests/agent-door/native-journey.mjs`; `src/agent-door/flow-tools.ts` |
 | BASE-AGENT-002 | The seed's jobs are tools, through the UI's own actions | target | partial | `agent-surface.json`; `tests/agent-door/native-journey.mjs`; `src/agent-door/flow-tools.ts` |

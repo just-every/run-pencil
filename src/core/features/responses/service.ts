@@ -1,3 +1,4 @@
+import type { ExperimentAssignment } from './experimentAdmission'
 import { identityContext, identitySessionToken, readIdentityLink, type IdentityInput } from '../flows'
 import { hasStraightLinedMatrix } from '../../shared/responseQuality'
 import { consentRecords } from '../../shared/marketingConsent'
@@ -21,7 +22,7 @@ import { evaluateCondition } from '../../shared/conditions'
 import { answerIssue, isUnanswered } from '../../shared/answers'
 import { ulid } from 'ulid'
 import { publicSteps, publicChoices, publicRules, questionSettings, resolveNextStep, type FlowRepository, type StoredBranchRule, type StoredChoice, type StoredStep } from '../flows'
-import { FlowClosedError, NotFoundError, RateLimitError, SessionUnavailableError, ValidationError } from '../../shared/errors'
+import { ConflictError, FlowClosedError, NotFoundError, RateLimitError, SessionUnavailableError, ValidationError } from '../../shared/errors'
 import type { ResponseRepository } from './repository'
 import { validatePathAnswers } from './path'
 import type { PaymentResponses } from './payment-responses'
@@ -29,6 +30,11 @@ import type { PaymentResponses } from './payment-responses'
 type DeviceClass = 'mobile' | 'tablet' | 'desktop'
 type PublicSource = 'direct' | 'embed'
 type AnswerInput = { stepId: string; value: unknown }
+
+type SessionStartInput = {
+  slug: string; deviceClass: DeviceClass; source: PublicSource; clientAddress?: string; invitationToken?: string
+  collectorKey?: string; accessToken?: string; presentation?: PresentationOrder; identityLink?: string; experimentId?: string
+}
 
 const sessionRetentionMilliseconds = manifest.limits.respondentSessions.retentionDays * 24 * 60 * 60 * 1000
 const minimumFillMilliseconds = manifest.limits.abuse.minimumSecondsFromFormLoadToSubmit * 1000
@@ -134,13 +140,30 @@ export class ResponseService {
     return { invitation, collector, flow, revision, steps, choices, rules, publicFlow: presentFlow({ formSettings: formSettings(revision.formSettingsJson), reviewBeforeSubmit: revisionReviewEnabled(revision.policySnapshotJson), branchSelection: revisionBranchSelection(revision.policySnapshotJson), flow: { id: flow.id, slug: flow.slug, title: revision.title }, revision: { id: revision.id, number: revision.number, publishedAt: revision.publishedAt, deadlineAt: revision.deadlineAt, targetCompletedResponses: revision.targetCompletedResponses }, steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules), prefilledAnswers, prefillProof, identity: 'identified' as const, completedStepId: invitation.responseStatus === 'completed' ? invitation.completionStepId : null }) }
   }
 
-  async startPublicSession(input: { slug: string; deviceClass: DeviceClass; source: PublicSource; clientAddress?: string; invitationToken?: string; collectorKey?: string; accessToken?:string; presentation?:PresentationOrder; identityLink?: string }) {
+  async startPublicSession(input: SessionStartInput) {
     if (input.invitationToken && input.collectorKey !== undefined) throw new ValidationError('An invitation uses its original collector; remove the collection-link override.')
+    if (input.experimentId && (input.source !== 'direct' || input.invitationToken || input.collectorKey || input.accessToken || input.presentation || input.identityLink)) {
+      throw new ValidationError('Open the experiment directly using its own link.')
+    }
     await this.enforcePublicRequestRateLimit({ clientAddress: input.clientAddress, scope: 'session' })
+    if (!input.experimentId) {
+      const session = await this.createPublicSession(input)
+      if (!session) throw new Error('A standard session unexpectedly required an assignment retry.')
+      return session
+    }
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      const assignment = await this.repository.chooseExperimentAssignment(input.slug, input.experimentId)
+      const session = await this.createPublicSession(input, assignment)
+      if (session) return session
+    }
+    throw new ConflictError('Other respondents are starting this form. Try again.')
+  }
+
+  private async createPublicSession(input: SessionStartInput, experiment?: ExperimentAssignment) {
     const invitationContext = input.invitationToken ? await this.invitationFlow(input.invitationToken,input.accessToken) : undefined
     if (invitationContext && invitationContext.flow.slug !== input.slug) throw new NotFoundError('This invitation belongs to another flow.')
     if (invitationContext?.invitation.responseStatus === 'completed') throw new ValidationError('This invitation has already completed its response.')
-    const { flow, revision, steps, choices, rules } = invitationContext ?? await this.currentPublicRevision(input.slug)
+    const { flow, revision, steps, choices, rules } = invitationContext ?? (experiment ? await this.experimentRevision(experiment) : await this.currentPublicRevision(input.slug))
     if (input.identityLink) {
       if (invitationContext) throw new ValidationError('An invitation cannot replace its identity with a public identifying link.')
       await readIdentityLink(this.loadTimeSecret,input.identityLink,{workspaceId:flow.workspaceId,flowId:flow.id,revisionId:revision.id},formSettings(revision.formSettingsJson))
@@ -174,8 +197,13 @@ export class ResponseService {
       deadlineAt: revision.deadlineAt,
       targetCompletedResponses: revision.targetCompletedResponses,
     }
-    const created = await this.repository.createSession({ ...session, collectorId: collector.id })
+    const created = await this.repository.createSession({ ...session, experiment, collectorId: collector.id })
     if (!created) {
+      if (experiment) {
+        await this.collectors.requireByIdOpen(flow.workspaceId, flow.id, collector.id, session.source)
+          .catch(error => collectorFlowFailure(error, { title: revision.title, slug: flow.slug }))
+        return
+      }
       if (revision.deadlineAt && Date.parse(revision.deadlineAt) <= Date.now()) await this.flowRepository.closeExpiredRevision(revision.id, new Date().toISOString())
       const latest = await this.flowRepository.findFlowWithCurrentPublishedRevision(input.slug)
       if (latest?.flow.status !== 'open' || latest.revision?.admissionClosedAt || (latest.revision?.deadlineAt && Date.parse(latest.revision.deadlineAt) <= Date.now()) || (latest?.revision && await this.targetReached(latest.revision))) throw new FlowClosedError({ title: latest?.revision?.title ?? revision.title, slug: flow.slug })
@@ -341,6 +369,18 @@ export class ResponseService {
 
   private async targetReached(revision: { id: string; targetCompletedResponses: number | null }) {
     return revision.targetCompletedResponses !== null && await this.repository.countAdmittedResponses(revision.id) >= revision.targetCompletedResponses
+  }
+
+  private async experimentRevision(experiment: ExperimentAssignment) {
+    const [flow, revision, graph] = await Promise.all([
+      this.flowRepository.findFlow(experiment.flowId),
+      this.flowRepository.findRevisionById(experiment.revisionId),
+      this.flowRepository.getRevisionGraph(experiment.revisionId),
+    ])
+    if (!flow || !revision || revision.flowId !== flow.id || revision.state !== 'published') {
+      throw new NotFoundError('This experiment link is unavailable.')
+    }
+    return { flow, revision, ...graph }
   }
 
   private async currentPublicRevision(slug: string) {

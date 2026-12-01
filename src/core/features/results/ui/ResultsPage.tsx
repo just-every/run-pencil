@@ -1,3 +1,4 @@
+import { CompletionExperiments } from './CompletionExperiments'
 import { SavedReports, type ReportCrossSelection } from './SavedReports'
 import { ResultMetrics } from './ResultMetrics'
 import { DeviceSplit } from './DeviceSplit'
@@ -103,6 +104,7 @@ export function ResultsPage() {
       {results && timeZone && !comparing ? <>
       {busy ? <p role="status">Updating the combined results selection…</p> : null}
       {!busy && !error ? <>
+      <CompletionExperiments flowId={flowId} timeZone={timeZone} />
       <QuestionResults questions={questions} flowId={flowId} filter={filter} revisions={selectedRevision === 'all' ? revisions : undefined}>
         {devices ? <DeviceSplit report={devices} /> : <p aria-busy="true">Loading device split…</p>}
       </QuestionResults>

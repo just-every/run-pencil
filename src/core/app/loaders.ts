@@ -49,6 +49,21 @@ export const loadPublicFlow = createServerFn({ method: 'GET' })
     }
   })
 
+export const loadCompletionExperiment = createServerFn({ method: 'GET' })
+  .inputValidator(z.object({ slug: z.string().min(1).max(120), experimentId: z.ulid() }))
+  .handler(async ({ data }) => {
+    const [{ requestServices }, { completionExperimentEntry }, { NotFoundError }] = await Promise.all([
+      import('../platform/request.server'), import('../features/responses'), import('../shared/errors'),
+    ])
+    const { platform } = await requestServices()
+    try {
+      return await completionExperimentEntry(platform.databaseBinding, data.slug, data.experimentId)
+    } catch (error) {
+      if (error instanceof NotFoundError) throw notFound()
+      throw error
+    }
+  })
+
 export const requireOperator = createServerFn({ method: 'GET' }).handler(async () => {
   const [{ requestServices }] = await Promise.all([
     import('../platform/request.server'), import('../features/auth'),
