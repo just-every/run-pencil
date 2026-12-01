@@ -5,7 +5,7 @@ type Props = { settings: Record<string, unknown>; disabled: boolean; onSettings:
 export function MatrixSettings({ settings, disabled, onSettings, onChoices }: Props) {
   const rows = matrixRows(settings)
   const names = { single: 'Single choice per row', multiple: 'Multiple choices per row', likert5: '5-point Likert', likert7: '7-point Likert' }
-  return <fieldset className="plain-fieldset answer-stack" disabled={disabled}><legend>Matrix settings</legend>
+  return <fieldset id="accessibility-matrix" tabIndex={-1} className="plain-fieldset answer-stack" disabled={disabled}><legend>Matrix settings</legend>
     <label className="inspector-field">Shared scale<select className="text-input" value={String(settings.matrixMode ?? 'single')} onChange={event => {
       const mode = event.target.value
       onSettings({ ...settings, matrixMode: mode })

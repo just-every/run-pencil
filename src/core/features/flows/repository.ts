@@ -168,6 +168,10 @@ export class FlowRepository {
     return revision
   }
 
+  async findRevisionStep(revisionId: string, stableId: string) {
+    return this.database.select().from(flowSteps).where(and(eq(flowSteps.revisionId, revisionId), eq(flowSteps.stableId, stableId))).get()
+  }
+
   async getSteps(revisionId: string) {
     return this.database.select().from(flowSteps).where(eq(flowSteps.revisionId, revisionId)).orderBy(flowSteps.position)
   }

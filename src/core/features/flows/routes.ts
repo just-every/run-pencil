@@ -1,3 +1,4 @@
+import { logoByteLimit } from '../brand/logo'
 import { ledgerFilterSchema } from '../reporting'
 import { bodyLimit } from 'hono/body-limit'
 import { AccessRequiredError } from '../restricted-access'
@@ -12,7 +13,7 @@ import type { Context, Hono } from 'hono'
 import { z } from 'zod'
 import type { WorkerEnvironment } from '../../app/environment'
 import type { RequestServices } from '../../app/request-context'
-import { FlowClosedError, PencilError, RateLimitError } from '../../shared/errors'
+import { FlowClosedError, PencilError, RateLimitError, ValidationError } from '../../shared/errors'
 import { requireSameOriginRequest } from '../auth'
 
 const questionType = z.enum(questionTypes)
@@ -120,6 +121,33 @@ export function registerFlowRoutes(app: Hono<WorkerEnvironment>, services: Reque
     try {
       const {allRevisions,...filter}=context.req.valid('query')
       return context.json(await services(context).flows.getFlowResults(context.get('operatorSession').workspaceId, context.req.param('flowId'), filter.revisionId, filter, allRevisions))
+    } catch (error) {
+      return failure(context, error)
+    }
+  })
+
+  app.put('/api/app/flows/:flowId/question-image', bodyLimit({ maxSize: logoByteLimit, onError: c => c.json({ error: 'VALIDATION_ERROR', message: 'The question image exceeds the upload limit.' }, 413) }), zValidator('param', z.object({ flowId: resourceId })), async context => {
+    try {
+      const { workspaceId } = context.get('operatorSession')
+      const { flowId } = context.req.valid('param')
+      const { flow } = await services(context).flows.getBuilderDraft(workspaceId, flowId)
+      if (flow.status === 'archived') throw new ValidationError('Duplicate an archived flow before editing.')
+      const mime = context.req.header('Content-Type') ?? ''
+      const key = await services(context).previewAssets.storeImage(workspaceId, flowId, new Uint8Array(await context.req.arrayBuffer()), mime)
+      return context.json({ key, mime }, 201)
+    } catch (error) {
+      return failure(context, error)
+    }
+  })
+
+  app.get('/api/app/flows/:flowId/question-image', zValidator('param', z.object({ flowId: resourceId })), zValidator('query', z.object({ key: z.string().max(480), mime: z.enum(['image/png', 'image/jpeg', 'image/webp']) })), async context => {
+    try {
+      const { workspaceId } = context.get('operatorSession')
+      await services(context).flows.getBuilderDraft(workspaceId, context.req.valid('param').flowId)
+      const { key, mime } = context.req.valid('query')
+      const assets = services(context).previewAssets
+      await assets.checkWorkspaceImage(workspaceId, key, mime)
+      return await assets.read(key, 'attachment')
     } catch (error) {
       return failure(context, error)
     }
@@ -242,6 +270,21 @@ export function registerFlowRoutes(app: Hono<WorkerEnvironment>, services: Reque
       requireSameOriginRequest(context.req.raw)
       await services(context).flows.restoreFlow(context.get('operatorSession').workspaceId, context.req.param('flowId'), context.get('operatorSession').operatorId)
       return context.body(null, 204)
+    } catch (error) {
+      return failure(context, error)
+    }
+  })
+
+  app.get('/api/public/flows/:slug/question-image/:revisionId/:stepId', zValidator('param', z.object({ slug: flowSlug, revisionId: resourceId, stepId: resourceId })), async context => {
+    try {
+      const sessionId = context.req.header('x-pencil-response-session')
+      const sessionToken = context.req.header('x-pencil-response-proof')
+      const params = context.req.valid('param')
+      const authorizedSession = sessionId && sessionToken
+        ? await services(context).responses.hasQuestionImageSession(params.revisionId, sessionId, sessionToken)
+        : false
+      const key = await services(context).flows.publishedQuestionImage({ ...params, authorizedSession, accessToken: context.req.header('x-pencil-access') })
+      return await services(context).previewAssets.read(key, 'attachment')
     } catch (error) {
       return failure(context, error)
     }

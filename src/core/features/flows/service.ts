@@ -24,6 +24,7 @@ import { remapAnswerRecall } from '../../shared/answerRecall'
 import { remapChoiceSettings } from '../../shared/otherChoices'
 import type { QuestionType } from '../../shared/questionKinds'
 import { typeSettingsValid } from '../../shared/questionTypes'
+import { questionImage, stepAccessibilityIssues } from '../../shared/stepAccessibility'
 import { questionVideoIssues } from '../../shared/questionVideo'
 import { paymentStepSettingsIssue } from '../../shared/payments'
 import { templateStructure, type FlowTemplateId } from './templates'
@@ -280,7 +281,10 @@ export class FlowService {
     const videoIssues = questionVideoIssues(draft.steps.map(step => step.id === selected.id ? { ...step, questionSettings: input.questionSettings === undefined ? selected.questionSettings : input.questionSettings } : step))
     if (videoIssues.length) throw new ValidationError('Question video settings are invalid.', videoIssues)
     if (!typeSettingsValid(selectedQuestionType, input.questionSettings === undefined ? selected.questionSettings ?? {} : input.questionSettings ?? {})) throw new ValidationError('This question has invalid type-specific settings.')
-    const paymentIssue = paymentStepSettingsIssue(selected.kind, input.questionSettings === undefined ? selected.questionSettings : input.questionSettings)
+    const settings = input.questionSettings === undefined ? selected.questionSettings : input.questionSettings
+    const image = questionImage(settings?.image)
+    if (image && input.questionSettings !== undefined) await this.checkQuestionImage(input.workspaceId, image)
+    const paymentIssue = paymentStepSettingsIssue(selected.kind, settings)
     if (paymentIssue) throw new ValidationError(paymentIssue)
     const structured = ['single_choice', 'multiple_choice', 'priority', 'dropdown', 'matrix'].includes(selectedQuestionType ?? '')
     if (input.choices !== undefined && !structured && input.choices.length > 0) throw new ValidationError('Only structured questions can have choices.')
@@ -355,6 +359,8 @@ export class FlowService {
     if (input.step.kind === 'question' && !input.step.questionType) throw new ValidationError('A question needs a question type.')
     if (input.step.kind !== 'question' && input.step.questionType) throw new ValidationError('Only questions can have a question type.')
     if (!typeSettingsValid(input.step.questionType, input.step.questionSettings ?? {})) throw new ValidationError('This question has invalid type-specific settings.')
+    const image = questionImage(input.step.questionSettings?.image)
+    if (image) await this.checkQuestionImage(input.workspaceId, image)
     const paymentIssue = paymentStepSettingsIssue(input.step.kind, input.step.questionSettings)
     if (paymentIssue) throw new ValidationError(paymentIssue)
     const choiceIdMap = new Map<string, string>()
@@ -460,6 +466,7 @@ export class FlowService {
     if (draft.flow.status === 'archived') throw new ValidationError('An archived flow cannot be published or reopened. Duplicate it to create a separate draft.')
     const { steps: rawSteps, choices: rawChoices, rules: rawRules } = snapshot
     const issues = validateRevisionGraph(rawSteps, rawChoices, rawRules, evaluateFlowPolicies(this.policyConfiguration)['flow.branch-selection.v1'], formSettings(snapshot.revision.formSettingsJson))
+    issues.push(...stepAccessibilityIssues(draft.steps, draft.choices).filter(issue => issue.blocking).map(({ stepId, reason }) => ({ stepId, reason })))
     issues.push(...respondentTextPublicationIssues(draft.formSettings.text))
     issues.push(...marketingPublicationIssues(draft.formSettings.marketing,draft.steps))
     for(const rule of draft.formSettings.answerAlerts??[]) {
@@ -545,6 +552,29 @@ export class FlowService {
     const fixed = identityLink ? await readIdentityLink(secret ?? '', identityLink, {workspaceId:flow.workspaceId,flowId:flow.id,revisionId:revision.id}, settings) : undefined
     const { steps, choices, rules } = resolved
     return presentFlow({ ...(identityLink ? {identityLink, hiddenContext:normalizeHidden(settings,fixed!)} : {}), formSettings: formSettings(revision.formSettingsJson), reviewBeforeSubmit: revisionReviewEnabled(revision.policySnapshotJson), branchSelection: revisionBranchSelection(revision.policySnapshotJson), flow: { id: flow.id, slug: flow.slug, title: flow.title }, revision: this.publicRevision(revision), steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules) })
+  }
+
+  async publishedQuestionImage(input: { slug: string; revisionId: string; stepId: string; accessToken?: string; authorizedSession: boolean }) {
+    const flow = await this.repository.findFlowBySlug(input.slug)
+    const revision = flow && await this.repository.findRevisionById(input.revisionId)
+    if (!flow || !revision || revision.flowId !== flow.id || revision.state !== 'published' || !['open', 'closed'].includes(flow.status)) {
+      throw new NotFoundError('This published question image is not available.')
+    }
+    const settings = formSettings(revision.formSettingsJson)
+    if (settings.access && !input.authorizedSession) {
+      if (!this.access) throw new ValidationError('Access verification is unavailable.')
+      await this.access.require(settings, revision.id, revision.title, flow.slug, input.accessToken)
+    }
+    const step = await this.repository.findRevisionStep(revision.id, input.stepId)
+    const image = questionImage(step?.questionSettingsJson && JSON.parse(step.questionSettingsJson).image)
+    if (!image) throw new NotFoundError('This published question image is not available.')
+    await this.checkQuestionImage(flow.workspaceId, image)
+    return image.key
+  }
+
+  private async checkQuestionImage(workspaceId: string, image: NonNullable<ReturnType<typeof questionImage>>) {
+    if (!this.previewAssets) throw new ValidationError('Question image storage is not configured.')
+    await this.previewAssets.checkWorkspaceImage(workspaceId, image.key, image.mime)
   }
 
   private async requireWorkspaceFlow(workspaceId: string, flowId: string) {

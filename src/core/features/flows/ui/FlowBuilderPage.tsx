@@ -1,3 +1,6 @@
+import { stepAccessibilityIssues, questionAccentStyle, type StepAccessibilityIssue } from '../../../shared/stepAccessibility'
+import { QuestionImage } from '../../../shared/ui/QuestionImage'
+import { StepAccessibilitySettings } from './StepAccessibilitySettings'
 import { MatrixSettings } from './MatrixSettings'
 import { ChatFormSettings } from '../../chat-integrations/ui'
 import { ResponseEditSettings } from './ResponseEditSettings'
@@ -73,6 +76,8 @@ export function FlowBuilderPage() {
   const [prompt, setPrompt] = useState('')
   const promptField = useRef<HTMLTextAreaElement>(null)
   const focusNewQuestion = useRef(false)
+  const [accessibilityTarget, setAccessibilityTarget] = useState<StepAccessibilityIssue>()
+  const accessibilityChecklist = useRef<HTMLElement>(null)
   const [helperText, setHelperText] = useState('')
   const [nextStepId, setNextStepId] = useState<string | null>(null)
   const [required, setRequired] = useState(false)
@@ -135,6 +140,23 @@ export function FlowBuilderPage() {
   const branchDirty = !!selected && JSON.stringify(rules.map((rule, position) => ({ ...rule, position }))) !== JSON.stringify(stepRules(draft!, selected.id))
   const dirty = stepDirty || branchDirty || settingsDirty || calculationDirty || redirectDirty || shareDirty || chatDirty || alertsDirty
   useProtectUnsavedChanges(dirty || !!deadline || !!target)
+  const accessibilityIssues = useMemo(() => draft ? stepAccessibilityIssues(draft.steps, draft.choices) : [], [draft])
+  useLayoutEffect(() => {
+    if (!accessibilityTarget || selected?.id !== accessibilityTarget.stepId || sharing) return
+    const target = document.getElementById(`accessibility-${accessibilityTarget.field}`)
+    if (!target) return
+    const details = target.closest('details')
+    if (details) details.open = true
+    target.focus()
+    setAccessibilityTarget(undefined)
+  }, [accessibilityTarget, selected, settingsText, sharing])
+
+  const setStepSetting = (name: string, value: unknown) => {
+    const next = { ...settings }
+    if (value === undefined) delete next[name]
+    else next[name] = value
+    setSettingsText(Object.keys(next).length ? JSON.stringify(next, null, 2) : '')
+  }
   const updateSetting = (name: string, value: string) => { const settings = settingsText ? JSON.parse(settingsText) : {}; if (value === '') delete settings[name]; else settings[name] = Number(value); setSettingsText(Object.keys(settings).length ? JSON.stringify(settings, null, 2) : '') }
   const settings = settingsText ? JSON.parse(settingsText) as Record<string, unknown> : {}
 
@@ -225,6 +247,11 @@ export function FlowBuilderPage() {
   }
 
   const publish = () => {
+    if (accessibilityIssues.some(issue => issue.blocking)) {
+      setNotice({ tone: 'error', message: 'Fix the blocking accessibility issues before publishing.' })
+      accessibilityChecklist.current?.focus()
+      return
+    }
     if (!timeZone) { setNotice({ tone: 'error', message: 'Load workspace settings before publishing.' }); return }
     try { const deadlineAt = deadline ? zonedInstant(deadline, timeZone) : null; if (target && (!Number.isInteger(Number(target)) || Number(target) < 1)) throw new Error('Set a positive whole-number response target.'); void reloadAfterMutation(() => api.publishDraft(flowId, { expectedVersion: draft!.flow.draftVersion, deadlineAt, targetCompletedResponses: target ? Number(target) : null })) } catch (error) { setNotice({ tone: 'error', message: error instanceof Error ? error.message : 'Check publication settings.' }) }
   }
@@ -269,6 +296,20 @@ export function FlowBuilderPage() {
         </div>
       </header>
       {notice && (notice.tone !== 'success' || !dirty) ? <p className="status-note" data-tone={notice.tone} role={notice.tone === 'error' ? 'alert' : 'status'}>{notice.message}</p> : null}
+      {draft.flow.status !== 'archived' ? <section className="quiet-panel accessibility-checklist" aria-labelledby="accessibility-checklist-title" tabIndex={-1} ref={accessibilityChecklist}>
+        <h2 id="accessibility-checklist-title">Accessibility checklist</h2>
+        {accessibilityIssues.length ? <ul>{accessibilityIssues.map(issue => <li key={`${issue.stepId}-${issue.field}`}>
+          <a className="focus-ring" href={`#accessibility-${issue.field}`} aria-describedby={`issue-${issue.stepId}-${issue.field}`} aria-disabled={saving || dirty || undefined} onClick={event => {
+            event.preventDefault()
+            if (saving || dirty) return
+            setNotice(undefined)
+            setSharing(false)
+            setSelectedId(issue.stepId)
+            setAccessibilityTarget(issue)
+          }}>{issue.blocking ? 'Fix' : 'Review'} {draft.steps.find(step => step.id === issue.stepId)?.prompt}</a>
+          <span id={`issue-${issue.stepId}-${issue.field}`}> — {issue.reason}</span>
+        </li>)}</ul> : <p>No issues found by the draft checks.</p>}
+      </section> : null}
       {sharing && draft.flow.status !== 'archived' ? <><FlowSharePanel key={`share-${draftRead}`} draft={draft} disabled={saving || stepDirty || branchDirty || settingsDirty || calculationDirty || redirectDirty || chatDirty || alertsDirty} onDirtyChange={setShareDirty} onSave={async settings => { setSaving(true); try { const result = await api.saveFormSettings(flowId, settings, draft.flow.draftVersion); if (result.kind === 'conflict') throw new Error('Another operator saved first. Reload before saving the link preview.'); await load(); setNotice({ tone: 'success', message: 'Link preview saved to the draft. Publish to apply it.' }) } finally { setSaving(false) } }} /><details className="retention-settings"><summary className="focus-ring">Retention and legal hold</summary><RetentionPanel key={`retention-${draft.flow.id}`} flowId={flowId} /></details><AccessSettings key={`access-${draft.flow.id}`} draft={draft} disabled={saving||stepDirty||branchDirty||settingsDirty||calculationDirty||redirectDirty||shareDirty||chatDirty||alertsDirty} onSaved={load}/>{['open', 'closed'].includes(draft.flow.status) ? <>{timeZone ? <details className="named-collectors-disclosure"><summary>Manage named collectors</summary><CollectorsPanel flowId={draft.flow.id} timeZone={timeZone} /></details> : null}<DistributionPanel flowId={draft.flow.id} /></> : null}</> : null}
       {dirty ? <p className="status-note" role="status">{chatDirty ? 'Unsaved chat changes.' : alertsDirty ? 'Unsaved alert changes.' : shareDirty ? 'Unsaved link-preview changes.' : calculationDirty ? 'Unsaved calculation changes.' : settingsDirty ? 'Unsaved hidden-field changes.' : stepDirty ? 'Unsaved step changes.' : 'Unsaved answer-path changes.'} Save or discard before switching steps, changing structure, previewing or publishing. <button className="quiet-button" disabled={saving} type="button" onClick={() => { setPanelDiscard(value=>value+1); void load() }}>Discard changes</button></p> : null}
 
@@ -306,8 +347,9 @@ export function FlowBuilderPage() {
             <AppNote className="builder-note">what they will see</AppNote>
             <div className="preview-surface" aria-label="Draft question canvas">
               <div className="canvas-step-label"><span className="canvas-chip">{stepLabel(selected)}</span>{selected.kind === 'question' && required ? <span className="canvas-chip canvas-required">Required</span> : null}</div>
-              <h2 className="display">{prompt || 'Untitled step'}</h2>
+              <h2 className="display" style={questionAccentStyle(settings.promptAccent)}>{prompt || 'Untitled step'}</h2>
               {helperText ? <p className="respondent-helper">{helperText}</p> : null}
+              {selected.kind === 'question' ? <QuestionImage value={settings.image} source={{ flowId }} stepId={selected.id} /> : null}
               {selected.kind === 'question' ? <StepCanvas key={`${draftRead}-${selected.id}-${questionType}`} step={{ ...selected, prompt, required, questionType, questionSettings: settings }} choices={choices} value={canvasAnswer} onChange={setCanvasAnswer} /> : null}
               {selected.kind === 'payment' ? <p className="payment-note">{(() => { const pricing = settings.payment as PaymentSettings | undefined; if (!pricing) return 'Choose how this step prices the order. Respondents see their total, then pay on Stripe Checkout.'; const calculation = draft.formSettings?.calculations?.find(value => value.id === pricing.calculationId); return `${calculation ? `Charges the calculation “${calculation.name}”` : `Charges ${pricing.products.length} product${pricing.products.length === 1 ? '' : 's'} and ${pricing.options.length} option price${pricing.options.length === 1 ? '' : 's'}`}, between ${formatUsd(pricing.minimum)} and ${formatUsd(pricing.maximum)}, on Stripe Checkout.` })()}</p> : null}
             </div>
@@ -323,10 +365,10 @@ export function FlowBuilderPage() {
             <details><summary className="focus-ring">Extra wording</summary><label className="inspector-field">Why ask this?<textarea aria-label="Why ask this?" disabled={saving} className="text-area" onChange={(event) => setHelperText(event.target.value)} value={helperText} /></label></details>
             {selected.kind === 'question' ? <label className="inspector-field">Question type<select aria-label="Question type" disabled={saving} className="text-input" onChange={(event) => {
               const nextType = event.target.value as FlowStep['questionType']
-              const media = settings.video === undefined ? {} : { video: settings.video }
+              const media = { video: settings.video, image: settings.image, promptAccent: settings.promptAccent }
               setQuestionType(nextType)
               setCanvasAnswer(undefined)
-              setSettingsText(Object.keys(media).length ? JSON.stringify(media) : '')
+              setSettingsText(Object.values(media).some(value => value !== undefined) ? JSON.stringify(media) : '')
               if (!['single_choice', 'multiple_choice', 'priority', 'dropdown', 'matrix'].includes(nextType ?? '')) setChoices([])
               if (nextType === 'matrix' && questionType !== 'matrix') { setSettingsText(JSON.stringify({ ...media, matrixMode: 'single', matrixRows: [{ id: crypto.randomUUID(), label: 'Row 1' }] })); setChoices([{ newId: crypto.randomUUID(), value: '1', label: 'Disagree' }, { newId: crypto.randomUUID(), value: '2', label: 'Agree' }]) }
               if (nextType !== questionType) { setCanvasAnswer(undefined); setRules([]) }
@@ -352,6 +394,7 @@ export function FlowBuilderPage() {
             }}/>:null}
             {selected.kind==='completion'?<ConfirmationSettings key={`confirmation-${draftRead}-${selected.id}`} draft={draft} stepId={selected.id} disabled={saving||dirty} onSave={async confirmation=>{setNotice(undefined);const result=await api.saveFormSettings(flowId,{...draft.formSettings!,confirmation},draft.flow.draftVersion);if(result.kind==='conflict')throw new Error('Another operator saved first. Reload the draft.');await load();setNotice({tone:'success',message:'Confirmation settings saved to the draft. Publish to apply it.'})}}/>:null}
             <TypeSettings type={questionType} settings={settings} disabled={saving} onChange={(key, value) => { const next: Record<string, unknown> = { ...settings }; if (value === undefined) delete next[key]; else next[key] = value; setSettingsText(Object.keys(next).length ? JSON.stringify(next, null, 2) : '') }} />
+            {selected.kind === 'question' ? <StepAccessibilitySettings key={selected.id} flowId={flowId} settings={settings} disabled={saving} onChange={setStepSetting} onBusy={setSaving} /> : null}
             {selected.kind === 'question' && !draft.steps.some(step => (step.questionSettings?.screen as { questionIds: string[] } | undefined)?.questionIds.includes(selected.id)) ? <QuestionVideoSettings value={settings.video} disabled={saving} onChange={video => { const next = { ...settings }; if (video === undefined) delete next.video; else next.video = video; setSettingsText(Object.keys(next).length ? JSON.stringify(next, null, 2) : '') }} /> : null}
             {selected.kind === 'question' && questionType === 'rating' ? <RatingSettings settings={settings} disabled={saving} onChangeSettings={next => setSettingsText(JSON.stringify(next, null, 2))} /> : null}
             {selected.kind === 'question' && questionType === 'multiple_choice' ? <div className="ledger-filters">{[['minSelections', 'Minimum selections', 1], ['maxSelections', 'Maximum selections', choices.length]].map(([key, label, fallback]) => <label className="inspector-field" key={key}>{label}<input disabled={saving} className="text-input" type="number" min={0} max={choices.length} value={settings[String(key)] as number ?? fallback} onChange={(event) => updateSetting(String(key), event.target.value)} /></label>)}</div> : null}

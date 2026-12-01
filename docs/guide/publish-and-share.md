@@ -6,7 +6,7 @@ Publishing turns your draft into a live form. Sharing gives you the link or the 
 
 1. Open the flow in the builder and make sure every step is saved.
 2. Choose **Publish**.
-3. Pencil checks the whole flow (see [Answer paths](branching.md#what-publishing-checks)). If everything is fine you see **Published. New visitors see this version.** If not, you get a list of the steps to fix and nothing is published.
+3. Pencil checks the whole flow (see [Answer paths](branching.md#what-publishing-checks)). If everything is fine you see **Published. New visitors see this version.** If not, you get a list of the steps to fix. The **Accessibility checklist** links directly to the question settings for fixes such as missing image alt text or low-contrast question accents. Save each corrected step before you publish.
 
 Publishing creates a numbered revision. A revision never changes once it exists, so you always know exactly what people saw. The flow's public link always opens the current revision.
 

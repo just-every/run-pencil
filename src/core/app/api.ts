@@ -144,6 +144,8 @@ export const api = {
   createFlow: (input: { title: string; slug: string }) => request<{ id: string; slug: string; title: string }>('/api/app/flows', { method: 'POST', body: JSON.stringify(input) }),
   duplicateFlow: (flowId: string, input: { title: string; slug: string }) => request<{ id: string; slug: string; title: string }>(`/api/app/flows/${encodeURIComponent(flowId)}/duplicate`, { method: 'POST', body: JSON.stringify(input) }),
   builder: (flowId: string) => request<BuilderDraft>(`/api/app/flows/${encodeURIComponent(flowId)}/draft`),
+  uploadQuestionImage: (flowId: string, file: File) =>
+    request<{ key: string; mime: string }>(`/api/app/flows/${encodeURIComponent(flowId)}/question-image`, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file }),
   saveDraft: (flowId: string, input: { stepId: string; prompt: string; required: boolean; expectedVersion: number; helperText?: string | null; nextStepId?: string | null; questionSettings?: Record<string, unknown> | null; questionType?: FlowStep['questionType']; choices?: Array<{ id?: string; value: string; label: string }> }) =>
     request<{ kind: 'updated'; draftVersion: number; step: FlowStep } | { kind: 'conflict'; latestVersion: number }>(`/api/app/flows/${encodeURIComponent(flowId)}/draft`, {
       method: 'PUT',

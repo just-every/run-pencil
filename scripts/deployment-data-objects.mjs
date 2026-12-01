@@ -29,14 +29,16 @@ export async function checkObject(object) {
   return bytes;
 }
 export function* objectReferences(table, rows) {
-  const names = ['form_settings_json', 'policy_snapshot_json', 'structure_json'];
+  const names = ['form_settings_json', 'policy_snapshot_json', 'structure_json', 'question_settings_json'];
   if (table.name?.startsWith('ik_')) names.push('plan_json','record_json','value_json','attachment_json');
   const columns = names.map(name => table.columns.indexOf(name)).filter(index => index >= 0);
   if (!columns.length) return;
   function* visit(value) {
     if (!value || typeof value !== 'object') return;
-    const image = value.linkPreview?.image;
-    if (image && typeof image.key === 'string' && image.key.startsWith('previews/')) yield image;
+    for (const image of [value.linkPreview?.image, value.image]) {
+      if (image && typeof image.key === 'string' && image.key.startsWith('previews/')) yield image;
+    }
+    if (typeof value.questionSettingsJson === 'string') yield* visit(JSON.parse(value.questionSettingsJson));
     for (const child of Object.values(value)) yield* visit(child);
   }
   for (const row of rows) for (const index of columns) {

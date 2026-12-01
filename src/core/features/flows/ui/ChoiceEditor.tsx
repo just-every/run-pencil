@@ -16,7 +16,7 @@ export function ChoiceEditor({ choices, onChange, disabled }: { choices: Editabl
     const generated = !choice.id && (!choice.value || choice.value === choiceValue(choice.label, taken))
     return current.map((entry, position) => position === index ? { ...entry, label, value: generated ? choiceValue(label, taken) : entry.value } : entry)
   })
-  return <div className="choice-editor">
+  return <div id="accessibility-choices" tabIndex={-1} className="choice-editor">
     <div className="toggle-row"><strong>Choices</strong><button disabled={disabled} className="secondary-button focus-ring" onClick={() => onChange(current => [...current, { newId: ulid(), value: '', label: '' }])} type="button"><Plus aria-hidden="true" size={14} /> Choice</button></div>
     <ChoiceBulkEditor choices={choices} onChange={onChange} disabled={disabled} />
     {choices.length > 25 ? <nav aria-label="Choice pages" className="answer-stack">

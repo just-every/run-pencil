@@ -100,6 +100,12 @@ export class ResponseService {
     return identityContext(this.loadTimeSecret,{workspaceId:flow.workspaceId,flowId:flow.id,revisionId:current?.id ?? ''},formSettings(revision.formSettingsJson),input,input.sessionToken)
   }
 
+  async hasQuestionImageSession(revisionId: string, sessionId: string, sessionToken: string) {
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(sessionId) || !/^[a-f0-9]{64}$/.test(sessionToken)) return false
+    const session = await this.repository.findSession(sessionId, revisionId, await this.hash(sessionToken))
+    return !!session && Date.parse(session.expiresAt) > Date.now()
+  }
+
   async sessionAccessIdentity(sessionId:string,settings:import('../../shared/hiddenFields').FormSettings){return this.access.sessionIdentity(sessionId,settings)}
 
   async expireSessions(now: string, limit: number) { return this.repository.foldExpiredSessions(now, limit) }

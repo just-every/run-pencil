@@ -39,11 +39,11 @@ export class LinkPreviewAssets {
       return settings
     }
     const bytes = decodeLogo(image.base64)
-    validateLogo(bytes, image.mime)
-    return this.store(workspaceId, flowId, settings, bytes, image.mime, image.alt)
+    return this.withPreviewImage(settings, await this.storeImage(workspaceId, flowId, bytes, image.mime), image.mime, image.alt)
   }
 
-  private async store(workspaceId: string, flowId: string, settings: FormSettings, bytes: Uint8Array, mime: string, alt: string) {
+  async storeImage(workspaceId: string, flowId: string, bytes: Uint8Array, mime: string) {
+    validateLogo(bytes, mime)
     const prefix = new TextEncoder().encode(mime + '\0'), fingerprint = new Uint8Array(prefix.length + bytes.length)
     fingerprint.set(prefix); fingerprint.set(bytes, prefix.length)
     const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', fingerprint))].map(byte => byte.toString(16).padStart(2, '0')).join('')
@@ -51,6 +51,14 @@ export class LinkPreviewAssets {
     if (!previewImageKey(key)) throw new ValidationError('This form cannot own a share image with its current identifier.')
     await this.bucket.put(key, bytes, { onlyIf: { etagDoesNotMatch: '*' }, httpMetadata: { contentType: mime }, customMetadata: { workspaceId, flowId, mime } })
     await this.owned(workspaceId, flowId, key, mime)
+    return key
+  }
+
+  async checkWorkspaceImage(workspaceId: string, key: string, mime: string) {
+    await this.owned(workspaceId, key.split('/')[2], key, mime)
+  }
+
+  private withPreviewImage(settings: FormSettings, key: string, mime: string, alt: string) {
     const reference: LinkPreviewReference = { mime, key, alt }
     return { ...settings, linkPreview: { ...settings.linkPreview, image: reference } }
   }
@@ -63,8 +71,7 @@ export class LinkPreviewAssets {
     if (!object) throw new ValidationError('This share image is no longer available. Upload it again.')
     const mime = this.metadata(object, image.key, workspaceId, sourceFlowId, image.mime)
     const bytes = new Uint8Array(await object.arrayBuffer())
-    validateLogo(bytes, mime)
-    return this.store(workspaceId, destinationFlowId, settings, bytes, mime, image.alt)
+    return this.withPreviewImage(settings, await this.storeImage(workspaceId, destinationFlowId, bytes, mime), mime, image.alt)
   }
 
   async readOwned(workspaceId: string, flowId: string, key: string): Promise<Response> {
@@ -73,11 +80,11 @@ export class LinkPreviewAssets {
   }
 
   /** Caller must first resolve the key through an accessible published revision. */
-  async read(key: string): Promise<Response> {
+  async read(key: string, disposition?: 'attachment'): Promise<Response> {
     if (!previewImageKey(key)) throw new NotFoundError('This share image is not available.')
     const object = await this.bucket.get(key)
     if (!object) throw new NotFoundError('This share image is not available.')
     const mime = this.metadata(object, key)
-    return new Response(object.body, { headers: { ...assetHeaders, 'Content-Type': mime } })
+    return new Response(object.body, { headers: { ...assetHeaders, 'Content-Type': mime, ...(disposition ? { 'Content-Disposition': disposition } : {}) } })
   }
 }
