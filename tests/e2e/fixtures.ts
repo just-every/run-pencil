@@ -1,12 +1,15 @@
 import { developmentInbox } from '../helpers/mail-capture.mjs'
-import { test as base, expect, type Page } from '@playwright/test'
+import { test as base, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { testDevKey } from '../helpers/dev-key.mjs'
 export { expect }
 // The test-only mail transport captures native links; the application has no inbox UI.
-export async function openMailLink(page: Page, email: string) {
+export async function waitForMailToken(request: APIRequestContext, email: string) {
   let inbox: Awaited<ReturnType<typeof developmentInbox>>
-  await expect.poll(async () => { inbox = await developmentInbox(path => page.request.get(path, { headers: { 'x-rer-dev-key': testDevKey } }), email); return inbox.messages.length }).toBeGreaterThan(0)
-  await page.goto('/auth/confirm?token=' + inbox!.messages[0].magicLinkToken)
+  await expect.poll(async () => { inbox = await developmentInbox(path => request.get(path, { headers: { 'x-rer-dev-key': testDevKey } }), email); return inbox.messages.length }).toBeGreaterThan(0)
+  return inbox!.messages[0].magicLinkToken
+}
+export async function openMailLink(page: Page, email: string) {
+  await page.goto('/auth/confirm?token=' + await waitForMailToken(page.request, email))
 }
 // Each independent run (including a retry) starts with its own address, then keeps it
 // for the entire journey. The product's real per-address limits remain enforced.

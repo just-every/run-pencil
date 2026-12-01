@@ -9317,7 +9317,7 @@
       "executable": false
     },
     "tests/e2e/fixtures.ts": {
-      "sha256": "71af552a3c3f9f55dc225cf86aa8c136dd1e27a003be3585b3d3157951413fce",
+      "sha256": "73b09599b696e4607c7114ec3ac5675869105eac78bdfb663a2bd0e7980a8a71",
       "executable": false
     },
     "tests/e2e/form-import.spec.ts": {
@@ -9429,7 +9429,7 @@
       "executable": false
     },
     "tests/e2e/notifications.spec.ts": {
-      "sha256": "aae3027b9f5da8187d9989970e8d5206aed83d2b37f559b9703de873d74008c8",
+      "sha256": "d23069089a83c8a8a66828e367ca027f9fba3ee5104cb313b256fba01503567b",
       "executable": false
     },
     "tests/e2e/operator-custody.spec.ts": {
@@ -9469,7 +9469,7 @@
       "executable": false
     },
     "tests/e2e/public-flow.spec.ts": {
-      "sha256": "b308be52faaaccb4dee735822fdc03b86488b0a2ff098b20b3e25461c99939c0",
+      "sha256": "cc4654f99983a2fa9f4492139b9be10cbd9792b430de7b55a427d922a01b5899",
       "executable": false
     },
     "tests/e2e/public-rate.spec.ts": {

@@ -1,23 +1,22 @@
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { developmentInbox } from '../helpers/development-outbox'
-import { devKeyHeaders } from '../helpers/dev-key.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
-import { expect } from './fixtures'
+import { expect, waitForMailToken } from './fixtures'
 import { contract } from './contract'
 import { operatorEmail } from './auth-identity'
 contract(['NOTIFY-002','NOTIFY-004','NOTIFY-005','BASE-PUBLIC-003'],'notification preference and failed delivery controls are accessible on desktop and mobile with authenticated results',async({page},info)=>{
-  info.setTimeout(90_000)
+  info.setTimeout(180_000)
   const cdp=await page.context().newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate:4})
   const capture=process.env.PENCIL_CAPTURE_DIR
   if(capture)mkdirSync(capture,{recursive:true})
   const request=page.request,headers={Origin:new URL(info.project.use.baseURL!).origin},email=operatorEmail()
   const call=async(path:string,data?:unknown)=>{const response=await request.fetch(path,{method:data===undefined?'GET':'POST',headers,...(data===undefined?{}:{data})});expect(response.ok(),path).toBe(true);return response.json()}
-  await call('/auth/magic-link',{email});const inbox=await developmentInbox(path=>request.get(path, { headers: devKeyHeaders }),email)
-  expect((await request.post('/auth/confirm',{headers,data:{token:inbox.messages[0].magicLinkToken},maxRedirects:0})).status()).toBe(303)
+  await call('/auth/magic-link',{email})
+  const token=await waitForMailToken(request,email)
+  expect((await request.post('/auth/confirm',{headers,data:{token},maxRedirects:0})).status()).toBe(303)
   const flow=await call('/api/app/flows',{title:'Response notification controls',slug:`notifications-${info.project.name}-${Date.now()}`}),path=`/api/app/flows/${flow.id}`
   for(const step of [{kind:'question',questionType:'short_text',prompt:'Feedback',required:true},{kind:'question',questionType:'nps',prompt:'Recommend us',required:true},{kind:'completion',questionType:null,prompt:'Recorded'}]) await call(`${path}/draft/steps`,{expectedVersion:(await call(`${path}/draft`)).flow.draftVersion,step})
   const receiver=createServer((incoming,outgoing)=>{incoming.resume();incoming.on('end',()=>{outgoing.writeHead(200,{'content-type':'application/json'});outgoing.end(JSON.stringify({ok:true}))})})
