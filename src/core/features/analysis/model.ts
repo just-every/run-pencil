@@ -22,7 +22,7 @@ export const policiesSchema = z.object({
 }).strict()
 
 /** Operators may select text and numeric score questions; an email question is an identifier and never leaves. */
-export const analysableTypes = ['short_text', 'long_text', 'nps', 'csat', 'ces', 'rating'] as const
+export const analysableTypes = ['short_text', 'long_text', 'recording', 'nps', 'csat', 'ces', 'rating'] as const
 
 export const contradictionKinds = ['score_text', 'revision_reversal', 'collector_reversal', 'segment_reversal', 'within_response'] as const
 const excerptSchema = z.object({ responseId: z.string().min(1).max(200), questionId: z.string().min(1).max(200), start: z.number().int().min(0), end: z.number().int().min(1), text: z.string().min(1).max(2000) }).strict()

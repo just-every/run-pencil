@@ -27,6 +27,7 @@ function runtimeValue(step: FlowStep, value: unknown): unknown {
 
 export function formattedAnswer(step: FlowStep, choices: ChoiceOption[], value: unknown, choiceLabel: (text: string) => string): string {
   if ((contactQuestionTypes as readonly string[]).includes(step.questionType ?? '')) return displayContactAnswer(step.questionType!, value)
+  if (step.questionType === 'recording') return attachmentCount(value) === 1 ? 'Recording' : ''
   if (step.questionType === 'file_upload') {
     const count = attachmentCount(value)
     return `${count} ${count === 1 ? 'attachment' : 'attachments'}`

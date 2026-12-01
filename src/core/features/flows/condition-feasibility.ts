@@ -1,3 +1,4 @@
+import { isAttachmentQuestion } from '../../shared/fileUploads'
 import { emailConditionPossible } from './email-suffix-domain'
 import { proveCalculatedConditions } from './calculation-proof'
 import type { Calculation } from '../../shared/calculations'
@@ -60,7 +61,7 @@ function localAnswerExists(question: ConditionQuestion, requirements: LeafRequir
   }
   if (step.questionType === 'yes_no' || step.questionType === 'consent') return some([true, false])
   // Upload conditions only ask whether a file is present. One file witnesses every present value.
-  if (step.questionType === 'file_upload') return some([1])
+  if (isAttachmentQuestion(step.questionType)) return some([1])
   if ((scoreQuestionTypes as readonly string[]).includes(step.questionType ?? '')) return some(scoreOptions(step.questionType!).map(option => option.value))
   if (step.questionType === 'nps') return some(Array.from({ length: 11 }, (_, index) => index))
   if (step.questionType === 'rating') return some(Array.from({ length: Number(settings.max) - Number(settings.min) + 1 }, (_, index) => Number(settings.min) + index))

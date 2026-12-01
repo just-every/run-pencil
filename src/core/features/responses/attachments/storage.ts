@@ -24,11 +24,11 @@ type StagedAttachment = Awaited<ReturnType<typeof stageAttachments>>[number]
 export function commitAttachments(db: D1Database, responseId: string, files: StagedAttachment[]) {
   return files.flatMap(file => [
     // A missing or expired staging row aborts the response batch (object_key is required).
-    db.prepare(`INSERT INTO response_attachments (id,response_id,step_id,object_key,name,mime,size_bytes)
+    db.prepare(`INSERT INTO response_attachments (id,response_id,step_id,object_key,name,mime,size_bytes,transcription_state)
       SELECT ?,?,?,(SELECT object_key FROM response_attachment_cleanup WHERE object_key=? AND response_id=? AND erased=0
-        AND ready_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')),?,?,?
+        AND ready_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')),?,?,?,?
       WHERE EXISTS (SELECT 1 FROM responses WHERE id=?)`)
-      .bind(file.id, responseId, file.stepId, file.key, responseId, file.name, file.mime, file.size, responseId),
+      .bind(file.id, responseId, file.stepId, file.key, responseId, file.name, file.mime, file.size, file.transcribe ? 'queued' : 'off', responseId),
     db.prepare('DELETE FROM response_attachment_cleanup WHERE object_key=? AND EXISTS (SELECT 1 FROM responses WHERE id=?)').bind(file.key, responseId),
   ])
 }

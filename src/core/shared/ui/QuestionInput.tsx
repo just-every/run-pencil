@@ -1,3 +1,4 @@
+import { RecordingInput } from './RecordingInput'
 import { FileUploadInput } from './FileUploadInput'
 import { MatrixQuestionInput } from './MatrixQuestionInput'
 import { useAnswerAccessibility } from './AnswerFieldset'
@@ -14,6 +15,7 @@ import type { FlowStep, ChoiceOption } from '../../app/api'
 export function QuestionInput({ step, choices, value, onChange }: { step: FlowStep; choices: ChoiceOption[]; value: unknown; onChange: (value: unknown) => void }) {
   const accessibility = useAnswerAccessibility()
   const required = step.required
+  if (step.questionType === 'recording') return <RecordingInput key={step.id} step={step} value={value} onChange={onChange} />
   if (step.questionType === 'file_upload') return <FileUploadInput step={step} value={value} onChange={onChange} />
   if (step.questionType === 'matrix') return <MatrixQuestionInput step={step} choices={choices} value={value} onChange={onChange} />
   if ((contactQuestionTypes as readonly string[]).includes(step.questionType ?? '')) return <ContactQuestionInput step={step} value={value} onChange={onChange} />

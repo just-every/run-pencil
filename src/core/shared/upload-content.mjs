@@ -1,3 +1,5 @@
+import { webmRecordingSeconds } from './webm-recording.mjs';
+
 const startsWith = (bytes, signature, offset = 0) => signature.every((byte, index) => bytes[offset + index] === byte);
 
 export function matchesUploadSignature(mime, bytes) {
@@ -6,6 +8,8 @@ export function matchesUploadSignature(mime, bytes) {
     case 'image/jpeg': return startsWith(bytes, [255, 216, 255]);
     case 'image/png': return startsWith(bytes, [137, 80, 78, 71, 13, 10, 26, 10]);
     case 'image/webp': return startsWith(bytes, [82, 73, 70, 70]) && startsWith(bytes, [87, 69, 66, 80], 8);
+    case 'audio/webm':
+    case 'video/webm': return webmRecordingSeconds(mime, bytes) !== null;
     default: return false;
   }
 }

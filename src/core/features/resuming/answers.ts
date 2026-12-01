@@ -1,3 +1,4 @@
+import { isAttachmentQuestion } from '../../shared/fileUploads'
 import { formAnswerContext } from '../../shared/calculationContext'
 import { formSettings } from '../../shared/hiddenFields'
 import { publicChoices, publicRules, publicSteps, questionSettings, resolveNextStep, type StoredBranchRule, type StoredChoice, type StoredStep } from '../flows'
@@ -34,7 +35,7 @@ export function validateSavedAnswers(graph: Graph, policy: string | null, curren
       if (isUnanswered(value)) {
         if (!foundCurrent && step.required) throw new ValidationError('Answer the required questions before this screen before saving.')
       } else {
-        if (step.questionType === 'file_upload') throw new ValidationError('Files are only sent with a completed response.')
+        if (isAttachmentQuestion(step.questionType)) throw new ValidationError('Files and recordings are only sent with a completed response.')
         const choices = graph.choices.filter(choice => choice.stepId === step!.id)
         const issue = answerIssue({ ...step, questionSettings: questionSettings(step, choices).value }, choices.map(choice => choice.stableId), value)
         if (issue) throw new ValidationError(`“${step.prompt}”: ${issue}`, [{ stepId: step.stableId, reason: issue }])

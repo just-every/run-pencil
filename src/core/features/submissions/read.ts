@@ -34,7 +34,7 @@ export async function submissionDetail(db: D1Database, workspaceId: string, flow
     JOIN responses r ON r.id=n.response_id LEFT JOIN operators o ON o.id=n.author_id AND o.workspace_id=r.workspace_id
     WHERE n.response_id=? AND r.workspace_id=? AND r.flow_id=? AND ${releasedSubmission} ORDER BY n.created_at,n.id LIMIT 50 OFFSET ?`).bind(responseId, workspaceId, flowId, notesOffset).all<{ id: string; text: string; createdAt: string; authorId: string | null; authorName: string | null }>()).results
   const notes: SubmissionNote[] = rows.map(({ authorId, authorName, ...note }) => ({ ...note, author: authorId ? { id: authorId, displayName: authorName! } : null }))
-  const { results: attachments } = await db.prepare(`SELECT a.id,a.step_id AS stepId,a.name FROM response_attachments a JOIN responses r ON r.id=a.response_id
+  const { results: attachments } = await db.prepare(`SELECT a.id,a.step_id AS stepId,a.name,a.mime,a.transcription_state AS transcription FROM response_attachments a JOIN responses r ON r.id=a.response_id
     WHERE r.id=? AND r.workspace_id=? AND r.flow_id=? AND ${releasedSubmission} ORDER BY a.name COLLATE NOCASE,a.id`)
     .bind(responseId, workspaceId, flowId).all<SubmissionAttachment>()
   return { submission, attachments, notes, notesOffset, ...(notesOffset + notes.length < submission.noteCount ? { nextNotesOffset: notesOffset + notes.length } : {}) }

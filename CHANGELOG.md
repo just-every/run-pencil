@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+**Recorded answers (FIELD-009).** Builders can set audio or video recording limits. Respondents explicitly enable their devices, record and review a clip before submitting. Operators play clips through signed inbox links. Opt-in transcription adds searchable ledger and analysis text. The upgrade applies `0081_recorded_answers.sql`.
+
 **File-upload questions (FILE-001).** The builder sets file count, size and types. Respondents send attachments with their completed response. The submission inbox downloads files through expiring links, and backups and response erasure include the files. The upgrade applies `0080_file_uploads.sql` through the existing migration runner.
 
 ## 0.7.2 — 2026-12-01

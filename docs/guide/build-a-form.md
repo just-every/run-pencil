@@ -87,9 +87,20 @@ Pick the type that matches how people should answer. The types are:
 | **Number** | A number. | **Minimum**, **Maximum**, **Decimal places**. |
 | **Date** | A calendar date, with no time zone. | **Earliest date**, **Latest date**. |
 | **Consent** | A tick box next to a statement you write. | **Consent statement** |
+| **Audio or video recording** | One audio clip or one video clip with sound. | **Recording type**, **Maximum recording length (seconds)**, optional transcription. |
 | **File upload** | One or more PDF, JPEG, PNG or WebP files. | **Maximum files**, **Maximum size per file**, **Allowed file types**. |
 
 Nobody starts with an answer picked. A **No**, a **0** or a rating only counts once the person has chosen it. A required **Consent** question can only be answered by accepting.
+
+### Recorded answers
+
+Choose **Audio or video recording**, select **Audio** or **Video with sound**, and set a maximum of 1–30 seconds. The limit defaults to 10 seconds. Share the form’s direct link with respondents using a browser that records WebM. They enable their microphone or camera, start recording, then play back, remove, or replace the clip before submitting.
+
+Open the response in the **Submission inbox** and choose **Open recording player**. Playback uses a signed, expiring link tied to your operator session. Recordings are included in backups and follow response erasure and retention.
+
+Turn on **Transcribe using the connected AI provider** for questions that need searchable text. The form discloses that the provider receives the recording. Pencil transcribes released responses using the connection on the Analysis page. The connection must support `whisper-1` on the OpenAI-compatible transcription endpoint. When the transcript is ready, it appears in the ledger and can be selected as evidence in Analysis. The inbox shows pending, empty and failed transcriptions beside the clip.
+
+Submit the completed response to save the clips. Forms with recordings cannot use payments or editing after submission.
 
 ### File uploads
 

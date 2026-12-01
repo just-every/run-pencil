@@ -15,7 +15,7 @@ export type SubmissionMetadata = { responseId: string; version: number; statusId
 export type SubmissionNote = { id: string; text: string; author: SubmissionOperator | null; createdAt: string }
 export type SubmissionOptions = { statuses: SubmissionStatus[]; operators: SubmissionOperator[]; limits: typeof submissionLimits }
 export type SubmissionRead = { submissions: SubmissionMetadata[] }
-export type SubmissionAttachment = { id: string; stepId: string; name: string }
+export type SubmissionAttachment = { id: string; stepId: string; name: string; mime: string; transcription: 'off' | 'queued' | 'complete' | 'empty' | 'failed' }
 export type SubmissionDetail = { attachments: SubmissionAttachment[]; submission: SubmissionMetadata; notes: SubmissionNote[]; notesOffset: number; nextNotesOffset?: number }
 const text = (max: number) => z.string().trim().min(1).max(max).refine(value => !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value))
 export const workflowTag = text(40).refine(value => !/[\r\n\t]/.test(value))

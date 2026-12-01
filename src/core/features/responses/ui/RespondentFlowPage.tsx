@@ -1,4 +1,4 @@
-import { attachmentCount, selectedFiles, uploadLimits } from '../../../shared/fileUploads'
+import { attachmentCount, isAttachmentQuestion, selectedFiles, uploadLimits } from '../../../shared/fileUploads'
 import { respondentString } from '../../../shared/respondentText'
 import { useCompletionPrivacy } from '../../link-preview'
 import { ReviewAnswers } from './ReviewAnswers'
@@ -155,7 +155,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   const current = completedStepId ? flow.steps.find((step) => step.id === completedStepId && step.kind === 'completion') : screen?.steps[0]
   if (!current) return <main className="pencil-canvas respondent-shell"><p className="status-note" data-tone="error">This published flow has no visible steps.</p></main>
   const questionSteps = path.filter((step) => step.kind === 'question')
-  const uploadSteps = questionSteps.filter(step => step.questionType === 'file_upload')
+  const uploadSteps = questionSteps.filter(step => isAttachmentQuestion(step.questionType))
   const selectedAttachments = uploadSteps.flatMap(step => selectedFiles(answers[step.id]).map(file => ({ stepId: step.id, file })))
   const questionPosition = questionSteps.findIndex((step) => step.id === current.id)
   const recall = (text: string) => interpolateAnswerRecall(text, flow, answers, current.id)
@@ -261,7 +261,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
           return
         }
         const submittedAnswers = questionSteps.flatMap(step => filled(answers[step.id]) ? [{
-          stepId: step.id, value: step.questionType === 'file_upload' ? attachmentCount(answers[step.id]) : answers[step.id],
+          stepId: step.id, value: isAttachmentQuestion(step.questionType) ? attachmentCount(answers[step.id]) : answers[step.id],
         }] : [])
         const attempt = { files: selectedAttachments, input: { ...credentials, idempotencyKey: idempotencyKey.current, answers: submittedAnswers, prefillProof:initialFlow.prefillProof, hidden, identityLink:initialFlow.identityLink,removeIdentity, honeypot, loadTime: editToken?'':await view.token(), ...(invitationToken ? { invitationToken } : {}) } }
         attemptedFinal = attempt

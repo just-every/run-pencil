@@ -174,7 +174,7 @@ const retained = {
   saved_report_views: 'id workspace_id flow_id revision_id name definition_json cutoff threshold saved_by saved_by_name created_at',
   saved_report_dashboards: 'id workspace_id name scope flow_id view_ids_json saved_by saved_by_name created_at updated_at',
   saved_report_shares: 'id workspace_id view_id token_hash password_verifier expires_at revoked_at threshold created_at',
-  response_attachments: 'id response_id step_id object_key name mime size_bytes',
+  response_attachments: 'id response_id step_id object_key name mime size_bytes transcription_state transcription_attempts transcription_after',
   response_attachment_cleanup: 'object_key workspace_id response_id ready_at erased',
   response_answers: 'id response_id step_id value_json created_at updated_at',
   response_outbox: 'id workspace_id response_id kind idempotency_key payload_json status available_at dispatched_at failure_reason created_at updated_at',

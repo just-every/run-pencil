@@ -158,6 +158,13 @@
       ]
     },
     {
+      "id": "recorded-answers",
+      "description": "Audio and video answers with a recording limit, private playback and optional transcripts for the ledger and analysis.",
+      "clauses": [
+        "FIELD-009"
+      ]
+    },
+    {
       "id": "response-ledger",
       "description": "A response ledger with filters, counts, and lossless CSV/JSON export.",
       "clauses": [
@@ -269,7 +276,7 @@
     "Public template marketplace",
     "Survey-panel recruitment",
     "Native mobile apps",
-    "Video, audio, and signature questions",
+    "Signature questions",
     "Single sign-on",
     "Advanced fraud scoring",
     "Broad marketing analytics",

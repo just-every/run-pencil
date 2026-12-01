@@ -2983,7 +2983,21 @@
         "modules/ai/tests/runtime.mjs",
         "modules/ai/tests/types.check.mts",
         "modules/ai/tests/worker.mjs"
-      ]
+      ],
+      "adapted": {
+        "src/base/ai/client.mjs": "feb76ac8321ff1275168cce10009291721064738",
+        "src/base/ai/index.d.mts": "feb76ac8321ff1275168cce10009291721064738"
+      },
+      "acknowledged": {
+        "src/base/ai/client.mjs": {
+          "sha256": "9787e7315a388fae8a34a3a54fe079c2afd40bc639abf6ce1124519ac45cda10",
+          "mode": "100644"
+        },
+        "src/base/ai/index.d.mts": {
+          "sha256": "1e172bc250961a95467608714a8fcc860f07393bd674cd9f3db5f33676fcc77b",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/base/business-settings",

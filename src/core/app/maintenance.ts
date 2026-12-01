@@ -1,3 +1,4 @@
+import { transcribeRecordings } from '../features/responses/attachments/transcribe'
 import { cleanupAttachments } from '../features/responses'
 import { createPencilServices } from './services'
 import { createScheduledPencilPlatform } from '../platform/runtime'
@@ -38,7 +39,8 @@ export async function runScheduledMaintenance(controller: ScheduledController, e
   await timerPlatform.databaseBinding.prepare(`INSERT INTO notification_timer(id,last_started_at) VALUES(1,?)
     ON CONFLICT(id) DO UPDATE SET last_started_at=excluded.last_started_at`).bind(new Date(controller.scheduledTime).toISOString()).run()
   const result = await maintainPencil(environment, controller.scheduledTime)
-  const services = createPencilServices(await configuredIntegrationPlatform(createScheduledPencilPlatform(environment)))
+  const platform = await configuredIntegrationPlatform(timerPlatform)
+  const services = createPencilServices(platform)
   await services.distribution.dispatcher.run(new Date(controller.scheduledTime).toISOString())
   await services.notifications.dispatcher.run(new Date(controller.scheduledTime).toISOString())
   await services.notifications.answerAlerts.run(new Date(controller.scheduledTime).toISOString())
@@ -48,6 +50,7 @@ export async function runScheduledMaintenance(controller: ScheduledController, e
   await services.notifications.digest.run(new Date(controller.scheduledTime).toISOString())
   await services.webhooks.dispatcher.run(new Date(controller.scheduledTime).toISOString())
   await services.sheets.run()
+  await transcribeRecordings(platform, new Date(controller.scheduledTime))
   await services.analysis.tick(new Date(controller.scheduledTime))
   console.log('Pencil retention maintenance', result)
 }

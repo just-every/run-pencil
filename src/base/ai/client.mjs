@@ -1,7 +1,7 @@
 import { AiError, serviceErrorCodes } from './errors.mjs';
 import { selectTransport } from './config.mjs';
 
-const endpoints = { chat: 'chat/completions', responses: 'responses', embeddings: 'embeddings' };
+const endpoints = { chat: 'chat/completions', responses: 'responses', embeddings: 'embeddings', transcriptions: 'audio/transcriptions' };
 const featureName = value => typeof value === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,127}$/.test(value);
 async function discard(response) {
   try { await response.body?.cancel(); } catch {}
@@ -26,9 +26,17 @@ export function createAiClient(config = {}, { fetch: send = globalThis.fetch, tr
     } else if (selected.name !== 'models' || typeof body !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(body)) {
       throw new AiError('ai_invalid_request', 400);
     }
+    const multipart = operation === 'transcriptions';
+    if (multipart && !(body.file instanceof Blob)) throw new AiError('ai_invalid_request', 400);
     const payload = operation === 'receipt' ? undefined : { ...body, model };
+    const form = multipart ? new FormData() : undefined;
+    if (form) {
+      form.set('model', model);
+      form.set('file', body.file);
+      form.set('response_format', 'json');
+    }
     const headers = { authorization: `Bearer ${selected.apiKey}`, accept: payload?.stream ? 'text/event-stream' : 'application/json' };
-    if (payload) headers['content-type'] = 'application/json';
+    if (payload && !multipart) headers['content-type'] = 'application/json';
     if (selected.name === 'models') {
       if (options.feature !== undefined) headers['x-models-feature'] = feature;
       if (options.subject !== undefined) headers['x-models-subject'] = options.subject;
@@ -38,7 +46,7 @@ export function createAiClient(config = {}, { fetch: send = globalThis.fetch, tr
       if (options.signal?.aborted) throw new AiError('upstream_uncertain', 504);
       response = adapter ? await adapter.request({ operation, body: payload, feature, signal: options.signal, selected }) :
         await send(endpoint(selected.baseUrl, operation === 'receipt' ? `receipts/${body}` : endpoints[operation], selected.name === 'models'), {
-          method: payload ? 'POST' : 'GET', headers, body: payload ? JSON.stringify(payload) : undefined,
+          method: payload ? 'POST' : 'GET', headers, body: form ?? (payload ? JSON.stringify(payload) : undefined),
           signal: options.signal, redirect: 'manual',
         });
     } catch (error) {
@@ -66,6 +74,7 @@ export function createAiClient(config = {}, { fetch: send = globalThis.fetch, tr
     chat: (body, options) => request('chat', body, options),
     responses: (body, options) => request('responses', body, options),
     embeddings: (body, options) => request('embeddings', body, options),
+    transcriptions: (body, options) => request('transcriptions', body, options),
     receipt: (id, options) => request('receipt', id, options),
   });
 }

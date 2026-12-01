@@ -24,6 +24,19 @@ async function attachment(db: D1Database, scope: DownloadScope) {
   return item
 }
 
+function byteRange(value: string, size: number) {
+  const match = /^bytes=(\d{0,16})-(\d{0,16})$/.exec(value)
+  if (!match || (!match[1] && !match[2])) return null
+  if (!match[1]) {
+    const length = Math.min(Number(match[2]), size)
+    return length ? { offset: size - length, length } : null
+  }
+  const offset = Number(match[1])
+  const end = match[2] ? Math.min(Number(match[2]), size - 1) : size - 1
+  if (!Number.isSafeInteger(offset) || offset > end) return null
+  return { offset, length: end - offset + 1 }
+}
+
 export function registerSubmissionAttachmentRoutes(app: Hono<WorkerEnvironment>) {
   const path = '/api/app/flows/:flowId/submissions/:responseId/attachments/:attachmentId'
   const params = validateInput('param', z.object({ flowId: resourceId, responseId: resourceId, attachmentId: z.uuid() }))
@@ -57,17 +70,27 @@ export function registerSubmissionAttachmentRoutes(app: Hono<WorkerEnvironment>)
       throw new NotFoundError('This download link is invalid or has expired.')
     }
     const item = await attachment(platform.databaseBinding, scope)
-    const object = await platform.formAssets.get(item.key)
+    const playable = item.mime === 'audio/webm' || item.mime === 'video/webm'
+    const requested = playable ? context.req.header('Range') : undefined
+    const range = requested ? byteRange(requested, item.size) : undefined
+    if (range === null) {
+      const headers = new Headers({ 'Content-Range': `bytes */${item.size}`, 'Accept-Ranges': 'bytes' })
+      setPrivateHeaders(headers)
+      return new Response(null, { status: 416, headers })
+    }
+    const object = await platform.formAssets.get(item.key, range ? { range } : undefined)
     if (!object || object.size !== item.size || object.httpMetadata?.contentType !== item.mime) throw new NotFoundError('This attachment is no longer available.')
     const fallback = item.name.replace(/[^ -~]|["\\]/g, '_')
     const filename = encodeURIComponent(item.name).replace(/['()*]/g, character => '%' + character.charCodeAt(0).toString(16))
     const headers = new Headers({
       'Content-Type': item.mime,
-      'Content-Length': String(item.size),
-      'Content-Disposition': `attachment; filename="${fallback}"; filename*=UTF-8''${filename}`,
+      'Content-Length': String(range?.length ?? item.size),
+      'Content-Disposition': `${playable ? 'inline' : 'attachment'}; filename="${fallback}"; filename*=UTF-8''${filename}`,
       'Content-Security-Policy': "sandbox; default-src 'none'",
     })
     setPrivateHeaders(headers)
-    return new Response(object.body, { headers })
+    if (playable) headers.set('Accept-Ranges', 'bytes')
+    if (range) headers.set('Content-Range', `bytes ${range.offset}-${range.offset + range.length - 1}/${item.size}`)
+    return new Response(object.body, { status: range ? 206 : 200, headers })
   })
 }

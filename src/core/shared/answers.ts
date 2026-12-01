@@ -37,6 +37,7 @@ export function answerIssue(step: AnswerQuestion, choiceIds: string[], value: un
       const { maxFiles } = uploadSettingsSchema.parse(settings.upload)
       return typeof count === 'number' && Number.isInteger(count) && count >= 1 && count <= maxFiles ? undefined : `Select up to ${maxFiles} files.`
     }
+    case 'recording': return attachmentCount(value) === 1 ? undefined : 'Record one clip for this answer.'
     case 'matrix': return matrixAnswerIssue(settings, choiceIds, value, step.required)
     case 'short_text':
     case 'long_text': return textAnswerIssue(step.questionType, settings, value)

@@ -118,6 +118,7 @@ export class ReportingRepository {
       return Array.isArray(value) ? value.map(choiceValue) : choiceValue(value)
     }
     const display = (value: unknown, stepId: string, revisionId: string, questionType: string, settings: Record<string, unknown>) => {
+      if (questionType === 'recording') return typeof value === 'string' ? value : 'Recording'
       if (questionType === 'file_upload') return `${value} ${value === 1 ? 'attachment' : 'attachments'}`
       if (isContactType(questionType)) return displayContactAnswer(questionType, value)
       if (questionType === 'date' && typeof value === 'string') return displayCalendarDate(value, settings)

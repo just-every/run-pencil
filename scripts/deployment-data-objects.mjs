@@ -9,7 +9,7 @@ const uploadBytesLimit = manifest.limits.upload.bytesPerFile;
 const identifier = '[A-Za-z0-9_-]{1,200}', digest = '[a-f0-9]{64}';
 const previewPattern = new RegExp(`^previews/(${identifier})/(${identifier})/(${digest})$`);
 const uploadPattern = new RegExp(`^uploads/(${identifier})/(${identifier})/(${identifier})/([a-f0-9-]{36})/(${digest})$`);
-const allMime = z.enum([...new Set(['image/png', 'image/jpeg', 'image/webp', ...manifest.limits.upload.mimeTypes])]);
+const allMime = z.enum([...new Set(['image/png', 'image/jpeg', 'image/webp', 'audio/webm', 'video/webm', ...manifest.limits.upload.mimeTypes])]);
 export const archiveObject = z.object({
   bucket: z.literal('FORM_ASSETS'), key: z.string().refine(key => previewPattern.test(key) || uploadPattern.test(key)),
   mime: allMime,
@@ -23,7 +23,7 @@ export function objectBytes(object) {
   const binary = atob(parsed.data), bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
   if (!match || !bytes.length || bytes.length > (upload ? uploadBytesLimit : objectBytesLimit) ||
     btoa(binary) !== parsed.data || match[1] !== parsed.customMetadata.workspaceId || match[2] !== parsed.customMetadata.flowId ||
-    parsed.customMetadata.mime !== parsed.mime || (!upload && parsed.mime === 'application/pdf')) throw Error('Invalid archive attachment custody.');
+    parsed.customMetadata.mime !== parsed.mime || (!upload && !parsed.mime.startsWith('image/'))) throw Error('Invalid archive attachment custody.');
   if (!matchesUploadSignature(parsed.mime, bytes)) throw Error('Invalid archive attachment type.');
   return bytes;
 }

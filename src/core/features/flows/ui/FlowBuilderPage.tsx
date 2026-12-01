@@ -1,3 +1,4 @@
+import { defaultRecordingSettings } from '../../../shared/recordings'
 import { defaultUploadSettings } from '../../../shared/fileUploads'
 import { MatrixSettings } from './MatrixSettings'
 import { ChatFormSettings } from '../../chat-integrations/ui'
@@ -329,7 +330,8 @@ export function FlowBuilderPage() {
               setCanvasAnswer(undefined)
               setSettingsText(Object.keys(media).length ? JSON.stringify(media) : '')
               if (!['single_choice', 'multiple_choice', 'priority', 'dropdown', 'matrix'].includes(nextType ?? '')) setChoices([])
-              if (nextType === 'file_upload') setSettingsText(JSON.stringify({ ...media, upload: defaultUploadSettings }))
+              if (nextType === 'recording') setSettingsText(JSON.stringify({ ...media, recording: defaultRecordingSettings }))
+              else if (nextType === 'file_upload') setSettingsText(JSON.stringify({ ...media, upload: defaultUploadSettings }))
               if (nextType === 'matrix' && questionType !== 'matrix') { setSettingsText(JSON.stringify({ ...media, matrixMode: 'single', matrixRows: [{ id: crypto.randomUUID(), label: 'Row 1' }] })); setChoices([{ newId: crypto.randomUUID(), value: '1', label: 'Disagree' }, { newId: crypto.randomUUID(), value: '2', label: 'Agree' }]) }
               if (nextType !== questionType) { setCanvasAnswer(undefined); setRules([]) }
             }} value={questionType ?? ''}>{questionTypes.map(type => <option value={type} key={type}>{questionTypeLabels[type]}</option>)}</select></label> : null}

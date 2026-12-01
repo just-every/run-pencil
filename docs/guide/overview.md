@@ -4,7 +4,7 @@ Pencil is a self-hosted form builder for one business. You build short forms tha
 
 ## What you get
 
-- **Short, adaptive forms.** A form is an optional welcome screen, a handful of questions, and a named completion screen. Question types include short text, email, ratings, NPS, dates, consent and file uploads. See [Build a form](build-a-form.md).
+- **Short, adaptive forms.** A form is an optional welcome screen, a handful of questions, and a named completion screen. Question types include short text, email, ratings, NPS, dates, consent, file uploads and audio or video recordings. See [Build a form](build-a-form.md).
 - **Answer paths.** Send people to different questions depending on what they said, and check the whole route in a preview before anyone sees it. See [Answer paths](branching.md).
 - **Numbered revisions.** Publishing makes an immutable revision. You can keep editing a new draft while the live form stays exactly as it was. See [Publish and share](publish-and-share.md).
 - **A public link, a script or an iframe.** Put the form on its own page or inside your website. See [Publish and share](publish-and-share.md).
@@ -29,7 +29,7 @@ Pencil is built for one business with one shared workspace. Everyone who signs i
 Check this list before you plan around Pencil. These things are not built yet, so you will not find them hidden in a setting.
 
 - **Named task-system integrations.** External tasks go to a webhook you run; there is no built-in Jira, Linear, Asana or similar connection.
-- **Roles, several workspaces, scheduling, file-upload questions, native mobile apps and single sign-on.** These are out of scope.
+- **Roles, several workspaces, scheduling, native mobile apps and single sign-on.** These are out of scope.
 - **Other kinds of embed.** The Share panel offers the public link, a script embed and a plain iframe, and nothing else.
 
 The dashboard line **Ask → Signal → Act** describes the whole loop: build a form, read results or request an analysis, then accept or write an action and decide whether it worked.

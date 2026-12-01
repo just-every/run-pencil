@@ -1,4 +1,4 @@
-import { selectedFiles } from '../../../shared/fileUploads'
+import { isAttachmentQuestion, selectedFiles } from '../../../shared/fileUploads'
 import type { PublicFlow } from '../../../app/api'
 import { formattedAnswer, interpolateAnswerRecall } from '../../../shared/answerRecall'
 import { isUnanswered } from '../../../shared/answers'
@@ -18,7 +18,7 @@ export function ReviewAnswers({ flow, steps, answers, disabled, onEdit }: {
       let display = 'Not answered'
       if (!isUnanswered(value)) {
         display = formattedAnswer(step, flow.choices.filter(choice => choice.stepId === step.id), value, recall)
-        if (step.questionType === 'file_upload') display = selectedFiles(value).map(file => file.name).join(', ')
+        if (isAttachmentQuestion(step.questionType)) display = selectedFiles(value).map(file => file.name).join(', ')
         if (isOtherAnswer(value)) {
           display = selectedChoiceIds(value).map(id => {
             const label = recall(flow.choices.find(choice => choice.id === id)!.label)

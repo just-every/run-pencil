@@ -1,3 +1,4 @@
+import { isAttachmentQuestion } from '../../shared/fileUploads'
 import { matrixScaleIssue } from '../../shared/matrix'
 import { completionRedirectIssues } from '../../shared/completionRedirect'
 import { calculationOperands, calculationInputs } from '../../shared/calculationInputs'
@@ -120,9 +121,9 @@ export function validateRevisionGraph(steps: StoredStep[], choices: StoredChoice
     choicesByStep.set(choice.stepId, current)
   }
 
-  const uploadSteps = steps.filter(step => step.questionType === 'file_upload')
+  const uploadSteps = steps.filter(step => isAttachmentQuestion(step.questionType))
   if (uploadSteps.length && (settings?.responseEdits?.enabled || steps.some(step => step.kind === 'payment'))) {
-    issues.push({ stepId: uploadSteps[0].stableId, reason: 'File uploads cannot be published with payments or editing after submission.' })
+    issues.push({ stepId: uploadSteps[0].stableId, reason: 'File uploads and recordings cannot be published with payments or editing after submission.' })
   }
 
   const welcomeSteps = steps.filter((step) => step.kind === 'welcome')

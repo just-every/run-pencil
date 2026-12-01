@@ -3,8 +3,8 @@ export class AiError extends Error { readonly code: AiErrorCode; readonly status
 export interface AiConfig { enabled?: boolean; model?: string; direct?: { baseUrl?: string; apiKey?: string }; models?: { baseUrl?: string; apiKey?: string }; features?: Record<string, 'direct' | 'models'>; }
 export interface AiOptions { feature?: string; signal?: AbortSignal; subject?: string; }
 export interface AiRequest { model?: string; stream?: boolean; [field: string]: unknown; }
-export interface AiClient { chat(body: AiRequest, options?: AiOptions): Promise<Response>; responses(body: AiRequest, options?: AiOptions): Promise<Response>; embeddings(body: AiRequest, options?: AiOptions): Promise<Response>; receipt(id: string, options?: AiOptions): Promise<Response>; }
-export interface AiTransport { request(input: { operation: 'chat' | 'responses' | 'embeddings' | 'receipt'; body?: AiRequest; feature: string; signal?: AbortSignal; selected: { name: string; baseUrl: string; apiKey: string } }): Promise<Response>; }
+export interface AiClient { chat(body: AiRequest, options?: AiOptions): Promise<Response>; responses(body: AiRequest, options?: AiOptions): Promise<Response>; embeddings(body: AiRequest, options?: AiOptions): Promise<Response>; transcriptions?(body: { file: File; model: string }, options?: AiOptions): Promise<Response>; receipt(id: string, options?: AiOptions): Promise<Response>; }
+export interface AiTransport { request(input: { operation: 'chat' | 'responses' | 'embeddings' | 'transcriptions' | 'receipt'; body?: AiRequest; feature: string; signal?: AbortSignal; selected: { name: string; baseUrl: string; apiKey: string } }): Promise<Response>; }
 export function createAiClient(config?: AiConfig, dependencies?: { fetch?: typeof fetch; transport?: AiTransport }): AiClient;
 export function aiConfig(env?: Record<string, unknown>, features?: AiConfig['features']): AiConfig;
 export function aiDiagnostics(config?: AiConfig): Array<{ feature: string; code: AiErrorCode; message: string }>;
