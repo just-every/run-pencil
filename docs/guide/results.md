@@ -90,6 +90,14 @@ Review the forms and counts, then choose **Download portable JSON** for the pers
 
 To delete the linked data, check **I confirm erasure of all linked data** and choose **Confirm privacy erasure**. Local erasure also revokes saved-response and invitation capabilities, redacts affected analysis and updates reports. Google Sheets row clears and supported response-webhook deletion notices enter the durable integration queues; check delivery status and retry failures in the integration ledger. The result lists destinations needing separate follow-up. Local erasure does not refund payments, cancel subscriptions, recall delivered messages, erase financial provider records or remove earlier downloaded copies.
 
+## Share a read-only report
+
+For a colleague who needs figures from one form, open its **Results** page and select a published revision. Set the filters you want to share. Under **Saved views and dashboards**, select the charts under **Chosen charts**, enter a **View name** and choose **Save current view**. The saved view uses a fixed cutoff for new responses. Erasing an included response can still change the figures. Save a fresh view for a later reporting period.
+
+Open the saved view and expand **Share this report**. For an internal report, enter a password and expiry before you choose **Create report link**. Copy the link when it appears and share the password separately. Open it in a signed-out profile to see what the recipient sees. The report shows protected aggregate figures and can withhold small groups or comparisons that could reveal them. The recipient gets no response rows, respondent identities, answer excerpts or workspace access.
+
+Use **Revoke link** in the same panel to remove access. A workspace backup retains the saved view but excludes the share link credentials. Open the restored view and create a fresh link before sharing it again.
+
 ## Get an email for new responses
 
 At the bottom of the results page, **Response notifications** lets each operator choose whether to be emailed about new completed responses on that flow.

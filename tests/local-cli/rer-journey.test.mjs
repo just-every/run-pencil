@@ -3,7 +3,38 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { request as httpRequest } from 'node:http';
+import { DatabaseSync } from 'node:sqlite';
 import { installation } from '../helpers/rer-installation.mjs';
+import { hash, initialize } from '../../scripts/deployment-data-core.mjs';
+import { kitLedger } from '../../scripts/deployment-data-ledger.mjs';
+import { exportData } from '../../scripts/deployment-data-local.mjs';
+
+test('local import distinguishes migration history and hosted archives before touching the destination', { timeout: 60_000 }, async () => {
+ const app = await installation();
+ try {
+  const exports = join(app.root, 'exports');
+  await mkdir(exports, { mode: 0o700 });
+  const source = join(exports, 'fixture.sqlite');
+  const db = new DatabaseSync(source);
+  try { initialize(db, kitLedger); } finally { db.close(); }
+  const hosted = join(exports, 'hosted.rer');
+  exportData(source, hosted);
+  const { payload } = JSON.parse(await readFile(hosted, 'utf8'));
+  const dated = join(exports, 'different-version.rer');
+  for (const migrations of [payload.migrations.slice(0, -1), [...payload.migrations, { name: 'later.sql', sha256: hash('later') }]]) {
+   const changed = { ...payload, migrations };
+   await writeFile(dated, JSON.stringify({ payload: changed, sha256: hash(JSON.stringify(changed)) }), { mode: 0o600 });
+   const refused = await app.run(['import', '--input', 'exports/different-version.rer', '--yes']);
+   assert.notEqual(refused.code, 0);
+   assert.match(refused.output, /different migration history.*exact Pencil source commit/);
+   await assert.rejects(stat(join(app.root, '.wrangler/state/v3')), { code: 'ENOENT' });
+  }
+  const refused = await app.run(['import', '--input', 'exports/hosted.rer', '--yes']);
+  assert.notEqual(refused.code, 0);
+  assert.match(refused.output, /hosted migration controller.*Test restoration/);
+  await assert.rejects(stat(join(app.root, '.wrangler/state/v3')), { code: 'ENOENT' });
+ } finally { await app.close(); }
+});
 
 test('real rer setup, one-click sign-in, preserved owner/settings, confirmed reset and complete local archive round trip', { timeout: 600_000 }, async () => {
  const app = await installation(); const email = 'synthetic-rer-owner@example.test';
@@ -84,7 +115,6 @@ test('real rer setup, one-click sign-in, preserved owner/settings, confirmed res
   assert.equal(workshopResponse.status, 201);
   await app.stop(empty); await assert.rejects(fetch(app.origin + '/health'));
   // A Platform-installed local database: export preserves its validated ledger without replaying it through Wrangler.
-  const { DatabaseSync } = await import('node:sqlite');
   const { databasePath } = await import('../../scripts/local/state.mjs');
   const { metadata } = await import('../../scripts/deployment-data-core.mjs');
   const { platformLedgerSQL } = await import('../../scripts/deployment-data-ledger.mjs');

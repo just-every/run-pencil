@@ -152,7 +152,7 @@ export function readStore(path) {
   const store = createStore(dirname(path)); store.db.exec('BEGIN');
   try {
     const reference = trustedReferenceMetadata();
-    const limits = {migrations:reference.migrations.length,columns:reference.tables.map(table=>table.columns.length)};
+    const limits = {migrations:reference.migrations,columns:reference.tables.map(table=>table.columns.length)};
     let previousTable = -1, previousRow;
     let previousObject;
     const parsed = archiveSchema.parse(readArchiveJSON(path, (table, ordinal, row) => {

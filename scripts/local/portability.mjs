@@ -3,7 +3,7 @@ import { RerError, refuse } from '@runeditrun/rer/errors';
 import { DatabaseSync } from 'node:sqlite';
 import { databasePath } from './state.mjs';
 import { metadata, readTable } from '../deployment-data-core.mjs';
-import { checkedLedger, platformLedger, validateLedger } from '../deployment-data-ledger.mjs';
+import { checkedLedger, kitLedger, platformLedger, validateLedger } from '../deployment-data-ledger.mjs';
 
 async function platformSchemaApplied(root) {
  const path = await databasePath(root);
@@ -24,10 +24,18 @@ async function transfer({ root, path, journal, store, signal, operationToken }, 
   const { readStore } = await import('../deployment-data-stream.mjs');
   // Validate before migrations can create a destination. Restore validates
   // again under the same operation lock before its atomic write transaction.
-  let archive;
-  try { archive = readStore(path); if (journal) readStore(journal).close(); }
-  catch { throw new RerError('invalid_archive', 'Pencil refused the archive before creating a destination. Preserve it and inspect its private source.', 1); }
+  let archive, controller;
+  try {
+   archive = readStore(path);
+   controller = archive.payload.d1Migrations.name;
+   if (journal) readStore(journal).close();
+  }
+  catch (error) {
+   if (error?.recoveryCode === 'MIGRATION_MISMATCH') throw new RerError('archive_source_mismatch', 'The archive or journal has a different migration history. Restore using the exact Pencil source commit that exported it, then upgrade the restored database. No destination was created or migrated.', 1);
+   throw new RerError('invalid_archive', 'Pencil refused the archive before creating a destination. Preserve it and inspect its private source.', 1);
+  }
   finally { archive?.close(); }
+  if (controller === kitLedger.name) throw new RerError('hosted_archive', 'This archive was made with the hosted migration controller. Use Backup > Test restoration or the hosted recovery instructions. No local destination was created or migrated.', 1);
  }
  if (!await platformSchemaApplied(root)) await store.run('Applying the current local schema', 'pnpm', ['exec', 'wrangler', 'd1', 'migrations', 'apply', 'DB', '--local', '--persist-to', '.wrangler/state', '--config', 'wrangler.jsonc'], { cwd: root, signal, env: { ...process.env, RER_LOCAL_OPERATION: operationToken, WRANGLER_SEND_METRICS: 'false' } });
  let output = '';

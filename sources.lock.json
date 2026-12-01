@@ -1041,7 +1041,7 @@
       "executable": false
     },
     "docs/guide/backup.md": {
-      "sha256": "3041cffdb10e0d9c9cf64d9b352ffd79a84ca6291f69cf54c19808a8f7da5022",
+      "sha256": "7ee0b2da18828b5a164220e591721c30b38f061f37a51270ddf64ceadcc21863",
       "executable": false
     },
     "docs/guide/branching.md": {
@@ -1061,7 +1061,7 @@
       "executable": false
     },
     "docs/guide/install.md": {
-      "sha256": "3041c212a7c84c3f94fb3c5acd8d49b7d40f2924f19cb533c390d8f5158d2c88",
+      "sha256": "3ebe79c113b5837beec368db04d4ecb24b1466cdad1838249d9a3a51bcc677bb",
       "executable": false
     },
     "docs/guide/invitations.md": {
@@ -1077,7 +1077,7 @@
       "executable": false
     },
     "docs/guide/privacy.md": {
-      "sha256": "a601954f24f4b7af1868f29a5ff85c8e01031fdade40b1cda2c28cce319d26de",
+      "sha256": "6373077a4969806272e3aacba39464f24791d2023f4aab42c135c9c4592d7729",
       "executable": false
     },
     "docs/guide/publish-and-share.md": {
@@ -1085,7 +1085,7 @@
       "executable": false
     },
     "docs/guide/results.md": {
-      "sha256": "eb355e238c3c3376f803eae8a9c6f29aad474abfff4903fde5aee4124c051b01",
+      "sha256": "0c20612f26a2e35f267c5caa64d8cb86040d0221b92cf4fca092be9b7973d247",
       "executable": false
     },
     "docs/HOSTING.md": {
@@ -1533,7 +1533,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "9568bff44d296ec32d939925bc203268ba2a4db50a54dfa37b79f8de385ce13c",
+      "sha256": "6bf05b757b690f71ce83c2183e907dc308dfb1030a4d43f413aeac3ac2dbbb65",
       "executable": false
     },
     "RELEASE.json": {
@@ -1817,7 +1817,7 @@
       "executable": false
     },
     "scripts/deployment-data-json.mjs": {
-      "sha256": "7b974548cac0fe507c953024d71a9fbc37914385f6de212c5386f01086c00f0f",
+      "sha256": "04ff5115de7762a8cfb419c35b8f424a2a1c913e50fdb8adba178af78639c744",
       "executable": false
     },
     "scripts/deployment-data-ledger.mjs": {
@@ -1889,7 +1889,7 @@
       "executable": false
     },
     "scripts/deployment-data-stream.mjs": {
-      "sha256": "ca4098dfcd1884acddcbcb14691e55345cc294833fd1398242f708a0efb3146d",
+      "sha256": "964df0c880e97a5b3030b6e5292affc8c3c5b7d4080af3eb30ecb897cad0f9a2",
       "executable": false
     },
     "scripts/deployment-data-test-helpers.mjs": {
@@ -2553,7 +2553,7 @@
       "executable": false
     },
     "scripts/local/portability.mjs": {
-      "sha256": "9222da70f47c22422bf7fede50f60fbde7cd7f33bdce41eac71e6fe0b3b0c5bc",
+      "sha256": "6d18ed6b1323b67e85e3b97ef78f9a85d0dacd6e49a51ed4aca925de4f950856",
       "executable": false
     },
     "scripts/local/state.mjs": {
@@ -9341,7 +9341,7 @@
       "executable": false
     },
     "tests/local-cli/rer-journey.test.mjs": {
-      "sha256": "bc0dc50b5163981b2592be7083587f6349ac876ea5b008cc5fc1f6778ece87b6",
+      "sha256": "8cb2d9d4df6ac1e3604a9de6111b1f4854541c4bdc3c979bdc648e2f1db6e1ee",
       "executable": false
     },
     "tests/local/setup.spec.ts": {

@@ -40,6 +40,8 @@ One exception to "nothing from outside" is deliberate. Your business logo is sto
 
 **Everyone on the team is equal.** Every operator can see and change every flow, response and recipient. There are no roles. In **Settings**, under **Operator access**, any operator can use **Invite an operator** (a name and email address) and can remove any other operator. The setup operator can only be removed by themselves, and the last operator cannot be removed. Because there is no narrower access, invite only people you trust with all your data.
 
+**Staff who only need summary figures can use a shared report.** Give them a [read-only report link](results.md#share-a-read-only-report), with a password and expiry for internal use. The link opens one aggregate view and grants no operator access. Access is tied to the link and any password, so a recipient who forwards both shares their access. Revoke the link when it is no longer needed.
+
 **Secrets stay on the server.** Keys and secrets are never included in what your browser downloads, in logs or in error messages. If a required setting is missing, Pencil refuses to start and names it, rather than running in a weakened state.
 
 **Pages are not framed.** Pencil documents refuse to be placed in another site's frame. The one exception is the embed page, on the websites you have allowed.

@@ -54,7 +54,7 @@ Open the private `RER_OPEN` link from `rer dev` again, or choose **Continue as o
 
 ## Upgrading a local install
 
-A newer Pencil can add database migrations. Take these steps in the source folder to move your copy to the newest source with your data:
+A newer Pencil can add database migrations. These steps apply to an unchanged copy that follows upstream. If you maintain your own branch, use [Upgrading an adapted copy](#upgrading-an-adapted-copy).
 
 1. Stop Pencil: `rer dev --stop` (and `rer preview --stop` if you ran preview).
 2. Export your product data: `mkdir -m 700 exports` once, then `rer export --output exports/before-upgrade.rer`. Credentials and private settings are excluded; preserve them separately as described in [Backup and restore](backup.md).
@@ -64,6 +64,18 @@ A newer Pencil can add database migrations. Take these steps in the source folde
 6. Start Pencil again: `rer dev`.
 
 If you skip step 5, `rer dev` applies the pending migrations itself before it serves, and names them in its server log. If they cannot be applied, it refuses to start and tells you to run `rer setup`; your forms never answer respondents from an out-of-date database. Keep the export until you have checked your forms and results.
+
+## Upgrading an adapted copy
+
+Keep the upstream revision you last adopted and commit your adaptation before upgrading. Workspace settings and forms live in the database, so they carry forward through migrations. Business files in their own directory can merge independently of upstream. Product code, dependency pins and migrations need review wherever both branches made changes.
+
+1. Stop writers and [save the complete archive and source commit](backup.md#back-up-a-local-installation). Prepare the upgrade on a candidate branch away from the working installation. Use `git fetch upstream --tags` with your Pencil upstream remote and select a reviewed release tag. If your remote is named `origin`, use that name instead.
+2. From the adaptation commit on the candidate branch, run `git merge --no-commit <release-tag>`. Review merged changes alongside the conflict list from `git status`. Keep your business files and deliberate source changes. Review `package.json` with its dependency lockfile and the runtime pin as a set.
+3. Compare migration names and bytes with both the currently applied history and the release. Keep all applied filenames and bytes. Stop if two applied migrations claim the same filename with different contents. For an unapplied custom migration, choose a new filename after the release's migrations and review any dependency on their schema. Resolve `CONTRACT.md` first if it changed, then regenerate its acceptance views according to AGENTS.md. After staging the intended result, regenerate `sources.lock.json` from the merged files with `node scripts/edition-authoring/cli.mjs lock`, even if Git merged it cleanly. Run the source lock check after committing.
+4. Restore the archive with its original source in an empty installation. Compare the re-export before starting the app. In that rehearsal installation, switch to the reviewed candidate and run `rer install`, `rer setup` and `rer dev` in that order. If an archive's history differs from the new source, this restore-then-migrate order is required.
+5. Open an existing public form, check an old response and its export, and verify your team's actual access using a separate browser profile. If you use password-protected forms or shared reports, replace their access credentials after restoration as described in [Backup and restore](backup.md#check-the-restored-data). Run the affected checks and typecheck listed in AGENTS.md before moving the working installation.
+
+Keep the original source and archive together. For recovery, restore that pair into a new installation. Moving Git back alone leaves a database that may already have the newer migrations.
 
 ## Optional local setup
 

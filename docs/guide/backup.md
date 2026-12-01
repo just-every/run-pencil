@@ -16,6 +16,7 @@ The archive contains these product records, with the exclusions below:
 - The stored Unicode search values for those answers, with the same private-data and erasure rules. Restoration retains them so existing answers remain searchable.
 - Contacts, custom fields, consent history, saved segments, invitation audiences and delivery history.
 - Audit history, starts and drop-off counters, notification preferences and delivery history.
+- Saved report views and dashboards.
 - Analysis runs, evidence links, draft rewrite sources and decisions, and AI usage.
 - Actions, measurements, external task deliveries and their attempts.
 - Import results, custody and erasure history.
@@ -25,6 +26,7 @@ Some things are left out or changed on purpose:
 
 - **Keep your secrets separately.** Mail provider keys, session secrets and private integration settings are not included. Reconnect integrations after restoring.
 - **Everyone signs in again.** Sign-in sessions, sign-in links, invitation credentials, API credentials and other active authorization are excluded. A restore cannot revive an old signed-out session. Respondents part-way through a form start again.
+- **Report readers need new links.** The restored saved view remains available to operators. Create a [new report link](results.md#share-a-read-only-report) for readers after restoring.
 - **Personal invitation and opt-out links do not survive.** Links emailed before restoration stop working. Unsent invitations stay pending and are not sent again; publish a new revision to invite those people again.
 - **Captured development mail and original import files are excluded.** The reviewed import result and its custody remain.
 - **Old responses do not send new notices.** Historical notification eligibility is disabled. Queued analysis does not call a provider automatically after restoration.
@@ -41,7 +43,7 @@ mkdir -m 700 exports
 
 Give retained backups different names, such as `pencil-2026-10-16.rer`. Command-line tools refuse existing output files. Your browser may choose a numbered filename when you download again.
 
-Use the same version of Pencil to create, check and restore an archive. Save the source version alongside the backup. A different database history is refused; do not edit the archive or its checksum to bypass this.
+Keep the exact source commit alongside the archive. An adapted copy can have a different migration history from stock Pencil with the same release number. Restore using the commit that made the archive, then migrate the restored installation if you want to move it to newer source.
 
 ## Back up a deployed database
 
@@ -59,15 +61,17 @@ Larger workspaces need the streaming maintainer command, which requires Cloudfla
 
 ## Back up a local installation
 
-Stop local servers before exporting:
+Commit any source changes first so the exact source can be recovered. Stop local servers before exporting:
 
 ```sh
+mkdir -p -m 700 exports
 rer dev --stop
 rer preview --stop
 rer export --output exports/pencil-backup.rer
+git rev-parse HEAD > exports/pencil-backup.commit
 ```
 
-These `rer` commands operate on your local installation only. They do not download the hosted database.
+Keep the sidecar commit ID and source available with the archive. The commit ID identifies source and carries no database data. These commands back up local product records and attachments. For a hosted backup, use the Backup page or the maintainer export.
 
 ## Restore into a new database
 
@@ -107,7 +111,7 @@ If erasure occurred between the archives, the restore is refused before creating
 
 ### Locally
 
-For an archive created by local `rer export`, use a fresh matching-source checkout and restore before setup:
+For an archive created by local `rer export`, check out the source commit that made it. Create an ignored `exports` directory in the fresh checkout and place a private copy of the archive there. Restore before setup:
 
 ```sh
 rer install
@@ -118,7 +122,7 @@ rer dev
 
 Use the archived owner’s email. Open the private `RER_OPEN` link that dev prints. For a previously used destination, stop dev and preview, export anything you need, and `rer reset --yes` before importing. Reset removes existing local data.
 
-Hosted archives use a different database controller and cannot be assumed to work with local `rer import`. Use the restore-test command for those files.
+A different migration history is refused before local migrations are applied. Open the source recorded with the backup and retry there. If local import identifies a hosted migration controller, use **Test restoration** on the Backup page or the restore-test command above.
 
 ### To a deployed database
 
@@ -134,7 +138,7 @@ Both the browser restoration test and the optional restore-test command compare 
 rer export --output exports/restored-check.rer
 ```
 
-Require the same `sha256` as the original. Starting Pencil creates normal session and rate-limit activity, which changes later backups. After activating a replacement, sign in again, inspect forms, answers, quarantine and delivery history, then check a public form.
+For a native local archive restored into the same controller, require the same `sha256` as the original. A supported Platform-to-Wrangler restore preserves product tables and objects while replacing the migration ledger, so the whole-archive checksum changes. Use **Test restoration** or the command-line restore test to prove exact re-export with the archive's original controller. Starting Pencil creates normal session and rate-limit activity, which changes later backups. After activating a replacement, sign in again, inspect forms, answers, quarantine and delivery history, then check a public form. For a password-protected form, [set and publish a replacement password](publish-and-share.md#restricted-forms) and test it from a signed-out profile. The original password and access grants are excluded from the archive.
 
 ## When to make a backup
 

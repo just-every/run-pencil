@@ -45,6 +45,10 @@ export function readArchiveJSON(path, consumeRow, limits, consumeObject) {
         if (Object.hasOwn(result, key)) invalid();
         space(); if (take() !== ':') invalid();
         result[key] = value([...path, key], depth + 1); space();
+        if (limits && path.length === 1 && path[0] === 'payload' && key === 'migrations'
+          && JSON.stringify(result[key]) !== JSON.stringify(limits.migrations)) {
+          throw failure('MIGRATION_MISMATCH', 'Archive migration history differs from the committed migration history.');
+        }
         const separator = take(); if (separator === '}') return result; if (separator !== ',') invalid();
       }
     }
@@ -56,12 +60,12 @@ export function readArchiveJSON(path, consumeRow, limits, consumeObject) {
       for (;;) {
         if (!streamed && !objects && limits) {
           let maximum;
-          if (path.join('.') === 'payload.migrations' || path.join('.') === 'payload.d1Migrations.rows') maximum = limits.migrations;
+          if (path.join('.') === 'payload.migrations' || path.join('.') === 'payload.d1Migrations.rows') maximum = limits.migrations.length;
           else if (path.join('.') === 'payload.tables') maximum = limits.columns.length;
           else if (path.join('.') === 'payload.d1Migrations.columns' || path.length === 4 && path[1] === 'd1Migrations' && path[2] === 'rows') maximum = hashedLedger.columns.length;
           else if (path.length === 4 && path[1] === 'tables' && path[3] === 'columns' || path.length === 5 && path[1] === 'tables' && path[3] === 'rows') maximum = limits.columns[path[2]];
           if (maximum === undefined || index >= maximum) {
-            if (path.includes('d1Migrations')) throw failure('MIGRATION_MISMATCH', 'D1 migration ledger differs from the committed migration history.');
+            if (path.includes('migrations') || path.includes('d1Migrations')) throw failure('MIGRATION_MISMATCH', 'Archive migration history differs from the committed migration history.');
             throw failure('INVENTORY_MISMATCH', 'Archive table/column inventory differs from the committed Pencil schema.');
           }
         }

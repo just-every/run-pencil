@@ -72,7 +72,7 @@ Read the guide at `/docs` on your copy (its source is [docs/guide](docs/guide/ov
 
 Keep `.dev.vars` private. Use `--port PORT` for an explicit loopback port. Stop dev with Ctrl-C or `rer dev --stop`.
 
-To upgrade a local install to newer source, stop dev, export, pull, then run `rer install`, `rer setup` and `rer dev`; [Upgrading a local install](docs/guide/install.md#upgrading-a-local-install) has the steps. `rer dev` also applies pending migrations before it serves, and refuses to start with "run rer setup" if it cannot.
+To upgrade an unchanged local install, stop dev, export, pull, then run `rer install`, `rer setup` and `rer dev`. If you maintain a business branch, follow [Upgrading an adapted copy](docs/guide/install.md#upgrading-an-adapted-copy) to review the merge and rehearse against a restored backup. `rer dev` also applies pending migrations before it serves, and refuses to start with "run rer setup" if it cannot.
 
 The source checks below need Node.js 22 or later with npm on your shell PATH, including when you started with the no-Node installer. Check `node --version` and `npm --version` before continuing. To retry an interrupted first launch with the installer-provided command, run `cd run-pencil && "$HOME/.local/bin/rer" dev`.
 
