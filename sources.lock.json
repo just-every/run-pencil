@@ -8977,7 +8977,7 @@
       "executable": false
     },
     "tests/e2e/program-scorecards.spec.ts": {
-      "sha256": "03b369e2cd9aaa63289d3d04803f00e70dfcd0f5649c5ee5cd75cb4b8719a6b2",
+      "sha256": "987599019c86c48b7840e3a3113e3b4c2c38f76ac30cb4a3447441b21e70574b",
       "executable": false
     },
     "tests/e2e/public-flow.spec.ts": {

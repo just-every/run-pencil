@@ -22,16 +22,18 @@ contract('PROG-003', 'a program dashboard opens a live CSAT scorecard from its s
     expect(response.ok(), `${path} returned ${response.status()}`).toBe(true)
     return response.status() === 204 ? undefined as T : await response.json() as T
   }
-  const { flow, questions } = await collectScoreTrendScenario(call, `scorecards-${info.project.name}-${Date.now()}`)
+  const fixtureId = `${info.project.name}-${Date.now()}`
+  const { flow, questions } = await collectScoreTrendScenario(call, `scorecards-${fixtureId}`)
   const { view } = await call<SavedViewDetail>(`/api/app/flows/${flow.id}/saved-views`, { name: 'Workshop feedback', revisionId: questions[0].revisionId })
-  await call<SavedDashboard>('/api/app/report-dashboards', { name: 'Workshop experience', scope: 'program', viewIds: [view.id] })
+  const dashboardName = `Workshop experience ${fixtureId}`
+  await call<SavedDashboard>('/api/app/report-dashboards', { name: dashboardName, scope: 'program', viewIds: [view.id] })
   const { policies } = await call<{ policies: Record<string, unknown> }>('/api/app/analysis')
   await call('/api/app/analysis/policies', { ...policies, disclosureThreshold: 4 }, 'PUT')
   try {
     await page.goto(`/app/flows/${flow.id}/results`)
     await page.getByText('Saved views and dashboards', { exact: true }).click()
     await page.getByText('Arrange a dashboard', { exact: true }).click()
-    await page.getByRole('button', { name: 'Workshop experience', exact: true }).click()
+    await page.getByRole('button', { name: dashboardName, exact: true }).click()
     const scorecard = page.getByRole('region', { name: 'Program scorecards' })
     await expect(scorecard.getByLabel('Scorecard question')).toContainText('CSAT · How satisfied were you?')
     await expect(scorecard.getByLabel('Scorecard period')).toHaveValue('week')
