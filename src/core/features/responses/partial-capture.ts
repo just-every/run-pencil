@@ -49,7 +49,7 @@ export async function advanceWithPartial(db: D1Database, input: PartialWrite, pr
       SELECT s.id,s.revision_id,?,?,?,?,s.created_at,?,strftime('%Y-%m-%dT%H:%M:%fZ',s.created_at,?)
       FROM respondent_sessions s JOIN flow_revisions r ON r.id=s.revision_id JOIN flows f ON f.id=r.flow_id
       WHERE s.id=? AND s.revision_id=? AND s.session_token_hash=? AND f.slug=? AND s.completed_at IS NULL AND s.expires_at>?
-        AND json_extract(r.form_settings_json,'$.partialResponses')=1
+        AND s.partial_capture_ended=0 AND json_extract(r.form_settings_json,'$.partialResponses')=1
         AND f.status IN ('open','closed') AND r.admission_closed_at IS NULL AND (r.deadline_at IS NULL OR r.deadline_at>?)
         AND NOT EXISTS(SELECT 1 FROM responses WHERE session_id=s.id)
         AND (s.source!='invitation' OR EXISTS(SELECT 1 FROM invitation_participants p

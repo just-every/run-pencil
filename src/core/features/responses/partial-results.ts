@@ -1,11 +1,11 @@
 import { NotFoundError } from '../../shared/errors'
 import { choiceIdsSql } from '../../shared/otherChoices'
-import { displayAnswer } from '../reporting/displayAnswer'
-import { ungovernedPartialSql } from '../retention/items'
+import { displayAnswer } from '../reporting'
 
 const fromPartial = `FROM partial_responses p JOIN flow_revisions r ON r.id=p.revision_id
-  JOIN flows f ON f.id=r.flow_id JOIN flow_steps q ON q.revision_id=r.id AND q.stable_id=p.last_step_id`
-const scope = `f.workspace_id=? AND f.id=? AND (p.expires_at>? OR NOT (${ungovernedPartialSql('r.id')}))`
+  JOIN flows f ON f.id=r.flow_id LEFT JOIN form_retention policy ON policy.flow_id=f.id
+  JOIN flow_steps q ON q.revision_id=r.id AND q.stable_id=p.last_step_id`
+const scope = `f.workspace_id=? AND f.id=? AND (p.expires_at>? OR policy.flow_id IS NOT NULL)`
 const projection = `p.session_id AS id,p.revision_id AS revisionId,r.number AS revisionNumber,
   p.last_step_id AS lastStepId,q.prompt AS lastStep,p.updated_at AS updatedAt`
 const pageSize = 20

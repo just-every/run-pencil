@@ -16,6 +16,7 @@ export async function eraseRetainedItem(db:D1Database,item:RetainedItem,now:stri
       before,
       {sql:`INSERT INTO audit_entries(id,workspace_id,kind,subject_type,subject_id,details_json,created_at)
         SELECT ?,workspace_id,'retention.partial-erased','flow',id,'{}',? FROM flows WHERE id=?`,params:[crypto.randomUUID(),now,item.flow_id]},
+      {sql:'UPDATE respondent_sessions SET partial_capture_ended=1 WHERE id=?',params:[item.item_id]},
       {sql:'DELETE FROM partial_responses WHERE session_id=?',params:[item.item_id]},
       restoreCheckpoint,
       {sql:'DELETE FROM ik_d1_assertions'},after,

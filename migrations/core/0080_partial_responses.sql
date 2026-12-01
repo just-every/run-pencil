@@ -1,5 +1,7 @@
 -- The response ledger only holds final submissions. Partial snapshots have their
 -- own custody so session token expiry and legal hold can run independently.
+ALTER TABLE respondent_sessions ADD COLUMN partial_capture_ended INTEGER NOT NULL DEFAULT 0 CHECK(partial_capture_ended IN (0,1));
+
 CREATE TABLE partial_responses (
   session_id TEXT PRIMARY KEY NOT NULL,
   revision_id TEXT NOT NULL REFERENCES flow_revisions(id) ON DELETE CASCADE,

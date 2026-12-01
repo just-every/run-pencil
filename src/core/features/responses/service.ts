@@ -191,11 +191,16 @@ export class ResponseService {
   async advancePublicSession(input: { slug: string; sessionId: string; sessionToken: string; stepId: string; partial?: PartialAdvance }) {
     const tokenHash = await this.hash(input.sessionToken)
     const partial = input.partial && await this.preparePartial(input, tokenHash, input.partial)
-    const advanced = await this.repository.advanceSession({ slug: input.slug, sessionId: input.sessionId, sessionTokenHash: tokenHash, stepStableId: partial?.lastStepId ?? input.stepId, now: new Date().toISOString() }, partial)
-    if (!advanced) {
+    const progress = { slug: input.slug, sessionId: input.sessionId, sessionTokenHash: tokenHash,
+      stepStableId: partial?.lastStepId ?? input.stepId, now: new Date().toISOString() }
+    const capture = partial?.captureAllowed ? partial : undefined
+    if (!await this.repository.advanceSession(progress, capture)) {
       const context = await this.repository.findSubmissionContext(input.sessionId, tokenHash)
       if (!context || context.session.completedAt || context.session.expiresAt <= new Date().toISOString()) throw new SessionUnavailableError()
-      if (partial) throw new FlowClosedError({ title: context.revision.title, slug: context.flow.slug })
+      // Retention can erase the snapshot after validation. The session can
+      // still move forward and submit, but may not recreate the erased copy.
+      if (capture && context.session.partialCaptureEnded && await this.repository.advanceSession(progress)) return
+      if (capture) throw new FlowClosedError({ title: context.revision.title, slug: context.flow.slug })
       throw new ValidationError('This screen is not part of your response session.')
     }
   }
@@ -235,9 +240,13 @@ export class ResponseService {
     }))
     const identityJson = JSON.stringify({
       verifiedEmail: access?.email,
+      verifiedSubject: access?.subject,
       hidden: Object.fromEntries(settings.hiddenFields.filter(field => field.category === 'identifying' && Object.hasOwn(hiddenContext.hidden, field.id)).map(field => [field.id, hiddenContext.hidden[field.id]])),
     })
-    return { revisionId: revision.id, lastStepId: result.lastStepId, participantId: invitation ? invitation.id : null, identityJson, answers }
+    return {
+      revisionId: revision.id, lastStepId: result.lastStepId, participantId: invitation ? invitation.id : null, identityJson, answers,
+      captureAllowed: !session.partialCaptureEnded && Date.parse(session.createdAt) + sessionRetentionMilliseconds > Date.now(),
+    }
   }
 
   async submitPublicResponse(input: IdentityInput & { slug: string; sessionId: string; sessionToken: string; idempotencyKey: string; answers: AnswerInput[]; prefillProof?:string; hidden?:Record<string,unknown>; honeypot?: string; loadTime?: string; clientAddress?: string; invitationToken?: string }) {

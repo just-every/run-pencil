@@ -12,3 +12,4 @@ export { resultSummary, responseRateFilter } from './summary'
 export { ledgerFilterSchema } from './filter'
 
 export type { SavedViewDefinition, SavedView, SavedViewDetail, SavedDashboard, SavedReportShare, SharedReport, SharedCrosstabTable } from './savedModel'
+export { displayAnswer } from './displayAnswer'

@@ -19,6 +19,3 @@ export const retainedItemsSql = `
 export const ungovernedSaveSql = (sessionId:string) => `NOT EXISTS(
   SELECT 1 FROM respondent_saves saved JOIN flow_revisions r ON r.id=saved.revision_id
   JOIN form_retention p ON p.flow_id=r.flow_id WHERE saved.session_id=${sessionId})`
-
-export const ungovernedPartialSql = (revisionId: string) => `NOT EXISTS(
-  SELECT 1 FROM flow_revisions r JOIN form_retention p ON p.flow_id=r.flow_id WHERE r.id=${revisionId})`
