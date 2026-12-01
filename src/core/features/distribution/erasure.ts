@@ -47,7 +47,10 @@ export async function eraseContact(db:D1Database, workspaceId: string, contactId
         UNION
         SELECT d.idempotency_key FROM notification_deliveries d JOIN responses r ON r.id=d.response_id JOIN invitation_participants p ON p.id=r.participant_id WHERE p.contact_id=?1 AND p.workspace_id=?2
         UNION
-        SELECT d.id FROM confirmation_deliveries d JOIN responses r ON r.id=d.response_id JOIN invitation_participants p ON p.id=r.participant_id WHERE p.contact_id=?1 AND p.workspace_id=?2))
+        SELECT d.id FROM confirmation_deliveries d JOIN responses r ON r.id=d.response_id JOIN invitation_participants p ON p.id=r.participant_id WHERE p.contact_id=?1 AND p.workspace_id=?2
+        UNION
+        SELECT d.id FROM submission_work_mail d JOIN submission_work_items work ON work.id=d.work_id
+          JOIN responses r ON r.id=work.response_id JOIN invitation_participants p ON p.id=r.participant_id WHERE p.contact_id=?1 AND p.workspace_id=?2))
        +(SELECT count(*) FROM local_mail_outbox WHERE delivery_id IN(SELECT d.idempotency_key FROM mail_deliveries d JOIN invitation_participants p ON p.id=d.participant_id WHERE p.contact_id=?1 AND p.workspace_id=?2))) AS localMessages
     `).bind(contactId,workspaceId).first())!
     const owned = `SELECT r.id FROM responses r JOIN invitation_participants p ON p.id = r.participant_id WHERE p.contact_id = ? AND p.workspace_id = ?`

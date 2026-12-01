@@ -2,7 +2,7 @@
 export type LedgerFilter = {
   deviceClass?: 'mobile' | 'tablet' | 'desktop' | 'unknown'
   codeId?: string; workflowStatus?: string; workflowAssignee?: string; workflowTag?: string
-  search?: string; collectorId?: string; revisionId?: string
+  search?: string; collectorId?: string; revisionId?: string; responseId?: string
   source?: 'direct' | 'embed' | 'invitation' | 'unknown' | 'imported'
   participantStatus?: 'eligible' | 'opted-out' | 'bounced'
   from?: string; to?: string; answerStepId?: string; answerValue?: string; offset?: number

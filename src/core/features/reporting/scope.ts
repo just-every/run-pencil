@@ -15,6 +15,7 @@ export function responseScope(workspaceId: string, flowId: string, filter: Ledge
     parts.push("(r.source != 'imported' OR EXISTS (SELECT 1 FROM form_import_targets t WHERE t.target_id = r.id AND t.kind = 'response' AND t.workspace_id = r.workspace_id AND t.committed_at <= ?))")
     bindings.push(cutoff)
     if (state === 'released') { parts.push('r.released_at <= ?'); bindings.push(cutoff) }
+    if (filter.responseId) { parts.push('r.id = ?'); bindings.push(filter.responseId) }
     for (const [value, sql] of [[filter.revisionId, 'r.revision_id = ?'], [filter.source, 'r.source = ?'], [filter.from, 'r.completed_at >= ?'], [filter.to, 'r.completed_at <= ?']] as const) if (value) { parts.push(sql); bindings.push(value) }
     if (filter.deviceClass) { parts.push("COALESCE(r.device_class,'unknown') = ?"); bindings.push(filter.deviceClass) }
     if (filter.collectorId) { parts.push('EXISTS (SELECT 1 FROM response_collector rc JOIN collectors c ON c.id=rc.collector_id WHERE rc.response_id=r.id AND c.flow_id=r.flow_id AND c.id=?)'); bindings.push(filter.collectorId) }

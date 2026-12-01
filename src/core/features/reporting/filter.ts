@@ -8,7 +8,7 @@ export const ledgerFilterSchema = z.object({
   deviceClass: z.enum(['mobile', 'tablet', 'desktop', 'unknown']).optional(),
   codeId: resourceId.optional(), search: searchPhrase.optional(),
   workflowStatus: resourceId.optional(), workflowAssignee: resourceId.optional(), workflowTag: workflowTag.optional(),
-  collectorId: resourceId.optional(), revisionId: resourceId.optional(),
+  collectorId: resourceId.optional(), revisionId: resourceId.optional(), responseId: resourceId.optional(),
   source: z.enum(['direct', 'embed', 'invitation', 'unknown', 'imported']).optional(),
   participantStatus: z.enum(['eligible', 'opted-out', 'bounced']).optional(),
   from: z.string().datetime().optional(), to: z.string().datetime().optional(),

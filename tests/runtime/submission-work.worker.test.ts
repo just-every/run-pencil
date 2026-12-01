@@ -1,7 +1,9 @@
 import { applyD1Migrations, env, type D1Migration } from 'cloudflare:test'
-import { beforeAll, expect } from 'vitest'
+import { beforeAll, expect, vi } from 'vitest'
 import { contract } from '../../src/test/contract'
 import type { SubmissionWork } from '../../src/core/features/submissions/work-model'
+import type { WorkerBindings } from '../../src/core/app/environment'
+import worker from '../../src/core/app/worker'
 import { actionsHttp } from './actions-fixture'
 
 declare const __PENCIL_CORE_MIGRATIONS__: D1Migration[]
@@ -52,4 +54,94 @@ contract(['WORK-004', 'BASE-ACCESS-004'], 'submission work is scoped to a releas
   const cancelled = await readWork(await fixture.call(url + '/' + handoff.id, { action: 'cancel' }))
   expect(cancelled.state).toBe('cancelled')
   expect(cancelled.deliveries.map(row => row.status)).toEqual(Array(4).fill('cancelled'))
+})
+
+type Mail = { subject: string; personalizations: { to: { email: string }[] }[]; headers: Record<string, string>; custom_args: { rer_delivery_id: string } }
+const mailBindings = { MAIL_PROVIDER: 'sendgrid', MAIL_API_KEY: crypto.randomUUID(), MAIL_FROM: 'no-reply@example.test',
+  APP_ORIGIN: 'https://forms.example.test', SEED_ADMIN_EMAIL: 'admin@example.test', SEED_SAMPLE_DATA: 'false' }
+
+async function tick(time: string, concurrent = false) {
+  vi.setSystemTime(new Date(time))
+  const scheduled = () => worker.scheduled!({ scheduledTime: Date.parse(time), cron: '* * * * *', noRetry() {} } as ScheduledController,
+    { ...env, ...mailBindings } as unknown as WorkerBindings, { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext)
+  if (concurrent) await Promise.all([scheduled(), scheduled()])
+  else await scheduled()
+}
+
+contract(['WORK-004', 'WS-002', 'BASE-OPS-003'], 'two approval reminders and one escalation follow the workspace clock, and approval and handoff cancellation stop future mail', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-02T12:30:00.000Z'))
+  const messages: Mail[] = []
+  const sender = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, options) => {
+    const message = JSON.parse(String(options?.body)) as Mail
+    if (message.subject.startsWith('Submission ')) messages.push(message)
+    return new Response(null, { status: message.subject === 'Submission handoff reminder' ? 429 : 202 })
+  })
+  try {
+    const fixture = await actionsHttp()
+    const url = await submission(fixture)
+    await env.DB.prepare("UPDATE workspaces SET time_zone='America/New_York' WHERE id=?").bind(fixture.workspaceId).run()
+    await env.DB.prepare('UPDATE oa_sessions SET expires_at=? WHERE id IN (?,?)')
+      .bind(Date.parse('2026-12-05T00:00:00Z'), fixture.owner.sessionId, fixture.lead.sessionId).run()
+    const input = schedule(fixture)
+    const approval = await readWork(await fixture.call(url, input), 201)
+
+    await tick('2026-12-02T13:59:00.000Z')
+    expect(messages).toHaveLength(0)
+    expect((await readWork(await fixture.call(url))).deliveries[0]).toMatchObject({ status: 'pending', attempts: 0 })
+    for (const [time, count] of [['14:00', 1], ['14:30', 2], ['15:30', 3]] as const) {
+      const instant = `2026-12-02T${time}:00.000Z`
+      await tick(instant, true)
+      await tick(instant)
+      expect(messages).toHaveLength(count)
+    }
+    expect(messages.map(message => message.subject)).toEqual(['Submission approval reminder', 'Submission approval reminder', 'Submission approval overdue'])
+    expect(messages.map(message => message.personalizations[0].to[0].email)).toEqual(
+      [fixture.owner, fixture.owner, fixture.lead].map(operator => `${operator.operatorId}@operators.example.test`))
+    expect(messages.map(message => message.custom_args.rer_delivery_id)).toEqual(approval.deliveries.slice(0, 3).map(delivery => delivery.id))
+    expect(messages.every(message => message.headers['Auto-Submitted'] === 'auto-generated')).toBe(true)
+    expect(JSON.stringify(messages)).not.toContain('Private respondent answer')
+    const responseId = url.split('/').at(-2)!
+    expect(JSON.stringify(messages)).toContain(`/app/flows/${fixture.flowId}/inbox?submission=${responseId}`)
+    const linked = await (await fixture.call(`/api/app/flows/${fixture.flowId}/ledger?responseId=${responseId}`)).json<{ responses: { id: string }[] }>()
+    expect(linked.responses.map(response => response.id)).toEqual([responseId])
+
+    expect((await readWork(await fixture.call(url))).canFinish).toBe(true)
+    const approved = await readWork(await fixture.as(fixture.owner.token)(url + '/' + approval.id, { action: 'finish' }))
+    expect(approved.state).toBe('approved')
+    expect(approved.deliveries.map(delivery => delivery.status)).toEqual(['sent', 'sent', 'sent', 'cancelled'])
+    await tick('2026-12-02T16:31:00.000Z')
+    expect(messages).toHaveLength(3)
+
+    const handoff = await readWork(await fixture.call(url, { ...input, kind: 'handoff' }), 201)
+    await tick('2026-12-02T17:31:00.000Z')
+    expect(messages.at(-1)?.subject).toBe('Submission handoff reminder')
+    expect(messages).toHaveLength(4)
+    expect((await readWork(await fixture.call(url))).deliveries[0]).toMatchObject({ status: 'pending', attempts: 1 })
+    const cancelled = await readWork(await fixture.call(url + '/' + handoff.id, { action: 'cancel' }))
+    expect(cancelled.deliveries.map(delivery => delivery.status)).toEqual(Array(4).fill('cancelled'))
+    await tick('2026-12-02T17:32:00.000Z')
+    await tick('2026-12-03T14:00:00.000Z')
+    expect(messages).toHaveLength(4)
+
+    const audit = await (await fixture.call(`/api/app/audit?flowId=${fixture.flowId}&limit=50`)).json<{ rows: { kind: string; actor: unknown; details: Record<string, string> }[] }>()
+    expect(audit.rows.filter(row => row.kind === 'submission.work_mail' && row.details.status === 'sent')).toHaveLength(3)
+    expect(audit.rows).toContainEqual(expect.objectContaining({ kind: 'submission.work_closed', actor: expect.any(Object), details: { state: 'approved' } }))
+
+    const restored = await readWork(await fixture.call(url, { ...input, kind: 'handoff' }), 201)
+    // Archive restoration keeps delivery records with sending disabled.
+    await env.DB.prepare('UPDATE submission_work_items SET armed=0 WHERE id=?').bind(restored.id).run()
+    await tick('2026-12-03T18:00:00.000Z')
+    expect(messages).toHaveLength(4)
+    expect(await readWork(await fixture.call(url))).toMatchObject({ paused: true, state: 'pending' })
+    expect((await fixture.call('/api/app/responses/' + responseId, undefined, { method: 'DELETE' })).status).toBe(204)
+    expect((await fixture.call(url)).status).toBe(404)
+    for (const workId of [approval.id, handoff.id, restored.id]) {
+      const count = await env.DB.prepare('SELECT count(*) AS n FROM submission_work_mail WHERE work_id=?').bind(workId).first()
+      expect(count).toEqual({ n: 0 })
+    }
+  } finally {
+    sender.mockRestore()
+    vi.useRealTimers()
+  }
 })

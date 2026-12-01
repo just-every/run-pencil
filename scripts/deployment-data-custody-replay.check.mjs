@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 
-test('[DATA-001,BASE-DATA-001,IMPORT-004,BASE-OPS-003,LEDG-006,PAY-001] whole-data delivery recovery retains exact product custody and never replays restored capabilities', async () => {
+test('[DATA-001,BASE-DATA-001,IMPORT-004,BASE-OPS-003,LEDG-006,PAY-001,WORK-004] whole-data delivery recovery retains exact product custody and never replays restored capabilities', async () => {
   // deployment-data-custody-replay: retain its complete restoration workload and assertions.
   try {
     await (async () => {
@@ -337,6 +337,18 @@ test('[DATA-001,BASE-DATA-001,IMPORT-004,BASE-OPS-003,LEDG-006,PAY-001] whole-da
           }
           const reminderRows = db.prepare('SELECT * FROM action_reminders ORDER BY id').all()
           const reminderAttempts = db.prepare('SELECT * FROM action_reminder_attempts ORDER BY id').all()
+          insert('operators', { id: 'lead', workspace_id: 'w', email: 'lead@example.test', display_name: 'Team lead', is_setup_operator: 0, created_at: stamp, updated_at: stamp })
+          insert('responses', { id: 'work-response', workspace_id: 'w', flow_id: 'f', revision_id: 'r', session_id: 'old-work-session', session_token_hash: 'work-hash',
+            idempotency_key: 'work-receipt', state: 'released', released_at: stamp, completed_at: stamp, created_at: stamp, updated_at: stamp })
+          insert('submission_workflows', { response_id: 'work-response', status_id: 'in-review', version: 1, updated_at: stamp })
+          const deadline = '2026-10-13T12:00:00.000Z'
+          const work = { id: 'work', response_id: 'work-response', sequence: 1, kind: 'handoff', assignee_id: 'o', escalation_id: 'lead',
+            deadline_at: deadline, state: 'pending', armed: 1, created_at: stamp, updated_at: stamp }
+          insert('submission_work_items', work)
+          insert('submission_work_mail', { id: 'sent-reminder', work_id: work.id, kind: 'reminder', due_at: stamp, available_at: stamp, status: 'sent',
+            attempts: 1, first_attempt_at: stamp, last_attempt_at: stamp })
+          insert('submission_work_mail', { id: 'pending-escalation', work_id: work.id, kind: 'escalation', due_at: deadline, available_at: deadline })
+          const workMail = db.prepare('SELECT * FROM submission_work_mail ORDER BY due_at').all()
           db.close()
           const summary = exportData(source, archive)
           const importedSummary = importData(archive, target)
@@ -354,6 +366,8 @@ test('[DATA-001,BASE-DATA-001,IMPORT-004,BASE-OPS-003,LEDG-006,PAY-001] whole-da
             assert.equal(restored.prepare('SELECT observed_value FROM action_measurements').get().observed_value, 52)
             assert.deepEqual(restored.prepare('SELECT * FROM action_reminders ORDER BY id').all(),reminderRows)
             assert.deepEqual(restored.prepare('SELECT * FROM action_reminder_attempts ORDER BY id').all(),reminderAttempts)
+            assert.deepEqual({ ...restored.prepare('SELECT * FROM submission_work_items').get() }, { ...work, armed: 0 })
+            assert.deepEqual(restored.prepare('SELECT * FROM submission_work_mail ORDER BY due_at').all(), workMail)
             assert.deepEqual(restored.prepare('PRAGMA foreign_key_check').all(), [])
             // The same FK path used by action erasure removes its full delivery graph.
             restored.prepare('DELETE FROM action_task_attempts').run()

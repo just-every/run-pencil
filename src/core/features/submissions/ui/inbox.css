@@ -60,6 +60,13 @@
 .submission-inbox h3{font:700 18px/1.3 Georgia,serif;margin:0 0 11px}
 .submission-inbox .question{font-weight:600;margin:0 0 5px;line-height:20px}
 .submission-inbox .answer{margin:0 0 14px;line-height:21px;font-size:15px}
+.submission-inbox .submission-work{border-bottom:1px solid #e2e4e7;margin-bottom:16px;padding-bottom:16px;overflow-wrap:anywhere}
+.submission-inbox .submission-work p{margin:0 0 8px}
+.submission-inbox .work-form{display:grid;gap:12px;min-inline-size:0;border:0;padding:0}
+.submission-inbox .work-form legend{margin-bottom:12px;font-weight:600}
+.submission-inbox .work-form .text-input{width:100%;min-width:0}
+.submission-inbox .work-deliveries{padding-inline-start:1.25rem;margin:8px 0 12px}
+.submission-inbox .work-deliveries li + li{margin-top:4px}
 .submission-inbox .answers{border-bottom:1px solid #e2e4e7;padding-bottom:2px}
 .submission-inbox .tags{display:flex;align-items:center;gap:9px;padding:20px 0 19px;border-bottom:1px solid #e2e4e7}
 .submission-inbox .tags h3{margin:0 9px 0 0}

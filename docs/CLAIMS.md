@@ -138,7 +138,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | WORK-001 | Submission inbox | target | done | `tests/e2e/response-search.spec.ts`; `tests/e2e/submission-inbox-journey.ts`; `tests/runtime/submissions.worker.test.ts` |
 | WORK-002 | Approval flows | target | missing |  |
 | WORK-003 | Multi-person forms | target | missing |  |
-| WORK-004 | Workflow reminders and escalation | target | missing |  |
+| WORK-004 | Workflow reminders and escalation | target | partial | `tests/runtime/submission-work.worker.test.ts`; `tests/e2e/submission-work.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs` |
 | WORK-005 | Submission PDFs and generated documents | target | missing |  |
 | RSLT-001 | Response summary | published | done | `tests/runtime/journey.worker.test.ts`; `tests/runtime/ledger-filters.worker.test.ts`; `tests/runtime/reporting-bounded.worker.test.ts`; `tests/e2e/answer-results.spec.ts`; `tests/e2e/distribution-foundation.spec.ts`; `tests/e2e/imported-results.spec.ts`; `tests/e2e/reporting-counts.spec.ts`; `tests/e2e/text-answer-plurals.spec.ts` |
 | RSLT-002 | Drop-off by question | published | done | `tests/e2e/answer-results.spec.ts`; `tests/e2e/imported-results.spec.ts`; `tests/e2e/text-answer-plurals.spec.ts` |

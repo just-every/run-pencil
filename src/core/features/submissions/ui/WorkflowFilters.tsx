@@ -12,6 +12,7 @@ export function WorkflowFields({ options, value, onChange }: { options: Submissi
 /** The chips for the workflow filters in `value`. */
 export function workflowChips(options: SubmissionOptions | undefined, value: LedgerFilter, onChange: (value: LedgerFilter) => void): FilterChip[] {
  const chips: FilterChip[] = []
+ if (value.responseId) chips.push({ key: 'Submission', label: 'Linked submission', onRemove: () => onChange({ ...value, responseId: undefined, offset: 0 }) })
  if (value.workflowStatus) chips.push({ key: 'Status', label: `Status: ${options?.statuses.find(s=>s.id===value.workflowStatus)?.name ?? 'Unavailable status'}`, onRemove: () => onChange({ ...value, workflowStatus: undefined, offset: 0 }) })
  if (value.workflowAssignee) chips.push({ key: 'Assignee', label: `Assignee: ${value.workflowAssignee === 'unassigned' ? 'Unassigned' : options?.operators.find(o=>o.id===value.workflowAssignee)?.displayName ?? 'Former operator'}`, onRemove: () => onChange({ ...value, workflowAssignee: undefined, offset: 0 }) })
  if (value.workflowTag) chips.push({ key: 'Tag', label: `Tag: ${value.workflowTag}`, onRemove: () => onChange({ ...value, workflowTag: undefined, offset: 0 }) })

@@ -11,9 +11,9 @@ import { SubmissionDetail } from './SubmissionDetail'
 import { shortDateTime } from '../../../shared/ui/shortDate'
 import { keepIfSame, useQuietRefresh } from '../../../shared/ui/useQuietRefresh'
 import { LoadProblem, loadFailure, type LoadFailure } from '../../../app/ui/LoadProblem'
-export function InboxPage({flowId}:{flowId:string}) {
+export function InboxPage({flowId, initialSubmission}:{flowId:string;initialSubmission?:string}) {
  const [ledger,setLedger]=useState<Ledger>(),[options,setOptions]=useState<SubmissionOptions>(),[metadata,setMetadata]=useState(new Map<string,SubmissionMetadata>()),[zone,setZone]=useState<string>(),[error,setError]=useState<string>(),[notice,setNotice]=useState<string>(),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[refresh,setRefresh]=useState(0),[missing,setMissing]=useState<LoadFailure>()
- const [filter,setFilter]=useState<LedgerFilter>({}),[selected,setSelected]=useState<string>(),[checked,setChecked]=useState<string[]>([]),[customName,setCustomName]=useState('')
+ const [filter,setFilter]=useState<LedgerFilter>({responseId:initialSubmission}),[selected,setSelected]=useState(initialSubmission),[checked,setChecked]=useState<string[]>([]),[customName,setCustomName]=useState('')
  const generation=useRef(0)
  function changeFilter(next:LedgerFilter){setFilter(next);setSelected(undefined)}
  useEffect(()=>{const current=++generation.current;setLoading(true);setLedger(undefined);setError(undefined);setChecked([]);Promise.all([reportingApi.ledger(flowId,filter),submissionsApi.options(flowId),api.workspace()]).then(async([data,choices,workspace])=>{const result=data.responses.length?await submissionsApi.read(flowId,data.responses.map(r=>r.id)):{submissions:[]};if(current===generation.current){setLedger(data);setOptions(choices);setZone(workspace.timeZone);setMetadata(new Map(result.submissions.map(m=>[m.responseId,m])))}}).catch(e=>{if(current===generation.current){const failure=loadFailure(e,'Submissions could not load.');if(failure.notFound)setMissing(failure);else setError(failure.message)}}).finally(()=>{if(current===generation.current)setLoading(false)});return()=>{generation.current++}},[flowId,filter,refresh])

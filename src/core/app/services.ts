@@ -7,6 +7,7 @@ import { RespondentConfirmationDispatcher } from '../features/notifications/conf
 import { LinkPreviewAssets } from '../features/link-preview/assets'
 import { LinkPreviews } from '../features/link-preview/service'
 import { ActionReminderDispatcher } from '../features/notifications/action-reminder-dispatcher'
+import { SubmissionWorkDispatcher } from '../features/submissions/work-dispatcher'
 import { RetentionService } from '../features/retention/service'
 import { RestrictedAccess } from '../features/restricted-access/service'
 import { TrafficService } from '../features/traffic'
@@ -110,6 +111,7 @@ export function createPencilServices(platform: PencilPlatform) {
       answerAlerts: new AnswerAlerts(platform.databaseBinding,sender,platform.configuration.appOrigin,from,senderFailure,mailProvider),
       confirmations: new RespondentConfirmationDispatcher(platform.databaseBinding,sender,from,senderFailure,platform.configuration.appOrigin),
       actionReminders: new ActionReminderDispatcher(platform.databaseBinding,sender,platform.configuration.appOrigin,from,senderFailure,mailProvider),
+      submissionWork: new SubmissionWorkDispatcher(platform.databaseBinding,sender,platform.configuration.appOrigin,from,senderFailure,mailProvider),
       digest: new DigestDispatcher(platform.databaseBinding,sender,platform.configuration.appOrigin,from,undefined,senderFailure,mailProvider),
       preferences: new NotificationRepository(platform.databaseBinding, notificationSenderError(from,mailProvider) ?? senderFailure, mailProvider === 'local-development', platform.configuration.isHostedDemo),
       dispatcher: new NotificationDispatcher(platform.databaseBinding,sender,platform.configuration.appOrigin,from,workspaceId => readNotificationBrand(platform.databaseBinding,workspaceId),senderFailure,mailProvider),
