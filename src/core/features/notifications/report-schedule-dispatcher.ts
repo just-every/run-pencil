@@ -1,8 +1,8 @@
 import type { MailSender } from '../../../base/operator-auth/index.mjs'
 import type { MailConfiguration } from '../../platform/mail'
-import { workspaceToday } from '../actions'
+import { civilParts, nextDay } from '../../shared/civilTime'
 import { insideSendingWindow } from '../distribution'
-import { advanceReportSchedule, claimReportDelivery, dueReportSchedules, finishReportDelivery, interruptReportDeliveries, liveReportRecipient, reportRecipients, savedViewDetail, type DueReport } from '../reporting'
+import { advanceReportSchedule, claimReportDelivery, dueReportSchedules, finishReportDelivery, interruptReportDeliveries, liveReportRecipient, reportRecipients, savedViewDetail, type DueReport } from '../reporting/server'
 import { notificationSenderError } from './compose'
 import { composeScheduledReport } from './report-schedule-mail'
 
@@ -13,13 +13,13 @@ export class ReportScheduleDispatcher {
   async run(now: Date) {
     await interruptReportDeliveries(this.db, new Date())
     // The workspace's civil date can already be tomorrow in UTC.
-    const latestDate = new Date(now.valueOf() + 86_400_000).toISOString().slice(0, 10)
+    const latestDate = nextDay(now.toISOString().slice(0, 10))
     let cursor = ''
     while (true) {
       const schedules = await dueReportSchedules(this.db, latestDate, cursor)
       if (!schedules.length) return
       for (const due of schedules) {
-        if (due.dueDate <= workspaceToday(due.timeZone, now) && insideSendingWindow(now, due)) await this.deliver(due)
+        if (due.dueDate <= civilParts(now, due.timeZone).day && insideSendingWindow(now, due)) await this.deliver(due)
       }
       cursor = schedules.at(-1)!.viewId
     }
@@ -34,7 +34,7 @@ export class ReportScheduleDispatcher {
       const live = await liveReportRecipient(this.db, due, id)
       const now = new Date()
       if (!live) await finishReportDelivery(this.db, id, 'cancelled')
-      else if (due.dueDate > workspaceToday(live.timeZone, now) || !insideSendingWindow(now, live)) await finishReportDelivery(this.db, id, 'defer')
+      else if (due.dueDate > civilParts(now, live.timeZone).day || !insideSendingWindow(now, live)) await finishReportDelivery(this.db, id, 'defer')
       else await finishReportDelivery(this.db, id, message ? await this.send(id, live.email, message) : 'failed')
     }
     await advanceReportSchedule(this.db, due)

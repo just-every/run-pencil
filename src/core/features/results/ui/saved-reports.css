@@ -17,6 +17,7 @@
 .report-question h4 { margin: 0 0 12px; font-size: 19px; }
 .report-bucket { margin-block: 14px; display: grid; gap: 8px; }
 .report-bucket strong { font-size: 14px; }
+.report-schedule label span { min-width: 0; overflow-wrap: anywhere; }
 .report-link { overflow-wrap: anywhere; }
 .shared-report-shell { max-width: 1100px; margin-inline: auto; padding: 40px 28px; min-height: 100vh; font-size: 15px; }
 .shared-report-shell h1 { font-size: 24px; }

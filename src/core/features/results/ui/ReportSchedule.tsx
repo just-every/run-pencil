@@ -17,9 +17,10 @@ export function ReportSchedule({ viewId }: { viewId: string }) {
     void savedReportApi.schedule(viewId).then(value => {
       if (!current) return
       setSettings(value)
-      if (value.schedule) {
-        setCadence(value.schedule.cadence)
-        setOperatorIds(value.operators.filter(operator => value.schedule!.recipients.some(recipient => recipient.operatorId === operator.id)).map(operator => operator.id))
+      const saved = value.schedule
+      if (saved) {
+        setCadence(saved.cadence)
+        setOperatorIds(value.operators.filter(operator => saved.recipients.some(recipient => recipient.operatorId === operator.id)).map(operator => operator.id))
       }
     }).catch(reason => { if (current) setError((reason as Error).message) })
     return () => { current = false }
@@ -40,21 +41,20 @@ export function ReportSchedule({ viewId }: { viewId: string }) {
   }
 
   const schedule = settings?.schedule
-  return <details className="report-sharing">
+  return <details className="report-schedule">
     <summary>Schedule report email</summary>
     <p>Pencil emails protected figures from this saved cutoff during workspace sending hours. Operators sign in to open the full saved view.</p>
     {error ? <p role="alert">{error}</p> : null}
     {settings ? <>
       <p role="status">{schedule?.enabled ? `Next due ${schedule.nextDueDate} (${schedule.timeZone})` : schedule ? 'Schedule paused' : 'No email scheduled'}</p>
       <form className="report-form" onSubmit={update}>
-        <label className="inspector-field">Frequency<select className="text-input" value={cadence} onChange={event => setCadence(event.target.value as ReportCadence)}>
+        <label className="inspector-field">Frequency<select className="text-input" disabled={busy} value={cadence} onChange={event => setCadence(event.target.value as ReportCadence)}>
           <option value="weekly">Weekly on Monday</option><option value="monthly">Monthly on the first</option>
         </select></label>
         <fieldset disabled={busy}><legend>Recipients</legend>
           {settings.operators.map(operator => {
             const previous = schedule?.recipients.find(recipient => recipient.operatorId === operator.id)
-            const checked = operatorIds.includes(operator.id)
-            return <label key={operator.id}><input type="checkbox" checked={checked} disabled={!checked && operatorIds.length >= 20}
+            return <label key={operator.id}><input type="checkbox" checked={operatorIds.includes(operator.id)}
               onChange={event => setOperatorIds(event.target.checked ? [...operatorIds, operator.id] : operatorIds.filter(id => id !== operator.id))} />
               <span>{operator.displayName} ({operator.email}){previous?.lastStatus ? <small><br />{deliveryLabel[previous.lastStatus]} · {previous.lastDueDate}</small> : null}</span>
             </label>

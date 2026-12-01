@@ -21,7 +21,7 @@ const selection = `WHERE s.view_id=? AND s.next_due_date=? AND s.revision=? AND 
 export async function reportRecipients(db: D1Database, due: DueReport) {
   return (await db.prepare(`SELECT o.id ${operatorJoins} ${selection}
     AND NOT EXISTS (SELECT 1 FROM saved_report_deliveries WHERE view_id=s.view_id AND operator_id=o.id AND due_date=s.next_due_date)
-    ORDER BY o.id`).bind(due.viewId, due.dueDate, due.revision).all<{ id: string }>()).results
+    ORDER BY o.id LIMIT 20`).bind(due.viewId, due.dueDate, due.revision).all<{ id: string }>()).results
 }
 
 export async function claimReportDelivery(db: D1Database, due: DueReport, operatorId: string, now: string) {

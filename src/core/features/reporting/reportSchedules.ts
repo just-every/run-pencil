@@ -1,12 +1,12 @@
 import { z } from 'zod'
-import { workspaceToday } from '../actions'
+import { civilParts } from '../../shared/civilTime'
 import { NotFoundError, ValidationError } from '../../shared/errors'
 import { resourceId } from '../../shared/validation'
 import type { ReportCadence, ReportScheduleSettings } from './savedModel'
 
 export const reportScheduleInput = z.object({
   cadence: z.enum(['weekly', 'monthly']),
-  operatorIds: z.array(resourceId).min(1).max(20).refine(ids => new Set(ids).size === ids.length),
+  operatorIds: z.array(resourceId).min(1).refine(ids => new Set(ids).size === ids.length),
 }).strict()
 
 // Perform calendar arithmetic on a local date, independent of DST and the sending window.
@@ -50,7 +50,7 @@ export async function saveReportSchedule(db: D1Database, workspaceId: string, vi
     WHERE v.id=? AND w.id=?`).bind(viewId, workspaceId).first<{ timeZone: string }>()
   if (!workspace) throw new NotFoundError('This saved view is unavailable.')
   const revision = crypto.randomUUID(), selected = JSON.stringify(input.operatorIds)
-  const due = nextReportDate(workspaceToday(workspace.timeZone), input.cadence)
+  const due = nextReportDate(civilParts(new Date(), workspace.timeZone).day, input.cadence)
   const [saved] = await db.batch([
     db.prepare(`INSERT INTO saved_report_schedules(view_id,cadence,enabled,next_due_date,revision)
       SELECT v.id,?,1,?,? FROM saved_report_views v WHERE v.id=? AND v.workspace_id=?
