@@ -809,7 +809,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "1b5ca85c40d5a3e41ba2cc6e3a271684009bbe581b7a277ccc600d5dcb54075e",
+      "sha256": "0761d41e24803c680aada89e11191103e212e9f82a3d6c95694efeb31d5bad5b",
       "executable": false
     },
     ".gitignore": {
