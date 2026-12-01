@@ -50,14 +50,18 @@ export async function proveNonNpsInvitationScanners(
     const participant = await db.prepare('SELECT id, revision_id FROM invitation_participants WHERE token=?').bind(token).first<{ id: string; revision_id: string }>()
     expect(participant).toBeTruthy()
     const revisionId = participant!.revision_id
-    const snapshot = async () => ({
-      participant: await db.prepare('SELECT * FROM invitation_participants WHERE id=?').bind(participant!.id).first(),
-      sessions: (await db.prepare('SELECT * FROM respondent_sessions WHERE revision_id=? ORDER BY id').bind(revisionId).all()).results,
-      responses: (await db.prepare('SELECT * FROM responses WHERE revision_id=? ORDER BY id').bind(revisionId).all()).results,
-      answers: (await db.prepare('SELECT a.* FROM response_answers a JOIN responses r ON r.id=a.response_id WHERE r.revision_id=? ORDER BY a.response_id,a.step_id').bind(revisionId).all()).results,
-      views: (await db.prepare('SELECT * FROM revision_view_counters WHERE revision_id=?').bind(revisionId).all()).results,
-      starts: (await db.prepare('SELECT * FROM revision_start_counters WHERE revision_id=?').bind(revisionId).all()).results,
-    })
+    const snapshot = async () => {
+      const [participantRows, sessions, responses, answers, views, starts] = await db.batch([
+        db.prepare('SELECT * FROM invitation_participants WHERE id=?').bind(participant!.id),
+        db.prepare('SELECT * FROM respondent_sessions WHERE revision_id=? ORDER BY id').bind(revisionId),
+        db.prepare('SELECT * FROM responses WHERE revision_id=? ORDER BY id').bind(revisionId),
+        db.prepare('SELECT a.* FROM response_answers a JOIN responses r ON r.id=a.response_id WHERE r.revision_id=? ORDER BY a.response_id,a.step_id').bind(revisionId),
+        db.prepare('SELECT * FROM revision_view_counters WHERE revision_id=?').bind(revisionId),
+        db.prepare('SELECT * FROM revision_start_counters WHERE revision_id=?').bind(revisionId),
+      ])
+      return { participant: participantRows.results[0] ?? null, sessions: sessions.results, responses: responses.results,
+        answers: answers.results, views: views.results, starts: starts.results }
+    }
     const before = await snapshot()
     expect(before.participant).toMatchObject({ response_status: 'not-started' })
     for (const rows of [before.sessions, before.responses, before.answers, before.views, before.starts]) expect(rows).toEqual([])

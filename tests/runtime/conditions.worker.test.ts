@@ -37,8 +37,8 @@ contract(['LOGIC-006', 'FLOW-012', 'FLOW-013'], "conditional routing publishes r
       for (const [change, stepId, reason] of [
         [{ sourceStepId: 'missing-step' }, 'missing-step', /existing question/],
         [{ sourceStepId: completion.id }, completion.id, /existing question/],
-        [{ destinationStepId: 'missing-step' }, question.id, /existing question, payment step or completion/],
-        [{ destinationStepId: welcome.id }, question.id, /existing question, payment step or completion/],
+        [{ destinationStepId: 'missing-step' }, question.id, /existing question, statement, payment step or completion screen/],
+        [{ destinationStepId: welcome.id }, question.id, /existing question, statement, payment step or completion screen/],
         [{ expectedValue: 'missing-choice' }, question.id, /choice/i],
       ] as const) {
         const response = await save(saved.flow.draftVersion, { ...rule, ...change })

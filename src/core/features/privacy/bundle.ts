@@ -1,7 +1,7 @@
 import { attachmentBase64 } from '../../shared/upload-content.mjs'
 import { uploadLimits } from '../../shared/fileUploads'
 import { signatureAnswerSchema } from '../../shared/signatures'
-import { HandoffRepository } from '../responses/handoff-repository'
+import { HandoffRepository } from '../responses'
 import { identifierCte } from './identity'
 import type { PrivacySelection } from './selection'
 import type { PrivacyIntegration } from './integrations'

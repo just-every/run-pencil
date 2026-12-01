@@ -2669,7 +2669,7 @@
       "executable": false
     },
     "scripts/progress-recovery.test.mjs": {
-      "sha256": "8a74b6dabaaf706629af57889dadef3b0ba5e22b90aca7935e81be14819adab9",
+      "sha256": "c42684469f31b92e0f9a37ac668a7fd38cfa8c368347b1013a413587815968d5",
       "executable": false
     },
     "scripts/proof/chat-slack-live.mjs": {
@@ -2697,7 +2697,7 @@
       "executable": false
     },
     "scripts/run-e2e-server.mjs": {
-      "sha256": "81a0375e140cadcff031f18ca57e74d16bccafd219ba882e15fd4e1d4a598ec5",
+      "sha256": "6108c91379de184128313d5b6bc96e3697a62a0f7edb03d9c557956835871d3b",
       "executable": false
     },
     "scripts/run-site-server.mjs": {
@@ -7233,7 +7233,7 @@
       "executable": false
     },
     "src/core/features/privacy/bundle.ts": {
-      "sha256": "0773c2d4df39c80cdb0b9476601471001e7bdd242c49ba10bc7b4a09d1236c45",
+      "sha256": "8b2ae904e0f0cf36a0671e1f2a9e872bd46278b89c86c5a8d8cc156812f6a0d3",
       "executable": false
     },
     "src/core/features/privacy/erase.ts": {
@@ -7565,7 +7565,7 @@
       "executable": false
     },
     "src/core/features/responses/index.ts": {
-      "sha256": "c85dab961505e7319b28a64f1c74e1f98be1ca2f5e55f502588fad2080322fac",
+      "sha256": "73986d3581b2ae6bef1be6ba33c456ee6dcecff4f4b1cbfe5d23ea4c518677c5",
       "executable": false
     },
     "src/core/features/responses/partial-capture.ts": {
@@ -9797,7 +9797,7 @@
       "executable": false
     },
     "tests/helpers/invitation-scanner-proof.ts": {
-      "sha256": "e9aaeb0f274df0b40443ad803b2e6b3e8cccf9f6c1fe37180aef23d849b8d7ac",
+      "sha256": "a59ad4365bc58472f252ec8bb647f72407a840490500c02980c939884b89de3b",
       "executable": false
     },
     "tests/helpers/legacy-auth-repository.ts": {
@@ -10041,7 +10041,7 @@
       "executable": false
     },
     "tests/runtime/conditions.worker.test.ts": {
-      "sha256": "963d97b28a0cc98692cd5fa4a2669f7a3ee125f5b1408e3e86875db402d514ef",
+      "sha256": "6b524babc03cadc99de9794bf2d4a9a0189506c1cab4b0e2d06ee6a751adf6e4",
       "executable": false
     },
     "tests/runtime/confirmation-withholding-scenario.ts": {

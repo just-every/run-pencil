@@ -1,9 +1,11 @@
 import { rm, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { resolve } from 'node:path'
+import { getPlatformProxy, unstable_splitSqlQuery } from 'wrangler'
 import { managementEdge } from '../tests/admission/management-edge.mjs'
 import { testDevKey } from '../tests/helpers/dev-key.mjs'
 import { restoreCiBuild } from './ci-builds.mjs'
+import { migrations } from './deployment-data-core.mjs'
 
 const root = resolve(new URL('..', import.meta.url).pathname)
 const port = process.argv[2]
@@ -41,6 +43,29 @@ async function cleanState() {
   await rm(state, { recursive: true, force: true })
 }
 
+async function migrate(configPath) {
+  // Keep one local D1 runtime for the full ledger. Starting workerd for each
+  // migration can exhaust the browser runner's readiness window on cold workers.
+  const { env: { DB }, dispose } = await getPlatformProxy({
+    configPath, persist: { path: resolve(state, 'v3') }, remoteBindings: false,
+  })
+  try {
+    await DB.prepare('CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL)').run()
+    for (const { name, sql } of migrations()) {
+      try {
+        await DB.batch([
+          ...unstable_splitSqlQuery(sql).map(query => DB.prepare(query)),
+          DB.prepare('INSERT INTO d1_migrations (name) VALUES (?)').bind(name),
+        ])
+      } catch (error) {
+        throw new Error(`Pencil browser setup: migration ${name} failed.`, { cause: error })
+      }
+    }
+  } finally {
+    await dispose()
+  }
+}
+
 await cleanState()
 await mkdir(state, { recursive: true })
 // The native suite owns explicit synthetic sample state and credentials. It
@@ -74,10 +99,11 @@ try {
   else if (built !== 0) exitCode = built
   else if (process.argv.includes('--build-only')) exitCode = 0
   else {
-    const migrated = await run('pnpm', ['exec', 'wrangler', 'd1', 'migrations', 'apply', 'pencil-local', '--local', '--persist-to', state, '--config', config], common)
-    if (migrated !== 0) console.error(`Pencil browser setup: app migrations exited ${migrated}`)
+    await migrate(config).catch(error => {
+      console.error('Pencil browser setup: app migrations exited 1')
+      throw error
+    })
     if (receivedSignal) exitCode = 0
-    else if (migrated !== 0) exitCode = migrated
     else {
       if (process.argv[3] === '--management') {
         management = await managementEdge(Number(port) + 1)

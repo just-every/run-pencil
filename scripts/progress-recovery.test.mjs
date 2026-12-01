@@ -15,6 +15,8 @@ it('restores retained progress and the atomic write view without recounting visi
   let database
   try {
     database = new DatabaseSync(source)
+    // The fixture seeds a single snapshot before the real export and restore.
+    database.exec('BEGIN')
     initialize(database)
     const now = '2026-10-07T00:00:00.000Z'
     const insert = (table, row) => {
@@ -30,6 +32,7 @@ it('restores retained progress and the atomic write view without recounting visi
     insert('respondent_sessions', { id: 'session', revision_id: 'revision', source: 'direct', device_class: 'mobile', furthest_step_id: 'first', session_token_hash: 'synthetic-hash', expires_at: '2099-01-01T00:00:00.000Z', created_at: now, updated_at: now })
     insert('respondent_session_step_events', { id: 'event-session-first', session_id: 'session', revision_id: 'revision', step_stable_id: 'first', counted_at: now, created_at: now })
     insert('revision_step_metric_counters', { id: 'step-metric-revision-first', revision_id: 'revision', step_stable_id: 'first', reached: 1, dropped: 0, created_at: now, updated_at: now })
+    database.exec('COMMIT')
     database.close()
     database = undefined
     const exported = exportData(source, archive)
