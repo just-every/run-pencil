@@ -33,7 +33,7 @@ export class MailDeliveries {
         AND p.delivery_status != 'bounced' AND (d.kind = 'invitation' OR (p.delivery_status = 'sent' AND p.response_status != 'completed'))) AS eligible
       FROM mail_deliveries d JOIN invitation_participants p ON p.id = d.participant_id JOIN invitation_launches l ON l.id = p.launch_id JOIN workspaces w ON w.id = p.workspace_id
       JOIN flow_revisions r ON r.id = p.revision_id JOIN flows f ON f.id = r.flow_id
-      LEFT JOIN distribution_contacts c ON c.id = p.contact_id WHERE d.id = ?`).bind(now, ...collectorOpen.params, id).first<Delivery>()
+      LEFT JOIN distribution_contacts c ON c.id = p.recipient_contact_id WHERE d.id = ?`).bind(now, ...collectorOpen.params, id).first<Delivery>()
   }
   async prepare(id: string, origin: string, now = new Date().toISOString()) {
     const delivery = await this.read(id, now)
@@ -89,7 +89,7 @@ export class MailDeliveries {
             OR first_attempt_at IS NULL OR ? <= strftime('%Y-%m-%dT%H:%M:%fZ', first_attempt_at, '+1 hour'))
           AND attempts - (SELECT COALESCE(MAX(ordinal), 0) FROM mail_delivery_attempts WHERE delivery_id = mail_deliveries.id AND event = 'operator-retry') < 6
           AND EXISTS (
-          SELECT 1 FROM invitation_participants p JOIN distribution_contacts c ON c.id = p.contact_id
+          SELECT 1 FROM invitation_participants p JOIN distribution_contacts c ON c.id = p.recipient_contact_id
           JOIN flow_revisions r ON r.id = p.revision_id JOIN flows f ON f.id = r.flow_id WHERE p.id = mail_deliveries.participant_id
           AND c.opted_out_at IS NULL AND (COALESCE((SELECT json_extract(policy_json,'$.channel') FROM invitation_launches WHERE id=p.launch_id),'email')!='sms' OR (c.mobile IS NOT NULL AND c.sms_consent_at IS NOT NULL AND c.sms_stopped_at IS NULL AND c.mobile=c.sms_consent_mobile AND c.mobile=COALESCE(mail_deliveries.sms_mobile, (SELECT invitation.sms_mobile FROM mail_deliveries invitation WHERE invitation.participant_id=p.id AND invitation.kind='invitation'), p.sms_mobile_snapshot))) AND p.token IS NOT NULL AND f.status IN ('open', 'closed') AND r.admission_closed_at IS NULL
           AND (r.deadline_at IS NULL OR r.deadline_at > ?)
@@ -148,7 +148,7 @@ export class MailDeliveries {
         SELECT ?, id, attempts, 'operator-retry', (SELECT id FROM operators WHERE id = ? AND workspace_id = ?), ?, ?
         FROM mail_deliveries WHERE id = ? AND attempts = ? AND status IN ('failed','unknown') AND (status != 'unknown' OR ?)
           AND refusal_code IS ? AND idempotency_key = ?
-          AND (? = 'email' OR EXISTS (SELECT 1 FROM invitation_participants p JOIN distribution_contacts c ON c.id=p.contact_id WHERE p.id=mail_deliveries.participant_id AND c.mobile=? AND c.mobile=c.sms_consent_mobile AND c.sms_consent_at IS NOT NULL AND c.sms_stopped_at IS NULL AND c.opted_out_at IS NULL))`)
+          AND (? = 'email' OR EXISTS (SELECT 1 FROM invitation_participants p JOIN distribution_contacts c ON c.id=p.recipient_contact_id WHERE p.id=mail_deliveries.participant_id AND c.mobile=? AND c.mobile=c.sms_consent_mobile AND c.sms_consent_at IS NOT NULL AND c.sms_stopped_at IS NULL AND c.opted_out_at IS NULL))`)
         .bind(receipt, operatorId, workspaceId, delivery.channel === 'sms' ? JSON.stringify({duplicateRiskAccepted, previousMobile:delivery.mobile, mobile:corrected?delivery.currentMobile:delivery.mobile, previousKey:delivery.key, key:nextKey}) : `Explicit operator retry starts a new one-hour budget; duplicate risk ${duplicateRiskAccepted ? 'accepted' : 'not applicable'}`, now, id, delivery.attempts, duplicateRiskAccepted ? 1 : 0, delivery.refusalCode, delivery.key, delivery.channel, delivery.currentMobile),
       this.db.prepare(`UPDATE mail_deliveries SET status = 'pending', sms_mobile = ?, idempotency_key = ?, refusal_code = NULL, first_attempt_at = NULL, last_attempt_at = NULL, available_at = ?, updated_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM mail_delivery_attempts WHERE id = ?)`).bind(delivery.channel === 'sms' ? corrected ? delivery.currentMobile : delivery.mobile : null, nextKey, now, now, id, receipt),
     ])

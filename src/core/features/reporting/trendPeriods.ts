@@ -3,7 +3,10 @@ import { civilOpening } from '../../shared/civilTime'
 import { ValidationError } from '../../shared/errors'
 
 export type TrendUnit = 'day' | 'week' | 'month' | 'quarter'
-export type TrendPeriod = { label: string; start: string; end: string; startAt: string; endAt: string }
+export type TrendPeriod = {
+  label: string; start: string; end: string; startAt: string; endAt: string
+  occurrence?: { id: string; collectorId: string; revisionId: string; dueAt: string; launchedAt: string; name: string; zone: string }
+}
 const date = (day: string) => new Date(`${day}T12:00:00Z`)
 const dayString = (value: Date) => value.toISOString().slice(0, 10)
 

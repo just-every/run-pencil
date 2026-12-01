@@ -10,7 +10,7 @@ export async function selectPrivacyData(db: D1Database, workspaceId: string, inp
   const identifiers = [identifier, ...contacts.flatMap(contact => [privacyIdentifier(contact.email), ...(contact.mobile ? [privacyIdentifier(contact.mobile)] : [])])]
   const known = JSON.stringify(identifiers), contactIds = JSON.stringify(contacts.map(contact => contact.id))
   const participants = (await db.prepare(`${identifierCte} SELECT id,revision_id AS revisionId,contact_id AS contactId,email_snapshot AS email,name_snapshot AS name,sms_mobile_snapshot AS mobile,delivery_status AS deliveryStatus,response_status AS responseStatus
-    FROM invitation_participants WHERE workspace_id=? AND (contact_id IN(SELECT value FROM json_each(?)) OR ${matchingValue('email_snapshot')} OR ${matchingValue('sms_mobile_snapshot')}) ORDER BY id`)
+    FROM invitation_participants WHERE workspace_id=? AND (recipient_contact_id IN(SELECT value FROM json_each(?)) OR ${matchingValue('email_snapshot')} OR ${matchingValue('sms_mobile_snapshot')}) ORDER BY id`)
     .bind(known, workspaceId, contactIds).all<{ id: string; revisionId: string; contactId: string | null; email: string | null; name: string | null; mobile: string | null; deliveryStatus: string; responseStatus: string }>()).results
   const participantIds = JSON.stringify(participants.map(participant => participant.id))
   const responses = (await db.prepare(`${identifierCte} SELECT r.id,r.flow_id AS flowId,r.revision_id AS revisionId,r.state,r.completed_at AS completedAt,r.response_context_json AS contextJson FROM responses r

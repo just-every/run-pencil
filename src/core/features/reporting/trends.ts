@@ -3,12 +3,13 @@ import { calendarDate, typeSettingsValid } from '../../shared/questionTypes'
 import { checkGeneration, generation } from './cursor'
 import type { LedgerFilter } from './repository'
 import { trendPeriods, type TrendPeriod, type TrendUnit } from './trendPeriods'
+import { surveyTrendPeriods } from './surveyTrendPeriods'
 import { scoreTrendTypes, shareTrendTypes, trendAggregation, type TrendAggregate } from './trendQueries'
 
 export type TrendRevision = { revisionId: string; revisionNumber: number; publishedAt: string; prompt: string | null; questionType: string | null; shareLabel: string | null; settings: Record<string, unknown> }
 export type TrendPoint = TrendPeriod & { denominator: number; numerator: number | null; value: number | null; suppressed: boolean; revisions: TrendRevision[] }
-export type TrendInput = { db: D1Database; workspaceId: string; flowId: string; filter: LedgerFilter; cutoff: string; from: string; to: string; unit: TrendUnit; stableStepId: string; metric: 'score' | 'share'; shareValue?: string | number | boolean; minimum: number }
-export type TrendReport = { filter:LedgerFilter; collector:{id:string;name:string}|null; zone: string; unit: TrendUnit; from: string; to: string; cutoff: string; stableStepId: string; questionType: string; metric: 'score' | 'share'; minimum: number; shareValue?: string | number | boolean; revisions: TrendRevision[]; periods: TrendPoint[] }
+export type TrendInput = { db: D1Database; workspaceId: string; flowId: string; filter: LedgerFilter; cutoff: string; from: string; to: string; unit: TrendUnit | 'occurrence'; stableStepId: string; metric: 'score' | 'share'; shareValue?: string | number | boolean; minimum: number }
+export type TrendReport = { filter:LedgerFilter; collector:{id:string;name:string}|null; zone: string; unit: TrendUnit | 'occurrence'; from: string; to: string; cutoff: string; stableStepId: string; questionType: string; metric: 'score' | 'share'; minimum: number; shareValue?: string | number | boolean; revisions: TrendRevision[]; periods: TrendPoint[] }
 type RevisionRow = Omit<TrendRevision, 'settings'> & { settingsJson: string | null }
 
 function validateShare(type: string, value: unknown, revisions: TrendRevision[]) {
@@ -30,7 +31,10 @@ export async function reportTrends(input: TrendInput): Promise<TrendReport> {
   const cutoff = new Date(input.cutoff).toISOString()
   const workspace = await db.prepare('SELECT w.time_zone AS zone FROM flows f JOIN workspaces w ON w.id=f.workspace_id WHERE f.id=? AND f.workspace_id=?').bind(input.flowId,input.workspaceId).first<{zone:string}>()
   if (!workspace) throw new NotFoundError('This flow is not available in your workspace.')
-  const periods = trendPeriods(input.from,input.to,input.unit,workspace.zone)
+  const periods = input.unit === 'occurrence' ? await surveyTrendPeriods({ ...input, cutoff, zone:workspace.zone })
+    : trendPeriods(input.from,input.to,input.unit,workspace.zone)
+  const occurrenceRevisions = input.unit === 'occurrence' && periods.length
+    ? [...new Set(periods.map(period => period.occurrence!.revisionId))] : null
   const scope = { workspaceId: input.workspaceId, flowId: input.flowId, cutoff, sessionId: '', generation: await generation(db,input.workspaceId) }
   const collector=input.filter.collectorId ? await db.prepare('SELECT id,name FROM collectors WHERE id=? AND flow_id=?').bind(input.filter.collectorId,input.flowId).first<{id:string;name:string}>() : null
   if(input.filter.collectorId && !collector)throw new NotFoundError('This collector is not part of the selected flow.')
@@ -38,8 +42,9 @@ export async function reportTrends(input: TrendInput): Promise<TrendReport> {
       (SELECT c.label FROM choice_options c WHERE c.step_id=s.id AND c.stable_id=?) AS shareLabel
     FROM flow_revisions v LEFT JOIN flow_steps s ON s.revision_id=v.id AND s.stable_id=? AND s.kind='question'
     WHERE v.flow_id=? AND v.state='published' AND v.published_at<=? ${input.filter.revisionId ? 'AND v.id=?' : ''}
+    ${occurrenceRevisions ? 'AND v.id IN (SELECT value FROM json_each(?))' : ''}
     ORDER BY v.published_at,v.number LIMIT 401`)
-    .bind(typeof input.shareValue === 'string' ? input.shareValue : '',input.stableStepId,input.flowId,cutoff,...(input.filter.revisionId ? [input.filter.revisionId] : [])).all<RevisionRow>()
+    .bind(typeof input.shareValue === 'string' ? input.shareValue : '',input.stableStepId,input.flowId,cutoff,...(input.filter.revisionId ? [input.filter.revisionId] : []),...(occurrenceRevisions ? [JSON.stringify(occurrenceRevisions)] : [])).all<RevisionRow>()
   if (selected.results.length > 400) throw new ValidationError('This trend spans more than 400 revisions. Choose a specific revision.')
   const revisions: TrendRevision[] = selected.results.map(({settingsJson,...revision}) => {
     const settings: unknown = settingsJson === null ? {} : JSON.parse(settingsJson)
@@ -59,7 +64,7 @@ export async function reportTrends(input: TrendInput): Promise<TrendReport> {
   const byPeriod = new Map(aggregate.results.map(row => [row.period,row]))
   const points: TrendPoint[] = periods.map((period,index) => {
     const row = byPeriod.get(index), denominator = row?.denominator ?? 0, suppressed = denominator < input.minimum
-    return {...period,denominator,numerator:suppressed ? null : row?.numerator ?? null,value:suppressed ? null : row!.value,suppressed,revisions:revisions.filter(revision => revision.publishedAt>=period.startAt && revision.publishedAt<period.endAt)}
+    return {...period,denominator,numerator:suppressed ? null : row?.numerator ?? null,value:suppressed ? null : row!.value,suppressed,revisions:revisions.filter(revision => period.occurrence ? revision.revisionId === period.occurrence.revisionId : revision.publishedAt>=period.startAt && revision.publishedAt<period.endAt)}
   })
   return {filter:{...input.filter},collector,zone:workspace.zone,unit:input.unit,from:input.from,to:input.to,cutoff,stableStepId:input.stableStepId,questionType:type,metric:input.metric,minimum:input.minimum,...(input.metric === 'share' ? {shareValue:input.shareValue} : {}),revisions,periods:points}
 }

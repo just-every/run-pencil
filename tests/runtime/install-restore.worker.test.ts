@@ -48,6 +48,10 @@ contract(['DATA-001','BASE-DATA-001','BASE-ACCESS-001','BASE-OPS-003'], 'real D1
       await env.DB.prepare('INSERT INTO mail_deliveries(id,participant_id,kind,status,idempotency_key,available_at,attempts,created_at,updated_at) VALUES(?,?,?,?,?,?,1,?,?)').bind(`delivery-${status}`,`participant-${status}`,'invitation',status,`restore:${status}`,stamp,stamp,stamp).run()
     }
     const operator=await env.DB.prepare('SELECT id FROM operators').first<{id:string}>()
+    await env.DB.prepare(`INSERT INTO survey_schedules(id,flow_id,operator_id,name,zone,cadence,first_local,channel,created_at)
+      VALUES('restore-survey','restore-flow',?,'Recovered schedule','UTC','weekly','2026-10-31T12:00','public',?)`).bind(operator!.id,stamp).run()
+    await env.DB.prepare(`INSERT INTO survey_occurrences(id,schedule_id,due_at,notice_at,state)
+      VALUES('restore-run','restore-survey',?,?,'scheduled')`).bind(stamp,stamp).run()
     await env.DB.prepare('INSERT INTO notification_preferences(flow_id,operator_id,mode,updated_at) VALUES(?,?,?,?)').bind('restore-flow',operator!.id,'immediately',stamp).run()
     for (const status of ['pending','sent','failed','unknown']) {
       await env.DB.prepare('INSERT INTO responses(id,workspace_id,flow_id,revision_id,session_id,session_token_hash,idempotency_key,state,completed_at,created_at,updated_at,notification_eligible) VALUES(?,?,?,?,?,?,?,?,?,?,?,1)').bind(`notification-response-${status}`,workspace!.id,'restore-flow','restore-revision',`receipt-session-${status}`,`hash-${status}`,`receipt-${status}`,'released',stamp,stamp,stamp).run()
@@ -78,6 +82,8 @@ contract(['DATA-001','BASE-DATA-001','BASE-ACCESS-001','BASE-OPS-003'], 'real D1
     expect(send).not.toHaveBeenCalled()
     await worker.scheduled({scheduledTime:Date.now()} as ScheduledController, bindings)
     expect(send).not.toHaveBeenCalled()
+    expect(await env.DB.prepare(`SELECT s.armed,o.state,o.notice_state AS noticeState FROM survey_schedules s
+      JOIN survey_occurrences o ON o.schedule_id=s.id WHERE s.id='restore-survey'`).first()).toEqual({armed:0,state:'scheduled',noticeState:'pending'})
     expect((await env.DB.prepare('SELECT status,attempts FROM mail_deliveries ORDER BY status').all()).results).toEqual([{status:'failed',attempts:1},{status:'sent',attempts:1},{status:'unknown',attempts:1}])
     expect((await env.DB.prepare('SELECT status,attempts,provider,provider_code FROM notification_deliveries ORDER BY status').all()).results).toEqual(['failed','pending','sent','unknown'].map(status=>({status,attempts:2,provider:'sendgrid',provider_code:'RATE_LIMITED'})))
     expect(await env.DB.prepare('SELECT count(*) n FROM notification_attempts').first()).toEqual({n:4})

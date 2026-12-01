@@ -24,7 +24,7 @@ export class CollectorRepository {
   }
   async list(workspaceId: string, flowId: string) {
     const cutoff = new Date().toISOString()
-    return (await this.db.prepare(`${selection} WHERE f.workspace_id=? AND f.id=? ORDER BY c.created_at,c.id LIMIT ?`)
+    return (await this.db.prepare(`${selection} WHERE f.workspace_id=? AND f.id=? AND c.id NOT GLOB 'survey:*' ORDER BY c.created_at,c.id LIMIT ?`)
       .bind(cutoff, cutoff, cutoff, workspaceId, flowId, collectorLimits.perFlow + 5).all<CollectorRow>()).results
   }
   async get(workspaceId: string, flowId: string, id: string) {
@@ -33,7 +33,9 @@ export class CollectorRepository {
   }
   async publicKey(flowId: string, key: string) {
     const cutoff = new Date().toISOString()
-    return this.db.prepare(`${selection} WHERE f.id=? AND c.public_key=?`).bind(cutoff, cutoff, cutoff, flowId, key).first<CollectorRow>()
+    return this.db.prepare(`${selection} WHERE f.id=? AND c.public_key=? AND (c.id NOT GLOB 'survey:*'
+      OR EXISTS(SELECT 1 FROM survey_occurrences o JOIN survey_schedules s ON s.id=o.schedule_id
+        WHERE o.collector_id=c.id AND o.state='launched' AND s.channel='public'))`).bind(cutoff, cutoff, cutoff, flowId, key).first<CollectorRow>()
   }
   async publicDefault(flowId: string, id: string) {
     const cutoff = new Date().toISOString()
@@ -62,7 +64,7 @@ export class CollectorRepository {
     const results = await this.db.batch<{ id: string }>([
       this.db.prepare(`INSERT INTO collectors(id,flow_id,name,channel,public_key,deadline_at,deadline_time_zone,response_limit,created_at,updated_at)
         SELECT ?,f.id,?,?,?,?,?,?,?,? FROM flows f WHERE f.id=? AND f.workspace_id=?
-        AND (SELECT count(*) FROM collectors WHERE flow_id=f.id AND system_source IS NULL)<? RETURNING id`)
+        AND (SELECT count(*) FROM collectors WHERE flow_id=f.id AND system_source IS NULL AND id NOT GLOB 'survey:*')<? RETURNING id`)
         .bind(input.id, input.name, input.channel, input.publicKey, input.deadlineAt, input.deadlineTimeZone, input.responseLimit, input.now, input.now, input.flowId, input.workspaceId, collectorLimits.perFlow),
       this.db.prepare(`INSERT INTO audit_entries(id,workspace_id,kind,actor_operator_id,subject_type,subject_id,details_json,created_at)
         SELECT ?,?,'collector.created',(SELECT id FROM operators WHERE id=? AND workspace_id=?),'collector',id,'{}',? FROM collectors WHERE id=?`)
@@ -96,7 +98,8 @@ export class CollectorRepository {
         FROM collectors c JOIN flows f ON f.id=c.flow_id WHERE c.id=? AND c.flow_id=? AND f.workspace_id=? AND c.system_source IS NULL
         AND NOT EXISTS(SELECT 1 FROM session_collector WHERE collector_id=c.id)
         AND NOT EXISTS(SELECT 1 FROM response_collector WHERE collector_id=c.id)
-        AND NOT EXISTS(SELECT 1 FROM invitation_launch_collector WHERE collector_id=c.id)`)
+        AND NOT EXISTS(SELECT 1 FROM invitation_launch_collector WHERE collector_id=c.id)
+        AND NOT EXISTS(SELECT 1 FROM survey_occurrences WHERE collector_id=c.id)`)
         .bind(auditId, input.workspaceId, input.operatorId, input.workspaceId, input.now, input.id, input.flowId, input.workspaceId),
       this.db.prepare(`DELETE FROM collectors WHERE id=? AND flow_id=? AND system_source IS NULL
         AND EXISTS(SELECT 1 FROM flows WHERE id=collectors.flow_id AND workspace_id=?)

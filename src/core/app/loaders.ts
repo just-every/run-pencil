@@ -31,7 +31,7 @@ export const loadPublicFlow = createServerFn({ method: 'GET' })
     const { services, platform } = await requestServices()
     let flow: Awaited<ReturnType<typeof services.flows.getPublicFlow>> | undefined
     try {
-      flow=await services.flows.getPublicFlow(data.slug,undefined,data.identityLink,platform.configuration.sessionSecret)
+      flow=await services.flows.getPublicFlow(data.slug,undefined,data.identityLink,platform.configuration.sessionSecret,data.collectorKey)
       await services.collectors.requireOpen(flow.flow.id,data.source,data.collectorKey)
       return { state: 'open' as const, flow, collectorKey:data.collectorKey }
     } catch (error) {

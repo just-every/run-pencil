@@ -32,11 +32,11 @@ export class ResponseRepository {
     return this.binding.prepare(`SELECT p.id, p.revision_id AS revisionId, p.response_status AS responseStatus,
       p.completion_step_id AS completionStepId, f.slug FROM invitation_participants p
       JOIN flow_revisions r ON r.id = p.revision_id JOIN flows f ON f.id = r.flow_id
-      WHERE p.token = ? AND p.contact_id IS NOT NULL`).bind(token).first<{ id: string; revisionId: string; responseStatus: string; completionStepId: string | null; slug: string }>()
+      WHERE p.token = ? AND p.recipient_contact_id IS NOT NULL`).bind(token).first<{ id: string; revisionId: string; responseStatus: string; completionStepId: string | null; slug: string }>()
   }
 
   async invitationFields(participantId: string): Promise<Record<string,string>> {
-    const row = await this.binding.prepare('SELECT c.fields_json AS fields FROM distribution_contacts c JOIN invitation_participants p ON p.contact_id=c.id WHERE p.id=? AND c.opted_out_at IS NULL').bind(participantId).first<{fields:string}>()
+    const row = await this.binding.prepare('SELECT c.fields_json AS fields FROM distribution_contacts c JOIN invitation_participants p ON p.recipient_contact_id=c.id WHERE p.id=? AND c.opted_out_at IS NULL').bind(participantId).first<{fields:string}>()
     return row ? JSON.parse(row.fields) : {}
   }
 
@@ -102,7 +102,11 @@ export class ResponseRepository {
         WHERE EXISTS (
           SELECT 1 FROM flows f
           JOIN flow_revisions r ON r.id = ?
-          WHERE f.id = ? AND f.status IN ('open', 'closed') AND r.flow_id = f.id AND r.state = 'published' AND ((? IS NULL AND r.is_current = 1) OR EXISTS (SELECT 1 FROM invitation_participants p WHERE p.id = ? AND p.revision_id = r.id AND p.token IS NOT NULL AND p.response_status != 'completed'
+          WHERE f.id = ? AND f.status IN ('open', 'closed') AND r.flow_id = f.id AND r.state = 'published' AND ((? IS NULL AND (
+            r.is_current=1 AND NOT EXISTS(SELECT 1 FROM survey_occurrences WHERE collector_id=?)
+            OR EXISTS(SELECT 1 FROM survey_occurrences o JOIN survey_schedules s ON s.id=o.schedule_id
+              WHERE o.collector_id=? AND o.revision_id=r.id AND o.state='launched' AND s.flow_id=f.id AND s.channel='public')
+          )) OR EXISTS (SELECT 1 FROM invitation_participants p WHERE p.id = ? AND p.revision_id = r.id AND p.token IS NOT NULL AND p.response_status != 'completed'
               AND EXISTS (SELECT 1 FROM invitation_launch_collector lc WHERE lc.launch_id=p.launch_id AND lc.collector_id=?)))
             AND r.admission_closed_at IS NULL
             AND (r.deadline_at IS NULL OR r.deadline_at > ?)
@@ -114,7 +118,7 @@ export class ResponseRepository {
         ) RETURNING id
       `).bind(
         input.id, input.revisionId, input.source, input.deviceClass, input.furthestStepId, input.sessionTokenHash,
-        input.expiresAt, input.createdAt, input.updatedAt, input.presentationJson ?? '{}', input.revisionId, input.flowId, input.participantId ?? null, input.participantId ?? null, input.collectorId, input.createdAt, input.collectorId, input.source, ...collectorOpen.params,
+        input.expiresAt, input.createdAt, input.updatedAt, input.presentationJson ?? '{}', input.revisionId, input.flowId, input.participantId ?? null, input.collectorId, input.collectorId, input.participantId ?? null, input.collectorId, input.createdAt, input.collectorId, input.source, ...collectorOpen.params,
       ),
       ...bindSessionCollectorSql({ sessionId: input.id, collectorId: input.collectorId, flowId: input.flowId, source: input.source, now: input.createdAt })
         .map(statement => this.binding.prepare(statement.sql).bind(...statement.params)),
@@ -471,7 +475,7 @@ export class ResponseRepository {
     const counts = await this.binding.prepare(`SELECT COUNT(*) AS launchedParticipants,
       COALESCE(SUM(CASE WHEN c.id IS NOT NULL AND c.opted_out_at IS NULL AND p.delivery_status != 'bounced' THEN 1 ELSE 0 END),0) AS eligibleParticipants,
       COALESCE(SUM(CASE WHEN c.id IS NOT NULL AND c.opted_out_at IS NULL AND p.delivery_status != 'bounced' AND EXISTS (SELECT 1 FROM responses r WHERE r.participant_id = p.id AND ${admittedResponseSql('r')}) THEN 1 ELSE 0 END),0) AS completedParticipants
-      FROM invitation_participants p LEFT JOIN distribution_contacts c ON c.id = p.contact_id WHERE p.revision_id = ?`).bind(revisionId).first<{ launchedParticipants: number; eligibleParticipants: number; completedParticipants: number }>()
+      FROM invitation_participants p LEFT JOIN distribution_contacts c ON c.id = p.recipient_contact_id WHERE p.revision_id = ?`).bind(revisionId).first<{ launchedParticipants: number; eligibleParticipants: number; completedParticipants: number }>()
     return counts!
   }
 

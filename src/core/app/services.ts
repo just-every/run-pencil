@@ -25,6 +25,8 @@ import { NotificationRepository } from '../features/notifications/repository'
 import { notificationSenderError } from '../features/notifications/compose'
 import { BrandRepository } from '../features/brand/repository'
 import { BrandService } from '../features/brand/service'
+import { SurveyDispatcher } from '../features/distribution/surveyDispatcher'
+import { SurveySchedules } from '../features/distribution/surveySchedules'
 import { DistributionDispatcher } from '../features/distribution/dispatcher'
 import { baseMailSender } from '../platform/mail/base.server'
 import { mountServerExtensions } from './mountExtensions.server'
@@ -78,6 +80,9 @@ export function createPencilServices(platform: PencilPlatform) {
   const sms = new SmsService(platform.databaseBinding,connections,platform.configuration.appOrigin)
   const dispatcher = new DistributionDispatcher(platform.databaseBinding, deliveries, sender, platform.configuration.appOrigin, platform.configuration.mail.kind === 'local-development' ? 'no-reply@pencil.test' : platform.configuration.mail.from,sms)
   const from = platform.configuration.mail.kind === 'local-development' ? 'no-reply@pencil.test' : platform.configuration.mail.from
+  const launches = new InvitationLaunches(platform.databaseBinding, extensions.distributionPolicies, collectors)
+  const surveys = new SurveySchedules(platform.databaseBinding)
+  const surveyDispatcher = new SurveyDispatcher(platform.databaseBinding, surveys, launches, { sender, from, origin: platform.configuration.appOrigin })
   const mailProvider = platform.configuration.mail.kind
   const access = new RestrictedAccess(platform.databaseBinding,platform.configuration.sessionSecret,sender,{from,local:mailProvider==='local-development'})
   const previewAssets = new LinkPreviewAssets(platform.formAssets)
@@ -114,7 +119,7 @@ export function createPencilServices(platform: PencilPlatform) {
       preferences: new NotificationRepository(platform.databaseBinding, notificationSenderError(from,mailProvider) ?? senderFailure, mailProvider === 'local-development', platform.configuration.isHostedDemo),
       dispatcher: new NotificationDispatcher(platform.databaseBinding,sender,platform.configuration.appOrigin,from,workspaceId => readNotificationBrand(platform.databaseBinding,workspaceId),senderFailure,mailProvider),
     },
-    distribution: { segments: new DistributionSegments(platform.databaseBinding), importer: new ContactImport(platform.databaseBinding), contacts: new DistributionContacts(platform.databaseBinding,sms), launches: new InvitationLaunches(platform.databaseBinding, extensions.distributionPolicies, collectors), deliveries, dispatcher },
+    distribution: { segments: new DistributionSegments(platform.databaseBinding), importer: new ContactImport(platform.databaseBinding), contacts: new DistributionContacts(platform.databaseBinding,sms), launches, deliveries, dispatcher, surveys, surveyDispatcher },
     reporting: new ReportingService(new ReportingRepository(platform.databaseBinding)),
     audit,
     brand,

@@ -135,8 +135,8 @@ export class FlowRepository {
     return result
   }
 
-  async getCurrentPublicSnapshot(slug: string) {
-    return readCurrentPublicSnapshot(this.database, slug)
+  async getCurrentPublicSnapshot(slug: string, collectorKey?: string) {
+    return readCurrentPublicSnapshot(this.database, slug, collectorKey)
   }
 
   async getWorkspaceTimeZone(workspaceId: string) {

@@ -528,8 +528,8 @@ export class FlowService {
     return { revisionId, path: `/f/${encodeURIComponent(flow.slug)}?identity=${encodeURIComponent(token)}` }
   }
 
-  async getPublicFlow(slug: string, accessToken?:string, identityLink?: string, secret?: string) {
-    const resolved = await this.repository.getCurrentPublicSnapshot(slug)
+  async getPublicFlow(slug: string, accessToken?:string, identityLink?: string, secret?: string, collectorKey?: string) {
+    const resolved = await this.repository.getCurrentPublicSnapshot(slug, collectorKey)
     const flow = resolved?.flow
     if (!flow || flow.status === 'draft' || flow.status === 'archived') throw new NotFoundError('This flow is not available for responses.')
     const revision = resolved?.revision
@@ -544,7 +544,7 @@ export class FlowService {
     const settings = formSettings(revision.formSettingsJson)
     const fixed = identityLink ? await readIdentityLink(secret ?? '', identityLink, {workspaceId:flow.workspaceId,flowId:flow.id,revisionId:revision.id}, settings) : undefined
     const { steps, choices, rules } = resolved
-    return presentFlow({ ...(identityLink ? {identityLink, hiddenContext:normalizeHidden(settings,fixed!)} : {}), formSettings: formSettings(revision.formSettingsJson), reviewBeforeSubmit: revisionReviewEnabled(revision.policySnapshotJson), branchSelection: revisionBranchSelection(revision.policySnapshotJson), flow: { id: flow.id, slug: flow.slug, title: flow.title }, revision: this.publicRevision(revision), steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules) })
+    return presentFlow({ ...(identityLink ? {identityLink, hiddenContext:normalizeHidden(settings,fixed!)} : {}), formSettings: formSettings(revision.formSettingsJson), reviewBeforeSubmit: revisionReviewEnabled(revision.policySnapshotJson), branchSelection: revisionBranchSelection(revision.policySnapshotJson), flow: { id: flow.id, slug: flow.slug, title: revision.isCurrent ? flow.title : revision.title }, revision: this.publicRevision(revision), steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules) })
   }
 
   private async requireWorkspaceFlow(workspaceId: string, flowId: string) {
