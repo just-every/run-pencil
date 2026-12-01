@@ -6,6 +6,10 @@ import type { PublicFlow } from '../../app/api'
 import { cleanupAttachments, stageAttachments } from './attachments/storage'
 import { validateAttachments, type AttachmentInput } from './attachments/validate'
 import { withQuestionImageUrls, identityContext, identitySessionToken, readIdentityLink, type IdentityInput } from '../flows'
+import { handoffSections } from '../../shared/formHandoff'
+import { HandoffService, type HandoffInput } from './handoff-service'
+import { responseAbuseReason } from './response-abuse'
+import { identityContext, identitySessionToken, readIdentityLink, type IdentityInput } from '../flows'
 import { hasStraightLinedMatrix } from '../../shared/responseQuality'
 import { consentRecords } from '../../shared/marketingConsent'
 import { closedFlowFor } from '../../shared/closedFlow'
@@ -39,9 +43,10 @@ type PublicSource = 'direct' | 'embed'
 type AnswerInput = { stepId: string; value: unknown }
 
 const sessionRetentionMilliseconds = manifest.limits.respondentSessions.retentionDays * 24 * 60 * 60 * 1000
-const minimumFillMilliseconds = manifest.limits.abuse.minimumSecondsFromFormLoadToSubmit * 1000
 
 export class ResponseService {
+  private readonly handoffs: HandoffService
+
   constructor(
     private readonly flowRepository: FlowRepository,
     private readonly repository: ResponseRepository,
@@ -50,7 +55,7 @@ export class ResponseService {
     private readonly access:RestrictedAccess,
     readonly payments: PaymentResponses,
     private readonly assets: { db: D1Database; bucket: R2Bucket },
-  ) {}
+  ) { this.handoffs = new HandoffService(flowRepository, repository, collectors, loadTimeSecret) }
 
   async ensureSampleResponses(input: {
     workspaceId: string
@@ -172,6 +177,9 @@ export class ResponseService {
     if (invitationContext && invitationContext.flow.slug !== input.slug) throw new NotFoundError('This invitation belongs to another flow.')
     if (invitationContext?.invitation.responseStatus === 'completed') throw new ValidationError('This invitation has already completed its response.')
     const { flow, revision, steps, choices, rules } = invitationContext ?? await this.publicRevision(input.slug, input.collectorKey)
+    if (formSettings(revision.formSettingsJson).handoff && (invitationContext || input.identityLink)) {
+      throw new ValidationError('Start this two-person form from its open collection link.')
+    }
     if (input.identityLink) {
       if (invitationContext) throw new ValidationError('An invitation cannot replace its identity with a public identifying link.')
       const scope = { workspaceId: flow.workspaceId, flowId: flow.id, revisionId: revision.id }
@@ -243,6 +251,16 @@ export class ResponseService {
       if (capture) throw new FlowClosedError({ title: context.revision.title, slug: context.flow.slug })
       throw new ValidationError('This screen is not part of your response session.')
     }
+  }
+
+  async startHandoff(input: HandoffInput & { clientAddress?: string }) {
+    await this.enforcePublicRequestRateLimit({ clientAddress: input.clientAddress, scope: 'submission' })
+    return this.handoffs.startHandoff(input)
+  }
+
+  async openHandoff(slug: string, token: string, clientAddress?: string) {
+    await this.enforcePublicRequestRateLimit({ clientAddress, scope: 'session' })
+    return this.handoffs.openHandoff(slug, token)
   }
 
   private async preparePartial(input: { slug: string; sessionId: string; sessionToken: string; stepId: string }, tokenHash: string, capture: PartialAdvance) {
@@ -345,12 +363,26 @@ export class ResponseService {
 
     const { steps, choices, rules } = await this.flowRepository.getRevisionGraph(revision.id)
     const settings = formSettings(revision.formSettingsJson)
+    const handoff = settings.handoff ? await this.repository.handoffs.byToken(tokenHash, input.slug, new Date().toISOString()) : undefined
+    if (settings.handoff && (!handoff?.answers_json || handoff.session_id !== session.id)) {
+      const concurrent = await receipt()
+      if (concurrent) return concurrent
+      throw new ValidationError('The first section must be handed off before this response can be submitted.')
+    }
+    if (settings.handoff) {
+      const { second } = handoffSections(publicSteps(steps), settings.handoff.secondStepId)
+      const allowed = new Set(second.filter(step => step.kind === 'question').map(step => step.id))
+      if (input.answers.some(answer => !allowed.has(answer.stepId))) {
+        throw new ValidationError('The continuation link can answer only second-section questions.')
+      }
+    }
+    const answers = handoff?.answers_json ? [...JSON.parse(handoff.answers_json) as AnswerInput[], ...input.answers] : input.answers
     const hiddenContext = await this.resolveIdentityContext(context,input)
     const accessIdentity=await this.access.sessionIdentity(session.id,settings)
     if(accessIdentity?.email){hiddenContext.verifiedEmail=accessIdentity.email;hiddenContext.identityMode='identified'}
     if(accessIdentity?.subject){hiddenContext.verifiedSubject=accessIdentity.subject;hiddenContext.identityMode='identified'}
     if(invitation) hiddenContext.identityMode='identified'
-    const { accepted: acceptedAnswers, completionStepId, reachedStepIds, paymentStepId, quiz } = validatePathAnswers(steps, choices, rules, input.answers, revisionBranchSelection(revision.policySnapshotJson),hiddenAnswers(hiddenContext),settings)
+    const { accepted: acceptedAnswers, completionStepId, reachedStepIds, paymentStepId, quiz } = validatePathAnswers(steps, choices, rules, answers, revisionBranchSelection(revision.policySnapshotJson),hiddenAnswers(hiddenContext),settings)
     const surveyGrant = input.identityLink && isSurveyGrant(input.identityLink) && settings.prefill?.length
       ? await readSurveyGrant(this.loadTimeSecret, { workspaceId: flow.workspaceId, flowId: flow.id, revisionId: revision.id }, input.identityLink)
       : undefined
@@ -373,7 +405,8 @@ export class ResponseService {
     const responseId = ulid()
     const payment = paymentStepId ? await this.payments.attempt(responseId, 1, steps, choices, { paymentStepId, completionStepId, accepted: acceptedAnswers }, hiddenContext.calculations ?? {}) : undefined
     const elapsed = Math.max(0, Date.now() - loadedAt)
-    const quarantineReason = input.honeypot?.trim() ? 'honeypot' : elapsed < minimumFillMilliseconds ? 'minimum-fill-time' : settings.responseQuality?.straightLining && hasStraightLinedMatrix(publicSteps(steps), publicChoices(steps, choices), acceptedAnswers) ? 'matrix-straight-lining' : null
+    const quarantineReason = handoff?.quarantine_reason ?? responseAbuseReason(input.honeypot, elapsed) ??
+      (settings.responseQuality?.straightLining && hasStraightLinedMatrix(publicSteps(steps), publicChoices(steps, choices), acceptedAnswers) ? 'matrix-straight-lining' : null)
     const state = quarantineReason ? 'quarantined' as const : 'released' as const
     const stored = acceptedAnswers.map(answer => ({ stepId: answer.stepId, value: storedAnswerValue(steps.find(step => step.stableId === answer.stepId)!, answer.value) }))
     const signatures = await signatureEvidence(steps, revision.id, acceptedAnswers, stored, now)

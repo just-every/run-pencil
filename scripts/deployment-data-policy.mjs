@@ -70,7 +70,8 @@ const retained = {
   response_traffic: 'response_id source day',
   traffic_tracking: 'id started_at',
   team_templates: 'id workspace_id name structure_json created_by created_at retired_at',
-  // Explicit saves travel as private session history, with no live capability or delivery address.
+  // Handoffs and explicit saves travel as private session history with their link credentials removed.
+  respondent_handoffs: 'session_id revision_id first_token_hash token_hash request_hash answers_json quarantine_reason response_id expires_at created_at',
   respondent_saves: 'privacy_email_hash response_context_json session_id revision_id token_hash command_key delivery_id delivery_email delivery_state current_step_id answers_json participant_id response_id completion_step_id expires_at created_at updated_at',
   // Operator workflow and internal notes are private product history; response erasure cascades all sidecars.
   submission_statuses: 'id flow_id name created_at',
@@ -279,6 +280,7 @@ export const exclusions = {
   actions: { reminders_enabled: { type: 'integer', value: '0' } },
   form_access_rules: {password_verifier:nul},
   respondent_saves: { token_hash: nul, delivery_email: nul },
+  respondent_handoffs: { first_token_hash: nul, token_hash: nul, request_hash: nul },
   digest_deliveries: { replay_enabled: { type: 'integer', value: '0' }, retry_authorized: { type: 'integer', value: '0' } },
   survey_schedules: { armed: { type: 'integer', value: '0' } },
   invitation_launches: { resume_enabled: { type: 'integer', value: '0' } },

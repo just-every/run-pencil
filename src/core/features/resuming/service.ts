@@ -36,6 +36,7 @@ export class ResumeService {
     const context = await this.responses.findSubmissionContext(input.sessionId,sessionHash)
     if (!context || context.flow.slug!==input.slug) throw new SessionUnavailableError()
     await this.admission(context)
+    if (formSettings(context.revision.formSettingsJson).handoff) throw new ValidationError('Use the two-person handoff to share this response.')
     let participantId: string | null = null
     if (context.session.source==='invitation') {
       const invitation = input.invitationToken && await this.repository.invitation(input.invitationToken)

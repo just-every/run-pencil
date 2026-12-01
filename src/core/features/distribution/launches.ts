@@ -3,6 +3,7 @@ import { deliveryRetryAction, smsRefusal, smsRefusalReason } from '../sms'
 import { admittedResponseSql } from '../payments/admission'
 import { bindInvitationCollectorSql, collectorAdmissionSql, invitationCollectorAdmissionSql, collectorId as collectorIdSchema, throwCollectorAdmissionFailure, type CollectorService } from '../collectors'
 import { ulid } from 'ulid'
+import { formSettings } from '../../shared/hiddenFields'
 import { audienceEligibility, defaultDistributionPolicies, reminderDelayHours, type DistributionPolicies } from '../../shared/distributionPolicies'
 import { ConflictError, NotFoundError, ValidationError } from '../../shared/errors'
 import { DistributionSegments } from './segments'
@@ -48,8 +49,9 @@ export class InvitationLaunches {
         if(refused?.n)throw new ValidationError('Every SMS recipient needs a mobile number and current recorded SMS consent.')
       }
       const now=occurrence?.now ?? new Date().toISOString(),id=ulid(),audience=audienceEligibility(this.policies)
-      const revision=await this.db.prepare(`SELECT r.id FROM flow_revisions r JOIN flows f ON f.id=r.flow_id WHERE f.workspace_id=? AND f.id=? AND f.status='open' AND r.state='published' AND ((? IS NULL AND r.is_current=1) OR r.id=?) AND r.admission_closed_at IS NULL AND (r.deadline_at IS NULL OR r.deadline_at>?) AND (r.target_completed_responses IS NULL OR (SELECT count(*) FROM responses admitted WHERE admitted.revision_id=r.id AND ${admittedResponseSql('admitted')})<r.target_completed_responses)`).bind(input.workspaceId,input.flowId,occurrence?.revisionId ?? null,occurrence?.revisionId ?? null,now).first<{id:string}>()
+      const revision=await this.db.prepare(`SELECT r.id,r.form_settings_json FROM flow_revisions r JOIN flows f ON f.id=r.flow_id WHERE f.workspace_id=? AND f.id=? AND f.status='open' AND r.state='published' AND ((? IS NULL AND r.is_current=1) OR r.id=?) AND r.admission_closed_at IS NULL AND (r.deadline_at IS NULL OR r.deadline_at>?) AND (r.target_completed_responses IS NULL OR (SELECT count(*) FROM responses admitted WHERE admitted.revision_id=r.id AND ${admittedResponseSql('admitted')})<r.target_completed_responses)`).bind(input.workspaceId,input.flowId,occurrence?.revisionId ?? null,occurrence?.revisionId ?? null,now).first<{id:string;form_settings_json:string}>()
       if(!revision) throw new NotFoundError('This flow has no open published revision.')
+      if(formSettings(revision.form_settings_json).handoff) throw new ValidationError('Two-person forms use open collection links. Invitations are unavailable for this revision.')
       const collector=input.collectorId===undefined
         ? await this.collectors.requireOpen(input.flowId,'invitation')
         : await this.collectors.requireByIdOpen(input.workspaceId,input.flowId,input.collectorId,'invitation')
