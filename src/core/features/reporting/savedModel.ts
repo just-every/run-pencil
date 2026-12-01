@@ -48,3 +48,18 @@ export type SavedDashboard = {
   id: string; name: string; scope: 'form' | 'program'; flowId: string | null
   viewIds: string[]; savedBy: { id: string | null; name: string }; createdAt: string; updatedAt: string
 }
+
+export type ReportCadence = 'weekly' | 'monthly'
+export type ReportDeliveryStatus = 'sending' | 'sent' | 'failed' | 'unknown' | 'cancelled'
+export type ReportScheduleSettings = {
+  unavailableReason: string | null
+  ownerOnly: boolean
+  operators: Array<{ id: string; displayName: string; email: string }>
+  schedule: {
+    cadence: ReportCadence
+    enabled: boolean
+    nextDueDate: string
+    timeZone: string
+    recipients: Array<{ operatorId: string; lastDueDate: string | null; lastStatus: ReportDeliveryStatus | null }>
+  } | null
+}

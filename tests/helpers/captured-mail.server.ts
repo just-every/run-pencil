@@ -49,7 +49,7 @@ export function baseMailSender(configuration: any, db: D1Database, claim?: Devel
   return { async send(message: DevelopmentMessage) {
     const prepared = applyUnsubscribeHeaders(structuredClone(message))
     await createMailSender({ provider: 'development', mode: 'development' }).send(message)
-    try { await guardedDevelopmentOutbox(db, claim ?? (message.deliveryId.startsWith('answer-alert:') ? answerAlertCaptureClaim : message.deliveryId.startsWith('confirmation:') ? confirmationCaptureClaim : message.deliveryId.startsWith('access:') ? accessCaptureClaim : message.deliveryId.startsWith('resume:') ? resumeCaptureClaim : message.headers?.['X-Pencil-Digest-Claim'] ? digestCaptureClaim : notificationCaptureClaim)).put(prepared) } catch (error) { if (error instanceof MailValidationError) throw error; throw new DevelopmentOutboxError() }
+    try { await guardedDevelopmentOutbox(db, claim ?? (message.deliveryId.startsWith('answer-alert:') ? answerAlertCaptureClaim : message.deliveryId.startsWith('confirmation:') ? confirmationCaptureClaim : message.deliveryId.startsWith('access:') ? accessCaptureClaim : message.deliveryId.startsWith('resume:') ? resumeCaptureClaim : message.deliveryId.startsWith('report:') ? reportCaptureClaim : message.headers?.['X-Pencil-Digest-Claim'] ? digestCaptureClaim : notificationCaptureClaim)).put(prepared) } catch (error) { if (error instanceof MailValidationError) throw error; throw new DevelopmentOutboxError() }
     return { provider: 'development', status: 'development', providerMessageId: null } as const
   } }
 }
@@ -64,3 +64,9 @@ import { applyUnsubscribeHeaders } from '../../src/base/mail/src/unsubscribe/ind
 import { productionMailSender } from '../../src/core/platform/mail/production.server'
 
 function accessCaptureClaim(message:DevelopmentMessage){return {sql:"EXISTS(SELECT 1 FROM access_challenges WHERE id=? AND delivery_state='pending' AND expires_at>?)",bindings:[message.deliveryId.slice(7),new Date().toISOString()]}}
+
+function reportCaptureClaim(message: DevelopmentMessage) {
+  return { sql: `EXISTS (SELECT 1 FROM saved_report_deliveries d JOIN saved_report_schedules s ON s.view_id=d.view_id
+    JOIN saved_report_recipients r ON r.view_id=d.view_id AND r.operator_id=d.operator_id
+    WHERE d.id=? AND d.status='sending' AND s.enabled=1)`, bindings: [message.deliveryId] }
+}

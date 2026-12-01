@@ -19,6 +19,14 @@ To act on what a question shows, choose **Turn this into an action** under it, o
 
 Use **Published revision** at the top to look at the current revision, an older revision or **All published revisions**. This selector combines with the response filters below and applies to the summary cards, answer summaries, device split, ledger and exports. Each published question version keeps its own answers and labels. When a flow has more than one revision, **Compare revisions** shows each question side by side. It never treats a question added later as unanswered by people who answered an earlier revision.
 
+## Schedule a saved report
+
+In **Saved views and dashboards**, open a saved view and expand **Schedule report email**. Choose weekly on Mondays or monthly on the first, select the active operators who should receive it, then choose **Save email schedule**. The first email is due on the next Monday or the next first of the month. Pencil uses the workspace time zone and waits for the sending window to open.
+
+Each email applies the shared report's disclosure rules to the saved evidence cutoff. It includes protected counts and a link that requires operator sign-in. Use **Pause schedule** to stop future sends. Restored schedules start paused and can be saved again to resume.
+
+If this installation uses an owner-only Business mail relay, the schedule can send only to the configured owner. Scheduling is unavailable when installation email is turned off.
+
 ## Starts, completion and drop-off
 
 Below the answers are four cards:

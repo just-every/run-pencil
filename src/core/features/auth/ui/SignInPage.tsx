@@ -6,7 +6,7 @@ import { api } from '../../../app/api'
 import type { PublicSeedConfig } from '../../../shared/config'
 import { HydrationUnit } from '../../../../base/hydration/unit'
 
-export function SignInPage({ config, local, emailHint, invalid, notice }: { local?: boolean; config: Pick<PublicSeedConfig, 'productName'>; emailHint?: string; invalid?: string; notice?: 'access-removed' }) {
+export function SignInPage({ config, local, emailHint, invalid, notice, returnTo = '/setup' }: { local?: boolean; config: Pick<PublicSeedConfig, 'productName'>; emailHint?: string; invalid?: string; notice?: 'access-removed'; returnTo?: string }) {
   const [email, setEmail] = useState(emailHint ?? '')
   const [hydrated, setHydrated] = useState(false)
   useEffect(() => { setHydrated(true) }, [])
@@ -18,7 +18,7 @@ export function SignInPage({ config, local, emailHint, invalid, notice }: { loca
     setStatus('sending')
     setError(undefined)
     try {
-      await api.requestMagicLink(email, '/setup')
+      await api.requestMagicLink(email, returnTo)
       setStatus('sent')
     } catch (reason) {
       setStatus('form')

@@ -11,6 +11,7 @@ import { downloadCurrentReport, downloadSavedReport } from './reportDownload'
 import { reportFormats } from './reportFormat'
 import { listSavedViews, listDashboards } from './savedRepository'
 import { writeDashboard, dashboardDetail } from './savedDashboards'
+import { pauseReportSchedule, readReportSchedule, reportScheduleInput, saveReportSchedule } from './reportSchedules'
 import { createReportShare, listReportShares, readSharedReport, revokeReportShare } from './sharedAccess'
 
 const flowParam = validateInput('param', z.object({ flowId: resourceId }))
@@ -34,6 +35,22 @@ export function registerSavedReportRoutes(app: Hono<WorkerEnvironment>) {
     downloadSavedReport(context.get('platform'), context.get('operatorSession').workspaceId, context.req.param('viewId'), context.req.valid('query').format))
   app.post('/api/app/flows/:flowId/report-download', flowParam, currentFormat, validateInput('json', savedViewInput), context =>
     downloadCurrentReport(context.get('platform'), context.get('operatorSession'), context.req.param('flowId'), context.req.valid('json'), context.req.valid('query').format, context.req.valid('query').allRevisions === 'true'))
+  app.get('/api/app/saved-views/:viewId/schedule', viewParam, async context => {
+    const mail = context.get('services').notifications.reportSchedules.availability
+    return context.json(await readReportSchedule(context.get('platform').databaseBinding, context.get('operatorSession').workspaceId, context.req.param('viewId'), mail))
+  })
+  app.put('/api/app/saved-views/:viewId/schedule', viewParam, validateInput('json', reportScheduleInput), async context => {
+    const input = context.req.valid('json')
+    const mail = context.get('services').notifications.reportSchedules.availability
+    const result = await saveReportSchedule(context.get('platform').databaseBinding, context.get('operatorSession').workspaceId, context.req.param('viewId'), input, mail)
+    await recordOperatorAudit(context, 'report.schedule_saved', { type: 'saved-view', id: context.req.param('viewId') }, { cadence: input.cadence, recipients: input.operatorIds.length })
+    return context.json(result)
+  })
+  app.delete('/api/app/saved-views/:viewId/schedule', viewParam, async context => {
+    await pauseReportSchedule(context.get('platform').databaseBinding, context.get('operatorSession').workspaceId, context.req.param('viewId'))
+    await recordOperatorAudit(context, 'report.schedule_paused', { type: 'saved-view', id: context.req.param('viewId') })
+    return context.body(null, 204)
+  })
   app.get('/api/app/saved-views/:viewId/shares', viewParam, async context => context.json(await listReportShares(context.get('platform').databaseBinding, context.get('operatorSession').workspaceId, context.req.param('viewId'))))
   app.post('/api/app/saved-views/:viewId/shares', viewParam, validateInput('json', shareInput), async context => {
     const result = await createReportShare(context.get('platform').databaseBinding, context.get('operatorSession').workspaceId, context.req.param('viewId'), context.req.valid('json'))

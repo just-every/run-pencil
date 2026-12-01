@@ -14,6 +14,7 @@ import { TrafficService } from '../features/traffic'
 import { TeamTemplates } from '../features/flows'
 import { ResumeService, ResumeRepository } from '../features/resuming'
 import { CollectorRepository, CollectorService } from '../features/collectors'
+import { ReportScheduleDispatcher } from '../features/notifications/report-schedule-dispatcher'
 import { DigestDispatcher } from '../features/notifications/digest-dispatcher'
 import { AnalysisAttention } from '../features/analysis/attention'
 import { DraftRewrites } from '../features/analysis/rewrites'
@@ -113,6 +114,8 @@ export function createPencilServices(platform: PencilPlatform) {
       answerAlerts: new AnswerAlerts(platform.databaseBinding,sender,platform.configuration.appOrigin,from,senderFailure,mailProvider),
       confirmations: new RespondentConfirmationDispatcher(platform.databaseBinding,sender,from,senderFailure,platform.configuration.appOrigin),
       actionReminders: new ActionReminderDispatcher(platform.databaseBinding,sender,platform.configuration.appOrigin,from,senderFailure,mailProvider),
+      reportSchedules: new ReportScheduleDispatcher(platform.databaseBinding,sender,platform.configuration.appOrigin,from,senderFailure,mailProvider,
+        platform.configuration.mail.kind === 'rer' ? platform.configuration.mail.owner : null),
       digest: new DigestDispatcher(platform.databaseBinding,sender,platform.configuration.appOrigin,from,undefined,senderFailure,mailProvider),
       preferences: new NotificationRepository(platform.databaseBinding, notificationSenderError(from,mailProvider) ?? senderFailure, mailProvider === 'local-development', platform.configuration.isHostedDemo),
       dispatcher: new NotificationDispatcher(platform.databaseBinding,sender,platform.configuration.appOrigin,from,workspaceId => readNotificationBrand(platform.databaseBinding,workspaceId),senderFailure,mailProvider),

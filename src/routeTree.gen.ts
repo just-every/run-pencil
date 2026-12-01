@@ -36,6 +36,7 @@ import { Route as AppAnalysisIndexRouteImport } from './routes/app.analysis.inde
 import { Route as AppAnalysisRunIdRouteImport } from './routes/app.analysis.$runId'
 import { Route as AppAnalysisNewRouteImport } from './routes/app.analysis.new'
 import { Route as AppFlowsIndexRouteImport } from './routes/app.flows.index'
+import { Route as AppSavedViewsViewIdRouteImport } from './routes/app.saved-views.$viewId'
 import { Route as AppFlowsFlowIdIndexRouteImport } from './routes/app.flows.$flowId.index'
 import { Route as AppFlowsFlowIdBuilderRouteImport } from './routes/app.flows.$flowId.builder'
 import { Route as AppFlowsFlowIdInboxRouteImport } from './routes/app.flows.$flowId.inbox'
@@ -176,6 +177,11 @@ const AppFlowsIndexRoute = AppFlowsIndexRouteImport.update({
   path: '/flows/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSavedViewsViewIdRoute = AppSavedViewsViewIdRouteImport.update({
+  id: '/saved-views/$viewId',
+  path: '/saved-views/$viewId',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppFlowsFlowIdIndexRoute = AppFlowsFlowIdIndexRouteImport.update({
   id: '/flows/$flowId/',
   path: '/flows/$flowId/',
@@ -222,6 +228,7 @@ export interface FileRoutesByFullPath {
   '/app/actions/new': typeof AppActionsNewRoute
   '/app/analysis/$runId': typeof AppAnalysisRunIdRoute
   '/app/analysis/new': typeof AppAnalysisNewRoute
+  '/app/saved-views/$viewId': typeof AppSavedViewsViewIdRoute
   '/app/actions/': typeof AppActionsIndexRoute
   '/app/analysis/': typeof AppAnalysisIndexRoute
   '/app/flows/': typeof AppFlowsIndexRoute
@@ -254,6 +261,7 @@ export interface FileRoutesByTo {
   '/app/actions/new': typeof AppActionsNewRoute
   '/app/analysis/$runId': typeof AppAnalysisRunIdRoute
   '/app/analysis/new': typeof AppAnalysisNewRoute
+  '/app/saved-views/$viewId': typeof AppSavedViewsViewIdRoute
   '/app/actions': typeof AppActionsIndexRoute
   '/app/analysis': typeof AppAnalysisIndexRoute
   '/app/flows': typeof AppFlowsIndexRoute
@@ -288,6 +296,7 @@ export interface FileRoutesById {
   '/app/actions/new': typeof AppActionsNewRoute
   '/app/analysis/$runId': typeof AppAnalysisRunIdRoute
   '/app/analysis/new': typeof AppAnalysisNewRoute
+  '/app/saved-views/$viewId': typeof AppSavedViewsViewIdRoute
   '/app/actions/': typeof AppActionsIndexRoute
   '/app/analysis/': typeof AppAnalysisIndexRoute
   '/app/flows/': typeof AppFlowsIndexRoute
@@ -323,6 +332,7 @@ export interface FileRouteTypes {
     | '/app/actions/new'
     | '/app/analysis/$runId'
     | '/app/analysis/new'
+    | '/app/saved-views/$viewId'
     | '/app/actions/'
     | '/app/analysis/'
     | '/app/flows/'
@@ -355,6 +365,7 @@ export interface FileRouteTypes {
     | '/app/actions/new'
     | '/app/analysis/$runId'
     | '/app/analysis/new'
+    | '/app/saved-views/$viewId'
     | '/app/actions'
     | '/app/analysis'
     | '/app/flows'
@@ -388,6 +399,7 @@ export interface FileRouteTypes {
     | '/app/actions/new'
     | '/app/analysis/$runId'
     | '/app/analysis/new'
+    | '/app/saved-views/$viewId'
     | '/app/actions/'
     | '/app/analysis/'
     | '/app/flows/'
@@ -604,6 +616,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppFlowsIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/saved-views/$viewId': {
+      id: '/app/saved-views/$viewId'
+      path: '/saved-views/$viewId'
+      fullPath: '/app/saved-views/$viewId'
+      preLoaderRoute: typeof AppSavedViewsViewIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/flows/$flowId/': {
       id: '/app/flows/$flowId/'
       path: '/flows/$flowId'
@@ -647,6 +666,7 @@ interface AppRouteChildren {
   AppActionsNewRoute: typeof AppActionsNewRoute
   AppAnalysisRunIdRoute: typeof AppAnalysisRunIdRoute
   AppAnalysisNewRoute: typeof AppAnalysisNewRoute
+  AppSavedViewsViewIdRoute: typeof AppSavedViewsViewIdRoute
   AppActionsIndexRoute: typeof AppActionsIndexRoute
   AppAnalysisIndexRoute: typeof AppAnalysisIndexRoute
   AppFlowsIndexRoute: typeof AppFlowsIndexRoute
@@ -668,6 +688,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppActionsNewRoute: AppActionsNewRoute,
   AppAnalysisRunIdRoute: AppAnalysisRunIdRoute,
   AppAnalysisNewRoute: AppAnalysisNewRoute,
+  AppSavedViewsViewIdRoute: AppSavedViewsViewIdRoute,
   AppActionsIndexRoute: AppActionsIndexRoute,
   AppAnalysisIndexRoute: AppAnalysisIndexRoute,
   AppFlowsIndexRoute: AppFlowsIndexRoute,

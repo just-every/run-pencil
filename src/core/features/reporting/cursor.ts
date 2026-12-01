@@ -29,6 +29,8 @@ export async function generation(db: D1Database, workspaceId: string) {
   return row.generation
 }
 export async function checkGeneration(db: D1Database, scope: EvidenceScope) {
-  const changed = await db.prepare('SELECT 1 AS changed FROM reporting_changes WHERE workspace_id = ? AND flow_id = ? AND generation > ? AND eligible_at <= ? LIMIT 1').bind(scope.workspaceId,scope.flowId,scope.generation,scope.cutoff).first()
-  if (changed) throw new ValidationError('Responses changed during this report. Refresh and try again.')
+  if (await reportEvidenceChanged(db, scope)) throw new ValidationError('Responses changed during this report. Refresh and try again.')
+}
+export async function reportEvidenceChanged(db: D1Database, scope: Omit<EvidenceScope, 'sessionId'>) {
+  return Boolean(await db.prepare('SELECT 1 AS changed FROM reporting_changes WHERE workspace_id = ? AND flow_id = ? AND generation > ? AND eligible_at <= ? LIMIT 1').bind(scope.workspaceId,scope.flowId,scope.generation,scope.cutoff).first())
 }

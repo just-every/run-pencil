@@ -44,7 +44,10 @@ export async function savedReportCustody(database, actor) {
     app.use('*', async (context, next) => {
       context.set('platform', { databaseBinding: db });
       context.set('operatorSession', { ...actor, displayName: 'Synthetic recovery operator' });
-      context.set('services', { audit: new AuditService(new AuditRepository(drizzle(db))) });
+      context.set('services', {
+        audit: new AuditService(new AuditRepository(drizzle(db))),
+        notifications: { reportSchedules: { availability: { unavailableReason: null, ownerEmail: null } } },
+      });
       await next();
     });
     app.onError((error, context) => {
@@ -74,6 +77,16 @@ export async function savedReportCustody(database, actor) {
   const protectedReport = await request(app, `/api/public/reports/${shares[1].token}`, 'POST', { password: 'synthetic-pencil-28' });
   assert.equal(protectedReport.status, 200);
   assert.equal((await protectedReport.text()).includes('synthetic private identity search'), false);
+  const viewId = views[0].view.id, schedulePath = `/api/app/saved-views/${viewId}/schedule`;
+  const nextDueDate = '2026-11-01', lastDueDate = '2026-10-01';
+  await database.batch([
+    database.prepare('INSERT INTO saved_report_schedules(view_id,cadence,enabled,next_due_date,revision) VALUES(?,?,1,?,?)').bind(viewId, 'monthly', nextDueDate, crypto.randomUUID()),
+    database.prepare('INSERT INTO saved_report_recipients(view_id,operator_id) VALUES(?,?)').bind(viewId, actor.operatorId),
+    database.prepare('INSERT INTO saved_report_deliveries(id,view_id,operator_id,due_date,status,started_at) VALUES(?,?,?,?,?,?)').bind(crypto.randomUUID(), viewId, actor.operatorId, lastDueDate, 'sent', now),
+  ]);
+  const schedule = (await (await request(app, schedulePath)).json()).schedule;
+  assert.deepEqual(schedule, { cadence: 'monthly', enabled: true, nextDueDate, timeZone: 'UTC',
+    recipients: [{ operatorId: actor.operatorId, lastDueDate, lastStatus: 'sent' }] });
   const shareRows = (await database.prepare('SELECT token_hash,password_verifier FROM saved_report_shares WHERE workspace_id=?').bind(actor.workspaceId).all()).results;
   return {
     secrets: [...shares.map(share => share.token), ...shareRows.flatMap(row => [row.token_hash, row.password_verifier].filter(Boolean)), 'synthetic-pencil-28'],
@@ -97,6 +110,9 @@ export async function savedReportCustody(database, actor) {
         assert.equal((await request(restored, `/api/public/reports/${share.token}`)).status, 404);
         assert.equal((await request(restored, `/api/public/reports/${share.token}`, 'POST', { password: 'synthetic-pencil-28' })).status, 404);
       }
+      const restoredSchedule = await request(restored, schedulePath);
+      assert.equal(restoredSchedule.status, 200);
+      assert.deepEqual((await restoredSchedule.json()).schedule, { ...schedule, enabled: false });
       assert.equal((await transport.prepare('SELECT count(*) n FROM saved_report_shares').first()).n, 0);
     },
   };

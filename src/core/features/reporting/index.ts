@@ -14,3 +14,5 @@ export { ledgerFilterSchema } from './filter'
 export { reportFormats, type ReportFormat } from './reportFormat'
 export { showsSharedChart } from './savedModel'
 export type { SavedViewDefinition, SavedView, SavedViewDetail, SavedDashboard, SavedReportShare, SharedReport, SharedCrosstabTable } from './savedModel'
+
+export type { ReportCadence, ReportDeliveryStatus, ReportScheduleSettings } from './savedModel'
