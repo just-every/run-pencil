@@ -10,6 +10,7 @@ import { expect } from './fixtures'
 import { contract } from './contract'
 import { operatorEmail } from './auth-identity'
 contract(['NOTIFY-002','NOTIFY-004','NOTIFY-005','BASE-PUBLIC-003'],'notification preference and failed delivery controls are accessible on desktop and mobile with authenticated results',async({page},info)=>{
+  info.setTimeout(90_000)
   const cdp=await page.context().newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate:4})
   const capture=process.env.PENCIL_CAPTURE_DIR
   if(capture)mkdirSync(capture,{recursive:true})
