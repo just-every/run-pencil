@@ -55,7 +55,7 @@ function HiddenFieldsEditor({ settings, disabled, onSave, onDirtyChange }: Props
         setDraft(current => ({ ...current, reviewBeforeSubmit: event.target.checked }))
       }} /><span>Review answers before submitting</span></label>
       <p className="muted">Respondents can check and edit their answers before the final submission. Applies when you publish this draft.</p>
-      <p className="muted">Hidden field names are query parameters in the form link, such as ?campaign=spring. Their values are unverified input from the visitor.</p>
+      <p className="muted">Hidden fields can come from a form link such as ?campaign=spring or from an embed on an allowed website. Their values are unverified.</p>
       <label className="inspector-field">Public link identity
         <select aria-label="Public link identity" className="text-input" value={draft.identityMode} onChange={event => {
           setError('')

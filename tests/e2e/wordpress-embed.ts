@@ -25,14 +25,21 @@ export async function proveWordpressEmbed(operator: Page, browser: Browser, info
     const visitor = await context.newPage()
     expect((await operator.request.put('/api/app/workspace', { headers, data: { ...workspace, embedAllowedOrigins: allowed } })).status()).toBe(200)
     const before = await responseRows()
-    const validPage = await wordpress.createPage('Customer feedback', `[pencil flow="${flow.slug}"]`)
+    const validPage = (await wordpress.createPage('Customer feedback',
+      `[pencil flow="${flow.slug}" forward="utm_campaign,utm_source,secret" fixed_utm_campaign="wordpress-fixed" ga4="cookie"]`)) +
+      '&utm_campaign=spring&utm_source=wordpress&secret=synthetic-pencil-undeclared-wordpress'
     const invalidPage = await wordpress.createPage('Invalid shortcode', `[pencil] [pencil flow="Bad-slug"] [pencil flow="${flow.slug}" url="https://hostile.invalid"]`)
     const requested: string[] = []
     visitor.on('request', request => requested.push(request.url()))
     await visitor.goto(validPage)
+    const script = visitor.locator('script[src*="/embed.js"]')
+    await expect(script).toHaveAttribute('data-pencil-forward', 'utm_campaign,utm_source,secret')
+    await expect(script).toHaveAttribute('data-pencil-utm_campaign', 'wordpress-fixed')
+    await expect(script).toHaveAttribute('data-pencil-ga4', 'cookie')
     const iframe = visitor.locator('iframe')
     await expect(iframe).toHaveCount(1)
     await expect(iframe).toHaveAttribute('sandbox', 'allow-scripts allow-forms allow-top-navigation-by-user-activation')
+    expect(new URL((await iframe.getAttribute('src'))!).search).toBe('')
     const embedded = visitor.frameLocator('iframe')
     await expect(embedded.getByRole('radio', { name: 'Great', exact: true })).toBeVisible()
     await expect.poll(() => visitor.evaluate(() => (window as unknown as HostEvidence).pencilEvents.some(event => event.type === 'pencil:loaded'))).toBe(true)
@@ -85,6 +92,7 @@ export async function proveWordpressEmbed(operator: Page, browser: Browser, info
     expect(requested.join('\n')).not.toContain(added[0])
     // A repeated native capture keeps its response; it cannot insert a second one.
     const submission = await submitted
+    expect(submission.postDataJSON().hidden).toEqual({ utm_campaign: 'wordpress-fixed', utm_source: 'wordpress' })
     const replay = await visitor.request.post(submission.url(), { headers: { Origin: 'null' }, data: submission.postDataJSON() })
     expect(replay.status()).toBe(201)
     expect((await replay.json()).responseId).toBe(added[0])

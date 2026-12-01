@@ -56,6 +56,7 @@ export function FlowSharePanel({ draft, disabled, onDirtyChange, onSave }: { dra
       <p className="muted">{flow.status === 'closed' ? 'This flow is closed. Visitors will see the closed page until the flow accepts responses again.' : 'These links open the current published form. Unpublished draft changes are not included.'}</p>
       {links ? <><CopyField key={links.publicUrl} label="Public link" value={links.publicUrl} /><IdentityLinkFields key={flow.draftVersion} flowId={flow.id} slug={flow.slug} onIssued={setIdentifyingPath}/>{identifyingPath ? <CopyField label="Identifying link" value={new URL(identifyingPath,origin).href}/> : null}<QrKioskControls flowId={flow.id} publicPath={new URL(links.publicUrl).pathname} label="Public link" /><CopyField key={links.scriptCode} label="Script embed" value={links.scriptCode} multiline /><CopyField key={links.embedCode} label="Embed code" value={links.embedCode} multiline /></> : <p className="muted" aria-busy="true">Loading sharing links…</p>}
       <p className="muted">Embedding works only on hosts allowed in <Link className="focus-ring" to="/app/settings">Settings</Link>. An empty host list blocks embedding.</p>
+      <p className="muted"><a className="focus-ring" href="/docs/build-a-form#campaign-attribution-for-embeds">Pass campaign fields to an embedded form</a></p>
     </>}
     <FlowLinkPreview key={flow.draftVersion} draft={draft} publicUrl={origin ? flowShareLinks(origin, flow.slug).publicUrl : undefined} disabled={disabled} onDirtyChange={onDirtyChange} onSave={onSave} />
   </section>

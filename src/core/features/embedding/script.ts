@@ -5,8 +5,7 @@ import manifest from '../../../../seed.json' with { type: 'json' }
 import { hiddenFieldLimits } from '../../shared/hiddenFields'
 import { checkoutOrigin, hiddenNamePattern } from './messages'
 
-/** No respondent answer crosses this interface. The dynamic values are layout and, for a payment step, the Stripe
- * Checkout page the host opens at top level (Checkout refuses to load in a frame). */
+/** Initialization carries host-supplied fields into the frame. The return channel carries layout, completion and checkout events. */
 export function embeddingScript(install: string, host: string, slug: string, fieldNames: string[], collectorKey?: string) {
   const literal = (value: string | string[]) => JSON.stringify(value).replace(/</g, '\\u003c')
   return `(() => {
@@ -30,21 +29,24 @@ const collectHidden=()=>{
   if(validValue(clientId)) hidden.ga_client_id=clientId;
  }
  for(const name of fieldNames) {
-  const value=params.get(name);
-  if(forward.has(name) && validValue(value)) hidden[name]=value;
+  if(!forward.has(name)) continue;
+  const value=params.getAll(name).at(-1);
+  if(validValue(value)) hidden[name]=value;
  }
  const commands=window.pencil;
- if(Array.isArray(commands)) for(const command of commands) {
-  if(!Array.isArray(command) || command[0]!=='hidden' || !command[1] || typeof command[1]!=='object' || Array.isArray(command[1])) continue;
-  for(const name of fieldNames) {
-   if(!Object.hasOwn(command[1],name)) continue;
-   const value=command[1][name];
-   if(validValue(value)) hidden[name]=value;
+ if(Array.isArray(commands)) {
+  for(const command of commands) {
+   if(!Array.isArray(command) || command[0]!=='hidden') continue;
+   const values=command[1];
+   if(!values || typeof values!=='object' || Array.isArray(values)) continue;
+   for(const name of fieldNames) {
+    if(Object.hasOwn(values,name) && validValue(values[name])) hidden[name]=values[name];
+   }
   }
  }
  for(const name of fieldNames) {
-  if(options.has(name)) continue;
-  const value=script.getAttribute('data-pencil-'+name);
+  const attribute=options.has(name) ? 'data-pencil-fixed-'+name : 'data-pencil-'+name;
+  const value=script.getAttribute(attribute);
   if(validValue(value)) hidden[name]=value;
  }
  return hidden;
@@ -53,7 +55,7 @@ const challenge=Array.from(crypto.getRandomValues(new Uint8Array(16)), n=>n.toSt
 const frame=document.createElement('iframe');
 frame.title='Feedback form'; frame.setAttribute('sandbox','allow-scripts allow-forms allow-top-navigation-by-user-activation');
 frame.referrerPolicy='origin'; frame.style.cssText='display:block;border:0;width:100%;height:700px';
-frame.src=install+'/embed/'+encodeURIComponent(slug)+(collector?'?collector='+encodeURIComponent(collector):'')+'#pencil-embed='+challenge;
+frame.src=install+'/embed/'+encodeURIComponent(slug)+(collector?'?collector='+encodeURIComponent(collector):'')+'#pencil-embed='+challenge+'&pencil-init=1';
 let completed=false, loaded=false;
 let hidden;
 const checkoutSessions=new Set();
@@ -65,6 +67,7 @@ const receive=(event)=>{
  const keys=Object.keys(data);
  if(data.type==='pencil:height' && keys.length===3 && Number.isInteger(data.height) && data.height>0 && data.height<=100000 && loaded) { frame.style.height=data.height+'px'; frame.dispatchEvent(new CustomEvent('pencil:height',{detail:{height:data.height},bubbles:true})); }
  else if(data.type==='pencil:loaded' && keys.length===2) {
+  // Snapshot once so a duplicate loaded event cannot change the response's attribution.
   hidden ??= collectHidden();
   frame.contentWindow.postMessage({type:'pencil:init',challenge,hidden},'*');
   if(!loaded) { loaded=true; frame.dispatchEvent(new CustomEvent('pencil:loaded',{bubbles:true})); }

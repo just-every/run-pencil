@@ -825,7 +825,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "9ff7580af2018cdfea37ecf961e6d718f9ecd68c6a331b05eba5e6440f264f8d",
+      "sha256": "cdd0e28be0090f5b8f9f0af81fcb286fdb6b67c57cc3cf4b193f2b2ddd8707e3",
       "executable": false
     },
     "agent-surface.json": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dbd7b800b4377018e0e69b5c450112de0a76caa2214e8882505b907f651f19e7",
+      "sha256": "07d5ac6ee4598949212d62e4e4dc803b1d2ca47b878623de3f110c65d12c669d",
       "executable": false
     },
     "DEMO.md": {
@@ -897,7 +897,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "9980408330f1817f4d403f3f249907aac76f1eb4d33cdd48b24ff96a0411c5bc",
+      "sha256": "a90539a7cfc00c505e3fc6f24807076b01ebb223444d353152fcdb1130e1e8fc",
       "executable": false
     },
     "docs/contract-changes-20261002.json": {
@@ -1049,7 +1049,7 @@
       "executable": false
     },
     "docs/guide/build-a-form.md": {
-      "sha256": "f02f72e6dead34752d231786ec46f1f5d490e6a520895bcc53548a127203fb33",
+      "sha256": "870bf9ae57061f4b7c3925c969ab6736f460ebcad8e9b6167a3b69c056e9b749",
       "executable": false
     },
     "docs/guide/getting-started.md": {
@@ -1121,11 +1121,11 @@
       "executable": false
     },
     "integrations/wordpress/pencil.php": {
-      "sha256": "60e48d882f612965ae93e551d82842abe8deb7b2ca302be821480a284e225cb4",
+      "sha256": "341ca6b874ac400344b5fca71c0d37905f32c6b4dd88124ff7bb983347ac6195",
       "executable": false
     },
     "integrations/wordpress/README.md": {
-      "sha256": "714d1661d394a78a15d5d01180952e8188af8f202f7b191c61924364fb19f60a",
+      "sha256": "a1cf3204784f8eb3d90c028a05f6d738909106a4ccd7b2aeae6f3df6085d4513",
       "executable": false
     },
     "LICENSE": {
@@ -6013,11 +6013,11 @@
       "executable": false
     },
     "src/core/features/embedding/protocol.ts": {
-      "sha256": "a7c6f753219a1903de0ad94903f7a44ad7ddb221596027bbc29d0cce428bb946",
+      "sha256": "a7db4d1b2d647922fd94d36c4727305ac51ba43a1511e570f377ac41df4abf59",
       "executable": false
     },
     "src/core/features/embedding/script.ts": {
-      "sha256": "81a576229a91dde660e8af5d5d667714d7801b624b598dee2af5bd06967767f8",
+      "sha256": "64f3a7e9b082ae70cb92755a232b81465f8566a21cbd306c6b1317bd498bf9f9",
       "executable": false
     },
     "src/core/features/flows/authoring.ts": {
@@ -6101,7 +6101,7 @@
       "executable": false
     },
     "src/core/features/flows/service.ts": {
-      "sha256": "24b74378bdd02356eeb82fd7def30ada6b71fbc116bed4dd99c04398826c3dec",
+      "sha256": "7c5a632da6f7266f610da3bdd2ede37e85b2c89d81b45c653b330a15dbd0a067",
       "executable": false
     },
     "src/core/features/flows/structure.ts": {
@@ -6181,7 +6181,7 @@
       "executable": false
     },
     "src/core/features/flows/ui/FlowSharePanel.tsx": {
-      "sha256": "fa47b9b3b1b6314c0322d0128772b79b0f4ae6eb2e7dc90e11f9367b7aa657fb",
+      "sha256": "3d28b800231bd024abc606dd9456401eaa74318c0e80d4be818618ebb58befd9",
       "executable": false
     },
     "src/core/features/flows/ui/hidden-fields.css": {
@@ -6189,7 +6189,7 @@
       "executable": false
     },
     "src/core/features/flows/ui/HiddenFieldsSettings.tsx": {
-      "sha256": "e47676da05fe4d069e16bdeb5049df4786388b9f523a12ca3edee26841f57493",
+      "sha256": "e03a1db52f417bc4fdd4aa15705dde502f923dc297517486110d9af37793d2f2",
       "executable": false
     },
     "src/core/features/flows/ui/identity-link.css": {
@@ -9049,7 +9049,7 @@
       "executable": false
     },
     "tests/e2e/script-embed.spec.ts": {
-      "sha256": "f69abbab8c5ac5bce4869e88540496944f54771c8ec58e0bab91e15166c66983",
+      "sha256": "deed81264125e426eb220dbfb7e6094129d820b720c2d051057452afd419bb5b",
       "executable": false
     },
     "tests/e2e/session-recovery-http.spec.ts": {
@@ -9125,7 +9125,7 @@
       "executable": false
     },
     "tests/e2e/wordpress-embed.ts": {
-      "sha256": "15fe66828ecc4cf6ecd40041dd4adf61c9e88fcb8de0c8355b092194c1bc6c53",
+      "sha256": "73b6c1e909e1af2ec5880ecc7d554e0c516d9a44ee39011c611a0b22727c916d",
       "executable": false
     },
     "tests/fixtures/completion-redirects.ts": {

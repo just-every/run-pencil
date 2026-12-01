@@ -15,10 +15,16 @@
    [pencil flow="customer-feedback"]
    ```
 
-   Replace `customer-feedback` with the published form's slug. The shortcode accepts only `flow`, using lowercase letters, digits and single separating hyphens, up to 120 characters. Missing or invalid values and unsupported attributes render an unavailable message and load no script.
+   Replace `customer-feedback` with the published form's slug. Use lowercase letters, digits and single separating hyphens, up to 120 characters. Missing or invalid values and unsupported attributes render an unavailable message and load no script.
 
-The shortcode uses Pencil's asynchronous inline embed. The frame keeps the existing opaque sandbox, height updates and answer-free loaded and completed events. Responses are stored by Pencil; WordPress receives no answers. An unlisted WordPress host is refused by Pencil before the form renders. WordPress must permit the script to load and send its origin as the Referer; a policy that removes that header causes safe refusal.
+The shortcode defaults to Pencil's asynchronous inline embed. Set `mode="popup"`, `"full-page"`, `"popover"`, `"slider"` or `"side-tab"` to add an **Open form** button. An unlisted WordPress host is refused before the form renders. WordPress must permit the script to load and send its origin as the Referer. Pencil stores the responses and sends layout and completion events to WordPress.
 
-Other shortcode modes and the DIST-021 forwarding, fixed-value, `hidden` and GA options are not implemented here. Existing campaign handling in the shared script is unchanged. Webflow and Squarespace installation instructions remain separate work.
+Declare campaign fields in Pencil and publish the form before adding them to your shortcode:
+
+```text
+[pencil flow="customer-feedback" forward="utm_source,utm_campaign" fixed_utm_campaign="spring" ga4="cookie"]
+```
+
+`forward` selects up to 20 URL parameter names. `fixed_<field>` sets a declared field on this embed. Fixed values override values queued by site JavaScript, which override forwarded URL values. Queue a `hidden` command before the frame initializes, for example `(window.pencil = window.pencil || []).push(['hidden', {utm_source: 'newsletter'}])`. The `ga4="cookie"` option reads the site's existing `_ga` cookie as a fallback for a declared `ga_client_id`. Anonymous forms discard click IDs.
 
 The existing script embed browser journey installs this actual plugin in disposable WordPress and MariaDB containers, publishes native shortcode pages and checks collection and refusal. It requires Docker with Compose. Run `pnpm exec playwright test tests/e2e/script-embed.spec.ts --workers=1` from the checkout; the lifecycle helper removes its containers and volumes on success or failure.

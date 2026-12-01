@@ -210,10 +210,9 @@ export class FlowService {
   }
 
   async getEmbedSettings(slug: string) {
-    const flow = await this.repository.findFlowBySlug(slug)
-    if (!flow || flow.status === 'draft' || flow.status === 'archived') return
-    const revision = await this.repository.findCurrentPublishedRevision(flow.id)
-    if (!revision) return
+    const published = await this.repository.findFlowWithCurrentPublishedRevision(slug)
+    if (!published?.revision || published.flow.status === 'draft' || published.flow.status === 'archived') return
+    const { flow, revision } = published
     return {
       workspaceId: flow.workspaceId,
       fieldNames: formSettings(revision.formSettingsJson).hiddenFields.map(field => field.name),

@@ -156,7 +156,7 @@ Open **Publication options**, then **Hidden fields and identity** in the builder
 
 Use **Add condition rule** to choose a hidden field for an answer path, or **Insert an earlier answer** to insert a declared hidden field into a prompt or completion. Preview offers separate test link values. Results show the retained values with each response, offer hidden-field filtering and search, and include them in CSV and JSON exports.
 
-A field containing a name, email or other identity must have the identifying purpose and the form must use **Identified** public links. Before answering, people see the supplied identity and can choose **This isn’t me** to clear it. An unexpanded mail merge tag is discarded. Anonymous forms discard click IDs until conversion delivery is available. Script-embed forwarding and fixed hidden attributes are not available yet; direct links accept query parameters. Publishing snapshots these settings; editing the draft leaves the live version unchanged.
+A field containing a name, email or other identity must have the identifying purpose and the form must use **Identified** public links. Before answering, people see the supplied identity and can choose **This isn’t me** to clear it. An unexpanded mail merge tag is discarded. Anonymous forms discard click IDs until conversion delivery is available. Publishing snapshots these settings; editing the draft leaves the live version unchanged.
 
 To draft from a goal or document, choose **Generate with AI** in **New flow**. Text, Markdown, CSV and HTML are supported; PDF and Word are not available yet. The generation button names the provider that receives your goal, source text and prompts from prior forms you explicitly select. Pencil does not retain the original goal or source document. Review the generated questions, edit them in the builder and publish only when ready. **A study** also drafts a decision, hypotheses, audience, channel and analysis plan, with a conservative finite-population sample at 95% confidence. Save your plan before leaving; reopen it through **Continue generated draft** in the same Studio entry. Wording checks and provider suggestions are advisory and never rewrite or block questions. Generation supports up to 30 steps and simple forward choice, score and Yes/No branches; generated markers are currently shown in Studio review, not in the builder.
 
@@ -175,6 +175,29 @@ A cancelled or expired subscription, donation or ACH checkout keeps its saved an
 
 On an approved host, add attributes to the copied script snippet: `data-pencil-mode="full-page"`, `"popup"`, `"popover"`, `"slider"` or `"side-tab"`. Omit it for inline embedding. Each floating mode includes Open form and Close form controls. `data-pencil-label` names the opener; `data-pencil-target="#contact-button"` also opens from an existing host control.
 
-Choose `data-pencil-trigger="click"`, `"delay"`, `"scroll"` or `"exit"`. Delay uses `data-pencil-delay` milliseconds (default 1000, at most one hour); scroll uses `data-pencil-scroll` percent (default 50). Exit intent uses a pointer leaving the top of the document. Click remains available on touch devices. `data-pencil-cap` limits openings per browser and form/mode (default one, at most 100); unavailable browser storage keeps the mode closed. Campaign parameters named `utm_*` are forwarded to the form, where declared hidden-field and identity rules apply. Respondent answers stay inside the opaque frame; the host receives only the existing layout/completion events, with the existing payment navigation behavior unchanged.
+Choose `data-pencil-trigger="click"`, `"delay"`, `"scroll"` or `"exit"`. Delay uses `data-pencil-delay` milliseconds (default 1000, at most one hour); scroll uses `data-pencil-scroll` percent (default 50). Exit intent uses a pointer leaving the top of the document. Click remains available on touch devices. `data-pencil-cap` limits openings per browser and form/mode (default one, at most 100); unavailable browser storage keeps the mode closed.
 
-WordPress shortcodes/plugins and DIST-021 integrations remain unavailable.
+### Campaign attribution for embeds
+
+Declare each field in **Hidden fields and identity** and publish. Copy **Script embed** from **Share**, then opt into the landing page parameters you want to forward:
+
+```html
+<script async src="https://forms.example.invalid/embed.js?flow=customer-feedback"
+  referrerpolicy="origin" data-pencil-forward="utm_source,utm_campaign"></script>
+```
+
+On a landing page such as `/landing?utm_campaign=spring`, the form can branch on `spring` and include that value in CSV export. Only names listed in `data-pencil-forward` and declared on the published form can come from the URL. Pencil considers at most 20 distinct parameter names. Add `data-pencil-utm_campaign="fixed"` to pin a value for this embed. Fixed attributes take precedence over values supplied by a `hidden` call, which take precedence over forwarded URL values. Fields without a value stay blank. For field names shared with embed options, use a fixed attribute such as `data-pencil-fixed-mode` or `data-pencil-fixed-label`.
+
+To pass a value the host site saved earlier in the visit, queue it before the form initializes. For inline embeds place this code before the async snippet. For a popup you can also queue it after the script loads and before opening the form.
+
+```js
+const cookie = document.cookie.split('; ').find(part => part.startsWith('first_visit_utm_source='))
+if (cookie) {
+  const utm_source = decodeURIComponent(cookie.slice('first_visit_utm_source='.length))
+  ;(window.pencil = window.pencil || []).push(['hidden', { utm_source }])
+}
+```
+
+With a declared `ga_client_id` click-ID field, `data-pencil-ga4="cookie"` reads the client ID from the host's existing `_ga` cookie as a fallback. Pencil sets no cookie. Anonymous forms discard click IDs, and ad conversion delivery remains unavailable. Script options work in every mode. The WordPress plugin accepts `forward="utm_source,utm_campaign"`, `fixed_utm_campaign="fixed"` and `ga4="cookie"` on its `[pencil]` shortcode. The host may use the same JavaScript queue.
+
+The script passes values through the verified initialization message, keeping them out of the iframe URL. If you use the plain iframe snippet instead, put the declared fields in its `src`, for example `/embed/customer-feedback?utm_campaign=spring`. The installation validates both paths against the published declarations.

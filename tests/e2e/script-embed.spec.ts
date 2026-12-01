@@ -6,6 +6,152 @@ import AxeBuilder from '@axe-core/playwright'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { proveWordpressEmbed } from './wordpress-embed'
+import type { BuilderDraft, Ledger } from '../../src/core/app/api'
+import { parseCsv } from '../../src/core/features/importing/csv'
+
+type AttributionWindow = Window & {
+  embedInitializations: unknown[]
+  withheldInitialization: boolean
+  pencil: [string, Record<string, string>][]
+  events: { type: string; detail: unknown }[]
+}
+
+contract(['DIST-021', 'FIELD-001'], 'inline and popup embeds branch and export campaign values without forwarding undeclared parameters', async ({ page, browser }, info) => {
+  test.setTimeout(90_000)
+  await signInBrand(page)
+  const origin = process.env.PENCIL_E2E_BASE_URL!
+  const call = async <T,>(path: string, method = 'GET', data?: unknown) => {
+    const response = await page.request.fetch(path, { method, headers: { Origin: origin }, ...(data === undefined ? {} : { data }) })
+    expect(response.ok(), await response.text()).toBe(true)
+    return response.json() as Promise<T>
+  }
+  const slug = `embed-campaign-${crypto.randomUUID()}`
+  const flow = await call<{ id: string }>('/api/app/flows', 'POST', { title: 'Campaign feedback', slug })
+  const base = `/api/app/flows/${flow.id}`, read = () => call<BuilderDraft>(`${base}/draft`)
+  const scenarios = [
+    { mode: 'inline', campaign: 'spring', heading: 'Spring feedback received' },
+    { mode: 'popup', campaign: 'first-visit', heading: 'First visit feedback received' },
+    { mode: 'popup', campaign: 'fixed', heading: 'Fixed campaign feedback received' },
+  ]
+  for (const step of [
+    { kind: 'question', questionType: 'number', prompt: 'How many people visited?', required: true },
+    ...['General feedback received', ...scenarios.map(scenario => scenario.heading)].map(prompt => ({ kind: 'completion', questionType: null, prompt })),
+  ]) await call(`${base}/draft/steps`, 'POST', { expectedVersion: (await read()).flow.draftVersion, step })
+  const campaignFields = ['utm_campaign', 'utm_source', 'utm_unlisted'].map(name => ({ id: name, name, type: 'text', category: 'campaign' }))
+  const clickFields = ['gclid', 'fbclid', 'ga_client_id'].map(name => ({ id: name, name, type: 'text', category: 'click_id' }))
+  const formSettings = { identityMode: 'anonymous', hiddenFields: [...campaignFields, ...clickFields] }
+  await call(`${base}/draft/settings`, 'PUT', { expectedVersion: (await read()).flow.draftVersion, settings: formSettings })
+  const draft = await read()
+  await call(`${base}/draft/branches`, 'PUT', {
+    expectedVersion: draft.flow.draftVersion,
+    rules: scenarios.map(({ campaign }, position) => ({
+      sourceStepId: draft.steps[0].id, destinationStepId: draft.steps[position + 2].id, position,
+      predicateKind: 'equals', expectedValue: null,
+      condition: { kind: 'test', stepId: 'hidden:utm_campaign', operator: 'equals', value: campaign },
+    })),
+  })
+  await call(`${base}/publish`, 'POST', { expectedVersion: (await read()).flow.draftVersion })
+  await call(`${base}/draft/settings`, 'PUT', {
+    expectedVersion: (await read()).flow.draftVersion,
+    settings: { ...formSettings, hiddenFields: [...formSettings.hiddenFields, { id: 'secret', name: 'secret', type: 'text', category: 'plain' }] },
+  })
+
+  const workspace = await call<Record<string, unknown>>('/api/app/workspace')
+  const visitorContext = await browser.newContext({ extraHTTPHeaders: {}, viewport: page.viewportSize()! })
+  const privateParameter = 'synthetic-pencil-undeclared-campaign'
+  try {
+    for (const { mode, campaign, heading } of scenarios) {
+      const fixed = campaign === 'fixed' ? ' data-pencil-utm_campaign="fixed"' : ''
+      const host = await nativeHost(`<script>window.pencil = [['hidden', {utm_source: 'newsletter', secret: '${privateParameter}'}]];
+        document.cookie = '_ga=GA1.1.123456789.1700000000; path=/';</script>
+        <script async src="${origin}/embed.js?flow=${slug}" referrerpolicy="origin" data-pencil-mode="${mode}"
+          data-pencil-forward="utm_campaign, gclid, fbclid, secret" data-pencil-ga4="cookie" data-pencil-secret="${privateParameter}"${fixed}></script>`)
+      const visitor = await visitorContext.newPage()
+      try {
+        await call('/api/app/workspace', 'PUT', { ...workspace, embedAllowedOrigins: [host.origin] })
+        const url = `${host.origin}/landing?utm_campaign=spring&gclid=G1&fbclid=F1&secret=${privateParameter}&utm_unlisted=unlisted-value`
+        const requests: { url: string; referer?: string; body: string | null }[] = []
+        visitor.on('request', request => {
+          if (new URL(request.url()).origin === origin) requests.push({ url: request.url(), referer: request.headers().referer, body: request.postData() })
+        })
+        await visitor.addInitScript(withhold => {
+          const evidence = window as AttributionWindow
+          evidence.embedInitializations = []
+          addEventListener('message', event => {
+            if (event.data?.type === 'pencil:init') evidence.embedInitializations.push(event.data)
+            if (withhold && window.parent === window && !evidence.withheldInitialization && event.data?.type === 'pencil:loaded') {
+              evidence.withheldInitialization = true
+              event.stopImmediatePropagation()
+            }
+          })
+        }, mode === 'inline')
+        await visitor.goto(url)
+        if (mode === 'popup') {
+          const opener = visitor.getByRole('button', { name: 'Open form', exact: true })
+          await expect(opener).toBeVisible()
+          await visitor.evaluate(() => (window as AttributionWindow).pencil.push(['hidden', { utm_campaign: 'first-visit' }]))
+          await opener.click()
+        }
+        const frame = visitor.frameLocator('iframe')
+        const answer = frame.getByRole('spinbutton')
+        await expect(answer).toBeVisible()
+        const src = new URL((await visitor.locator('iframe').getAttribute('src'))!)
+        expect(src.search).toBe('')
+        const challenge = new URLSearchParams(src.hash.slice(1)).get('pencil-embed')
+        const child = visitor.frames().find(candidate => candidate.url() === src.href)!
+        if (mode === 'inline') {
+          await expect.poll(() => visitor.evaluate(() => (window as AttributionWindow).withheldInitialization)).toBe(true)
+          await expect(answer).toBeDisabled()
+          await expect(frame.getByRole('button', { name: 'Submit response', exact: true })).toBeDisabled()
+          await child.evaluate(challenge => parent.postMessage({ type: 'pencil:loaded', challenge }, '*'), challenge)
+        }
+        await expect(answer).toBeEnabled()
+        expect(await child.evaluate(() => (window as AttributionWindow).embedInitializations)).toEqual([{
+          type: 'pencil:init', challenge,
+          hidden: { utm_campaign: campaign, utm_source: 'newsletter', gclid: 'G1', fbclid: 'F1', ga_client_id: '123456789.1700000000' },
+        }])
+        await answer.fill('3')
+        await visitor.waitForTimeout(3200)
+        await frame.getByRole('button', { name: 'Submit response', exact: true }).click()
+        await expect(frame.getByRole('heading', { name: heading, exact: true })).toBeVisible()
+        await expect.poll(() => visitor.evaluate(() => (window as AttributionWindow).events.filter(event => event.type === 'pencil:completed').length)).toBe(1)
+        const events = await visitor.evaluate(() => (window as AttributionWindow).events)
+        expect(events.every(event => ['pencil:loaded', 'pencil:height', 'pencil:completed'].includes(event.type))).toBe(true)
+        expect(JSON.stringify(events)).not.toMatch(/utm_campaign|newsletter|responseId/)
+        expect(requests.some(request => new URL(request.url).pathname === `/embed/${slug}`)).toBe(true)
+        expect(requests.some(request => request.body?.includes(`"utm_campaign":"${campaign}"`))).toBe(true)
+        for (const request of requests) {
+          expect(request.url).not.toMatch(/utm_campaign|utm_source|gclid|fbclid|ga_client_id/)
+          expect(request.referer ?? '').not.toContain('utm_campaign')
+          expect(JSON.stringify(request)).not.toMatch(/secret|undeclared-campaign|unlisted-value/)
+        }
+        await visitor.screenshot({ path: info.outputPath(`${mode}-campaign-${campaign}.png`), fullPage: true })
+      } finally { await visitor.close(); await host.close() }
+    }
+
+    const storedFields = (campaign: string) => [
+      { id: 'utm_campaign', name: 'utm_campaign', type: 'text', value: campaign },
+      { id: 'utm_source', name: 'utm_source', type: 'text', value: 'newsletter' },
+    ]
+    const ledger = await call<Ledger>(`${base}/ledger`)
+    expect(ledger.total).toBe(scenarios.length)
+    expect(ledger.responses.map(response => response.hiddenFields)).toEqual(expect.arrayContaining(scenarios.map(({ campaign }) => storedFields(campaign))))
+    expect(ledger.responses.map(response => response.discardedParameters)).toEqual([3, 3, 3])
+    const { token } = await call<{ token: string }>(`${base}/responses/export/start?format=csv`)
+    const exported = await page.request.get(`${base}/responses/export?token=${encodeURIComponent(token)}`)
+    expect(exported.status()).toBe(200)
+    const csv = await exported.text()
+    const parsed = parseCsv(csv)
+    expect(parsed.errors).toEqual([])
+    const [header, ...rows] = parsed.rows
+    expect(rows).toHaveLength(scenarios.length)
+    expect(rows.map(row => JSON.parse(row[header.indexOf('hidden_fields_json')]))).toEqual(expect.arrayContaining(scenarios.map(({ campaign }) => storedFields(campaign))))
+    expect(csv).not.toMatch(/secret|undeclared-campaign|unlisted-value/)
+  } finally {
+    await visitorContext.close()
+    await call('/api/app/workspace', 'PUT', workspace)
+  }
+})
 
 contract(['DIST-013', 'DIST-002', 'DIST-009', 'BASE-PUBLIC-001', 'BASE-PUBLIC-002'], 'copied async script mounts an opaque allowed-host iframe, resizes, emits only permitted events and rejects malicious messages', async ({ page, context, browser }, info) => {
   test.setTimeout(300_000)
@@ -16,7 +162,10 @@ contract(['DIST-013', 'DIST-002', 'DIST-009', 'BASE-PUBLIC-001', 'BASE-PUBLIC-00
   const headers = { Origin: origin }
   const flow = await page.request.post('/api/app/flows', { headers, data: { title: 'Embedded feedback', slug: `embed-${crypto.randomUUID().slice(0, 8)}`, template: 'feedback' } }).then(r => r.json())
   let draft = await page.request.get(`/api/app/flows/${flow.id}/draft`).then(r => r.json())
-  expect((await page.request.put(`/api/app/flows/${flow.id}/draft/settings`, { headers, data: { expectedVersion: draft.flow.draftVersion, settings: { identityMode: 'anonymous', hiddenFields: [{ id: 'synthetic-pencil-campaign', name: 'utm_campaign', type: 'text', category: 'campaign' }] } } })).status()).toBe(200)
+  expect((await page.request.put(`/api/app/flows/${flow.id}/draft/settings`, { headers, data: { expectedVersion: draft.flow.draftVersion, settings: { identityMode: 'anonymous', hiddenFields: [
+    { id: 'synthetic-pencil-campaign', name: 'utm_campaign', type: 'text', category: 'campaign' },
+    { id: 'synthetic-pencil-source', name: 'utm_source', type: 'text', category: 'campaign' },
+  ] } } })).status()).toBe(200)
   draft = await page.request.get(`/api/app/flows/${flow.id}/draft`).then(r => r.json())
   expect((await page.request.post(`/api/app/flows/${flow.id}/publish`, { headers, data: { expectedVersion: draft.flow.draftVersion } })).status()).toBe(201)
   await page.goto(`/app/flows/${flow.id}/builder`)
@@ -117,7 +266,7 @@ contract(['DIST-013', 'DIST-002', 'DIST-009', 'BASE-PUBLIC-001', 'BASE-PUBLIC-00
     const hostDom = await visitor.locator('body').innerText()
     expect(hostDom).not.toContain('Private answer')
     expect(visitor.url()).toBe(`${host.origin}/`)
-    expect(await iframe.getAttribute('src')).toMatch(new RegExp(`/embed/${flow.slug}#pencil-embed=[a-f0-9]{32}$`))
+    expect(await iframe.getAttribute('src')).toMatch(new RegExp(`/embed/${flow.slug}#pencil-embed=[a-f0-9]{32}&pencil-init=1$`))
     expect(await visitor.evaluate(() => (window as unknown as { events: unknown[] }).events)).not.toEqual([])
     const permitted = await visitor.evaluate(() => (window as unknown as { events: { type: string; detail: unknown }[] }).events)
     for (const event of permitted) {

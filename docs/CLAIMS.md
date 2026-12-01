@@ -102,7 +102,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | DIST-018 | Form addresses | target | partial | `tests/e2e/rendering-migration.spec.ts`; `src/core/features/addresses/`; `migrations/core/0064_form_addresses.sql` |
 | DIST-019 | Restricted access | published | done | `src/core/features/restricted-access/`; `migrations/core/0050_restricted_access.sql`; `tests/runtime/restricted-access.worker.test.ts`; `tests/e2e/restricted-access.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs` |
 | DIST-020 | Link previews and search indexing | target | done | `tests/e2e/rendering-migration.spec.ts`; `tests/e2e/authoring.spec.ts`; `tests/runtime/brand.worker.test.ts`; `tests/e2e/distribution-foundation.spec.ts`; `tests/e2e/save-resume.spec.ts`; `tests/runtime/typeform-definition.worker.test.ts`; `tests/runtime/brand.worker.test.ts`; `tests/e2e/rendering-migration.spec.ts`; `scripts/deployment-data.check.mjs` |
-| DIST-021 | Forwarded landing-page parameters | target | missing |  |
+| DIST-021 | Forwarded landing-page parameters | target | partial | `tests/e2e/script-embed.spec.ts`; `tests/e2e/wordpress-embed.ts`; `tests/e2e/hidden-fields.spec.ts`; `tests/runtime/hidden-fields.worker.test.ts` |
 | RESP-001 | One question at a time | published | done | `tests/e2e/public-flow.spec.ts` |
 | RESP-002 | Truthful progress | published | done | `tests/e2e/question-progress.spec.ts` |
 | RESP-003 | Answers | published | done | `tests/e2e/new-question-types.spec.ts`; `tests/e2e/question-accessibility-foundation.spec.ts`; `tests/e2e/question-progress.spec.ts` |

@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { challengePattern, checkoutHandoff, isEmbedInitialization, type EmbedEvent, type EmbedHiddenValues } from './messages'
 
-/** The server admits the parent origin; an opaque child only answers that parent. The returned function asks the host
- * page to open a Stripe Checkout page at top level (PAY-001); it does nothing until the host admitted this frame. */
+/** Admit initialization from the server-approved parent. Checkout messages use that same verified channel. */
 export function useEmbedProtocol(embedded: boolean, completed: boolean, hostOrigin?: string, initialize?: (hidden: EmbedHiddenValues) => void) {
   const [ready, setReady] = useState(false)
   const complete = useRef(completed)
@@ -12,8 +11,12 @@ export function useEmbedProtocol(embedded: boolean, completed: boolean, hostOrig
   useEffect(() => { complete.current = completed; notify.current?.() }, [completed])
   useEffect(() => {
     if (!embedded) return
-    const challenge = new URLSearchParams(window.location.hash.slice(1)).get('pencil-embed') ?? ''
-    if (window.parent === window || !challengePattern.test(challenge)) { setReady(true); return }
+    const fragment = new URLSearchParams(window.location.hash.slice(1))
+    const challenge = fragment.get('pencil-embed') ?? ''
+    const inFrame = window.parent !== window && challengePattern.test(challenge)
+    // Plain iframes and older hand-authored checkout snippets have no initialization contract.
+    if (!inFrame || fragment.get('pencil-init') !== '1') setReady(true)
+    if (!inFrame) return
     if (!hostOrigin) return
     let admitted = false, sentComplete = false, lastHeight = 0
     const send = (data: EmbedEvent) => window.parent.postMessage(data, hostOrigin)
