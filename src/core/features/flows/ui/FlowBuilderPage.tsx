@@ -385,7 +385,7 @@ export function FlowBuilderPage({ requestedStep }: { requestedStep?: string }) {
             <div className="builder-save">
               <button className="primary-button focus-ring" disabled={saving||chatDirty||alertsDirty} onClick={save} type="button"><Save aria-hidden="true" size={16} /> {saving ? 'Saving…' : 'Save'}</button>
             </div>
-            <DraftDiscussionPanel key={selected.id} flowId={flowId} stepId={selected.id} initiallyOpen={requestedStep === selected.id} />
+            <DraftDiscussionPanel key={`discussion-${selected.id}`} flowId={flowId} stepId={selected.id} initiallyOpen={requestedStep === selected.id} />
           </> : <p className="status-note">Select or add a step to edit it.</p>}
         </aside>
       </div>

@@ -71,6 +71,7 @@ test('labels, one Save, real controls, reorder, branching, Share and a current d
   await editor.getByLabel('Then go to').selectOption({ label: 'All done' })
   await expect(page.getByRole('button', { name: 'Publish', exact: true })).toBeDisabled()
   await save()
+  await expect(editor.getByLabel('Choice 1 label')).toHaveCount(1)
   await checkAuthoringLayout(page)
   await page.screenshot({ path: `test-results/${info.project.name}-authoring-builder.png`, fullPage: true })
   expect(unrelatedRouteLoads).toBe(0)

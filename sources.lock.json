@@ -6185,7 +6185,7 @@
       "executable": false
     },
     "src/core/features/flows/ui/FlowBuilderPage.tsx": {
-      "sha256": "b6af3381320d138738a134a6062d531676f3846312700959a4f6fa81be863f9f",
+      "sha256": "a9d5012c0537aebdb66cfdb0db00a9b6e4d9259890689837bfdcfd33c10d5878",
       "executable": false
     },
     "src/core/features/flows/ui/FlowLifecycle.tsx": {
@@ -8749,7 +8749,7 @@
       "executable": false
     },
     "tests/e2e/authoring.spec.ts": {
-      "sha256": "6ed3203c8d6e907638ba3bf60849b590ad04e7d6e80e76d60bf2ff0093f0dd17",
+      "sha256": "0e900a1d1391f16d27a8fa34ad97c27831a436c520221fa490dda80883c9b5d2",
       "executable": false
     },
     "tests/e2e/brand-helpers.ts": {
