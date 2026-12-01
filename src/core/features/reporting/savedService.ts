@@ -13,7 +13,7 @@ export async function savedViewDetail(db: D1Database, workspaceId: string, id: s
   const view = await loadSavedView(db, workspaceId, id)
   return { view: viewMetadata(view), report: await sharedReport(db, view) }
 }
-export async function createSavedView(db: D1Database, actor: ReportActor, flowId: string, definition: SavedViewDefinition): Promise<SavedViewDetail> {
+export async function prepareSavedView(db: D1Database, actor: ReportActor, flowId: string, definition: SavedViewDefinition): Promise<StoredSavedView> {
   const repository = new ReportingRepository(db)
   if (!await repository.flow(actor.workspaceId, flowId)) throw new NotFoundError('This form is unavailable.')
   const revisions = await repository.revisions(flowId)
@@ -28,8 +28,11 @@ export async function createSavedView(db: D1Database, actor: ReportActor, flowId
     // Identifying hidden dimensions are deliberately absent from aggregate reports.
     for (const key of [cross.rows, cross.columns]) if (!dimensions.permitted.includes(key) && !key.startsWith('hidden:')) throw new ValidationError('Choose a structured question or declared context value for a crosstab.')
   }
-  const view: StoredSavedView = { id: ulid(), workspaceId: actor.workspaceId, flowId, revisionId: definition.revisionId, name: definition.name, definition, cutoff: now, threshold: await disclosureThreshold(db, actor.workspaceId), savedBy: { id: actor.operatorId, name: actor.displayName }, createdAt: now }
+  return { id: ulid(), workspaceId: actor.workspaceId, flowId, revisionId: definition.revisionId, name: definition.name, definition, cutoff: now, threshold: await disclosureThreshold(db, actor.workspaceId), savedBy: { id: actor.operatorId, name: actor.displayName }, createdAt: now }
+}
+export async function createSavedView(db: D1Database, actor: ReportActor, flowId: string, definition: SavedViewDefinition): Promise<SavedViewDetail> {
+  const view = await prepareSavedView(db, actor, flowId, definition)
   const report = await sharedReport(db, view)
-  await db.prepare('INSERT INTO saved_report_views(id,workspace_id,flow_id,revision_id,name,definition_json,cutoff,threshold,saved_by,saved_by_name,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)').bind(view.id, view.workspaceId, flowId, view.revisionId, view.name, JSON.stringify(definition), view.cutoff, view.threshold, actor.operatorId, actor.displayName, now).run()
+  await db.prepare('INSERT INTO saved_report_views(id,workspace_id,flow_id,revision_id,name,definition_json,cutoff,threshold,saved_by,saved_by_name,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)').bind(view.id, view.workspaceId, flowId, view.revisionId, view.name, JSON.stringify(definition), view.cutoff, view.threshold, actor.operatorId, actor.displayName, view.createdAt).run()
   return { view: viewMetadata(view), report }
 }

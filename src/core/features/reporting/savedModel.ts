@@ -24,7 +24,7 @@ export type SharedCrosstab = { id: string } & (
   { withheld: true; reason: string } | { withheld: false; table: SharedCrosstabTable }
 )
 export type SharedCohort = {
-  id: string; name: string; responseCount: number; breakdownWithheld: boolean; reason?: string
+  id: string; name: string; filters: string[]; responseCount: number; breakdownWithheld: boolean; reason?: string
   questions: SharedQuestion[]; crosstabs: SharedCrosstab[]
 }
 export type SharedReport = {

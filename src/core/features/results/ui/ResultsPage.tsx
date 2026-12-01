@@ -113,7 +113,7 @@ export function ResultsPage() {
       <TrafficPanel key={`traffic:${results.revision.id}`} flowId={flowId} revisionId={results.revision.id} />
       <CollectorComparison flowId={flowId} />
       {revisions.find(revision => revision.id === results.revision.id) ? <CrosstabPanel key={`crosstab:${results.revision.id}`} flowId={flowId} revision={revisions.find(revision => revision.id === results.revision.id)!} questions={questions.filter(question=>question.revisionId===results.revision.id)} onSelection={setCrossing} /> : null}
-      <SavedReports key={`saved:${results.revision.id}`} flowId={flowId} revisionId={results.revision.id} filter={filter} questions={questions.filter(question=>question.revisionId===results.revision.id)} crossing={crossing} />
+      <SavedReports key={`saved:${results.revision.id}`} flowId={flowId} title={results.flow.title} revisionId={results.revision.id} revisionNumber={results.revision.number} filter={filter} questions={questions.filter(question=>question.revisionId===results.revision.id)} crossing={crossing} />
       <TrendsPanel key={`trends:${results.revision.id}`} flowId={flowId} questions={questions.filter(question=>question.revisionId===results.revision.id)} timeZone={timeZone} revisionId={results.revision.id} />
       <ResponseLedger key={`${results.revision.id}:${refresh}`} flowId={flowId} timeZone={timeZone} questions={questions} filter={filter} onFilterChange={setResponseFilter} onChanged={() => setRefresh((value) => value + 1)} exportSlot={exportSlot} />
       <QuarantineReview key={`quarantine:${results.revision.id}`} revisionId={results.revision.id} timeZone={timeZone} questions={questions} onChanged={() => setRefresh((value) => value + 1)} />

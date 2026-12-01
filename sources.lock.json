@@ -1477,7 +1477,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "5713d9dccb94ec87456e1e2b3a240ce63d51fb761c11bfd5d15368c9f6f0ba91",
+      "sha256": "d0c712be06fa1c0a35cf5d25887081a10b75dcc0cfef479df2442e78edc5dc21",
       "executable": false
     },
     "playwright.admission.config.ts": {
@@ -1497,7 +1497,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "60e3746822e73e25996ab46b1d0a271659d81fd36d043724abeb1677d26984a9",
+      "sha256": "20d78295fed8b73e5b867162668f2bf7de95f4a32d8d652818f42d9fe65d15d7",
       "executable": false
     },
     "public/brand/band.svg": {
@@ -7132,6 +7132,34 @@
       "sha256": "7822c91bf4660cb3d591af8df4592ff781cb03be6d64420709209e97a5cd60ca",
       "executable": false
     },
+    "src/core/features/reporting/report-files/figures.ts": {
+      "sha256": "b2a4055221d6d1e62617a5af8b8dae020b0a170599cb12cd5ed4013917c62b46",
+      "executable": false
+    },
+    "src/core/features/reporting/report-files/pages.ts": {
+      "sha256": "689d642979eb881072c01df3fb2914fe215085afde4ca34d909cffd201523e20",
+      "executable": false
+    },
+    "src/core/features/reporting/report-files/pdf.ts": {
+      "sha256": "790d362f8f4aa858a2de18a8bad2a8b9b29442191689faeabee9e5def05cd09d",
+      "executable": false
+    },
+    "src/core/features/reporting/report-files/pptx.ts": {
+      "sha256": "0412c1a4a4a4a99395ae5e42a553e4ff15ffe06477fa780f6ef4a0a13a3569cd",
+      "executable": false
+    },
+    "src/core/features/reporting/report-files/xlsx.ts": {
+      "sha256": "57f8a4da322b2f545e6a25bb222ff169325b93e95708db2a2f987e87127dcbf1",
+      "executable": false
+    },
+    "src/core/features/reporting/reportDownload.ts": {
+      "sha256": "e6dfd5d40181e26163841c356179516aff3b7cb7d1ff3a645ef4709a77d5dbf1",
+      "executable": false
+    },
+    "src/core/features/reporting/reportFormat.ts": {
+      "sha256": "6b3a59ddfa07882a8bb01d34203257ad354efa78685ee4abd5bdfd80dfd5acf9",
+      "executable": false
+    },
     "src/core/features/reporting/repository.ts": {
       "sha256": "ba65f412e5308898a415c4062890c300d30239be0e759e4980867814e35805a1",
       "executable": false
@@ -7153,7 +7181,7 @@
       "executable": false
     },
     "src/core/features/reporting/savedModel.ts": {
-      "sha256": "f1b1960e1985636c7e675696a8daa232b105326a3263a1847d8d391dc6f21c91",
+      "sha256": "dcba64d3726786598b1c2d1f3f97d9e2fd9d7d9e47df778a78b6b3fd3db022b8",
       "executable": false
     },
     "src/core/features/reporting/savedRepository.ts": {
@@ -7161,11 +7189,11 @@
       "executable": false
     },
     "src/core/features/reporting/savedRoutes.ts": {
-      "sha256": "5c122f6d48b76ac756e9769686e0133687e22d7a7abc043b86c90a53e3a41f8f",
+      "sha256": "14035c3e368a99c37602ea3d16654444058c50c545acca7b9432427c160e0dd0",
       "executable": false
     },
     "src/core/features/reporting/savedService.ts": {
-      "sha256": "77d7c8eac3da228e3b4f9c35e6613785d4b3f6c9d197a8cc8818e3460fa24581",
+      "sha256": "3f0dd402f3c5509bebf9cfb84a35eae43e16a0640b997818cbec40a628d7b78b",
       "executable": false
     },
     "src/core/features/reporting/savedValidation.ts": {
@@ -7208,12 +7236,16 @@
       "sha256": "468a85bd4834ae8a878d957cee0691712fd44e5951cbe4e8811dc29aab59d028",
       "executable": false
     },
+    "src/core/features/reporting/sharedFilters.ts": {
+      "sha256": "3aed03811eeef1f44b8cb6a4dc09ebb23f1558a5c7df8bc5cac2a2828db79845",
+      "executable": false
+    },
     "src/core/features/reporting/sharedQuestionCounts.ts": {
       "sha256": "4c853db7d29dd237614db73bf3f948acaaad9c3684b222150dad049ba41aa0a4",
       "executable": false
     },
     "src/core/features/reporting/sharedReport.ts": {
-      "sha256": "88b8c874df00268f7e573b890375ae72bfc6fe55237321590614d588df2b9262",
+      "sha256": "2ea5f5de2ef2b2caad73085017cd36babc0c167f8dffe4c2c263b1e88f0badf2",
       "executable": false
     },
     "src/core/features/reporting/sharedSummaries.ts": {
@@ -7245,7 +7277,7 @@
       "executable": false
     },
     "src/core/features/reporting/xlsxExport.ts": {
-      "sha256": "5b2105294b8acd1b8702bc35dfa9c0b280c6d922c7edc3632dca7585546a4cc3",
+      "sha256": "85f4f5727389e4c827d900495e71f0ad5e8075be5fb9af608e2cd32b7158eea4",
       "executable": false
     },
     "src/core/features/reporting/zip.ts": {
@@ -7464,8 +7496,12 @@
       "sha256": "d1f4eacfe87ddaa6ce8a3db90a309188583da8924d235051023b6ebcc637adef",
       "executable": false
     },
+    "src/core/features/results/ui/ReportDownloads.tsx": {
+      "sha256": "d8f70fcf675e5555edaaf7f24d5389debfa58663c3d7a60ff40da94814f35f18",
+      "executable": false
+    },
     "src/core/features/results/ui/ReportFigures.tsx": {
-      "sha256": "bfb89e29264be3529c61f528ae41c41298f8ab5859c8a2ddd26a1eff84a8a565",
+      "sha256": "a58ae24ba10746f41b4360673adcb9c07842afdcfe195a1bffb8b2985186358f",
       "executable": false
     },
     "src/core/features/results/ui/ReportSharing.tsx": {
@@ -7493,7 +7529,7 @@
       "executable": false
     },
     "src/core/features/results/ui/ResultsPage.tsx": {
-      "sha256": "36424289925dc848d5e481ee0cd39acd9180edcd510990585e5e712edabfdf23",
+      "sha256": "12ec10915616c8fbf19d32b37caa5ca8afcba68089b4a950d50763589118029f",
       "executable": false
     },
     "src/core/features/results/ui/RevisionComparison.tsx": {
@@ -7501,7 +7537,7 @@
       "executable": false
     },
     "src/core/features/results/ui/saved-reports.css": {
-      "sha256": "95f7abb79f2c45e47980d167851de3aee37a703c278030aed18ed4c6c258d5d2",
+      "sha256": "607ffb8b1848a79714a437ecbc8a38ac7030204f385bc60c53878c7e185825d7",
       "executable": false
     },
     "src/core/features/results/ui/savedReportApi.ts": {
@@ -7509,7 +7545,7 @@
       "executable": false
     },
     "src/core/features/results/ui/SavedReports.tsx": {
-      "sha256": "3a2983842c5475a62f81bb239679fd2037531a35c0d4b8250bb4fd42b74baca7",
+      "sha256": "b2ca16be19d452e32f8de57e36579e8397f80d9a72ecf69227aa06fb92952a7a",
       "executable": false
     },
     "src/core/features/results/ui/sharedReportLoader.ts": {

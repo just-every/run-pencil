@@ -22,3 +22,5 @@
 .shared-report-shell h1 { font-size: 24px; }
 .shared-report-shell .report-form { max-width: 440px; }
 @media (max-width: 600px) { .shared-report-shell { padding: 24px 18px; } .report-question { padding: 16px; } }
+.report-downloads { margin-block: 20px; }
+.report-downloads .builder-actions { flex-wrap: wrap; }

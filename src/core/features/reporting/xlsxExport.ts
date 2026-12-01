@@ -37,13 +37,15 @@ function text(value: string) {
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g, char => `_x${char.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}_`)
     .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 }
-export function xlsxRow(values: Array<string | number | null | undefined>, row: number) {
-  return `<row r="${row}">${values.map((value, index) => {
+export function xlsxRow(values: Array<string | number | null | undefined>, row: number, styles?: number[], height?: number) {
+  const dimensions = height ? ` ht="${height}" customHeight="1"` : ''
+  return `<row r="${row}"${dimensions}>${values.map((value, index) => {
     const reference = `${column(index)}${row}`
-    if (typeof value === 'number' && Number.isFinite(value)) return `<c r="${reference}"><v>${value}</v></c>`
+    const style = styles?.[index] ? ` s="${styles[index]}"` : ''
+    if (typeof value === 'number' && Number.isFinite(value)) return `<c r="${reference}"${style}><v>${value}</v></c>`
     const string = String(value ?? '')
     if (string.length > xlsxCellLimit) throw new ValidationError(`A value in column ${column(index)} is longer than Excel's ${xlsxCellLimit}-character cell limit. Export CSV or JSON for this selection.`)
-    return `<c r="${reference}" t="inlineStr"><is><t xml:space="preserve">${text(string)}</t></is></c>`
+    return `<c r="${reference}"${style} t="inlineStr"><is><t xml:space="preserve">${text(string)}</t></is></c>`
   }).join('')}</row>`
 }
 /** The first part: the fixed parts, the streamed sheet's local header and its opening rows. */

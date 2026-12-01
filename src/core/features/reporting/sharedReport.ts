@@ -2,6 +2,7 @@ import { disclosureThreshold } from '../analysis/disclosure'
 import { crosstab } from './crosstab'
 import { sharedCodeCrosstab } from './sharedCodeCrosstab'
 import { reportCohorts } from './sharedCohorts'
+import { sharedFilters } from './sharedFilters'
 import { aggregateDimensions, sharedSummaries } from './sharedSummaries'
 import type { StoredSavedView } from './savedRepository'
 import type { SharedCrosstab, SharedReport } from './savedModel'
@@ -14,7 +15,7 @@ export async function sharedReport(db: D1Database, view: StoredSavedView, thresh
   const threshold = Math.max(view.threshold, thresholdFloor, await disclosureThreshold(db, view.workspaceId))
   const cohorts = await reportCohorts(db, view, threshold)
   const reports = await Promise.all(cohorts.map(async cohort => {
-    const base = { id: cohort.id, name: cohort.name, responseCount: cohort.responseCount }
+    const base = { id: cohort.id, name: cohort.name, filters: await sharedFilters(db, view, cohort.filter), responseCount: cohort.responseCount }
     if (cohort.reason) return { ...base, breakdownWithheld: true, reason: cohort.reason, questions: [], crosstabs: [] }
     const revisionId = cohort.filter.revisionId!
     const codeKeys = [...new Set(view.definition.crosstabs.flatMap(cross => [cross.rows, cross.columns]).filter(key => key.startsWith('code:')))]
