@@ -27,7 +27,7 @@ import { typeSettingsValid } from '../../shared/questionTypes'
 import { questionVideoIssues } from '../../shared/questionVideo'
 import { paymentStepSettingsIssue } from '../../shared/payments'
 import { templateStructure, type FlowTemplateId } from './templates'
-import { themePublicationIssues, type FormThemes } from '../brand/themes'
+import { themePublicationIssues, type FormThemes } from '../brand'
 import { structureContent } from './unpublished'
 import { defaultFlowPolicies, evaluateFlowPolicies, revisionReviewEnabled, revisionBranchSelection, type FlowPolicies } from '../../shared/flowPolicies'
 import { presentFlow } from '../../shared/presentationOrder'
@@ -234,12 +234,11 @@ export class FlowService {
     ])
     const choices = await this.repository.getChoices(steps.map(step => step.id))
     const draftSettings = formSettings(draft.revision.formSettingsJson)
-    const publishedSettings = formSettings(published.formSettingsJson)
-    const publishedTheme = publishedSettings.themeSnapshot
-    delete publishedSettings.themeSnapshot
+    const { themeSnapshot, ...publishedSettings } = JSON.parse(published.formSettingsJson) as FormSettings
+    const publishedJson = themeSnapshot ? JSON.stringify(publishedSettings) : published.formSettingsJson
     const draftTheme = await this.resolveTheme(workspaceId, draftSettings.themeId)
-    return JSON.stringify(draftTheme) !== JSON.stringify(publishedTheme) ||
-      JSON.stringify(draftSettings) !== JSON.stringify(publishedSettings) || structureContent(draft.steps, draft.choices, draft.rules) !== structureContent(steps, choices, rules)
+    return JSON.stringify(draftTheme) !== JSON.stringify(themeSnapshot) ||
+      draft.revision.formSettingsJson !== publishedJson || structureContent(draft.steps, draft.choices, draft.rules) !== structureContent(steps, choices, rules)
   }
 
   async getBuilderDraft(workspaceId: string, flowId: string) {
@@ -266,7 +265,12 @@ export class FlowService {
     }
     if (input.settings.linkPreview?.image && !this.previewAssets) throw new ValidationError('Share image storage is not configured.')
     const settings = this.previewAssets ? await this.previewAssets.save(input.workspaceId, input.flowId, input.settings) : input.settings
-    if (!await this.repository.updateFormSettings({...input,revisionId:revision.id,json:JSON.stringify(settings),now:new Date().toISOString()})) return draftConflict((await this.requireWorkspaceFlow(input.workspaceId,input.flowId)).draftVersion)
+    try {
+      if (!await this.repository.updateFormSettings({...input,revisionId:revision.id,json:JSON.stringify(settings),now:new Date().toISOString()})) return draftConflict((await this.requireWorkspaceFlow(input.workspaceId,input.flowId)).draftVersion)
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('PENCIL_THEME_WORKSPACE')) throw new NotFoundError('This form theme is not available in your workspace.')
+      throw error
+    }
     return {kind:'updated' as const,draftVersion:input.expectedVersion+1}
   }
 
@@ -502,7 +506,7 @@ export class FlowService {
     const published = await this.repository.publishDraft({ operatorId: input.operatorId,
       flowId: input.flowId, revisionId: draft.revision.id, expectedVersion: input.expectedVersion, now, currentRevisionId: draft.revision.id,
       newDraft,
-      formSettingsJson: theme ? JSON.stringify({ ...draft.formSettings, themeSnapshot: theme }) : snapshot.revision.formSettingsJson,
+      formSettingsJson: theme ? JSON.stringify({ ...JSON.parse(snapshot.revision.formSettingsJson), themeSnapshot: theme }) : snapshot.revision.formSettingsJson,
       newSteps: rawSteps.map((step) => ({ ...step, id: newStepIdByOldId.get(step.id)!, revisionId: nextDraftId, createdAt: now, updatedAt: now })),
       newChoices: rawChoices.map((choice) => ({ ...choice, id: ulid(), stepId: newStepIdByOldId.get(choice.stepId)!, createdAt: now, updatedAt: now })),
       newRules: rawRules.map((rule) => ({ ...rule, id: ulid(), revisionId: nextDraftId, createdAt: now, updatedAt: now })),

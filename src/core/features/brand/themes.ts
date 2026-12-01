@@ -1,6 +1,5 @@
 import { ConflictError, NotFoundError, ValidationError } from '../../shared/errors'
-import { themeScreens, type ThemeDesign, type ThemeEntry, type FormTheme, type ThemeAssetSlot } from '../../shared/formTheme'
-import { contrastRatio } from './brand'
+import type { ThemeDesign, ThemeEntry, FormTheme, ThemeAssetSlot } from '../../shared/formTheme'
 import type { ThemeAssets, ThemeUpload } from './theme-assets'
 
 type ThemeRow = { id: string; name: string; version: number; appearanceJson: string }
@@ -11,23 +10,6 @@ const referenced = `SELECT 1 FROM flow_revisions r JOIN flows f ON f.id=r.flow_i
   UNION ALL
   SELECT 1 FROM team_templates t WHERE t.workspace_id=form_themes.workspace_id AND t.retired_at IS NULL
     AND json_extract(t.structure_json,'$.formSettings.themeId')=form_themes.id`
-
-export function themePublicationIssues(theme: FormTheme, steps: readonly { id: string; kind: string }[]) {
-  const pairs = [
-    ['Question text and background', theme.question, theme.background],
-    ['Answer text and background', theme.answer, theme.background],
-    ['Button text and button', theme.buttonText, theme.button],
-  ] as const
-  const failures = pairs.filter(([, first, second]) => contrastRatio(first, second) < 4.5)
-  if (!failures.length) return []
-  return themeScreens.flatMap(screen => {
-    const step = steps.find(step => step.kind === screen)
-    return step ? failures.map(([label, first, second]) => ({
-      stepId: step.id,
-      reason: `${screen[0].toUpperCase() + screen.slice(1)} screen: ${label} has ${contrastRatio(first, second).toFixed(2)}:1 contrast. Use at least 4.5:1.`,
-    })) : []
-  })
-}
 
 export class FormThemes {
   constructor(private readonly db: D1Database, private readonly assets: ThemeAssets) {}
@@ -94,10 +76,14 @@ export class FormThemes {
     return { id }
   }
 
-  async remove(workspaceId: string, id: string) {
+  async remove(workspaceId: string, operatorId: string, id: string) {
     await this.row(workspaceId, id)
-    const deleted = await this.db.prepare(`DELETE FROM form_themes WHERE workspace_id=? AND id=? AND NOT EXISTS(${referenced}) RETURNING id`).bind(workspaceId, id).first()
-    if (!deleted) throw new ValidationError('This theme is used by a form or team template.')
+    const [deleted] = await this.db.batch([
+      this.db.prepare(`DELETE FROM form_themes WHERE workspace_id=? AND id=? AND NOT EXISTS(${referenced}) RETURNING id`).bind(workspaceId, id),
+      this.db.prepare(`INSERT INTO audit_entries (id,workspace_id,kind,actor_operator_id,subject_type,subject_id,details_json,created_at)
+        SELECT ?,?,'theme.deleted',?,'theme',?,'{}',? WHERE changes()=1`).bind(crypto.randomUUID(), workspaceId, operatorId, id, new Date().toISOString()),
+    ])
+    if (!deleted.results.length) throw new ValidationError('This theme is still used by a form or team template, or was already deleted.')
   }
 
   async draftAsset(workspaceId: string, id: string, slot: ThemeAssetSlot) {

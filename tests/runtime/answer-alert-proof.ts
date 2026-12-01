@@ -3,6 +3,7 @@ import { ownNotificationFixture } from './notification-test-scope'
 import { env } from 'cloudflare:test'
 import { expect, vi } from 'vitest'
 import type { BuilderDraft } from '../../src/core/app/api'
+import { newThemeDesign } from '../../src/core/shared/formTheme'
 import type { FormSettings } from '../../src/core/shared/hiddenFields'
 import type { MailSender } from '../../src/base/operator-auth/index.mjs'
 import { AnswerAlerts } from '../../src/core/features/notifications/answer-alerts'
@@ -24,7 +25,11 @@ export async function proveAnswerAlerts() {
   const secondId=crypto.randomUUID(),now=new Date().toISOString()
   await env.DB.prepare('INSERT INTO operators(id,workspace_id,email,display_name,is_setup_operator,created_at,updated_at) VALUES(?,?,?,?,0,?,?)').bind(secondId,f.workspace,'second-alert@example.test','Second operator',now,now).run()
   const detractor={kind:'test' as const,stepId:nps.id,operator:'less_than_or_equal' as const,value:6}
-  const settings:FormSettings={identityMode:'anonymous',hiddenFields:[{id:'plan',name:'plan',type:'text',category:'plain'}],calculations:[
+  const design = newThemeDesign('#18345c', '#ffffff')
+  const themeResponse = await f.call('/api/app/brand/themes', { name: 'Alert theme', design })
+  expect(themeResponse.status).toBe(201)
+  const theme = await themeResponse.json<{ id: string }>()
+  const settings:FormSettings={themeId:theme.id,identityMode:'anonymous',hiddenFields:[{id:'plan',name:'plan',type:'text',category:'plain'}],calculations:[
     {id:'total',name:'Total',type:'number',expression:{kind:'multiply',left:{kind:'answer',stepId:quantity.id},right:{kind:'literal',value:2}}},
     {id:'segment',name:'Segment',type:'text',expression:{kind:'conditional',condition:detractor,then:{kind:'literal',value:'follow-up'},else:{kind:'literal',value:'no-follow-up'}}},
   ],answerAlerts:[
@@ -36,6 +41,7 @@ export async function proveAnswerAlerts() {
   const save=async(value=settings)=>f.call(`${base}/draft/settings`,{settings:value,expectedVersion:(await read()).flow.draftVersion},{method:'PUT'})
   expect((await save()).status).toBe(200)
   expect((await f.call(`${base}/publish`,{expectedVersion:(await read()).flow.draftVersion})).status).toBe(201)
+  expect((await f.call(`/api/app/brand/themes/${theme.id}`, { name: 'Alert theme', design: { ...design, button: '#572419' }, version: 0 }, { method: 'PUT' })).status).toBe(200)
   const publicFlow=await(await f.call(`/api/public/flows/${slug}`,undefined,{auth:false})).json() as {formSettings:Record<string,unknown>}
   expect(publicFlow.formSettings.answerAlerts).toBeUndefined()
   const submit=async(score:number,plan:string,count:number,quarantine=false)=>{
@@ -58,6 +64,8 @@ export async function proveAnswerAlerts() {
   for(const [message] of sender.mock.calls) {
     expect(message.text).toContain('Answer alert proof')
     expect(message.text).toContain(`/app/flows/${id}/results`)
+    expect(message.html).toContain('background:#18345c;color:#ffffff')
+    expect(message.html).not.toContain('#572419')
     expect(message.headers).toMatchObject({'Auto-Submitted':'auto-generated'})
     expect(JSON.stringify(message)).not.toContain('SYNTHETIC-PRIVATE-ANSWER')
     expect(JSON.stringify(message)).not.toContain('enterprise')

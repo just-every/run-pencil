@@ -3,6 +3,7 @@ import { beforeAll, expect } from 'vitest'
 import { contract } from '../../src/test/contract'
 import type { BuilderDraft, PublicFlow } from '../../src/core/app/api'
 import { newThemeDesign, type ThemeEntry } from '../../src/core/shared/formTheme'
+import type { BackupArchive } from '../../src/core/features/backup/model'
 import { previewFixture, previewImage } from './link-preview-fixture'
 
 declare const __PENCIL_CORE_MIGRATIONS__: D1Migration[]
@@ -18,7 +19,7 @@ contract('BRAND-002', 'publication validates contrast and freezes each workspace
   const create = await f.call(library, { name, design, image })
   expect(create.status, await create.clone().text()).toBe(201)
   const { id } = await create.json<{ id: string }>()
-  const edit = (version: number, patch = {}) => f.call(`${library}/${id}`, { name, design: { ...design, button: '#18345c', buttonText: '#ffffff', ...patch }, version }, { method: 'PUT' })
+  const edit = (version: number, patch = {}, removeImage = false) => f.call(`${library}/${id}`, { name, design: { ...design, button: '#18345c', buttonText: '#ffffff', ...patch }, version, ...(removeImage ? { image: null } : {}) }, { method: 'PUT' })
   expect((await f.call(library, undefined, { auth: false })).status).toBe(401)
   expect((await f.call(library, { name: 'Remote media', design: { ...design, image: 'https://example.test/image.png' } })).status).toBe(400)
   expect((await f.call(library, { name: 'Invalid font', design, font: { mime: 'font/woff2', base64: image.base64 } })).status).toBe(400)
@@ -56,8 +57,16 @@ contract('BRAND-002', 'publication validates contrast and freezes each workspace
   expect(publicImage.status).toBe(200)
   expect(publicImage.headers.get('Content-Disposition')).toBe('attachment')
   expect(await publicImage.arrayBuffer()).toEqual(Uint8Array.from(atob(image.base64), c => c.charCodeAt(0)).buffer)
+  const exported = await f.call('/api/app/backup/export', {})
+  expect(exported.status, await exported.clone().text()).toBe(200)
+  const archive = await exported.json<BackupArchive>()
+  expect(archive.payload.objects).toContainEqual({
+    bucket: 'FORM_ASSETS', key: live.formSettings?.themeSnapshot?.image?.key, mime: 'image/png',
+    customMetadata: { workspaceId: f.workspace, flowId: id, mime: 'image/png' }, data: image.base64,
+  })
+  expect((await f.call('/api/app/backup/check', archive)).status).toBe(200)
   expect((await f.read()).flow.hasUnpublishedChanges).toBe(false)
-  expect((await edit(1, { button: '#572419' })).status).toBe(200)
+  expect((await edit(1, { button: '#572419' }, true)).status).toBe(200)
   expect((await f.read()).flow.hasUnpublishedChanges).toBe(true)
   expect((await readPublic()).formSettings?.themeSnapshot).toEqual(live.formSettings?.themeSnapshot)
 
@@ -78,10 +87,15 @@ contract('BRAND-002', 'publication validates contrast and freezes each workspace
   const next = await readPublic()
   expect(next.revision.id).not.toBe(live.revision.id)
   expect(next.formSettings?.themeSnapshot?.button).toBe('#572419')
+  expect(next.formSettings?.themeSnapshot).not.toHaveProperty('image')
+  expect((await f.call(`/api/public/brand/themes/${next.revision.id}/image`, undefined, { auth: false })).status).toBe(404)
+  expect((await f.call(`/api/public/brand/themes/${live.revision.id}/image`, undefined, { auth: false })).status).toBe(200)
   expect((await f.read()).flow.hasUnpublishedChanges).toBe(false)
 
   const duplication = await f.call(`${library}/${id}/duplicate`, { name: 'Spare theme' })
   expect(duplication.status).toBe(201)
   const spare = await duplication.json<{ id: string }>()
   expect((await f.call(`${library}/${spare.id}`, undefined, { method: 'DELETE' })).status).toBe(204)
+  const deletion = await env.DB.prepare("SELECT actor_operator_id AS actor FROM audit_entries WHERE kind='theme.deleted' AND subject_id=?").bind(spare.id).first()
+  expect(deletion).toEqual({ actor: f.operatorId })
 })

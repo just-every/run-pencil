@@ -43,7 +43,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useProtectUnsavedChanges } from '../../../shared/ui/UnsavedChanges'
 import { timeZoneName, zonedInstant } from '../../../shared/timeZone'
 import { BranchEditor, supportsAnswerPaths } from './BranchEditor'
-import { ThemePicker } from '../../brand/ui/ThemePicker'
+import { ThemePicker } from '../../brand'
 import { DraftPreview } from './DraftPreview'
 import { FlowSharePanel } from './FlowSharePanel'
 import { api, ApiError, type FlowStep } from '../../../app/api'
@@ -286,7 +286,7 @@ export function FlowBuilderPage() {
       {dirty ? <p className="status-note" role="status">{chatDirty ? 'Unsaved chat changes.' : alertsDirty ? 'Unsaved alert changes.' : shareDirty ? 'Unsaved link-preview changes.' : calculationDirty ? 'Unsaved calculation changes.' : settingsDirty ? 'Unsaved hidden-field changes.' : stepDirty ? 'Unsaved step changes.' : 'Unsaved answer-path changes.'} Save or discard before switching steps, changing structure, previewing or publishing. <button className="quiet-button" disabled={saving} type="button" onClick={() => { setPanelDiscard(value=>value+1); void load() }}>Discard changes</button></p> : null}
 
       {!timeZone ? <p className="status-note" data-tone={timeZoneError ? 'error' : undefined} role={timeZoneError ? 'alert' : 'status'}>{timeZoneError ?? 'Loading workspace time zone…'}{timeZoneError ? <button className="quiet-button focus-ring" type="button" onClick={() => void loadTimeZone()}>Retry workspace settings</button> : null}</p> : null}
-      {previewing ? <DraftPreview key={draft.flow.draftVersion} draft={draft} onClose={() => setPreviewing(false)} reloadDisabled={saving} onReload={() => {
+      {previewing ? <DraftPreview key={draftRead} draft={draft} onClose={() => setPreviewing(false)} reloadDisabled={saving} onReload={() => {
         if (saving || (dirty && !window.confirm('Discard unsaved builder changes and reload the latest draft?'))) return
         setPreviewing(false); void load()
       }} /> : null}

@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { contract } from './contract'
-import { browserLogo, signInBrand } from './brand-helpers'
+import { signInBrand } from './brand-helpers'
 
 const presets = [
   { name: 'Lavender studio', fonts: ['sans', 'serif'], computedFonts: ['DM Sans', 'DM Serif Display'],
@@ -16,15 +16,30 @@ const presets = [
 ]
 const colorFields = ['Question colour', 'Answer colour', 'Button colour', 'Button text colour', 'Background colour']
 
+async function backgroundImage(page: Page, theme: typeof presets[number]) {
+  const encoded = await page.evaluate(([paper, ink]) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 320
+    canvas.height = 240
+    const context = canvas.getContext('2d')!
+    context.fillStyle = paper
+    context.fillRect(0, 0, 320, 240)
+    context.fillStyle = ink
+    context.fillRect(40, 30, 140, 180)
+    return canvas.toDataURL('image/png').split(',')[1]
+  }, [theme.colors[4], theme.colors[0]])
+  return Buffer.from(encoded, 'base64')
+}
+
 async function createTheme(page: Page, theme: typeof presets[number], image: Buffer) {
   await page.getByText('Form design', { exact: true }).click()
-  await page.getByLabel('Theme library').selectOption('new')
+  await page.getByRole('combobox', { name: 'Theme library', exact: true }).selectOption('new')
   await page.getByLabel('Theme name').fill(theme.name)
-  await page.getByLabel('Question font').selectOption(theme.fonts[0])
-  await page.getByLabel('Answer and button font').selectOption(theme.fonts[1])
+  await page.getByRole('combobox', { name: 'Question font', exact: true }).selectOption(theme.fonts[0])
+  await page.getByRole('combobox', { name: 'Answer and button font', exact: true }).selectOption(theme.fonts[1])
   for (const [index, label] of colorFields.entries()) await page.getByLabel(label, { exact: true }).fill(theme.colors[index])
-  await page.getByLabel('Question layout on desktop').selectOption(theme.desktop)
-  await page.getByLabel('Question layout on phone').selectOption(theme.phone)
+  await page.getByRole('combobox', { name: 'Question layout on desktop', exact: true }).selectOption(theme.desktop)
+  await page.getByRole('combobox', { name: 'Question layout on phone', exact: true }).selectOption(theme.phone)
   await page.getByLabel('Image brightness').fill(theme.brightness)
   await page.getByLabel('Horizontal focal point').fill('35')
   await page.getByLabel('Vertical focal point').fill('65')
@@ -36,7 +51,7 @@ async function createTheme(page: Page, theme: typeof presets[number], image: Buf
   }
   await page.getByRole('button', { name: 'Save theme', exact: true }).click()
   await expect(page.getByText('Theme saved.', { exact: true })).toBeVisible()
-  await page.getByLabel('Form theme', { exact: true }).selectOption({ label: theme.name })
+  await page.getByRole('combobox', { name: 'Form theme', exact: true }).selectOption({ label: theme.name })
   await page.getByRole('button', { name: 'Apply theme' }).click()
   await expect(page.getByText('Theme applied to draft.', { exact: true })).toBeVisible()
 }
@@ -64,20 +79,22 @@ async function checkTheme(page: Page, theme: typeof presets[number], phone: bool
 
 contract('BRAND-002', 'two themes render in the builder and on published forms with distinct responsive styles and same-origin assets', async ({ page, browser }, info) => {
   test.setTimeout(150_000)
+  page.setDefaultTimeout(12_000)
   const phone = info.project.name === 'mobile'
-  const themes = presets.map(theme => ({ ...theme, name: theme.name + ' ' + info.project.name }))
+  const suffix = crypto.randomUUID().slice(0, 8)
+  const themes = presets.map(theme => ({ ...theme, name: `${theme.name} ${suffix}` }))
   const origin = new URL(process.env.PENCIL_E2E_BASE_URL!).origin
   const headers = { Origin: origin }
   await signInBrand(page)
   await page.goto('/app')
-  const image = await browserLogo(page)
-  const forms = []
+  const forms: { id: string; slug: string; image: Buffer }[] = []
   for (const theme of themes) {
     const slug = `themed-${crypto.randomUUID()}`
     const response = await page.request.post('/api/app/flows', { headers, data: { title: theme.name, slug, template: 'feedback' } })
     expect(response.status()).toBe(201)
     const form = await response.json() as { id: string; slug: string }
-    forms.push(form)
+    const image = await backgroundImage(page, theme)
+    forms.push({ ...form, image })
     await page.goto(`/app/flows/${form.id}/builder`)
     await createTheme(page, theme, image)
     await page.getByRole('button', { name: 'Preview draft', exact: true }).click()
@@ -94,13 +111,15 @@ contract('BRAND-002', 'two themes render in the builder and on published forms w
       const requests: string[] = []
       const collect = (request: { url: () => string }) => requests.push(request.url())
       publicPage.on('request', collect)
-      const imageLoaded = publicPage.waitForResponse(response => response.url().includes('/api/public/brand/themes/') && response.url().endsWith('/image') && response.ok())
+      const imageLoaded = publicPage.waitForResponse(response => response.url().includes('/api/public/brand/themes/') && response.url().endsWith('/image'), { timeout: 12_000 })
       await publicPage.goto(`/f/${form.slug}`)
-      await imageLoaded
+      const imageResponse = await imageLoaded
+      expect(imageResponse.ok()).toBe(true)
+      expect((await imageResponse.body()).equals(form.image)).toBe(true)
       await checkTheme(publicPage, themes[index], phone)
       await publicPage.evaluate(() => document.fonts.ready)
       if (themes[index].fonts.includes('custom')) {
-        expect(await publicPage.evaluate(() => [...document.fonts].some(font => font.family === 'Form Theme Upload' && font.status === 'loaded'))).toBe(true)
+        expect(await publicPage.evaluate(() => [...document.fonts].some(font => font.family.replaceAll('"', '') === 'Form Theme Upload' && font.status === 'loaded'))).toBe(true)
         expect(requests.some(url => url.endsWith('/font'))).toBe(true)
       }
       expect(requests.length).toBeGreaterThan(0)
@@ -110,7 +129,7 @@ contract('BRAND-002', 'two themes render in the builder and on published forms w
 
     await page.goto(`/app/flows/${forms[0].id}/builder`)
     await page.getByText('Form design', { exact: true }).click()
-    await page.getByLabel('Theme library').selectOption({ label: themes[0].name })
+    await page.getByRole('combobox', { name: 'Theme library', exact: true }).selectOption({ label: themes[0].name })
     await page.getByLabel('Question colour', { exact: true }).fill('#1a4c38')
     await page.getByRole('button', { name: 'Save theme', exact: true }).click()
     await expect(page.getByText('Unpublished changes', { exact: false })).toBeVisible()
@@ -134,7 +153,7 @@ contract('BRAND-002', 'two themes render in the builder and on published forms w
     await page.getByRole('button', { name: 'Create draft flow' }).click()
     await expect(page.getByRole('heading', { name: templateName, exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Preview draft', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'How was your visit?', exact: true })).toHaveCSS('color', 'rgb(26, 76, 56)')
+    await expect(page.getByRole('region', { name: 'Draft preview' }).getByRole('heading', { name: 'How was your visit?', exact: true })).toHaveCSS('color', 'rgb(26, 76, 56)')
   } finally {
     await respondent.close()
   }

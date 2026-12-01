@@ -22,7 +22,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | WS-002 | Sending hours | published | done | `tests/runtime/access-foundation.worker.test.ts`; `tests/runtime/distribution.worker.test.ts`; `tests/runtime/feedback-digest.worker.test.ts` |
 | WS-003 | Optional externals are configuration, not degradation | published | done | `tests/e2e/review-corrections.spec.ts`; `tests/runtime/optional-configuration.worker.test.ts` |
 | BRAND-001 | Saved business identity | published | done | `tests/e2e/business-brand.spec.ts`; `tests/runtime/brand.worker.test.ts` |
-| BRAND-002 | Form design themes | target | partial | `tests/runtime/form-themes.worker.test.ts`; `tests/e2e/form-themes.spec.ts` |
+| BRAND-002 | Form design themes | target | partial | `tests/runtime/form-themes.worker.test.ts`; `tests/e2e/form-themes.spec.ts`; `tests/runtime/respondent-confirmations.worker.test.ts`; `tests/runtime/answer-alert-proof.ts` |
 | DASH-001 | First flow | published | done | `tests/runtime/first-owner.worker.test.ts` |
 | DASH-002 | Flow list | published | done | `tests/runtime/feedback-attention.worker.test.ts`; `tests/runtime/foundation.worker.test.ts`; `tests/runtime/journey.worker.test.ts` |
 | TMPL-001 | Template gallery | target | partial | `tests/runtime/first-owner.worker.test.ts`; `tests/e2e/templates.spec.ts` |
@@ -75,7 +75,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | AI-002 | Reviewed AI translation | target | missing |  |
 | LANG-002 | Editable closed and system text | target | partial | `src/core/shared/respondentText.ts`; `src/core/shared/closedFlow.ts`; `src/core/features/flows/ui/RespondentTextSettings.tsx`; `tests/runtime/foundation.worker.test.ts`; `tests/e2e/closed-flow.spec.ts`; `tests/runtime/foundation.worker.test.ts` |
 | A11Y-001 | WCAG 2.2 AA respondent experience | published | done | `src/core/shared/ui/AnswerFieldset.tsx`; `src/core/shared/ui/useRespondentFocus.ts`; `tests/e2e/respondent-accessibility.spec.ts` |
-| A11Y-002 | Accessibility checker before publish | target | partial | `src/core/features/brand/brand.ts`; `tests/runtime/brand.worker.test.ts` |
+| A11Y-002 | Accessibility checker before publish | target | partial | `tests/runtime/brand.worker.test.ts`; `tests/runtime/form-themes.worker.test.ts` |
 | AUD-001 | Contacts | published | done | `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/audience.worker.test.ts`; `tests/runtime/upgrades.worker.test.ts` |
 | AUD-002 | Segments | published | done | `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/audience.worker.test.ts` |
 | AUD-003 | Participants | published | done | `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/distribution.worker.test.ts` |

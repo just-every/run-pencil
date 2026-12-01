@@ -9,10 +9,10 @@ import { ThemeFields } from './ThemeFields'
 
 function designOnly({ image: _image, font: _font, ...design }: FormTheme): ThemeDesign { return design }
 
-async function readUpload(file: File): Promise<ThemeUpload> {
+async function readUpload(slot: ThemeAssetSlot, file: File): Promise<ThemeUpload> {
   if (file.size > logoByteLimit) throw new Error(`Choose a file of at most ${logoByteLimit} bytes.`)
   const bytes = new Uint8Array(await file.arrayBuffer())
-  return { mime: file.type as ThemeUpload['mime'], base64: btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join('')) }
+  return { mime: slot === 'font' ? 'font/woff2' : file.type as ThemeUpload['mime'], base64: btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join('')) }
 }
 
 function ThemeEditor({ current, initial, disabled, onSave, onRemove, onDuplicate }: {
@@ -32,7 +32,7 @@ function ThemeEditor({ current, initial, disabled, onSave, onRemove, onDuplicate
     if (!file) return
     setReading(true)
     setError('')
-    try { setFiles(previous => ({ ...previous, [slot]: undefined })); const upload = await readUpload(file); setFiles(previous => ({ ...previous, [slot]: upload })) }
+    try { setFiles(previous => ({ ...previous, [slot]: undefined })); const upload = await readUpload(slot, file); setFiles(previous => ({ ...previous, [slot]: upload })) }
     catch (reason) { setError((reason as Error).message) }
     finally { setReading(false) }
   }

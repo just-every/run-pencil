@@ -14,7 +14,7 @@ import { safeNotificationReceipt } from './failure'
 const responseEligible = `r.state='released' AND r.notification_eligible=1 AND r.source IN ('direct','embed','invitation') AND NOT ${unpaidResponseSql('r.id')}`
 const recipientEligible = `o.workspace_id=r.workspace_id AND NOT EXISTS(SELECT 1 FROM operator_auth_links l JOIN oa_operators a ON a.id=l.auth_id WHERE l.operator_id=o.id AND a.status='inactive')`
 type Candidate = {id:string;workspaceId:string;settingsJson:string;contextJson:string;updatedAt:string;paymentState:string|null}
-type Due = {id:string;key:string;responseId:string;workspaceId:string;flowId:string;flowTitle:string;ruleName:string;email:string;timeZone:string;submittedAt:string;attempts:number;firstAttempt:string|null}
+type Due = {id:string;key:string;responseId:string;workspaceId:string;flowId:string;flowTitle:string;ruleName:string;email:string;timeZone:string;submittedAt:string;attempts:number;firstAttempt:string|null;settingsJson:string}
 
 /** One atomic evaluation captures the matching rule/recipient cohort. Replays and later edits cannot alert twice. */
 export async function materializeAnswerAlerts(db:D1Database,now:string) {
@@ -82,7 +82,7 @@ export class AnswerAlerts {
     ])
     let attempted=0,cursor=''
     while(true) {
-      const due=await this.db.prepare(`SELECT d.id,d.idempotency_key AS key,r.id AS responseId,r.workspace_id AS workspaceId,r.flow_id AS flowId,v.title AS flowTitle,d.rule_name AS ruleName,o.email,w.time_zone AS timeZone,r.completed_at AS submittedAt,d.attempts,d.first_attempt_at AS firstAttempt
+      const due=await this.db.prepare(`SELECT d.id,d.idempotency_key AS key,r.id AS responseId,r.workspace_id AS workspaceId,r.flow_id AS flowId,v.title AS flowTitle,d.rule_name AS ruleName,o.email,w.time_zone AS timeZone,r.completed_at AS submittedAt,d.attempts,d.first_attempt_at AS firstAttempt,v.form_settings_json AS settingsJson
         FROM answer_alert_deliveries d JOIN responses r ON r.id=d.response_id JOIN flow_revisions v ON v.id=r.revision_id JOIN operators o ON o.id=d.operator_id JOIN workspaces w ON w.id=r.workspace_id
         WHERE d.id>? AND d.status='pending' AND d.armed=1 AND d.available_at<=? AND (d.last_attempt_at IS NULL OR d.last_attempt_at<>?) AND ${responseEligible} AND ${recipientEligible} ORDER BY d.id LIMIT 50`).bind(cursor,now,now).all<Due>()
       if(!due.results.length)break
@@ -112,7 +112,7 @@ export class AnswerAlerts {
     try {
       if(notificationSenderError(this.from,this.mailProvider)??this.configurationFailure)throw new Error('Mail configuration unavailable.')
       const brand=await readNotificationBrand(this.db,row.workspaceId)
-      const message=composeResponseNotification({...brand,flowTitle:`${row.flowTitle} — ${row.ruleName}`,submittedAt:row.submittedAt,timeZone:row.timeZone,resultsUrl:new URL(`/app/flows/${encodeURIComponent(row.flowId)}/results`,this.origin).href})
+      const message=composeResponseNotification({...brand,theme:formSettings(row.settingsJson).themeSnapshot,flowTitle:`${row.flowTitle} — ${row.ruleName}`,submittedAt:row.submittedAt,timeZone:row.timeZone,resultsUrl:new URL(`/app/flows/${encodeURIComponent(row.flowId)}/results`,this.origin).href})
       const live=await this.db.prepare(`SELECT o.email FROM answer_alert_deliveries d JOIN responses r ON r.id=d.response_id JOIN operators o ON o.id=d.operator_id WHERE d.id=? AND d.status='sending' AND d.armed=1 AND d.attempts=? AND ${responseEligible} AND ${recipientEligible}
         AND EXISTS(SELECT 1 FROM answer_alert_attempts a WHERE a.id=? AND a.delivery_id=d.id AND a.ordinal=d.attempts AND a.event='started')`).bind(row.id,row.attempts,claim).first<{email:string}>()
       if(!live) {await this.db.prepare(`UPDATE answer_alert_deliveries SET status='cancelled',reason='Response or recipient is no longer eligible.',updated_at=? WHERE id=? AND status='sending' AND attempts=?`).bind(now,row.id,row.attempts).run();return}

@@ -2,6 +2,7 @@ import { presentFlow } from '../../../shared/presentationOrder'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PublicFlow } from '../../../app/api'
 import type { PublicSeedConfig } from '../../../shared/config'
+import { formBrandStyle, publishedThemeAssets, ThemeScreen } from '../../brand'
 import { RespondentFlowPage } from './RespondentFlowPage'
 
 // A remount drops all answer, pending-submit, resume and session state. Browser
@@ -21,6 +22,7 @@ export function KioskFlow({config,data,slug,idleSeconds,accessToken,verifiedIden
     return()=>{clearTimeout(timer);events.forEach(name=>window.removeEventListener(name,activity));window.removeEventListener('pageshow',restored);document.removeEventListener('visibilitychange',hide)}
   },[idleSeconds,generation])
   useEffect(()=>{if(!complete)return;const timer=setTimeout(reset,2500);return()=>clearTimeout(timer)},[complete])
-  if(complete)return <main className="pencil-canvas respondent-shell"><article className="respondent-card"><h1 className="display" tabIndex={-1} autoFocus>Thank you for your response.</h1><p role="status">Ready for the next person in a moment.</p><button className="primary-button focus-ring" onClick={reset}>Start next response</button></article></main>
+  const theme = initialFlow.formSettings?.themeSnapshot
+  if(complete)return <main className="pencil-canvas respondent-shell brand-surface" data-form-theme={theme ? '' : undefined} style={theme ? formBrandStyle(config, theme) : undefined}><ThemeScreen theme={theme} assets={publishedThemeAssets(initialFlow.revision.id)} kind="completion"><article className="respondent-card"><h1 className="display" tabIndex={-1} autoFocus>Thank you for your response.</h1><p role="status">Ready for the next person in a moment.</p><button className="primary-button focus-ring" onClick={reset}>Start next response</button></article></ThemeScreen></main>
   return <RespondentFlowPage key={generation} config={config} initialFlow={initialFlow} slug={slug} collectorKey={data.collectorKey} accessToken={accessToken} verifiedIdentity={verifiedIdentity} onKioskComplete={()=>{if(current.current===generation)setComplete(true)}} />
 }

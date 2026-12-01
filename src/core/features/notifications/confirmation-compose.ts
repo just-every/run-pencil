@@ -7,7 +7,7 @@ import { visiblePath } from '../../shared/flowPath'
 import type { FormSettings } from '../../shared/hiddenFields'
 import { validateLogo } from '../brand'
 import type { NotificationBrand } from './brand'
-import { buttonTextColor } from './compose'
+import { mailColors } from './compose'
 
 const escape = (value: string) => value.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!)
 const logoExtensions: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }
@@ -70,7 +70,7 @@ export function composeRespondentConfirmation(input: { brand: NotificationBrand;
     const value = recall(`{{${step.id}}}`)
     return value ? [{ label: recall(step.prompt, step.id), value }] : []
   })
-  const foreground = buttonTextColor(brand.accentColor)
+  const colors = mailColors(brand.accentColor, flow.formSettings?.themeSnapshot)
   let attachment
   if (brand.logo) {
     validateLogo(brand.logo.content, brand.logo.contentType)
@@ -82,7 +82,7 @@ export function composeRespondentConfirmation(input: { brand: NotificationBrand;
   return {
     subject,
     text: `${brand.businessName}\n${brand.supportingLine ? `${brand.supportingLine}\n` : ''}${heading}\n\n${body}${answerText}\n\n${footer}`,
-    html: `<!doctype html><html lang="en"><head><title>${escape(subject)}</title></head><body style="margin:0;background:#f7f7f5;color:#202720;font-family:Arial,sans-serif"><main style="max-width:560px;margin:32px auto;padding:24px;background:#fff;overflow-wrap:anywhere">${attachment ? `<img src="cid:${attachment.contentId}" alt="${escape(brand.businessName)}" style="display:block;max-width:160px;max-height:80px" />` : ''}<p dir="auto">${escape(brand.businessName)}</p>${brand.supportingLine ? `<p dir="auto">${escape(brand.supportingLine)}</p>` : ''}<h1 dir="auto" style="font-size:24px;padding:14px 20px;background:${brand.accentColor};color:${foreground}">${escape(heading)}</h1><p dir="auto" style="white-space:pre-wrap">${escape(body)}</p>${rows.length ? `<h2>Your answers</h2><dl>${rows.map(row => `<dt dir="auto" style="font-weight:bold;white-space:pre-wrap">${escape(row.label)}</dt><dd dir="auto" style="margin:4px 0 20px;white-space:pre-wrap">${escape(row.value)}</dd>`).join('')}</dl>` : ''}<p style="font-size:14px">${escape(footer)}</p></main></body></html>`,
+    html: `<!doctype html><html lang="en"><head><title>${escape(subject)}</title></head><body style="margin:0;background:${colors.outer};color:${colors.answer};font-family:Arial,sans-serif"><main style="max-width:560px;margin:32px auto;padding:24px;background:${colors.background};overflow-wrap:anywhere">${attachment ? `<img src="cid:${attachment.contentId}" alt="${escape(brand.businessName)}" style="display:block;max-width:160px;max-height:80px" />` : ''}<p dir="auto">${escape(brand.businessName)}</p>${brand.supportingLine ? `<p dir="auto">${escape(brand.supportingLine)}</p>` : ''}<h1 dir="auto" style="font-size:24px;padding:14px 20px;background:${colors.button};color:${colors.buttonText}">${escape(heading)}</h1><p dir="auto" style="white-space:pre-wrap">${escape(body)}</p>${rows.length ? `<h2>Your answers</h2><dl>${rows.map(row => `<dt dir="auto" style="font-weight:bold;white-space:pre-wrap">${escape(row.label)}</dt><dd dir="auto" style="margin:4px 0 20px;white-space:pre-wrap">${escape(row.value)}</dd>`).join('')}</dl>` : ''}<p style="font-size:14px">${escape(footer)}</p></main></body></html>`,
     ...(attachment ? { attachments: [attachment] } : {}),
   }
 }

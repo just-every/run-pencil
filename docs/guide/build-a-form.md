@@ -41,6 +41,14 @@ Use **Add question**, **Add completion screen** and **Add welcome screen** to ad
 
 Deleting a question from a draft never removes answers you have already collected. Those answers stay in your results, ledger and exports with the question that asked them.
 
+## Choose a form theme
+
+Open **Form design** in the builder. Use **Theme library** to create or edit a named theme, then choose it under **Form theme** and select **Apply theme**. New forms start with workspace branding.
+
+Set separate fonts and colors for questions and answers, button colors, corner style, and an optional background image. Use the desktop and phone placement controls for each screen. Upload a WOFF2 font you have permission to use, or choose a bundled font.
+
+Choose **Preview draft** to try the saved design. If a color pair has too little contrast, Publish names the affected screen and colors. Changes to a theme appear on each live form after you republish that form. Saving a flow as a team template carries its theme choice to new forms made from it.
+
 ## Edit a step
 
 Select a step, then change it in the right-hand panel:

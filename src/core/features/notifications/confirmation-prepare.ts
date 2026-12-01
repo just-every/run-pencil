@@ -44,6 +44,6 @@ export async function prepareConfirmation(db:D1Database,row:ConfirmationCandidat
  const accepted=Object.fromEntries(path.filter(step=>step.kind==='question' && Object.hasOwn(values,step.id) && !answerIssue(step,flow.choices.filter(choice=>choice.stepId===step.id).map(choice=>choice.id),values[step.id])).map(step=>[step.id,values[step.id]]))
  const message=composeRespondentConfirmation({brand,flow,answers:accepted,completionStepId:completion.id,settings:confirmation})
  const editLink=settings.responseEdits?.enabled?await confirmationEditLink(db,row.id,settings.responseEdits.deadline):undefined
- if(editLink){const absolute=new URL(editLink,origin).href;message.text+=`\n\nEdit your response before ${settings.responseEdits!.deadline}: ${absolute}`;message.html=message.html.replace('</main>',`<p><a href="${absolute}">Edit your response</a> before ${settings.responseEdits!.deadline}</p></main>`)}
+ if(editLink){const absolute=new URL(editLink,origin).href;message.text+=`\n\nEdit your response before ${settings.responseEdits!.deadline}: ${absolute}`;message.html=message.html.replace('</main>',`<p><a href="${absolute}" style="color:inherit">Edit your response</a> before ${settings.responseEdits!.deadline}</p></main>`)}
  return {recipient:mailbox.data,messageJson:serializeConfirmation(message)}
 }

@@ -22,7 +22,7 @@ export function ThemeFields({ design, onChange }: { design: ThemeDesign; onChang
         <option value="square">Square</option><option value="soft">Soft</option><option value="round">Round</option>
       </select></label>
       {dimensions.map(([field, label, min]) => <label className="inspector-field" key={field}>{label}
-        <input className="text-input" type="number" min={min} max={100} required value={design[field]} onChange={event => set(field, event.target.valueAsNumber)} />
+        <input className="text-input" type="number" min={min} max={100} required value={Number.isFinite(design[field]) ? design[field] : ''} onChange={event => set(field, event.target.valueAsNumber)} />
       </label>)}
     </div>
     <fieldset className="plain-fieldset">

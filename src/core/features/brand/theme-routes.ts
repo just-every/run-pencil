@@ -37,7 +37,8 @@ export function registerThemeRoutes(app: Hono<WorkerEnvironment>, services: Requ
     return c.json(await services(c).themes.duplicate(c.get('operatorSession').workspaceId, c.req.valid('param').id, c.req.valid('json').name), 201)
   })
   app.delete(`${path}/:id`, params, emptyMutationBody, async c => {
-    await services(c).themes.remove(c.get('operatorSession').workspaceId, c.req.valid('param').id)
+    const { workspaceId, operatorId } = c.get('operatorSession')
+    await services(c).themes.remove(workspaceId, operatorId, c.req.valid('param').id)
     return c.body(null, 204)
   })
   app.get(`${path}/:id/:slot`, validateInput('param', z.object({ id: themeId, slot: z.enum(themeAssetSlots) })), async c => {

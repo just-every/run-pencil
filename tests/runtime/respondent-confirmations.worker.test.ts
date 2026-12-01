@@ -1,5 +1,6 @@
 import { applyD1Migrations, env, SELF, type D1Migration } from 'cloudflare:test'
 import { beforeAll, expect, vi } from 'vitest'
+import { newThemeDesign } from '../../src/core/shared/formTheme'
 import { contract } from '../../src/test/contract'
 import { foundationFixture } from './foundation-fixture'
 import { RespondentConfirmationDispatcher } from '../../src/core/features/notifications/confirmation-dispatcher'
@@ -26,9 +27,12 @@ contract(['RESP-020','LOGIC-001','FIELD-015','DIST-006','DATA-002'],'released co
  await f.add({kind:'question',questionType:'email',prompt:'Unmarked mailbox',required:false})
  await f.add({kind:'completion',questionType:null,prompt:'Recorded'})
  const draft=await f.draft(),[email,text,skipped,date,number]=draft.steps
- const settings={...draft.formSettings!,responseEdits:{enabled:true,deadline:new Date(Date.now()+86400000).toISOString()},hiddenFields:[{id:'campaign',name:'campaign',type:'text' as const,category:'plain' as const}],calculations:[{id:'double',name:'Double',type:'number' as const,expression:{kind:'multiply' as const,left:{kind:'answer' as const,stepId:number.id},right:{kind:'literal' as const,value:2}}}],confirmation:{enabled:true,includeAnswers:true,answerTypes:['short_text','date','number'],emailStepId:email.id,subject:`Received {{${text.id}}}`,body:`Answer {{${text.id}}}; hidden {{hidden:campaign}}; calculated {{variable:double}}; skipped [{{${skipped.id}}}]`}}
+ const design=newThemeDesign('#18345c','#ffffff')
+ const theme = await f.services.themes.save(f.scope.workspaceId, { name: 'Receipt theme', design })
+ const settings={...draft.formSettings!,themeId:theme.id,responseEdits:{enabled:true,deadline:new Date(Date.now()+86400000).toISOString()},hiddenFields:[{id:'campaign',name:'campaign',type:'text' as const,category:'plain' as const}],calculations:[{id:'double',name:'Double',type:'number' as const,expression:{kind:'multiply' as const,left:{kind:'answer' as const,stepId:number.id},right:{kind:'literal' as const,value:2}}}],confirmation:{enabled:true,includeAnswers:true,answerTypes:['short_text','date','number'],emailStepId:email.id,subject:`Received {{${text.id}}}`,body:`Answer {{${text.id}}}; hidden {{hidden:campaign}}; calculated {{variable:double}}; skipped [{{${skipped.id}}}]`}}
  await f.services.flows.updateFormSettings({...f.flow,expectedVersion:draft.flow.draftVersion,settings})
  expect(await f.publish()).toMatchObject({kind:'published'})
+ await f.services.themes.save(f.scope.workspaceId, { name: 'Receipt theme', design: { ...design, button: '#572419' } }, { id: theme.id, version: 0 })
  const submit=async(options:{immature?:boolean;honeypot?:string;token?:string;mailbox?:string}={})=>{
   const session=await start(f,options.token)
   if(!options.immature)await f.mature(session.sessionId)
@@ -50,6 +54,9 @@ contract(['RESP-020','LOGIC-001','FIELD-015','DIST-006','DATA-002'],'released co
   const message=sent[1],html=message.content.find((part:any)=>part.type==='text/html').value,plain=message.content.find((part:any)=>part.type==='text/plain').value
   expect(message.personalizations[0].to).toEqual([{email:'synthetic-pencil-receipt@example.test'}])
   expect(message.headers).not.toHaveProperty('Reply-To')
+  expect(html).toContain('background:#18345c;color:#ffffff')
+  expect(html).toContain('background:#fbfaf6;color:#1e2124')
+  expect(html).not.toContain('#572419')
   expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt; {{hidden:campaign}}');expect(html).not.toContain('<script>')
   expect(plain).toContain('hidden Synthetic <campaign>');expect(html).toContain('hidden Synthetic &lt;campaign&gt;')
   expect(plain).toContain('calculated 6');expect(plain).toContain('skipped []');expect(plain).toContain('07/04/2026')

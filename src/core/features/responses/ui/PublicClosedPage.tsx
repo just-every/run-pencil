@@ -1,7 +1,5 @@
 import { useRespondentFocus } from '../../../shared/ui/useRespondentFocus'
-import { BrandIdentity } from '../../brand'
-import { formBrandStyle } from '../../brand/brand'
-import { publishedThemeAssets, ThemeScreen } from '../../brand/ui/ThemeScreen'
+import { BrandIdentity, formBrandStyle, publishedThemeAssets, ThemeScreen } from '../../brand'
 import { useEmbedProtocol } from '../../embedding'
 import { respondentTextDefaults } from '../../../shared/respondentText'
 import type { ClosedFlow } from '../../../app/api'
