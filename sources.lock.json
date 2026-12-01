@@ -825,7 +825,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3779d21d97fee9251d1a4b3a059cd5080de4cebed1ca79c647bd4610b5497304",
+      "sha256": "9ce79e02701a7fe2e73a1d46d1a3c5a876053574188a1f9d60ae417728769084",
       "executable": false
     },
     "agent-surface.json": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "9791c1ccf8a278c42e22053f8ad64c3246f6402a3bdf6d64c6901b12edd4daff",
+      "sha256": "b403e77753a661beca826bcd6118f40ff41e1563deea85c15aad59a95bee3331",
       "executable": false
     },
     "DEMO.md": {
@@ -897,7 +897,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "cfe540e6af2d5f9e59fd494b7b583bc9be109e3ea57106bd9bb33b36f89abc6e",
+      "sha256": "ab683dd3b0650fc94fae6e403c3692bcce46862287e764434f3ae8c215ac1aed",
       "executable": false
     },
     "docs/contract-changes-20261002.json": {
@@ -917,7 +917,7 @@
       "executable": false
     },
     "docs/contract-changes-20261201.json": {
-      "sha256": "2505ded45f1439cdbeba45979895a1b7b8c34eba8379370d5cd6ac9178bdd5a8",
+      "sha256": "2b71406fac3d932cd871a4ca66ec86bede5921757ebb5a627598d5a6cbf5e224",
       "executable": false
     },
     "docs/data-ownership.md": {
@@ -1485,7 +1485,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "3458b57f708892498ea8451d47f49e94fb5380845150f5148317e9244eea69f7",
+      "sha256": "37cf5eff88fd873a72c2dd6a6d5b95ee5ead7154bc7a55bd08fcc52d13ba2a60",
       "executable": false
     },
     "playwright.admission.config.ts": {
@@ -1505,7 +1505,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "09ebc81ca14c46a2eb875353a0c55b604f05a0e1400f85e3a92274818c81b151",
+      "sha256": "7527aae0eee61d5c4e9bc68904e3ba1d7aa0ccc1d4cd21ab8e45f650de29dcda",
       "executable": false
     },
     "public/brand/band.svg": {
@@ -5905,7 +5905,7 @@
       "executable": false
     },
     "src/core/features/docs/build/render.ts": {
-      "sha256": "839aba411506fc6c08e9cac34efd0f9cb740861232565995b1c44d03da717fc5",
+      "sha256": "543acc6f3ca88ec36ed25ac4931e70a9dbded3891d3a000d3f23f7abee83975a",
       "executable": false
     },
     "src/core/features/docs/build/site.ts": {
@@ -6049,7 +6049,7 @@
       "executable": false
     },
     "src/core/features/flows/graph.contract.test.ts": {
-      "sha256": "cb807b3b12cf26fef24025943239b6a00e319a9747e043fa065a17cdab5d6ff3",
+      "sha256": "42815ae9b933d5db3a0bfe40ef279ad7342a1f7d4ced36971771fd185777b9db",
       "executable": false
     },
     "src/core/features/flows/graph.ts": {
@@ -6177,7 +6177,7 @@
       "executable": false
     },
     "src/core/features/flows/ui/FlowBuilderPage.tsx": {
-      "sha256": "ba49f6280ca8a29986a2d4aa4345d129dfe17afca7e47769ced6721c52cf4597",
+      "sha256": "cac1efbacd9de55615a39ad41641d8a9d92fbaf23c0968e2dcabacd3af8f95ad",
       "executable": false
     },
     "src/core/features/flows/ui/FlowLifecycle.tsx": {
@@ -6269,7 +6269,7 @@
       "executable": false
     },
     "src/core/features/flows/ui/StatementSettings.tsx": {
-      "sha256": "fb32650a1df27f01fa2cf90a22293e5e1e2d76e8448f564d52c61fd3ee2f7d28",
+      "sha256": "a74cdbc7f331a62f27c6b1bff4bb034c103a082d530de5be35b7b4e7f09f6061",
       "executable": false
     },
     "src/core/features/flows/ui/StepCanvas.tsx": {
@@ -6349,7 +6349,7 @@
       "executable": false
     },
     "src/core/features/importing/fields.ts": {
-      "sha256": "fe1dc581f8d1a462e263d6d1ad608c2b31af483182ca55ef0cf4cf6bc3c5f594",
+      "sha256": "e3626bbafc621103c425fa6979a60a92cfcef2c1263cc4f354a709c91e5198cb",
       "executable": false
     },
     "src/core/features/importing/google-fields.ts": {
@@ -6389,7 +6389,7 @@
       "executable": false
     },
     "src/core/features/importing/model.ts": {
-      "sha256": "9a1e618dde57dc2d52969f703c6067c2fb02791aeb44952d5b0e543ec975820c",
+      "sha256": "59ac5f841a909f80514e765440e05b514f1939f6142874445810c7fbb02f6a43",
       "executable": false
     },
     "src/core/features/importing/native-chunks.ts": {
@@ -6457,7 +6457,7 @@
       "executable": false
     },
     "src/core/features/importing/service.ts": {
-      "sha256": "45f477c7c2938af208f64196eb753d13f6cba1a4e2397567b48eaf94afa4a768",
+      "sha256": "f80bb886218522f5838f92c8060cb38ed8e931b8cd779ed6f2696b87bc825e31",
       "executable": false
     },
     "src/core/features/importing/source-privacy.ts": {
@@ -6513,7 +6513,7 @@
       "executable": false
     },
     "src/core/features/importing/ui/ImportStructure.tsx": {
-      "sha256": "3be0d0e752c5d9b04eed0c5aee252f8d071d5c1f03ce706876450246f8a08666",
+      "sha256": "1d96f0b0e3317fa4cbfb739cc6ff64ac1b89e545407467ea8b9d4fd701f5d101",
       "executable": false
     },
     "src/core/features/importing/ui/report-labels.ts": {
@@ -7493,7 +7493,7 @@
       "executable": false
     },
     "src/core/features/results/ui/ResponseLedger.tsx": {
-      "sha256": "1cd0a42b31dee35431cbb085c89814429013e9ba55b574e3576b046862a411e0",
+      "sha256": "09c8689b0f619540b2f4ebcd8557f8339fe781dcf0d2c33a5f80c854af5077f0",
       "executable": false
     },
     "src/core/features/results/ui/ResponseVersions.tsx": {
@@ -8265,7 +8265,7 @@
       "executable": false
     },
     "src/core/shared/statement.ts": {
-      "sha256": "c955c2b7719eca29c5faa5334d9d261543659942e492cdb3b4a531cfff02f7c3",
+      "sha256": "53bb5bf1a7e1c6ba293041828533e6b210741ba7dd64d914ddbd1f415721d049",
       "executable": false
     },
     "src/core/shared/textValidation.ts": {
@@ -9101,7 +9101,7 @@
       "executable": false
     },
     "tests/e2e/statements.spec.ts": {
-      "sha256": "7021376f26178d4576e340331192c2aab8facb1eba84f1df91bd4d2662bd446a",
+      "sha256": "7ed543f7056db64d2de99f2ca16213337383c6bf84f9e312e8cba62e64798547",
       "executable": false
     },
     "tests/e2e/stripe-receiver.ts": {
@@ -9813,7 +9813,7 @@
       "executable": false
     },
     "tests/runtime/statements.worker.test.ts": {
-      "sha256": "98f17ac8d5fab5880e5f0ef952641bbbe99923bcb4a33f61870aff32534e948e",
+      "sha256": "55d724c17a91427bf61ac988e5c3af700be904704f10a83e05363ca22e0a7771",
       "executable": false
     },
     "tests/runtime/stripe-receiver.global.ts": {

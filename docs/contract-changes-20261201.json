@@ -3,8 +3,14 @@
     "FLOW-002": {
       "change": "changed",
       "summary": "Published flow definitions support optional no-answer statement steps alongside questions, the welcome screen and completions.",
-      "was": "**FLOW-002 \u2014 Ordered steps.** A draft contains an ordered list of steps: at most one welcome screen, which is optional and can only be first; one or more questions; and one or more named completion screens. Operators can add, edit, duplicate, reorder, and delete them.",
-      "now": "**FLOW-002 \u2014 Ordered steps.** A draft contains an ordered list of steps: at most one welcome screen, which is optional and can only be first; one or more questions; optional FIELD-011 statement steps; and one or more named completion screens. Operators can add, edit, duplicate, reorder, and delete them."
+      "was": "**FLOW-002 — Ordered steps.** A draft contains an ordered list of steps: at most one welcome screen, which is optional and can only be first; one or more questions; and one or more named completion screens. Operators can add, edit, duplicate, reorder, and delete them.",
+      "now": "**FLOW-002 — Ordered steps.** A draft contains an ordered list of steps: at most one welcome screen, which is optional and can only be first; one or more questions; optional FIELD-011 statement steps; and one or more named completion screens. Operators can add, edit, duplicate, reorder, and delete them."
+    },
+    "RESP-001": {
+      "change": "changed",
+      "summary": "Respondent layouts include a no-answer statement screen and statement blocks between questions.",
+      "was": "**RESP-001 — One question at a time.** A respondent sees one welcome or completion screen at a time. Questions use the flow's selected layout: one question per screen; classic pages (FIELD-008), with several questions per page, shared LOGIC-006 page conditions, validation of visible questions only and progress by page; or question groups (FIELD-012), with several questions under one heading on one screen, individual required flags and validation, and progress counting each grouped question. No layout exposes builder or operator controls. One-question screens, classic pages (FIELD-008) and grouped questions ship. FIELD-012 remains partial for optional group media (FIELD-005) and statement blocks (FIELD-011).",
+      "now": "**RESP-001 — One question at a time.** A respondent sees one welcome, statement or completion screen at a time. Questions use the flow's selected layout: one question per screen; classic pages (FIELD-008), with several questions per page, shared LOGIC-006 page conditions, validation of visible questions only and progress by page; or question groups (FIELD-012), with several questions under one heading on one screen, individual required flags and validation, and progress counting each grouped question. No layout exposes builder or operator controls."
     }
   }
 }

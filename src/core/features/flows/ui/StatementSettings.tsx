@@ -1,3 +1,4 @@
+import { respondentTextLimits } from '../../../shared/respondentText'
 import type { FlowStep } from '../../../app/api'
 
 export function StatementSettings({ step, inScreen, disabled, onChange }: { step: FlowStep; inScreen: boolean; disabled: boolean; onChange: (settings: Record<string, unknown>) => void }) {
@@ -5,7 +6,7 @@ export function StatementSettings({ step, inScreen, disabled, onChange }: { step
   const image = settings.statementImage as { url: string; alt: string } | undefined
   return <>
     {inScreen ? <p className="muted">This statement uses its page or group’s navigation.</p> : <label className="inspector-field">Continue label
-      <input className="text-input" disabled={disabled} maxLength={80} placeholder="Continue" value={(settings.continueLabel as string | undefined) ?? ''} onChange={event => {
+      <input className="text-input" disabled={disabled} maxLength={respondentTextLimits.labelCharacters} placeholder="Continue" value={(settings.continueLabel as string | undefined) ?? ''} onChange={event => {
         const next = { ...settings }
         if (event.target.value.trim()) next.continueLabel = event.target.value
         else delete next.continueLabel

@@ -27,6 +27,13 @@ contract('FIELD-011', 'validates statement media and static link origins at publ
     questionSettings: { statementImage: { url: 'https://example.com/diagram.png', alt: '' }, continueLabel: 'I am ready' },
   }, first.id)
 
+  const otherCompany = await googleHttp()
+  expect((await otherCompany.call(`${base}/draft`)).status).toBe(404)
+  expect((await otherCompany.call(`${base}/draft/steps`, {
+    expectedVersion: (await read()).flow.draftVersion, afterStepId: first.id,
+    step: { kind: 'statement', questionType: null, prompt: 'Other company statement' },
+  })).status).toBe(404)
+
   const draft = await read()
   await json(await http.call(`${base}/draft/settings`, { expectedVersion: draft.flow.draftVersion, settings: { ...draft.formSettings, statementOrigins: ['https://example.com'] } }, { method: 'PUT' }))
   const save = async (update: Record<string, unknown>) => json(await http.call(`${base}/draft`, { expectedVersion: (await read()).flow.draftVersion, required: false, ...update }, { method: 'PUT' }))
@@ -80,4 +87,30 @@ contract('FIELD-011', 'retains a Typeform welcome and two later statements in or
   const draft = await response.json<BuilderDraft>()
   expect(draft.steps.map(step => [step.kind, step.prompt])).toEqual(structure)
   expect(draft.steps[2].nextStepId).toBe(draft.steps[3].id)
+})
+
+contract(['FIELD-011', 'IMPORT-007'], 'keeps a Google Forms text item in navigation without presenting it as a CSV answer column', async () => {
+  const http = await googleHttp()
+  const textQuestion = (id: string, title: string) => ({ itemId: `${id}-item`, title, questionItem: { question: { questionId: id, textQuestion: {} } } })
+  const { report } = await http.commit({
+    source: 'google-forms',
+    definition: JSON.stringify({
+      info: { title: 'Google instructions' },
+      items: [
+        textQuestion('first', 'Your name'),
+        { itemId: 'notice', title: 'Before your request', description: 'Check the service hours.', textItem: {} },
+        textQuestion('second', 'Your request'),
+      ],
+    }),
+    csv: 'Timestamp,Your name,Your request\n',
+  })
+  expect(report.questions.map(step => step.prompt)).toEqual(['Your name', 'Your request'])
+  expect(report.structure?.map(step => [step.kind, step.prompt])).toEqual([
+    ['question', 'Your name'], ['statement', 'Before your request'], ['question', 'Your request'], ['completion', 'Thank you'],
+  ])
+  expect(report.columns.map(column => column.target)).toEqual(['submittedAt', ...report.questions.map(step => step.id)])
+  const response = await http.call(`/api/app/flows/${report.flowId}/draft`)
+  expect(response.ok, await response.clone().text()).toBe(true)
+  const draft = await response.json<BuilderDraft>()
+  expect(draft.steps.slice(0, 2).map(step => step.nextStepId)).toEqual(draft.steps.slice(1, 3).map(step => step.id))
 })

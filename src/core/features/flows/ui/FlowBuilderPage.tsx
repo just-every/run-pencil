@@ -300,7 +300,7 @@ export function FlowBuilderPage() {
               { label: 'Add statement', onSelect: () => void addStatement() },
               { label: 'Add completion screen', onSelect: () => void addCompletion() },
               { label: 'Add payment step', icon: <CreditCard aria-hidden="true" size={15} />, onSelect: () => void addPayment() },
-              ...(draft.steps.some((step) => step.kind === 'welcome') ? [] : [{ label: 'Add welcome screen', onSelect: () => void reloadAfterMutation(() => api.addDraftStep(flowId, { expectedVersion: draft.flow.draftVersion, step: { kind: 'welcome', questionType: null, prompt: 'Before you begin', helperText: 'Share a few answers to help us improve.', nextStepId: draft.steps.find((step) => step.kind === 'question')?.id ?? null } })) }]),
+              ...(draft.steps.some((step) => step.kind === 'welcome') ? [] : [{ label: 'Add welcome screen', onSelect: () => void reloadAfterMutation(() => api.addDraftStep(flowId, { expectedVersion: draft.flow.draftVersion, step: { kind: 'welcome', questionType: null, prompt: 'Before you begin', helperText: 'Share a few answers to help us improve.', nextStepId: draft.steps[0]?.id ?? null } })) }]),
             ]} />
           </div>
           <div className="step-list">
@@ -338,6 +338,15 @@ export function FlowBuilderPage() {
               </label>
               <p id="statement-format-help" className="muted">Use Markdown for headings, bold, italic, lists and approved links.</p>
               <StatementSettings step={{ ...selected, questionSettings: settings }} inScreen={draft.steps.some(step => screenLayout(step)?.questionIds.includes(selected.id))} disabled={saving} onChange={next => setSettingsText(JSON.stringify(next, null, 2))} />
+              <RedirectOriginsSettings purpose="statement" key={`statements-${draftRead}`} origins={draft.formSettings?.statementOrigins ?? []} onDirtyChange={setStatementOriginsDirty} disabled={saving || stepDirty || branchDirty || settingsDirty || calculationDirty || chatDirty || alertsDirty || redirectDirty || draft.flow.status === 'archived'} onSave={async statementOrigins => {
+                setSaving(true)
+                try {
+                  const result = await api.saveFormSettings(flowId, { ...draft.formSettings!, statementOrigins }, draft.flow.draftVersion)
+                  if (result.kind === 'conflict') throw new Error('Another operator saved first. Reload before saving statement origins.')
+                  await load()
+                  setNotice({ tone: 'success', message: 'Saved.' })
+                } finally { setSaving(false) }
+              }} />
             </> : <details><summary className="focus-ring">Extra wording</summary><label className="inspector-field">Why ask this?<textarea aria-label="Why ask this?" disabled={saving} className="text-area" onChange={(event) => setHelperText(event.target.value)} value={helperText} /></label></details>}
             <RecallHelp statement={selected.kind === 'statement'} flow={draft} currentStepId={selected.id} disabled={saving} onInsert={reference => (selected.kind === 'statement' ? setHelperText : setPrompt)(current => current + (current && !/\s$/.test(current) ? ' ' : '') + reference)} />
             {selected.kind === 'question' ? <label className="inspector-field">Question type<select aria-label="Question type" disabled={saving} className="text-input" onChange={(event) => {
@@ -399,15 +408,6 @@ export function FlowBuilderPage() {
       <div className="revision-value-settings">
       <HiddenFieldsSettings key={draftRead} settings={draft.formSettings ?? {hiddenFields:[],identityMode:'anonymous'}} onDirtyChange={setSettingsDirty} disabled={saving||stepDirty||branchDirty||calculationDirty||externalOriginsDirty||chatDirty||alertsDirty||draft.flow.status==='archived'} onSave={async settings=>{setSaving(true);try {const result=await api.saveFormSettings(flowId,settings,draft.flow.draftVersion);if(result.kind==='conflict')throw new Error('Another operator saved first. Reload the draft before saving hidden fields.');await load();setNotice({tone:'success',message:'Saved.'})}finally{setSaving(false)}}} />
       {draft.steps.some(step=>step.kind==='completion'&&step.questionSettings?.redirect)?<RedirectOriginsSettings key={`redirects-${draftRead}`} origins={draft.formSettings?.redirectOrigins ?? []} onDirtyChange={setRedirectDirty} disabled={saving||stepDirty||branchDirty||settingsDirty||calculationDirty||chatDirty||alertsDirty||statementOriginsDirty||draft.flow.status==='archived'} onSave={async redirectOrigins=>{setSaving(true);try{const result=await api.saveFormSettings(flowId,{...draft.formSettings!,redirectOrigins},draft.flow.draftVersion);if(result.kind==='conflict')throw new Error('Another operator saved first. Reload before saving redirect origins.');await load();setNotice({tone:'success',message:'Saved.'})}finally{setSaving(false)}}}/>:null}
-      {draft.steps.some(step => step.kind === 'statement') ? <RedirectOriginsSettings purpose="statement" key={`statements-${draftRead}`} origins={draft.formSettings?.statementOrigins ?? []} onDirtyChange={setStatementOriginsDirty} disabled={saving || stepDirty || branchDirty || settingsDirty || calculationDirty || chatDirty || alertsDirty || redirectDirty || draft.flow.status === 'archived'} onSave={async statementOrigins => {
-        setSaving(true)
-        try {
-          const result = await api.saveFormSettings(flowId, { ...draft.formSettings!, statementOrigins }, draft.flow.draftVersion)
-          if (result.kind === 'conflict') throw new Error('Another operator saved first. Reload before saving statement origins.')
-          await load()
-          setNotice({ tone: 'success', message: 'Saved.' })
-        } finally { setSaving(false) }
-      }} /> : null}
       <CalculationSettings key={`calculations-${draftRead}`} draft={draft} calculations={draft.formSettings?.calculations ?? []} onDirtyChange={setCalculationDirty} disabled={saving||stepDirty||branchDirty||settingsDirty||externalOriginsDirty||chatDirty||alertsDirty||draft.flow.status==='archived'} onSave={async calculations=>{setSaving(true);try {const result=await api.saveFormSettings(flowId,{...draft.formSettings!,calculations},draft.flow.draftVersion);if(result.kind==='conflict')throw new Error('Another operator saved first. Reload before saving calculations.');await load();setNotice({tone:'success',message:'Saved.'})}finally{setSaving(false)}}}/>
       </div>
       <SaveTeamTemplate key={draft.flow.id} flowId={flowId} version={draft.flow.draftVersion} title={draft.flow.title} published={draft.flow.status !== 'draft'} disabled={saving||dirty} /></details>

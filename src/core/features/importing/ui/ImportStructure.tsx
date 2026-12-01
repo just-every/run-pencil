@@ -1,8 +1,8 @@
-import type { ImportStep } from '../model'
+import type { ImportStructureStep } from '../model'
 import { typeLabel } from './report-labels'
 import type { ScreenLayout } from '../../../shared/screenLayout'
 
-export function ImportStructure({ steps }: { steps: ImportStep[] }) {
+export function ImportStructure({ steps }: { steps: ImportStructureStep[] }) {
   const byId = new Map(steps.map(question => [question.id, question]))
   const contained = new Set<string>()
   const screens = steps.flatMap(question => {
@@ -13,8 +13,8 @@ export function ImportStructure({ steps }: { steps: ImportStep[] }) {
     return [{ id: question.id, title: screen.title, description: screen.description, members }]
   })
   if (!screens.length && !steps.some(step => step.kind === 'statement')) return null
-  const stepLabel = (step: ImportStep) => step.kind === 'question' ? typeLabel(step.questionType ?? 'question') : { statement: 'Statement', welcome: 'Welcome', completion: 'Completion' }[step.kind]
-  const questionLabel = (question: ImportStep) => <>{question.prompt} · {stepLabel(question)}{question.required ? ' · Required' : ''}</>
+  const stepLabel = (step: ImportStructureStep) => step.kind === 'question' ? typeLabel(step.questionType ?? 'question') : { statement: 'Statement', welcome: 'Welcome', completion: 'Completion' }[step.kind]
+  const questionLabel = (question: ImportStructureStep) => <>{question.prompt} · {stepLabel(question)}{question.required ? ' · Required' : ''}</>
   return <section aria-label="Imported form structure">
     <h3>Form screens</h3>
     <ol>{steps.filter(question => !contained.has(question.id)).map(question => {

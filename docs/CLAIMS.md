@@ -103,7 +103,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | DIST-019 | Restricted access | published | done | `src/core/features/restricted-access/`; `migrations/core/0050_restricted_access.sql`; `tests/runtime/restricted-access.worker.test.ts`; `tests/e2e/restricted-access.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs` |
 | DIST-020 | Link previews and search indexing | target | done | `tests/e2e/rendering-migration.spec.ts`; `tests/e2e/authoring.spec.ts`; `tests/runtime/brand.worker.test.ts`; `tests/e2e/distribution-foundation.spec.ts`; `tests/e2e/save-resume.spec.ts`; `tests/runtime/typeform-definition.worker.test.ts`; `tests/runtime/brand.worker.test.ts`; `tests/e2e/rendering-migration.spec.ts`; `scripts/deployment-data.check.mjs` |
 | DIST-021 | Forwarded landing-page parameters | target | missing |  |
-| RESP-001 | One question at a time | published | done | `tests/e2e/public-flow.spec.ts` |
+| RESP-001 | One question at a time | published | done | `tests/e2e/public-flow.spec.ts`; `tests/e2e/statements.spec.ts` |
 | RESP-002 | Truthful progress | published | done | `tests/e2e/question-progress.spec.ts` |
 | RESP-003 | Answers | published | done | `tests/e2e/new-question-types.spec.ts`; `tests/e2e/question-accessibility-foundation.spec.ts`; `tests/e2e/question-progress.spec.ts` |
 | RESP-004 | Back navigation | published | done | `tests/e2e/journey.spec.ts`; `tests/e2e/question-progress.spec.ts`; `tests/runtime/journey.worker.test.ts` |
@@ -199,7 +199,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | IMPORT-004 | Durable replay and reversal | published | done | `tests/e2e/form-import.spec.ts`; `tests/e2e/google-forms-import.spec.ts`; `tests/e2e/import-acknowledgement.spec.ts` |
 | IMPORT-005 | SurveyMonkey migration | target | partial | `tests/runtime/form-import.worker.test.ts`; `tests/e2e/surveymonkey-import.spec.ts` |
 | IMPORT-006 | Jotform migration | target | missing |  |
-| IMPORT-007 | Typeform and Google Forms by connection | target | partial | `src/core/features/importing/typeform-definition.ts`; `tests/runtime/typeform-definition.worker.test.ts`; `tests/e2e/google-forms-import.spec.ts`; `tests/e2e/form-import.spec.ts` |
+| IMPORT-007 | Typeform and Google Forms by connection | target | partial | `src/core/features/importing/typeform-definition.ts`; `tests/runtime/typeform-definition.worker.test.ts`; `tests/e2e/google-forms-import.spec.ts`; `tests/e2e/form-import.spec.ts`; `tests/runtime/statements.worker.test.ts` |
 | IMPORT-008 | Up-and-comer and Microsoft exports | target | missing |  |
 | IMPORT-009 | Migration checklist | target | missing |  |
 | PAY-001 | Stripe payments on a form | target | partial | `src/core/features/payments/`; `src/core/features/responses/payment-responses.ts`; `src/core/features/flows/payment-proof.ts`; `src/core/shared/payments.ts`; `migrations/core/0055_payments.sql`; `tests/runtime/calculations.worker.test.ts`; `tests/runtime/archive-stream.worker.test.ts`; `tests/e2e/calculations.spec.ts` |

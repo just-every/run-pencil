@@ -6,6 +6,7 @@ import { expect, test } from './fixtures'
 
 contract(['FIELD-011', 'FLOW-002'], 'authors a branched statement with rich recall, then collects and exports only the two questions', async ({ page }, info) => {
   test.setTimeout(120_000)
+  page.setDefaultTimeout(15_000)
   await signInEmptyWorkspace(page)
   const slug = `orientation-${info.project.name}-${Date.now()}`
   const call = async <T,>(url: string, data?: unknown) => {
@@ -47,7 +48,7 @@ contract(['FIELD-011', 'FLOW-002'], 'authors a branched statement with rich reca
   await expect(page.getByRole('button', { name: 'Preview draft', exact: true })).toBeEnabled()
 
   await rail.getByRole('button', { name: /Are you new here/ }).click()
-  await settings.getByLabel('Default next screen', { exact: true }).selectOption(interest.id)
+  await settings.getByRole('combobox', { name: 'Default next screen', exact: true }).selectOption(interest.id)
   await settings.getByRole('button', { name: 'Add rule', exact: true }).click()
   await settings.getByLabel('Then go to', { exact: true }).selectOption(statement.id)
   await save.click()
@@ -89,9 +90,12 @@ contract(['FIELD-011', 'FLOW-002'], 'authors a branched statement with rich reca
   expect(ledger.responses[0].answers.map(answer => answer.stepId)).toEqual([newHere.id, interest.id])
   expect(ledger.responses[0].omittedQuestions).toEqual([])
   await page.goto(`/app/flows/${id}/results`)
+  const reach = page.getByRole('region', { name: 'Statement reach and drop-off', exact: true })
+  await expect(reach.getByRole('heading', { name: 'Before the next question' })).toBeVisible()
+  await expect(reach.getByText(/1 distinct sessions reached/)).toBeVisible()
   const region = page.getByRole('region', { name: 'Response ledger', exact: true })
   await region.getByRole('button', { name: 'View answers', exact: true }).click()
-  await expect(region.getByRole('term')).toHaveText(['Are you new here?', 'What would you like to learn?'])
+  await expect(region.getByRole('term')).toHaveText(['1. Are you new here?', '2. What would you like to learn?'])
   const downloaded = page.waitForEvent('download')
   await region.getByRole('button', { name: 'Export CSV' }).click()
   const csv = csvRows(await downloadedText(await downloaded))
@@ -103,6 +107,7 @@ contract(['FIELD-011', 'FLOW-002'], 'authors a branched statement with rich reca
 
 contract(['FIELD-011', 'FIELD-008'], 'shows a statement between classic-page questions and keeps its recall plain', async ({ page }, info) => {
   test.setTimeout(120_000)
+  page.setDefaultTimeout(15_000)
   await signInEmptyWorkspace(page)
   const slug = `classic-instructions-${info.project.name}-${Date.now()}`
   const call = async <T,>(url: string, data?: unknown) => {

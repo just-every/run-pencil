@@ -59,6 +59,9 @@ importers:
       react-dom:
         specifier: ^19.2.8
         version: 19.2.8(react@19.2.8)
+      react-markdown:
+        specifier: 6.0.3
+        version: 6.0.3(@types/react@19.2.18)(react@19.2.8)
       sql.js:
         specifier: ^1.15.0
         version: 1.15.0
@@ -135,9 +138,6 @@ importers:
       pngjs:
         specifier: ^7.0.0
         version: 7.0.0
-      react-markdown:
-        specifier: 6.0.3
-        version: 6.0.3(@types/react@19.2.18)(react@19.2.8)
       read-excel-file:
         specifier: 9.3.12
         version: 9.3.12

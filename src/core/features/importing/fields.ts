@@ -1,3 +1,4 @@
+import { respondentTextIssue } from '../../shared/respondentText'
 import { importedStatementText } from './statement-text'
 import { sha256 } from '../../../base/import-kit/src/provenance/identity'
 import type { ImportForm, ImportStep, QuestionType, ReportItem } from './model'
@@ -65,7 +66,7 @@ export function mapFields(definition: Record<string, any>, scope: string, forbid
       if (properties.structure !== undefined) settings.displayFormat = ({ MMDDYYYY:'MM/DD/YYYY', DDMMYYYY:'DD/MM/YYYY', YYYYMMDD:'YYYY-MM-DD' } as Record<string,string>)[String(properties.structure)] ?? properties.structure
       if (properties.separator !== undefined) settings.separator = properties.separator
     }
-    const statementButton = kind === 'statement' && typeof properties.button_text === 'string' && properties.button_text.trim() && properties.button_text.length <= 80
+    const statementButton = kind === 'statement' && typeof properties.button_text === 'string' && properties.button_text.trim() && !respondentTextIssue({ nextLabel: properties.button_text })
     if (statementButton) settings.continueLabel = properties.button_text
     if (questionType === 'consent') settings.statement = String(field.title ?? '')
     if (['phone_number', 'website'].includes(type)) { item.state = 'changed'; item.change = 'Short text'; item.reason = 'Phone or URL validation is not imported; the native 200-character limit applies.' }

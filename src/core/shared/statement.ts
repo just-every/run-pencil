@@ -1,5 +1,6 @@
 import fromMarkdown from 'mdast-util-from-markdown'
 import type { FlowStep } from '../app/api'
+import { respondentTextIssue } from './respondentText'
 
 type StatementImage = { url: string; alt: string }
 
@@ -15,7 +16,9 @@ export function statementSettingsIssue(kind: FlowStep['kind'], settings?: Record
   const { continueLabel, statementImage } = settings ?? {}
   if (kind !== 'statement') return continueLabel !== undefined || statementImage !== undefined ? 'Statement settings require a statement step.' : undefined
   if (Object.keys(settings ?? {}).some(key => key !== 'continueLabel' && key !== 'statementImage')) return 'Only a Continue label and image can be configured on a statement.'
-  if (continueLabel !== undefined && (typeof continueLabel !== 'string' || !continueLabel.trim() || continueLabel.length > 80)) return 'Use a Continue label of 1 to 80 characters.'
+  if (continueLabel !== undefined && (typeof continueLabel !== 'string' || !continueLabel.trim())) return 'Enter a Continue label or use the default.'
+  const labelIssue = continueLabel === undefined ? undefined : respondentTextIssue({ nextLabel: continueLabel })
+  if (labelIssue) return labelIssue.replace('nextLabel', 'Continue label')
   if (statementImage !== undefined) {
     if (!statementImage || typeof statementImage !== 'object' || Array.isArray(statementImage)) return 'Choose a statement image with a URL and alt text.'
     const image = statementImage as StatementImage
