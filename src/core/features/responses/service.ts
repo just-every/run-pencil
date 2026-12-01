@@ -1,3 +1,4 @@
+import { completedPartialPath, type PartialAdvance } from './partial-capture'
 import { identityContext, identitySessionToken, readIdentityLink, type IdentityInput } from '../flows'
 import { hasStraightLinedMatrix } from '../../shared/responseQuality'
 import { consentRecords } from '../../shared/marketingConsent'
@@ -187,14 +188,56 @@ export class ResponseService {
     return { sessionId: session.id, sessionToken: token, loadTime: await issueLoadTime(this.loadTimeSecret, revision.id), revisionId: revision.id, flowId: flow.id, flow: presentFlow({ ...(invitationContext ? {prefillProof:invitationContext.publicFlow.prefillProof,prefilledAnswers:invitationContext.publicFlow.prefilledAnswers} : {}), formSettings: formSettings(revision.formSettingsJson), reviewBeforeSubmit: revisionReviewEnabled(revision.policySnapshotJson), branchSelection: revisionBranchSelection(revision.policySnapshotJson), flow: { id: flow.id, slug: flow.slug, title: revision.title }, revision: { id: revision.id, number: revision.number, publishedAt: revision.publishedAt, deadlineAt: revision.deadlineAt, targetCompletedResponses: revision.targetCompletedResponses }, steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules) },presentation) }
   }
 
-  async advancePublicSession(input: { slug: string; sessionId: string; sessionToken: string; stepId: string }) {
+  async advancePublicSession(input: { slug: string; sessionId: string; sessionToken: string; stepId: string; partial?: PartialAdvance }) {
     const tokenHash = await this.hash(input.sessionToken)
-    const advanced = await this.repository.advanceSession({ slug: input.slug, sessionId: input.sessionId, sessionTokenHash: tokenHash, stepStableId: input.stepId, now: new Date().toISOString() })
+    const partial = input.partial && await this.preparePartial(input, tokenHash, input.partial)
+    const advanced = await this.repository.advanceSession({ slug: input.slug, sessionId: input.sessionId, sessionTokenHash: tokenHash, stepStableId: partial?.lastStepId ?? input.stepId, now: new Date().toISOString() }, partial)
     if (!advanced) {
       const context = await this.repository.findSubmissionContext(input.sessionId, tokenHash)
       if (!context || context.session.completedAt || context.session.expiresAt <= new Date().toISOString()) throw new SessionUnavailableError()
+      if (partial) throw new FlowClosedError({ title: context.revision.title, slug: context.flow.slug })
       throw new ValidationError('This screen is not part of your response session.')
     }
+  }
+
+  private async preparePartial(input: { slug: string; sessionId: string; sessionToken: string; stepId: string }, tokenHash: string, capture: PartialAdvance) {
+    const context = await this.repository.findSubmissionContext(input.sessionId, tokenHash)
+    if (!context || context.session.completedAt || context.session.expiresAt <= new Date().toISOString()) throw new SessionUnavailableError()
+    const { session, revision, flow } = context
+    if (flow.slug !== input.slug) throw new NotFoundError('This flow is not available for responses.')
+    const settings = formSettings(revision.formSettingsJson)
+    if (settings.partialResponses !== true) throw new ValidationError('This published form does not keep partial responses.')
+    const invitation = session.source === 'invitation' && capture.invitationToken ? await this.repository.findInvitation(capture.invitationToken) : undefined
+    if (session.source === 'invitation' && (!invitation || invitation.revisionId !== revision.id || invitation.responseStatus === 'completed')) throw new SessionUnavailableError()
+    try {
+      await this.collectors.requireSessionOpen(flow.id, session.id, session.source)
+    } catch (error) {
+      collectorFlowFailure(error, { title: revision.title, slug: flow.slug })
+    }
+
+    const { steps, choices, rules } = await this.flowRepository.getRevisionGraph(revision.id)
+    const hiddenContext = await this.resolveIdentityContext(context, { ...capture, sessionToken: input.sessionToken })
+    const access = await this.access.sessionIdentity(session.id, settings)
+    const order = JSON.parse(session.presentationJson) as Partial<PresentationOrder>
+    const result = completedPartialPath({
+      steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules),
+      branchSelection: revisionBranchSelection(revision.policySnapshotJson), reviewBeforeSubmit: revisionReviewEnabled(revision.policySnapshotJson), formSettings: settings, hiddenContext,
+      presentation: { choices: order.choices ?? {}, blocks: order.blocks ?? {} },
+    }, input.stepId, capture.answers)
+
+    if (invitation && settings.prefill?.length) {
+      const prefills = await readPrefillProof(this.loadTimeSecret, capture.prefillProof ?? '', invitation.id, revision.id)
+      prefillMarkers(Object.fromEntries(Object.entries(prefills).filter(([id]) => result.completed.has(id))), result.answers)
+    }
+    const answers = result.answers.map(answer => ({
+      stepId: answer.stepId,
+      value: storedAnswerValue(steps.find(step => step.stableId === answer.stepId)!, answer.value),
+    }))
+    const identityJson = JSON.stringify({
+      verifiedEmail: access?.email,
+      hidden: Object.fromEntries(settings.hiddenFields.filter(field => field.category === 'identifying' && Object.hasOwn(hiddenContext.hidden, field.id)).map(field => [field.id, hiddenContext.hidden[field.id]])),
+    })
+    return { revisionId: revision.id, lastStepId: result.lastStepId, participantId: invitation ? invitation.id : null, identityJson, answers }
   }
 
   async submitPublicResponse(input: IdentityInput & { slug: string; sessionId: string; sessionToken: string; idempotencyKey: string; answers: AnswerInput[]; prefillProof?:string; hidden?:Record<string,unknown>; honeypot?: string; loadTime?: string; clientAddress?: string; invitationToken?: string }) {

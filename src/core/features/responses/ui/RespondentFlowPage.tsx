@@ -54,7 +54,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   useEffect(() => { if (!resume && !restoredAnswers && !editToken) setHidden(Object.fromEntries([...new URLSearchParams(window.location.search)].filter(([name])=>!['identity','collector','resume','source','challenge','kiosk','payment-return','payment-key','__pencil_first'].includes(name) && !(initialFlow.identityLink && initialFlow.formSettings?.hiddenFields.some(field=>field.name===name&&field.category==='identifying'))).concat(initialFlow.identityLink ? (initialFlow.formSettings?.hiddenFields ?? []).filter(field=>field.category==='identifying'&&initialFlow.hiddenContext?.hidden[field.id]!==undefined).map(field=>[field.name,String(initialFlow.hiddenContext!.hidden[field.id])]) : []))) }, [])
   const hiddenContext = normalizeHidden(baseFlow.formSettings ?? {hiddenFields:[],identityMode:'anonymous'},hidden)
   const flow = {...baseFlow,hiddenContext}
-  const emailSelection=invitationToken && !resume && !restoredAnswers && !initialFlow.completedStepId ? initialEmailAnswer : undefined
+  const emailSelection=invitationToken && !resume && !restoredAnswers && !initialFlow.completedStepId && !initialFlow.formSettings?.partialResponses ? initialEmailAnswer : undefined
   const [interacted,setInteracted]=useState(false)
   const view = useViewCounter({slug,revisionId:flow.revision.id,source:embedded?'embed':'direct',collectorKey,invitationToken,accessToken},!editToken&&!resume&&!initialFlow.completedStepId&&(!(invitationToken&&emailLanding)||interacted), resume?.loadTime)
   const [hydrated, setHydrated] = useState(false)
@@ -247,8 +247,15 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
       const credentials = await ensureSession()
       if (context !== responseContext.current) return
       if (credentials.revisionId !== flow.revision.id) return
+      const partial = !editToken && !restoredAnswers && flow.formSettings?.partialResponses === true && current.kind !== 'welcome'
+        ? {
+          answers: screens.slice(0, index + 1).flatMap(entry => entry.steps).flatMap(step =>
+            step.kind === 'question' && filled(answers[step.id]) ? [{ stepId: step.id, value: answers[step.id] }] : []),
+          hidden, identityLink: initialFlow.identityLink, removeIdentity, invitationToken, prefillProof: initialFlow.prefillProof,
+        } : undefined
       if (nextCandidate!.kind === 'completion') {
         if (flow.reviewBeforeSubmit && !reviewing) {
+          if (partial) await api.advanceSession(slug, { ...credentials, stepId: nextCandidate!.id, partial })
           setSkipped(previous=>new Set([...previous,...(screen?.steps??[current]).filter(step=>step.kind==='question'&&!step.required&&isUnanswered(answers[step.id])).map(step=>step.id)]))
           setReviewing(true)
           return
@@ -260,7 +267,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
         await confirmFinal(attempt)
         return
       }
-      if(!editToken)await api.advanceSession(slug, { ...credentials, stepId: nextCandidate!.id })
+      if(!editToken)await api.advanceSession(slug, { ...credentials, stepId: nextCandidate!.id, partial })
       setSkipped(previous=>new Set([...previous,...(screen?.steps??[current]).filter(step=>step.kind==='question'&&!step.required&&isUnanswered(answers[step.id])).map(step=>step.id)]))
       setIndex((currentIndex) => Math.min(currentIndex + 1, screens.length - 1))
     } catch (reason) {

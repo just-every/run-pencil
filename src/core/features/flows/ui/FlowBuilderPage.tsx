@@ -1,3 +1,4 @@
+import { PartialResponseSettings } from './PartialResponseSettings'
 import { MatrixSettings } from './MatrixSettings'
 import { ChatFormSettings } from '../../chat-integrations/ui'
 import { ResponseEditSettings } from './ResponseEditSettings'
@@ -378,6 +379,17 @@ export function FlowBuilderPage() {
       </div>
       <details hidden={sharing} className="quiet-panel publication-options" aria-label="Publication limits"><summary className="focus-ring">Publication options</summary><p className="muted">Optional limits for the next publication. Deadlines use {publicationZone.name} and retain that zone if settings change. <Link to="/app/settings">Change time zone in Settings</Link>.</p>{publicationZone.error ? <p role="alert">{publicationZone.error}</p> : null}<div className="ledger-filters"><label className="inspector-field">Close at{timeZone ? ` (${publicationZone.name})` : ''}<input disabled={saving || !timeZone} className="text-input" type="datetime-local" value={deadline} onChange={(event) => setDeadline(event.target.value)} /></label><label className="inspector-field">Completed response target<input disabled={saving} className="text-input" type="number" min={1} step={1} placeholder="No target" value={target} onChange={(event) => setTarget(event.target.value)} /></label></div>
       <div className="revision-value-settings">
+      <PartialResponseSettings key={draftRead} enabled={draft.formSettings?.partialResponses === true}
+        disabled={saving || dirty || draft.flow.status === 'archived'}
+        onSave={async partialResponses => {
+          setSaving(true)
+          try {
+            const result = await api.saveFormSettings(flowId, {...draft.formSettings!, partialResponses}, draft.flow.draftVersion)
+            if (result.kind === 'conflict') throw new Error('Another operator saved first. Reload the draft.')
+            await load()
+            setNotice({tone:'success',message:'Partial response settings saved. Publish to apply.'})
+          } finally { setSaving(false) }
+        }} />
       <HiddenFieldsSettings key={draftRead} settings={draft.formSettings ?? {hiddenFields:[],identityMode:'anonymous'}} onDirtyChange={setSettingsDirty} disabled={saving||stepDirty||branchDirty||calculationDirty||redirectDirty||chatDirty||alertsDirty||draft.flow.status==='archived'} onSave={async settings=>{setSaving(true);try {const result=await api.saveFormSettings(flowId,settings,draft.flow.draftVersion);if(result.kind==='conflict')throw new Error('Another operator saved first. Reload the draft before saving hidden fields.');await load();setNotice({tone:'success',message:'Saved.'})}finally{setSaving(false)}}} />
       {draft.steps.some(step=>step.kind==='completion'&&step.questionSettings?.redirect)?<RedirectOriginsSettings key={`redirects-${draftRead}`} origins={draft.formSettings?.redirectOrigins ?? []} onDirtyChange={setRedirectDirty} disabled={saving||stepDirty||branchDirty||settingsDirty||calculationDirty||chatDirty||alertsDirty||draft.flow.status==='archived'} onSave={async redirectOrigins=>{setSaving(true);try{const result=await api.saveFormSettings(flowId,{...draft.formSettings!,redirectOrigins},draft.flow.draftVersion);if(result.kind==='conflict')throw new Error('Another operator saved first. Reload before saving redirect origins.');await load();setNotice({tone:'success',message:'Saved.'})}finally{setSaving(false)}}}/>:null}
       <CalculationSettings key={`calculations-${draftRead}`} draft={draft} calculations={draft.formSettings?.calculations ?? []} onDirtyChange={setCalculationDirty} disabled={saving||stepDirty||branchDirty||settingsDirty||redirectDirty||chatDirty||alertsDirty||draft.flow.status==='archived'} onSave={async calculations=>{setSaving(true);try {const result=await api.saveFormSettings(flowId,{...draft.formSettings!,calculations},draft.flow.draftVersion);if(result.kind==='conflict')throw new Error('Another operator saved first. Reload before saving calculations.');await load();setNotice({tone:'success',message:'Saved.'})}finally{setSaving(false)}}}/>

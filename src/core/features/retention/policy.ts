@@ -7,8 +7,8 @@ export class RetentionPolicies {
     if(!await this.db.prepare('SELECT 1 FROM flows WHERE id=? AND workspace_id=?').bind(flowId,workspaceId).first())throw new NotFoundError('This form does not exist.')
     const row=await this.db.prepare('SELECT * FROM form_retention WHERE flow_id=?').bind(flowId).first<PolicyRow>()
     const workspace=await this.db.prepare('SELECT time_zone FROM workspaces WHERE id=?').bind(workspaceId).first<{time_zone:string}>()
-    const totals=await this.db.prepare(`SELECT sum(kind='response') AS responses,sum(kind='save') AS saves,min(delete_after) AS earliestDeletion FROM retention_notices WHERE flow_id=?`).bind(flowId).first<{responses:number|null;saves:number|null;earliestDeletion:string|null}>()
-    return {flowId,timeZone:workspace!.time_zone,days:row?.days ?? null,legalHold:!!row?.legal_hold,version:row?.version ?? 0,notices:{responses:totals?.responses ?? 0,saves:totals?.saves ?? 0,earliestDeletion:totals?.earliestDeletion ?? null}}
+    const totals=await this.db.prepare(`SELECT sum(kind='response') AS responses,sum(kind='save') AS saves,sum(kind='partial') AS partials,min(delete_after) AS earliestDeletion FROM retention_notices WHERE flow_id=?`).bind(flowId).first<{responses:number|null;saves:number|null;partials:number|null;earliestDeletion:string|null}>()
+    return {flowId,timeZone:workspace!.time_zone,days:row?.days ?? null,legalHold:!!row?.legal_hold,version:row?.version ?? 0,notices:{responses:totals?.responses ?? 0,saves:totals?.saves ?? 0,partials:totals?.partials ?? 0,earliestDeletion:totals?.earliestDeletion ?? null}}
   }
   async save(workspaceId:string,operatorId:string,input:RetentionPolicy,now:string) {
     await this.read(workspaceId,input.flowId)
