@@ -1,3 +1,4 @@
+import { SignatureQuestionInput } from './SignatureQuestionInput'
 import { MatrixQuestionInput } from './MatrixQuestionInput'
 import { useAnswerAccessibility } from './AnswerFieldset'
 import { ChoiceQuestionInput } from './ChoiceQuestionInput'
@@ -13,6 +14,7 @@ import type { FlowStep, ChoiceOption } from '../../app/api'
 export function QuestionInput({ step, choices, value, onChange }: { step: FlowStep; choices: ChoiceOption[]; value: unknown; onChange: (value: unknown) => void }) {
   const accessibility = useAnswerAccessibility()
   const required = step.required
+  if (step.questionType === 'signature') return <SignatureQuestionInput step={step} value={value} onChange={onChange} />
   if (step.questionType === 'matrix') return <MatrixQuestionInput step={step} choices={choices} value={value} onChange={onChange} />
   if ((contactQuestionTypes as readonly string[]).includes(step.questionType ?? '')) return <ContactQuestionInput step={step} value={value} onChange={onChange} />
   if ((scoreQuestionTypes as readonly string[]).includes(step.questionType ?? '')) return <ScoreQuestionInput step={step} value={value} onChange={onChange} />

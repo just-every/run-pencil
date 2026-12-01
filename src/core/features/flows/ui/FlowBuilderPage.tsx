@@ -1,3 +1,4 @@
+import { defaultSignatureConsent } from '../../../shared/signatures'
 import { MatrixSettings } from './MatrixSettings'
 import { ChatFormSettings } from '../../chat-integrations/ui'
 import { ResponseEditSettings } from './ResponseEditSettings'
@@ -328,6 +329,7 @@ export function FlowBuilderPage() {
               setCanvasAnswer(undefined)
               setSettingsText(Object.keys(media).length ? JSON.stringify(media) : '')
               if (!['single_choice', 'multiple_choice', 'priority', 'dropdown', 'matrix'].includes(nextType ?? '')) setChoices([])
+              if (nextType === 'signature') setSettingsText(JSON.stringify({ ...media, statement: defaultSignatureConsent }))
               if (nextType === 'matrix' && questionType !== 'matrix') { setSettingsText(JSON.stringify({ ...media, matrixMode: 'single', matrixRows: [{ id: crypto.randomUUID(), label: 'Row 1' }] })); setChoices([{ newId: crypto.randomUUID(), value: '1', label: 'Disagree' }, { newId: crypto.randomUUID(), value: '2', label: 'Agree' }]) }
               if (nextType !== questionType) { setCanvasAnswer(undefined); setRules([]) }
             }} value={questionType ?? ''}>{questionTypes.map(type => <option value={type} key={type}>{questionTypeLabels[type]}</option>)}</select></label> : null}

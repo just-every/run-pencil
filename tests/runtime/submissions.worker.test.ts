@@ -139,3 +139,72 @@ contract(['WORK-001', 'BASE-ACCESS-004', 'BASE-DATA-003', 'BASE-OPS-005', 'IMPOR
   expect(await allStoredData()).not.toContain(importedNote)
   expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
 }, 90000)
+
+contract('SIGN-001', 'requires explicit consent, preserves signed versions on edits and replay, and erases signature custody by signer email', async () => {
+  const slug = 'signed-submission-' + crypto.randomUUID().slice(0, 8)
+  const flow = await call<{ id: string }>('/api/app/flows', { title: 'Signed submissions', slug })
+  const root = `/api/app/flows/${flow.id}`, publicRoot = `/api/public/flows/${slug}`
+  const statement = 'I consent to sign this submission under the ESIGN Act and UETA.'
+  for (const step of [
+    { kind: 'question', questionType: 'short_text', prompt: 'Request', required: true },
+    { kind: 'question', questionType: 'signature', prompt: 'Your signature', required: true, questionSettings: { statement } },
+    { kind: 'completion', questionType: null, prompt: 'Received' },
+  ]) {
+    const draft = await call<BuilderDraft>(root + '/draft')
+    await call(root + '/draft/steps', { expectedVersion: draft.flow.draftVersion, step })
+  }
+  const draft = await call<BuilderDraft>(root + '/draft')
+  const [question, signature] = draft.steps
+  const deadline = new Date(Date.now() + 86400_000).toISOString()
+  await call(root + '/draft/settings', {
+    expectedVersion: draft.flow.draftVersion, settings: { ...draft.formSettings, responseEdits: { enabled: true, deadline } },
+  }, 'PUT')
+  const updated = await call<BuilderDraft>(root + '/draft')
+  await call(root + '/publish', { expectedVersion: updated.flow.draftVersion })
+  const session = await call<{ sessionId: string; sessionToken: string; loadTime: string; revisionId: string }>(publicRoot + '/sessions', { source: 'direct', deviceClass: 'desktop' })
+  await matureLoad(session)
+  const typed = { method: 'typed', name: 'Sam Rivera', email: 'sam.signature@example.test', consent: true }
+  const submission = (answer: unknown, text = 'Original request') => ({
+    ...session, idempotencyKey: 'signature-' + session.sessionId,
+    answers: [{ stepId: question.id, value: text }, { stepId: signature.id, value: answer }],
+  })
+  expect((await request(publicRoot + '/responses', submission({ ...typed, consent: false }))).status).toBe(400)
+  expect((await request(publicRoot + '/responses', submission({ ...typed, method: 'drawn', strokes: [[[120, 180], [120, 180]]] }))).status).toBe(400)
+  expect((await request(publicRoot + '/responses', submission({ ...typed, statement: 'Client-supplied wording' }))).status).toBe(400)
+  const first = await call<{ responseId: string }>(publicRoot + '/responses', submission(typed))
+  const records = async () => (await env.DB.prepare('SELECT version,evidence_json AS evidence FROM response_signatures WHERE response_id=? ORDER BY version')
+    .bind(first.responseId).all<{ version: number; evidence: string }>()).results
+  const original = await records()
+  expect(original).toHaveLength(1)
+  expect(JSON.parse(original[0].evidence)).toMatchObject({ ...typed, statement, revisionId: session.revisionId, answersHash: expect.stringMatching(/^[a-f0-9]{64}$/) })
+  expect(await call(publicRoot + '/responses', submission({ ...typed, name: 'Replay' }, 'Different request'))).toMatchObject({ responseId: first.responseId, idempotent: true })
+  expect(await records()).toEqual(original)
+
+  const { confirmationEditLink } = await import('../../src/core/features/responses/edits')
+  const link = await confirmationEditLink(env.DB, first.responseId, deadline)
+  const token = new URL(link!, 'http://localhost').searchParams.get('edit')
+  const edit = await call<{ answers: {stepId: string; value: unknown}[] }>(`${publicRoot}/edit?token=${token}`)
+  expect(edit.answers).toEqual([{ stepId: question.id, value: 'Original request' }])
+  expect((await request(publicRoot + '/edit', { token, answers: edit.answers })).status).toBe(400)
+  expect(await call(publicRoot + '/edit', { token, answers: submission(typed, 'Edited request').answers })).toMatchObject({ version: 2 })
+  const versions = await records()
+  expect(versions).toHaveLength(2)
+  expect(versions[0]).toEqual(original[0])
+  expect(JSON.parse(versions[1].evidence).answersHash).not.toBe(JSON.parse(original[0].evidence).answersHash)
+  const pdfPath = `${root}/submissions/${first.responseId}/signed-pdf`
+  for (const version of [1, 2]) {
+    const pdf = await request(`${pdfPath}/${version}`)
+    expect(pdf.status, pdf.ok ? undefined : await pdf.clone().text()).toBe(200)
+    expect(pdf.headers.get('content-type')).toBe('application/pdf')
+    expect(pdf.headers.get('cache-control')).toContain('no-store')
+  }
+  expect((await request(`${pdfPath}/3`)).status).toBe(404)
+  expect((await request(`/api/app/flows/wrong-form/submissions/${first.responseId}/signed-pdf/1`)).status).toBe(404)
+  await expect(env.DB.prepare('UPDATE response_signatures SET evidence_json=? WHERE response_id=?').bind('{}', first.responseId).run()).rejects.toThrow('SIGNATURE_IMMUTABLE')
+
+  const bundle = await call<{ responses: { id: string; signatures?: { version: number; evidence: unknown }[] }[] }>('/api/app/privacy/export', { identifier: typed.email.toUpperCase() })
+  expect(bundle.responses).toMatchObject([{ id: first.responseId, signatures: versions.map(row => ({ version: row.version, evidence: JSON.parse(row.evidence) })) }])
+  await call('/api/app/privacy/erase', { identifier: typed.email, confirm: true })
+  expect(await records()).toEqual([])
+  expect((await request(`${pdfPath}/1`)).status).toBe(404)
+})

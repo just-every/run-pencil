@@ -61,6 +61,7 @@
     "drizzle-orm": "^0.45.2",
     "hono": "^4.13.13",
     "lucide-react": "^0.542.0",
+    "pdf-lib": "1.17.1",
     "qrcode": "^1.5.4",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
