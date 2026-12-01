@@ -8989,7 +8989,7 @@
       "executable": false
     },
     "tests/e2e/reporting-counts.spec.ts": {
-      "sha256": "c390b93301ab7d27f742678642a7b1775a472a5ad106179cc4df7588b3ab6849",
+      "sha256": "aa353954fef61f49fe581e7e738359f932bfc67d76774fe9050ad11a8c1c84da",
       "executable": false
     },
     "tests/e2e/request-notifications.spec.ts": {

@@ -26,6 +26,10 @@ contract(['RSLT-001','RSLT-003','LEDG-001','LEDG-003','BASE-PUBLIC-003'], 'full 
   await call(`${path}/draft/steps`,{expectedVersion:draft.flow.draftVersion,step:{kind:'question',questionType:'long_text',prompt:'Retained comment',required:false}})
   draft=await call<BuilderDraft>(`${path}/draft`)
   await call(`${path}/draft/steps`,{expectedVersion:draft.flow.draftVersion,step:{kind:'completion',questionType:null,prompt:'Done'}})
+  // The comparison is available after the second publication. Both revisions
+  // are still empty here, so a zero denominator cannot be mistaken for 0%.
+  draft=await call<BuilderDraft>(`${path}/draft`)
+  await call(`${path}/publish`,{expectedVersion:draft.flow.draftVersion})
   draft=await call<BuilderDraft>(`${path}/draft`);const publication=await call<{revision:{id:string}}>(`${path}/publish`,{expectedVersion:draft.flow.draftVersion})
   const resultsPath = `/app/flows/${flow.id}/results`
   await page.goto(resultsPath)
@@ -99,7 +103,7 @@ contract(['RSLT-001','RSLT-003','LEDG-001','LEDG-003','BASE-PUBLIC-003'], 'full 
   await ledger.getByRole('button',{name:'Previous responses'}).scrollIntoViewIfNeeded();await capture('ledger-history')
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
   expect((await new AxeBuilder({page}).include('.operator-content').analyze()).violations.filter(v=>['serious','critical'].includes(v.impact??''))).toEqual([])
-  // Distinct revisions make an accidental revision-1 fallback observable.
+  // Distinct populated revisions make a fallback to a single revision observable.
   draft=await call<BuilderDraft>(`${path}/draft`)
   const second=await call<{revision:{id:string}}>(`${path}/publish`,{expectedVersion:draft.flow.draftVersion})
   const session=await call<{sessionId:string;sessionToken:string}>(`/api/public/flows/${slug}/sessions`,{deviceClass:'mobile',source:'direct'})
