@@ -132,11 +132,18 @@ contract(['NOTIFY-002','NOTIFY-004','NOTIFY-005','BASE-PUBLIC-003'],'notificatio
     db.prepare(`INSERT INTO notification_deliveries(id,response_id,operator_id,status,idempotency_key,available_at,reason,created_at,updated_at) VALUES(?,?,?,'failed',?,?,'Mail provider rejected this operator notification.',?,?)`).run(deliveryId,responseId,operator.id,deliveryId,now,now,now)
     const alertId=crypto.randomUUID()
     db.prepare(`INSERT INTO answer_alert_deliveries(id,response_id,rule_id,rule_name,operator_id,status,idempotency_key,available_at,created_at,updated_at) VALUES(?,?,?,'Detractor follow-up',?,'sent',?,?,?,?)`).run(alertId,responseId,saved.formSettings.answerAlerts[0].id,operator.id,crypto.randomUUID(),now,now,now)
+    const loadedAlerts = page.waitForResponse(response => {
+      const url = new URL(response.url())
+      return url.pathname === '/api/app/answer-alerts' && url.searchParams.get('flowId') === flow.id
+    })
     await page.reload()
+    expect((await loadedAlerts).ok()).toBe(true)
     await expect(page.getByRole('region',{name:'Answer alert attention'}).getByText('Detractor follow-up',{exact:true})).toBeVisible()
     await page.getByRole('button',{name:'Mark alert as read',exact:true}).click()
     await expect(page.getByText('Alert marked as read.',{exact:true})).toBeVisible()
+    const loadedDeliveries = page.waitForResponse(response => new URL(response.url()).pathname === path + '/notifications')
     await page.reload()
+    expect((await loadedDeliveries).ok()).toBe(true)
     await expect(page.getByText('Mail provider rejected this operator notification.')).toBeVisible()
     for(const viewport of [{width:1440,height:900},{width:390,height:844}]) {
       await page.setViewportSize(viewport)

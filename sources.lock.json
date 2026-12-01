@@ -9429,7 +9429,7 @@
       "executable": false
     },
     "tests/e2e/notifications.spec.ts": {
-      "sha256": "17d3ee9f539e19ed7ed722e7a99dbffdcda1452e14c35e07b517b0c28b9c503d",
+      "sha256": "eaee145189415360482bbaf805781201c761e4d2bf9dc3f1f6132252eb3c6cc5",
       "executable": false
     },
     "tests/e2e/operator-custody.spec.ts": {
