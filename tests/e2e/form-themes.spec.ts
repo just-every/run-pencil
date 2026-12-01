@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { contract } from './contract'
-import { signInBrand } from './brand-helpers'
+import { signInEmptyWorkspace } from './authoring-helpers'
 
 const presets = [
   { name: 'Lavender studio', fonts: ['sans', 'serif'], computedFonts: ['DM Sans', 'DM Serif Display'],
@@ -85,8 +85,7 @@ contract('BRAND-002', 'two themes render in the builder and on published forms w
   const themes = presets.map(theme => ({ ...theme, name: `${theme.name} ${suffix}` }))
   const origin = new URL(process.env.PENCIL_E2E_BASE_URL!).origin
   const headers = { Origin: origin }
-  await signInBrand(page)
-  await page.goto('/app')
+  await signInEmptyWorkspace(page)
   const forms: { id: string; slug: string; image: Buffer }[] = []
   for (const theme of themes) {
     const slug = `themed-${crypto.randomUUID()}`

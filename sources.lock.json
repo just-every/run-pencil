@@ -8861,7 +8861,7 @@
       "executable": false
     },
     "tests/e2e/form-themes.spec.ts": {
-      "sha256": "9b6ead380a0ec7666e01f226ff59695f42db97bacb1c25593acf7dca21fb7fcb",
+      "sha256": "b033fa8221eb75e4d82e0308764b298dea40d971a1fd8060613c0b3f0203f0b9",
       "executable": false
     },
     "tests/e2e/google-forms-import.spec.ts": {
