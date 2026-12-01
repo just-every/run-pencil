@@ -69,7 +69,7 @@ export function summarizeScore(type: ProgramScoreType, buckets: ScorecardBucket[
   return { answered, score, marginOfError, distribution, shares }
 }
 
-export function breakdownRows(type: ProgramScoreType, buckets: Array<ScorecardBucket & { cohort: string | null }>, threshold: number) {
+export function breakdownRows(type: ProgramScoreType, buckets: Array<ScorecardBucket & { cohort: string | null }>, threshold: number, withheldAnswers: number) {
   const byKey = new Map<string | null, ScorecardBucket[]>()
   for (const row of buckets) {
     const group = byKey.get(row.cohort) ?? []
@@ -77,11 +77,9 @@ export function breakdownRows(type: ProgramScoreType, buckets: Array<ScorecardBu
     byKey.set(row.cohort, group)
   }
   const groups: ScorecardGroup[] = []
-  let withheldAnswers = 0
   for (const [key, group] of byKey) {
     const stats = summarizeScore(type, group, threshold)
     if (stats) groups.push({ key, label: key === null ? 'No value' : String(JSON.parse(key)), stats })
-    else withheldAnswers += group.reduce((total, row) => total + row.count, 0)
   }
   // The weekly totals can be added up. Keep their difference from identifying a small group.
   if (withheldAnswers > 0 && withheldAnswers < threshold && groups.length) {

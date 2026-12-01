@@ -19,7 +19,8 @@ export type ScorecardInput = {
 }
 
 type ScoreRow = ScorecardBucket & { period: number; invalid: number }
-type GroupRow = ScorecardBucket & { cohort: string | null }
+type GroupBucket = ScorecardBucket & { cohort: string | null }
+type GroupRow = Omit<GroupBucket, 'answer'> & { answer: number | null }
 type RateRow = { period: number; invited: number; responded: number }
 const calendar = `periods AS (
   SELECT CAST(key AS INTEGER) AS period, json_extract(value,'$.startAt') AS startAt,
@@ -29,11 +30,12 @@ const calendar = `periods AS (
 function groupDimension(breakdown?: string) {
   if (!breakdown) return { value: 'NULL', join: '', bindings: [] }
   if (breakdown === 'channel') return {
-    value: "json_quote(COALESCE(json_extract(l.policy_json,'$.channel'),c.channel,'unknown'))",
+    value: `json_quote(CASE WHEN l.id IS NOT NULL THEN COALESCE(json_extract(l.policy_json,'$.channel'),'email')
+      ELSE COALESCE(c.channel,'unknown') END)`,
     join: `LEFT JOIN response_collector rc ON rc.response_id=r.id
       LEFT JOIN collectors c ON c.id=rc.collector_id AND c.flow_id=r.flow_id
-      LEFT JOIN invitation_participants ip ON ip.id=r.participant_id AND ip.workspace_id=r.workspace_id
-      LEFT JOIN invitation_launches l ON l.id=ip.launch_id AND l.workspace_id=r.workspace_id`,
+      LEFT JOIN invitation_participants ip ON ip.id=r.participant_id AND ip.workspace_id=r.workspace_id AND ip.revision_id=r.revision_id
+      LEFT JOIN invitation_launches l ON l.id=ip.launch_id AND l.workspace_id=r.workspace_id AND l.revision_id=r.revision_id`,
     bindings: [],
   }
   return {
@@ -46,8 +48,8 @@ function groupDimension(breakdown?: string) {
 }
 
 /** Grouped counts only. Invitation cohorts use the first confirmed send and count a participant once. */
-export async function scorecardCounts(input: ScorecardInput & { type: string; periods: TrendPeriod[] }) {
-  const { db, workspaceId, flowId, stableStepId, cutoff, type, breakdown, revisionId } = input
+export async function scorecardCounts(input: ScorecardInput & { type: string; periods: TrendPeriod[]; threshold: number }) {
+  const { db, workspaceId, flowId, stableStepId, cutoff, type, breakdown, revisionId, threshold } = input
   const periods = JSON.stringify(input.periods.map(({ startAt, endAt }) => ({ startAt, endAt })))
   const scope = responseScope(workspaceId, flowId, { revisionId }, cutoff)
   const dimension = groupDimension(breakdown)
@@ -82,18 +84,27 @@ export async function scorecardCounts(input: ScorecardInput & { type: string; pe
     ...(revisionId ? [revisionId] : []), workspaceId, flowId, cutoff, cutoff)
   const statements = [scores, rates]
   if (breakdown) {
+    // Return only displayable buckets plus one total for complementary suppression.
     statements.push(db.prepare(`WITH ${calendar}, buckets AS (
       SELECT ${dimension.value} AS cohort, ${answer} AS answer, COUNT(*) AS count
       ${evidence(dimension.join)}
       GROUP BY cohort, answer
-    ), cohorts AS (SELECT cohort FROM buckets GROUP BY cohort ORDER BY cohort LIMIT ${observedCategoryLimit + 1})
-    SELECT b.cohort, b.answer, b.count FROM cohorts c JOIN buckets b ON b.cohort IS c.cohort ORDER BY b.cohort, b.answer`)
-      .bind(periods, cutoff, stableStepId, ...dimension.bindings, ...scope.bindings, type))
+    ), cohorts AS (SELECT cohort, SUM(count) AS answered FROM buckets GROUP BY cohort),
+    visible AS (SELECT cohort FROM cohorts WHERE answered>=? ORDER BY cohort LIMIT ${observedCategoryLimit + 1})
+    SELECT b.cohort, b.answer, b.count FROM visible c JOIN buckets b ON b.cohort IS c.cohort
+    UNION ALL
+    SELECT NULL, NULL, COALESCE(SUM(answered),0) FROM cohorts WHERE answered<?`)
+      .bind(periods, cutoff, stableStepId, ...dimension.bindings, ...scope.bindings, type, threshold, threshold))
   }
   const [scoreRows, rateRows, groupRows] = await db.batch<ScoreRow | RateRow | GroupRow>(statements)
-  const groups = (groupRows?.results ?? []) as GroupRow[]
-  if (new Set(groups.map(row => row.cohort)).size > observedCategoryLimit) {
-    throw new ValidationError(`This breakdown has more than ${observedCategoryLimit} values. Narrow the date range or choose another field.`)
+  const groups: GroupBucket[] = []
+  let withheldAnswers = 0
+  for (const row of (groupRows?.results ?? []) as GroupRow[]) {
+    if (row.answer === null) withheldAnswers += row.count
+    else groups.push({ ...row, answer: row.answer })
   }
-  return { scores: scoreRows.results as ScoreRow[], rates: rateRows.results as RateRow[], groups }
+  if (new Set(groups.map(row => row.cohort)).size > observedCategoryLimit) {
+    throw new ValidationError(`This breakdown has more than ${observedCategoryLimit} groups at or above the disclosure threshold. Narrow the date range or choose another field.`)
+  }
+  return { scores: scoreRows.results as ScoreRow[], rates: rateRows.results as RateRow[], groups, withheldAnswers }
 }

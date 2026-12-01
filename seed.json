@@ -162,7 +162,7 @@
     },
     {
       "id": "results",
-      "description": "AI-free response summary, drop-off, stated denominators, device split, and cross-revision results.",
+      "description": "AI-free response summary, drop-off, stated denominators, device split, cross-revision results, and feedback program scorecards.",
       "clauses": [
         "RSLT-001",
         "RSLT-002",
@@ -170,7 +170,8 @@
         "RSLT-004",
         "RSLT-005",
         "RSLT-008",
-        "RSLT-009"
+        "RSLT-009",
+        "PROG-003"
       ]
     },
     {

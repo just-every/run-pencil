@@ -78,7 +78,7 @@ export async function reportScorecard(input: ScorecardInput): Promise<ScorecardR
   const { cutoff, zone, periods, scope, revisions, type } = await trendSelection({ ...input, filter: { revisionId: input.revisionId } })
   if (!isProgramScoreType(type)) throw new ValidationError('Choose an NPS, CSAT or CES question.')
   const threshold = await disclosureThreshold(db, workspaceId)
-  const { scores, groups, rates } = await scorecardCounts({ ...input, cutoff, periods, type })
+  const { scores, groups, rates, withheldAnswers } = await scorecardCounts({ ...input, cutoff, periods, type, threshold })
   await checkGeneration(db, scope)
 
   const byPeriod = new Map<number, ScorecardBucket[]>()
@@ -103,6 +103,6 @@ export async function reportScorecard(input: ScorecardInput): Promise<ScorecardR
         revisions: revisions.filter(revision => revision.publishedAt >= period.startAt && revision.publishedAt < period.endAt),
       }
     }),
-    breakdown: breakdown ? breakdownRows(type, groups, threshold) : null,
+    breakdown: breakdown ? breakdownRows(type, groups, threshold, withheldAnswers) : null,
   }
 }

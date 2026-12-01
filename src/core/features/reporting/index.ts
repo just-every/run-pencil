@@ -1,4 +1,5 @@
 export type { TrendReport, TrendPoint, TrendRevision } from './trends'
+export type { ScorecardOptions, ScorecardReport, ScoreStats } from './scorecardModel'
 export { responseScope } from './scope'
 export { searchPhrase } from './search'
 export { retainedTextValid } from './textValidity'

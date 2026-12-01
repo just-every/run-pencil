@@ -52,7 +52,10 @@ contract('PROG-003', 'program dashboards report a quarter of zoned NPS, CSAT and
   ]) await call(path + '/draft/steps', { expectedVersion: (await draft()).flow.draftVersion, step })
   await call(path + '/draft/settings', {
     expectedVersion: (await draft()).flow.draftVersion,
-    settings: { identityMode: 'anonymous', hiddenFields: [{ id: 'agent', name: 'agent', type: 'text', category: 'plain' }] },
+    settings: { identityMode: 'anonymous', hiddenFields: [
+      { id: 'agent', name: 'agent', type: 'text', category: 'plain' },
+      { id: 'account', name: 'account', type: 'text', category: 'plain' },
+    ] },
   }, 'PUT')
   const [npsId, csatId, cesId] = (await draft()).steps.filter(step => step.kind === 'question').map(step => step.id)
   const firstRevision = await publish()
@@ -63,7 +66,10 @@ contract('PROG-003', 'program dashboards report a quarter of zoned NPS, CSAT and
     const contact = await call<{ id: string }>('/api/app/distribution/contacts', { name: `Recipient ${index}`, email: `scorecard-${index}@example.test` })
     contactIds.push(contact.id)
   }
-  const launch = await call<{ id: string }>(path + '/distribution', { contactIds, commandKey: 'quarter-scorecard-cohort' })
+  const collector = await call<{ id: string }>(path + '/collectors', { name: 'Campaign attribution', channel: 'qr' })
+  const launch = await call<{ id: string }>(path + '/distribution', { contactIds, collectorId: collector.id, commandKey: 'quarter-scorecard-cohort' })
+  // Pre-SMS launches omit the channel from their policy even when attributed to a named collector.
+  await env.DB.prepare("UPDATE invitation_launches SET policy_json=json_remove(policy_json,'$.channel') WHERE id=?").bind(launch.id).run()
   const participants = (await env.DB.prepare(`SELECT p.token, d.id AS deliveryId FROM invitation_participants p
     JOIN mail_deliveries d ON d.participant_id=p.id AND d.kind='invitation' WHERE p.launch_id=? ORDER BY p.email_snapshot`)
     .bind(launch.id).all<{ token: string; deliveryId: string }>()).results
@@ -74,17 +80,21 @@ contract('PROG-003', 'program dashboards report a quarter of zoned NPS, CSAT and
     attempt.bind('quarter-retry-accepted', participants[0].deliveryId, 2, 'sent', '2025-01-13T05:30:00.000Z'),
   ])
 
+  const responseIds: string[] = []
   const submit = async (agent: string, scores: [number, number, number], at: string, invitationToken?: string) => {
     const respondent = `/api/public/flows/${slug}`
     const session = await call<Session>(respondent + '/sessions', { source: 'direct', deviceClass: 'desktop', invitationToken })
     await matureLoad(session)
+    const responseNumber = responseIds.length + 1
+    const account = responseNumber <= 5 ? 'Northstar' : `Small-account-${responseNumber}`
     const receipt = await call<{ responseId: string; disposition: string }>(respondent + '/responses', {
-      ...session, invitationToken, idempotencyKey: 'scorecard-' + session.sessionId, hidden: { agent },
+      ...session, invitationToken, idempotencyKey: 'scorecard-' + session.sessionId, hidden: { agent, account },
       answers: [npsId, csatId, cesId].map((stepId, index) => ({ stepId, value: scores[index] })),
     })
     expect(receipt.disposition).toBe('released')
     await env.DB.prepare('UPDATE responses SET completed_at=?, released_at=?, updated_at=? WHERE id=?')
       .bind(at, at, at, receipt.responseId).run()
+    responseIds.push(receipt.responseId)
   }
   const firstNps = [10, 9, 9, 10, 8, 9, 10, 7, 6, 0]
   for (const [index, nps] of firstNps.entries()) {
@@ -109,7 +119,7 @@ contract('PROG-003', 'program dashboards report a quarter of zoned NPS, CSAT and
   const dashboard = await call<SavedDashboard>(dashboards, { name: 'Customer experience', scope: 'program', viewIds: [view.id] })
   const scorecard = `${dashboards}/${dashboard.id}/scorecards/${flow.id}`
   const source = await call<ScorecardOptions>(scorecard)
-  expect(source).toMatchObject({ zone: 'America/New_York', hiddenFields: [{ id: 'agent', name: 'agent' }] })
+  expect(source).toMatchObject({ zone: 'America/New_York', hiddenFields: [{ id: 'account', name: 'account' }, { id: 'agent', name: 'agent' }] })
   expect(source.questions.map(question => question.type).sort()).toEqual(['ces', 'csat', 'nps'])
   const trend = (stepId: string, extra: Record<string, string> = {}) => scorecard + '/trends?' + new URLSearchParams({ stepId, from: '2025-01-06', to: '2025-04-07', ...extra })
   const nps = await call<ScorecardReport>(trend(npsId))
@@ -137,6 +147,12 @@ contract('PROG-003', 'program dashboards report a quarter of zoned NPS, CSAT and
   ] })
   expect(csat.breakdown?.groups[0].stats.marginOfError).toBeCloseTo(1.96 * 100 * Math.sqrt(0.8 * 0.2 / 10), 8)
   expect(JSON.stringify(csat)).not.toContain('Small-team-identity')
+  const byAccount = await call<ScorecardReport>(trend(csatId, { breakdown: 'hidden:account' }))
+  expect(responseIds.length - 5).toBeGreaterThan(50)
+  expect(byAccount.breakdown).toMatchObject({ hasSuppressedGroups: true, groups: [
+    { label: 'Northstar', stats: { answered: 5, score: 80 } },
+  ] })
+  expect(JSON.stringify(byAccount)).not.toContain('Small-account-')
   const ces = await call<ScorecardReport>(trend(cesId, { breakdown: 'channel' }))
   expect(ces.periods[0].stats).toMatchObject({ answered: 10, score: 4, marginOfError: 1.96 })
   expect(ces.periods[0].stats?.distribution.at(-1)).toEqual({ answer: 7, count: 5, share: 50 })
@@ -148,9 +164,22 @@ contract('PROG-003', 'program dashboards report a quarter of zoned NPS, CSAT and
     { label: 'Ava', stats: { score: 80 } }, { label: 'Bo', stats: { score: 40 } },
     { label: 'Casey', stats: { score: 100 } }, { label: 'Small-team-identity', stats: { answered: 2, score: 0 } },
   ] })
+  const byChannel = await call<ScorecardReport>(trend(csatId, { breakdown: 'channel' }))
+  expect(byChannel.breakdown).toMatchObject({ hasSuppressedGroups: false, groups: [
+    { label: 'email', stats: { answered: 2, score: 100 } },
+    { label: 'web', stats: { answered: 65 } },
+  ] })
   expect((await request(trend(npsId, { breakdown: 'hidden:undeclared' }))).status).toBe(400)
   expect((await request(trend(npsId), undefined, 'GET', '')).status).toBe(401)
   const otherCompany = await actionsHttp()
+  expect((await otherCompany.call(scorecard)).status).toBe(404)
   expect((await otherCompany.call(trend(npsId))).status).toBe(404)
   expect((await request(`${dashboards}/${dashboard.id}/scorecards/${otherCompany.flowId}`)).status).toBe(404)
+
+  await call('/api/app/analysis/policies', { autorunEnabled: true, autorunMinimum: 5, selection: 'highest-impact', disclosureThreshold: 5 }, 'PUT')
+  expect((await request(`/api/app/responses/${responseIds[0]}`, undefined, 'DELETE')).status).toBe(204)
+  const afterErasure = await call<ScorecardReport>(trend(csatId, { breakdown: 'hidden:account' }))
+  expect(afterErasure.periods[0]).toMatchObject({ stats: { answered: 9 }, responseRate: { invited: 6, responded: 1 } })
+  expect(afterErasure.breakdown).toEqual({ groups: [], hasSuppressedGroups: true })
+  expect(JSON.stringify(afterErasure)).not.toContain('Northstar')
 }, 120_000)

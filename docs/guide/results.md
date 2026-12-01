@@ -25,7 +25,7 @@ On **Results**, open **Saved views and dashboards** and save a view of a form wi
 
 Scorecards use live released answers from the selected form. Weeks start on Monday in the workspace time zone. NPS is the promoter share minus the detractor share, CSAT is the share of scores of 4 or 5, and CES averages the 1–7 ease scale. Each period shows the score distribution and an approximate 95% margin of error when at least two answers are available.
 
-Invitation response rates count confirmed initial sends by send date and released replies received by the report cutoff. Open links and embeds may contribute scores without a known invitation count. To compare groups, select **Channel** or a declared hidden field, such as agent, account or plan. The workspace disclosure threshold withholds small groups and may withhold an additional group when the totals would expose the small group.
+Invitation response rates count confirmed initial sends by send date and released replies received by the report cutoff. Open links and embeds may contribute scores without a known invitation count. To compare groups, select **Channel** or a declared hidden field, such as agent, account or plan. Channel uses the delivery method for invitations and the collector's channel for other responses. The workspace disclosure threshold withholds small groups and may withhold an additional group when the totals would expose the small group. A breakdown supports up to 50 groups that meet the threshold. Narrow the dates if more groups qualify.
 
 ## Starts, completion and drop-off
 
