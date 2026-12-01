@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import readXlsxFile from 'read-excel-file/node'
 import { createRequire } from 'node:module'
+import { dirname, join, sep } from 'node:path'
 import type * as SavReaderModule from 'sav-reader'
 import type { TestProject } from 'vitest/node'
 
@@ -24,8 +25,10 @@ async function readSav(bytes: Buffer) {
 
 async function readPdf(bytes: Buffer) {
   const { getDocument, GlobalWorkerOptions } = await import('pdfjs-dist/legacy/build/pdf.mjs')
-  GlobalWorkerOptions.workerSrc = createRequire(import.meta.url).resolve('pdfjs-dist/legacy/build/pdf.worker.mjs')
-  const pdf = await getDocument({ data: new Uint8Array(bytes), isEvalSupported: false }).promise
+  const resolve = createRequire(import.meta.url).resolve
+  GlobalWorkerOptions.workerSrc = resolve('pdfjs-dist/legacy/build/pdf.worker.mjs')
+  const standardFontDataUrl = join(dirname(resolve('pdfjs-dist/package.json')), 'standard_fonts') + sep
+  const pdf = await getDocument({ data: new Uint8Array(bytes), isEvalSupported: false, standardFontDataUrl }).promise
   try {
     const pages = []
     for (let number = 1; number <= pdf.numPages; number++) {

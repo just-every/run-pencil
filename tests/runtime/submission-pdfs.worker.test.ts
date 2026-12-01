@@ -9,7 +9,7 @@ import { matureLoad } from './load-time-fixture'
 
 declare const __PENCIL_CORE_MIGRATIONS__: D1Migration[]
 
-contract('WORK-005', 'operators download released submissions as default, custom and filled PDFs using the released revision’s answers', async () => {
+contract(['WORK-005', 'FIELD-015'], 'operators download released submissions as default, custom and filled PDFs using the released revision’s answers', async () => {
   await applyD1Migrations(env.DB, __PENCIL_CORE_MIGRATIONS__)
   let cookie = '', serial = 0
   function request(path: string, input?: unknown, method = input === undefined ? 'GET' : 'POST', session = cookie) {
@@ -43,8 +43,9 @@ contract('WORK-005', 'operators download released submissions as default, custom
   const publish = async () => expect(await call(root + '/publish', { expectedVersion: await version() })).toMatchObject({ kind: 'published' })
   await add({ kind: 'question', questionType: 'short_text', prompt: 'Name', required: true })
   await add({ kind: 'question', questionType: 'date', prompt: 'Booking date', required: true, questionSettings: { displayFormat: 'DD/MM/YYYY', separator: '.' } })
+  await add({ kind: 'question', questionType: 'short_text', prompt: 'Additional details', required: false })
   await add({ kind: 'completion', questionType: null, prompt: 'Received' })
-  const [name, date] = (await draft()).steps
+  const [name, date, optional] = (await draft()).steps
   await publish()
   const answer = 'Zoë Núñez'
   async function submit(honeypot = '') {
@@ -62,6 +63,8 @@ contract('WORK-005', 'operators download released submissions as default, custom
   await call(root + '/draft', { expectedVersion: await version(), stepId: date.id, prompt: 'Revised date', required: true, questionSettings: { displayFormat: 'MM/DD/YYYY', separator: '/' } }, 'PUT')
   await publish()
 
+  const note = 'Internal note for the booking team'
+  await call(root + '/submissions/bulk', { responses: [{ id: released.responseId, version: 0 }], changes: { note } })
   const path = `${root}/submissions/${released.responseId}/pdf`
   const expectedDate = '04.07.2026'
   async function extract(response: Response) {
@@ -76,10 +79,13 @@ contract('WORK-005', 'operators download released submissions as default, custom
 
   const standard = await extract(await request(path))
   expect(standard.pages.join(' ')).toContain(`Name ${answer} Booking date ${expectedDate}`)
+  expect(standard.pages.join(' ')).toContain('Additional details Not answered')
   expect(standard.pages.join(' ')).not.toContain('07/04/2026')
-  const layout = { layout: `Booking confirmation\nFor {{${name.id}}} on {{${date.id}}}.` }
+  expect(standard.pages.join(' ')).not.toContain(note)
+  const layout = { layout: `Booking confirmation\nFor {{${name.id}}} on {{${date.id}}}.
+Details: [{{${optional.id}}}]` }
   const custom = await extract(await request(path + '/layout', layout))
-  expect(custom.pages).toEqual([`Booking confirmation For ${answer} on ${expectedDate}.`])
+  expect(custom.pages).toEqual([`Booking confirmation For ${answer} on ${expectedDate}. Details: []`])
   const multiPage = await extract(await request(path + '/layout', { layout: 'Booking entry\n'.repeat(90) + `Last date {{${date.id}}}` }))
   expect(multiPage.pages.length).toBeGreaterThan(1)
   expect(multiPage.pages.at(-1)).toContain(`Last date ${expectedDate}`)
@@ -130,6 +136,6 @@ contract('WORK-005', 'operators download released submissions as default, custom
   const other = await call<{ id: string }>('/api/app/flows', { title: 'Wrong form', slug: slug + '-other' })
   expect((await request(`/api/app/flows/${other.id}/submissions/${released.responseId}/pdf`)).status).toBe(404)
   expect((await request(`${root}/submissions/${held.responseId}/pdf`)).status).toBe(404)
-  await request(`/api/app/responses/${released.responseId}`, undefined, 'DELETE')
+  expect((await request(`/api/app/responses/${released.responseId}`, undefined, 'DELETE')).status).toBe(204)
   expect((await request(path)).status).toBe(404)
 }, 60_000)

@@ -36,7 +36,11 @@ export function SubmissionPdf({ flowId, row }: { flowId: string; row: LedgerResp
     if (!input || !question) return
     const token = `{{${question}}}`
     const next = layout.slice(0, input.selectionStart) + token + layout.slice(input.selectionEnd)
-    if (next.length > pdfLimits.layout) return
+    if (next.length > pdfLimits.layout) {
+      setError('Shorten the layout before inserting another answer.')
+      return
+    }
+    setError(undefined)
     const end = input.selectionStart + token.length
     setLayout(next)
     input.focus()

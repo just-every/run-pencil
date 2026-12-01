@@ -825,7 +825,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "8ccc757fb8eb727fb1fa9b95ace108b40b90a5d5e0219b81934e24115b18d44f",
+      "sha256": "f36372e36909f74fb54e5e5bc4b9f90386baec002773c86b83a6a802275c2f4c",
       "executable": false
     },
     "agent-surface.json": {
@@ -857,7 +857,7 @@
       "executable": false
     },
     "CLAIMS.md": {
-      "sha256": "28cb5c0099f76fe104b3f53b322fbbaae5f64db2660c5da389b23583068ba3b7",
+      "sha256": "a7ea0c50fe633a6c0e789e1ffd71f879c6dd08f76ae4fb9c17a83b9839a3d223",
       "executable": false
     },
     "CLAUDE.md": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "2272ea8a70e439defc44ce9b0aa7a4c771e9bda926851e3088a7f8c00533389b",
+      "sha256": "eb9cdc17b3dc3420738723964d9fef1760bab89ce2ddf2e97b88ac8ee1afb7de",
       "executable": false
     },
     "DEMO.md": {
@@ -897,7 +897,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "552e44b74ea4158b9f540559adcc7fdede51978797664b5ca92abebfa9d8be20",
+      "sha256": "c5d3bff3fc00823dd707bc58ab618de29d5f4d6e4dae55ca42bd76c8640e3050",
       "executable": false
     },
     "docs/contract-changes-20261002.json": {
@@ -7857,7 +7857,7 @@
       "executable": false
     },
     "src/core/features/submissions/ui/SubmissionPdf.tsx": {
-      "sha256": "2c751a1ebeca1ee5a2b0995d8c916f84404c85acd3e905ae7ae36a642843db11",
+      "sha256": "5013a5225577f90940e00f5eb37cf51ab28e19f53998776c879a5166b6f02284",
       "executable": false
     },
     "src/core/features/submissions/ui/WorkflowFilters.tsx": {
@@ -9033,7 +9033,7 @@
       "executable": false
     },
     "tests/e2e/response-search.spec.ts": {
-      "sha256": "1f28ef8087430d657b1a85466ae91f5e7b99306c8c74820328fd29086b89cba8",
+      "sha256": "4b287e74bf648d241ebad5ca991ec7210f9e4834d045f1e2a60e7a62b9f9d487",
       "executable": false
     },
     "tests/e2e/response-webhooks.spec.ts": {
@@ -9105,7 +9105,7 @@
       "executable": false
     },
     "tests/e2e/submission-inbox-journey.ts": {
-      "sha256": "54b187db29c6600c6e2e7b71cbdbcb27dbec736f99ab8d1b6023a88fef7911cc",
+      "sha256": "ba47df4e922a587497261e1e2f5be7bbe6766bfc49df81cefe71f8438e7a9f58",
       "executable": false
     },
     "tests/e2e/submission-inbox-mobile.ts": {
@@ -9553,7 +9553,7 @@
       "executable": false
     },
     "tests/runtime/export-reader.global.ts": {
-      "sha256": "93bce67553e0da706d837af298adf069cfe71997765f29cdd970c599c94c8607",
+      "sha256": "0e046ee41f96b3f7ab75e27248c2992e1135da8f6d9a3168a04957f7c7391dfb",
       "executable": false
     },
     "tests/runtime/feedback-attention.worker.test.ts": {
@@ -9813,7 +9813,7 @@
       "executable": false
     },
     "tests/runtime/submission-pdfs.worker.test.ts": {
-      "sha256": "4e4b95d4be58762846d6f04a33da203e479d10a0a306b9487373aa2f4b22973e",
+      "sha256": "098969b8df3103f8db4091a2b940571006e3f1836f463a1afb4974e3cd0e3b53",
       "executable": false
     },
     "tests/runtime/submissions.worker.test.ts": {

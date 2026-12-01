@@ -7,7 +7,7 @@ import type { SubmissionOptions } from '../../src/core/features/submissions/mode
 import type { ScenarioCall } from '../results-scenario'
 import { expect } from './fixtures'
 import { openFilters } from './filter-helpers'
-import { downloadedText } from './export-helpers'
+import { downloadedBytes } from './export-helpers'
 
 /** Continue the response search journey through the team's real triage screens. */
 export async function triageSubmission(page: Page, info: TestInfo, call: ScenarioCall, flowId: string, responseId: string) {
@@ -37,7 +37,7 @@ export async function triageSubmission(page: Page, info: TestInfo, call: Scenari
     await button.click()
     const download = await event
     expect(download.suggestedFilename()).toBe(`pencil-submission-${responseId}.pdf`)
-    expect((await downloadedText(download)).startsWith('%PDF-')).toBe(true)
+    expect((await downloadedBytes(download)).subarray(0, 5).toString('ascii')).toBe('%PDF-')
   }
   await checkPdf(pdf.getByRole('button', { name: 'Download PDF', exact: true }))
   await pdf.getByText('Custom PDF layout', { exact: true }).click()
