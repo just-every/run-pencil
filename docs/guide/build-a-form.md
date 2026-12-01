@@ -96,6 +96,18 @@ For choice types, use **Choice** to add options and **Remove** to take one away.
 
 Behind each label sits an **Answer value** that Pencil makes from the label. CSV and JSON exports use this value from the published revision the respondent answered, with the label alongside it. Multiple-choice and priority answers export a list of these values; priority keeps the respondent’s order. Rename a label later and the value stays the same, so your exports stay consistent. If you need to change it, open **Advanced** on that choice.
 
+### Add a category you can report on
+
+Use **Single choice** when the respondent should pick one category, such as the location they visited. Add a label for each allowed option and turn on **Required response** if you need it for every submission. Put the question on every relevant path, link it to its next screen, then publish. You can filter that question by its selected choice in the [response ledger](results.md#filter-a-category-across-revisions).
+
+Keep the same question and edit its existing choices when the wording evolves. Before publishing, check **Advanced → Answer value** for every choice your reports consume. Pencil retains the IDs of existing choices and the original labels on old published revisions. Replacing a question or removing and re-adding a choice gives the replacement a new ID. Older responses collected before you added the question have no value for it.
+
+### Add a review step before submission
+
+In the builder open **Publication options → Hidden fields and identity**, turn on **Review answers before submitting**, then choose **Save hidden fields**. Publish the draft to apply it. On the public form, the final question now leads to **Review answers**. Respondents can edit their answers before sending. Open the published link to test this; the draft preview checks the question paths.
+
+The setting belongs to a form revision. Changing the draft cannot change an already-published revision. To make this the default for your team's new copies, open **Publication options → Save as team template**, choose **Current published version**, then **Save template**. Under **New flow**, choose that named **Workspace template**. The new draft keeps the review setting and wording. Existing forms and previous copies keep their own settings, and responses stay with the original form.
+
 ## Calculations
 
 Open **Publication options**, then **Calculations** in the builder and choose **Add numeric calculation** for a total or **Add text calculation** for a text value. Give it a name, then build its **Expression** from literal values, question answers, hidden fields or other calculated variables. Choose **Add**, **Subtract**, **Multiply**, **Divide**, **Round** or **Date difference** for numbers, or **Conditional** to choose between two values using answer conditions. For example, multiply a quantity answer by a literal price, or return different text for different choices. Choose **Save calculations** when finished.

@@ -53,7 +53,11 @@ Narrow the list with these filters. They combine with **Published revision** and
 - **Source**: **Direct link**, **Embed**, **Invitation** or **Imported**. Responses recorded by an earlier runtime may show **Historical source unavailable**.
 - **Participant status**: **Eligible** or **Opted out**, for responses from invited people. The list also offers **Bounced**, but it always shows nothing in this release, because Pencil receives no bounce reports from your mail provider.
 - **Submitted from** and **Submitted through**, as dates in your workspace time zone.
-- **Structured question** with **Answer contains / equals**, to find everyone who gave a particular answer.
+- **Question, hidden field or calculation** with **Answer contains / equals**, to find everyone who gave a particular answer. Open **Filter** to see these controls.
+
+### Filter a category across revisions
+
+Choose the relevant **Published revision**, then open **Filter**, select the question under **Question, hidden field or calculation**, and pick a choice under **Answer contains / equals**. This is an exact filter on the selected choice's ID. **Search responses** can find displayed choice labels in the selected revisions, so a renamed label can require a different search term on an older revision. If a retired choice is missing from the filter, select the older revision in which it appeared. Select **View answers** to confirm the category on a matching row, then export with that filter still applied.
 
 ## Export responses
 
@@ -62,7 +66,7 @@ Choose **Export JSON** or **Export CSV** to download the responses that match yo
 - The file is named `pencil-responses-` followed by the cutoff time, ending in `.json` or `.csv`.
 - **CSV** has one row per response with these columns: `response_id`, `revision_id`, `revision_number`, `source`, `started_at`, `completed_at`, `released_at`, `participant_json`, `answers_json`, `cutoff`, `excluded_quarantined`, `omitted_questions_json`.
 - **JSON** has the cutoff, the filter you used, the number of quarantined responses excluded, and a `responses` list with the same information.
-- Answers are keyed by stable question IDs and include the question's label. Open-text answers are kept in full.
+- In JSON, find a category in each response's `answers` array by `stepId`. In CSV, decode `answers_json` to read the same array. For example, a location choice can have `value: "headingley"` and `displayValue: "Headingley Clinic"`. Use `stepId` to match the question across revisions of the same flow, `value` for its configured answer value and `displayValue` for the label shown on that revision. Keep `revisionId` (CSV `revision_id`) to identify which version the respondent saw. A new form made from a template has its own question IDs.
 - Quarantined responses are never included until you release them.
 
 Downloads stream through your browser's service worker, so they need a modern browser on HTTPS or on `localhost`. If a response changes while a download is running, the download stops with a message instead of giving you a mixed file. Refresh and start again.

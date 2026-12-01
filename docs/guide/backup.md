@@ -69,6 +69,8 @@ rer export --output exports/pencil-backup.rer
 
 These `rer` commands operate on your local installation only. They do not download the hosted database.
 
+If stopping dev fails, retry with `rer dev --stop --json` for diagnostics. Confirm your local app has stopped before retrying the export. Stop a foreground server with Ctrl-C in its terminal.
+
 ## Restore into a new database
 
 A restore never overwrites or merges with a running workspace. Keep the original installation and backup until you have checked the replacement.

@@ -37,6 +37,8 @@ Pencil is an editable form builder and feedback workspace with branching questio
 
 The shared `/mcp` door supports native form design and lifecycle work for a linked company owner under signed policy. People review approvals and Pause at `/agents`; draft edits retain native version guards and activity attribution. See the [company-agent guide](docs/guide/agents.md) for supported jobs, record links and current limits.
 
+For a worked adaptation, follow [Brightpath Physio](examples/brightpath-physio/README.md) from business settings to a clinic-specific field, a reusable review workflow and a recovery rehearsal.
+
 ## Run it on your computer
 
 Pencil runs on macOS, Linux or Windows with WSL2. Git is required; rer brings Node and pnpm. This one-liner matches the [Run page](https://run-pencil.com/run):

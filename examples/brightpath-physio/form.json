@@ -1,0 +1,20 @@
+{
+  "businessName": "Brightpath Physio",
+  "timeZone": "Europe/London",
+  "accent": "#17635B",
+  "supportingLine": "Help us improve your next visit.",
+  "title": "Tell us about your physio visit",
+  "slug": "brightpath-visit",
+  "clinicQuestion": "Which Brightpath clinic did you visit?",
+  "clinics": [
+    { "label": "City Centre", "value": "city-centre" },
+    { "label": "Headingley", "value": "headingley" },
+    { "label": "Horsforth", "value": "horsforth" },
+    { "label": "Roundhay", "value": "roundhay" }
+  ],
+  "commentQuestion": "How could we improve your visit?",
+  "commentHint": "Please leave out names and medical details.",
+  "completion": "Thanks for helping us improve.",
+  "submitLabel": "Send feedback",
+  "templateName": "Brightpath post-visit feedback"
+}
