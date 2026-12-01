@@ -1,8 +1,9 @@
+import { isSignedAnswer } from '../../shared/signatures'
 import { summarizeMatrixAnswers, type MatrixRowSummary } from './matrixReport'
 import { finiteMidpoint } from './finiteMidpoint'
 import { retainedContactAnswer, isContactType } from './contactReports'
 
-export type SummaryType = 'short_text' | 'long_text' | 'email' | 'single_choice' | 'multiple_choice' | 'dropdown' | 'rating' | 'nps' | 'csat' | 'ces' | 'emoji_rating' | 'thumbs_rating' | 'phone' | 'postal_address' | 'full_name' | 'url' | 'currency' | 'number' | 'date' | 'yes_no' | 'consent' | 'priority' | 'matrix' | 'file_upload'
+export type SummaryType = 'short_text' | 'long_text' | 'email' | 'single_choice' | 'multiple_choice' | 'dropdown' | 'rating' | 'nps' | 'csat' | 'ces' | 'emoji_rating' | 'thumbs_rating' | 'phone' | 'postal_address' | 'full_name' | 'url' | 'currency' | 'number' | 'date' | 'yes_no' | 'consent' | 'priority' | 'matrix' | 'file_upload' | 'signature'
 export type AnswerSummary = {
   average?: number; minimum?: number; median?: number; maximum?: number
   earliest?: string; latest?: string; score?: number
@@ -15,6 +16,10 @@ export type AnswerSummary = {
 }
 /** Values are validated at collection; invalid retained data fails visibly. */
 export function summarizeAnswers(type: string | null, values: unknown[], choices: Array<{ id: string; label: string }>, settings: Record<string, unknown> = {}): AnswerSummary {
+  if (type === 'signature') {
+    if (!values.every(isSignedAnswer)) throw new Error('Invalid retained signature answer.')
+    return {}
+  }
   if (type === 'matrix') return { matrixRows: summarizeMatrixAnswers(settings, choices, values) }
   if (isContactType(type)) {
     for (const value of values) retainedContactAnswer(type, value)

@@ -85,6 +85,10 @@ If a workspace operator leaves, assign a replacement on any outstanding review a
 
 If the form sends response confirmations, you can enable a final outcome email in the workflow. It goes to the delivered confirmation's eligible mailbox and includes only the outcome. Connected response webhooks receive an `approval.decided` event for each recorded step.
 
+## Download a signed submission
+
+Open **Submission inbox** from Results, then open the signed submission. Under **Signed PDFs**, choose the answer version to download. The PDF includes the answers and an audit page with the signature, signer details, consent wording, signing time, published revision and SHA-256 of the stored answers. When a respondent edits and signs again, both versions retain their own PDF. Use a [deployment backup](backup.md) to move the signature evidence to another Pencil installation. Response exports carry the signed answer marker.
+
 ## Export responses
 
 Choose **Export JSON** or **Export CSV** to download the responses that match your current filters. Pencil fixes a cutoff time when you start, so the file holds exactly the matching responses committed by then. When it finishes it tells you how many were exported and how many quarantined responses were left out.
@@ -125,7 +129,7 @@ Open a response in the ledger with **View answers**, choose **Erase response**, 
 
 In **Settings**, open **Privacy requests**. An Admin or the installation owner can find linked data across forms using an exact email address or a complete phone number. Matching contacts connect their email and phone; anonymous answers are matched only when they contain that exact contact value, never a name or a substring.
 
-Review the forms and counts, then choose **Download portable JSON** for the person's access bundle. It includes linked answers, saved responses, contact and consent records, and local payment references. It excludes sign-in credentials, resume links, edit links and connection secrets. File-upload answers and signatures are not collected yet.
+Review the forms and counts, then choose **Download portable JSON** for the person's access bundle. It includes linked answers, saved responses, contact and consent records, signatures matched by signer email, and local payment references. When different people signed different versions of the same response, each signer’s bundle includes their own signature evidence. It excludes sign-in credentials, resume links, edit links and connection secrets. File-upload answers are not collected yet.
 
 To delete the linked data, check **I confirm erasure of all linked data** and choose **Confirm privacy erasure**. Local erasure also revokes saved-response and invitation capabilities, redacts affected analysis and updates reports. Google Sheets row clears and supported response-webhook deletion notices enter the durable integration queues; check delivery status and retry failures in the integration ledger. The result lists destinations needing separate follow-up. Local erasure does not refund payments, cancel subscriptions, recall delivered messages, erase financial provider records or remove earlier downloaded copies.
 

@@ -1,4 +1,5 @@
 import { quizReceipt } from '../../shared/quiz'
+import { isSignedAnswer } from '../../shared/signatures'
 import { closedFlowFor } from '../../shared/closedFlow'
 import { ulid } from 'ulid'
 import { evaluateCalculations } from '../../shared/calculations'
@@ -12,6 +13,7 @@ import { withQuestionImageUrls, publicChoices, publicRules, publicSteps, type Fl
 import type { PaymentAttempt, PaymentRow, PaymentService } from '../payments'
 import { issueLoadTime } from '../traffic'
 import { runtimeAnswerValue, storedAnswerValue } from './answerStorage'
+import { signatureEvidence } from './signatures'
 import { validatePathAnswers, type AnswerInput } from './path'
 import { completionReceipt } from './receipt'
 import type { ResponseRepository } from './repository'
@@ -68,9 +70,12 @@ export class PaymentResponses {
     if (path.quiz) context.quiz = path.quiz
     const next = path.paymentStepId ? await this.attempt(response.id, current.attempt + 1, steps, choices, { ...path, paymentStepId: path.paymentStepId }, context.calculations ?? {}) : undefined
     const now = new Date().toISOString()
+    const stored = path.accepted.map(answer => ({ stepId: answer.stepId, value: storedAnswerValue(steps.find(step => step.stableId === answer.stepId)!, answer.value) }))
+    const signatures = await signatureEvidence(steps, revision.id, path.accepted, stored, now)
     const replaced = await this.responses.replaceUnpaidResponse({
       response, attempt: current.attempt, contextJson: JSON.stringify(context), completionStepId: path.completionStepId, payment: next, now,
-      answers: path.accepted.map(answer => ({ id: ulid(), responseId: response.id, stepId: answer.stepId, valueJson: JSON.stringify(storedAnswerValue(steps.find(step => step.stableId === answer.stepId)!, answer.value)), createdAt: now, updatedAt: now })),
+      answers: stored.map(answer => ({ id: ulid(), responseId: response.id, stepId: answer.stepId, valueJson: JSON.stringify(answer.value), createdAt: now, updatedAt: now })),
+      signatures,
       ...(rebind ? { rebind: { ...rebind, idempotencyKey: input.idempotencyKey, reachedStepIds: path.reachedStepIds } } : {}),
     })
     if (!replaced) {
@@ -88,7 +93,8 @@ export class PaymentResponses {
    * checkout at Stripe, marks it cancelled and reopens the payment step with every answer, under a fresh session token
    * and the response's own key. */
   async returnFromCheckout(input: { slug: string; token: string; outcome: 'success' | 'cancel' }) {
-    const payment = await this.payments.byReturnToken(await this.payments.returnTokenHash(input.token))
+    const returnTokenHash = await this.payments.returnTokenHash(input.token)
+    const payment = await this.payments.byReturnToken(returnTokenHash)
     if (!payment || payment.slug !== input.slug) throw new NotFoundError('This payment link is no longer available. Open the form again to answer it.')
     const response = await this.responses.findResponse(payment.responseId)
     if (!response) throw new NotFoundError('This response is no longer available.')
@@ -103,9 +109,18 @@ export class PaymentResponses {
       { choices: { ...fresh.choices, ...context.presentedOrder?.choices }, blocks: { ...fresh.blocks, ...context.presentedOrder?.blocks } }), hiddenContext: { ...context, quiz: undefined } }, flow.workspaceId, this.loadTimeSecret)
     const values = answers.map(answer => ({ stepId: answer.stepId, value: runtimeAnswerValue(steps.find(step => step.stableId === answer.stepId), JSON.parse(answer.valueJson)) }))
     if (state === 'cancelled' || state === 'expired') {
+      const signatures = values.some(answer => isSignedAnswer(answer.value))
+        ? await this.responses.paymentRetrySignatures(response.id) : undefined
+      const retryAnswers = values.map(answer => {
+        if (!isSignedAnswer(answer.value)) return answer
+        const signature = signatures?.get(answer.stepId)
+        if (!signature) throw new ValidationError('The retained signature could not be restored. Open the form again to answer it.')
+        return { stepId: answer.stepId, value: signature }
+      })
       const sessionToken = crypto.randomUUID().replaceAll('-', '') + crypto.randomUUID().replaceAll('-', '')
-      await this.responses.rotateSessionToken(response.id, hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sessionToken))))
-      return { state: 'open' as const, payment: { state }, flow: flowView, sessionId: response.sessionId, sessionToken, revisionId: revision.id, answers: values, currentStepId: payment.stepId, idempotencyKey: response.idempotencyKey, loadTime: await issueLoadTime(this.loadTimeSecret, revision.id) }
+      const rotated = await this.responses.rotateSessionToken(response.id, hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sessionToken))), returnTokenHash)
+      if (!rotated) throw new NotFoundError('This payment link is no longer available. Open the form again to answer it.')
+      return { state: 'open' as const, payment: { state }, flow: flowView, sessionId: response.sessionId, sessionToken, revisionId: revision.id, answers: retryAnswers, currentStepId: payment.stepId, idempotencyKey: response.idempotencyKey, loadTime: await issueLoadTime(this.loadTimeSecret, revision.id) }
     }
     const receipt = await completionReceipt(this.flows, this.responses, response)
     return { state: 'completed' as const, payment: { state }, flow: flowView, answers: values, completionStepId: receipt.completionStepId, redirectUrl: receipt.redirectUrl, ...(receipt.quiz ? { quiz: receipt.quiz } : {}) }

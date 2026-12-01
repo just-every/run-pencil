@@ -1,11 +1,14 @@
 import { attachmentBase64 } from '../../shared/upload-content.mjs'
 import { uploadLimits } from '../../shared/fileUploads'
+import { signatureAnswerSchema } from '../../shared/signatures'
+import { identifierCte } from './identity'
 import type { PrivacySelection } from './selection'
 import type { PrivacyIntegration } from './integrations'
 
 type PrivacyFile = { responseId: string; id: string; stepId: string; name: string; mime: string; size: number; key: string }
 
 export async function privacyBundle(db: D1Database, selected: PrivacySelection, integrations: PrivacyIntegration[]) {
+  const signerEmails = new Set(selected.identifiers.filter(identifier => identifier.kind === 'email').map(identifier => identifier.value))
   const responses = [], files: PrivacyFile[] = []
   for (const response of selected.responses) {
     const answers = (await db.prepare(`SELECT a.step_id AS stepId,s.id AS questionId,s.prompt,s.question_type AS questionType,a.value_json AS value FROM response_answers a JOIN flow_steps s ON s.stable_id=a.step_id AND s.revision_id=? WHERE a.response_id=? ORDER BY s.position,s.id`)
@@ -21,7 +24,10 @@ export async function privacyBundle(db: D1Database, selected: PrivacySelection, 
     const attachments = (await db.prepare(`SELECT id,step_id AS stepId,name,mime,size_bytes AS size,object_key AS key
       FROM response_attachments WHERE response_id=? ORDER BY name,id`).bind(response.id).all<Omit<PrivacyFile, 'responseId'>>()).results
     files.push(...attachments.map(file => ({ ...file, responseId: response.id })))
-    responses.push({ ...record, context: JSON.parse(contextJson), answers: portableAnswers, versions: versions.map(version => ({ ...version, answers: JSON.parse(version.answers), context: JSON.parse(version.context) })) })
+    const signatures = (await db.prepare(`${identifierCte} SELECT version,step_id AS stepId,evidence_json AS evidence FROM response_signatures
+      WHERE response_id=? AND signer_email IN(SELECT value FROM identifiers WHERE kind='email') ORDER BY version,step_id`)
+      .bind(selected.known, response.id).all<{ version: number; stepId: string; evidence: string }>()).results
+    responses.push({ ...record, ...(signatures.length ? { signatures: signatures.map(signature => ({ ...signature, evidence: JSON.parse(signature.evidence) })) } : {}), context: JSON.parse(contextJson), answers: portableAnswers, versions: versions.map(version => ({ ...version, answers: JSON.parse(version.answers), context: JSON.parse(version.context) })) })
   }
   const automatic = []
   for (const { contextJson, ...partial } of selected.automatic) {
@@ -37,10 +43,16 @@ export async function privacyBundle(db: D1Database, selected: PrivacySelection, 
     format: 'pencil-privacy-request.v1', generatedAt: new Date().toISOString(), identifier: selected.identifier,
     forms: selected.forms, contacts: selected.contacts.map(({ fieldsJson, ...row }) => ({ ...row, fields: JSON.parse(fieldsJson) })), consent, smsConsent,
     invitations: selected.participants, responses,
-    partials: [...selected.partials.map(({ answersJson, contextJson, ...row }) => ({ ...row, answers: JSON.parse(answersJson), context: JSON.parse(contextJson ?? '{}') })), ...automatic],
+    partials: [...selected.partials.map(({ answersJson, contextJson, ...row }) => {
+      const answers = (JSON.parse(answersJson) as { stepId: string; value: unknown }[]).filter(({ value }) => {
+        const signature = signatureAnswerSchema.safeParse(value)
+        return !signature.success || signerEmails.has(signature.data.email.toLowerCase())
+      })
+      return { ...row, answers, context: JSON.parse(contextJson ?? '{}') }
+    }), ...automatic],
     paymentReferences: selected.payments, integrations,
     // These data classes have no collection door yet; this is no claim that a provider removed data.
-    uncollected: ['Signature answers (SIGN-001)'],
+    uncollected: [],
   }
   return { bundle, files }
 }

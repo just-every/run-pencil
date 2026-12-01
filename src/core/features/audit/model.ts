@@ -56,7 +56,7 @@ export function auditDetails(kind: string, json: string): AuditRow['details'] {
     'digest.delivery': { status: ['sent', 'pending', 'failed', 'unknown'] },
     'contact.consent-changed': { consent: ['renewed', 'opted-out'] },
     ...Object.fromEntries(['saved', 'tested', 'removed', 'rotated', 'paused', 'resumed'].map(change => [`connection.${change}`, { connection: ['analysis', 'task', 'payment', 'webhook', 'sms', 'google', 'slack', 'teams'] }])),
-    'export.created': { export: ['responses', 'backup'] },
+    'export.created': { export: ['responses', 'backup', 'signed-pdf'] },
   }
   const counts = Object.hasOwn(countKeys, kind) ? countKeys[kind] : []
   const statuses = Object.hasOwn(statusKeys, kind) ? statusKeys[kind] : {}

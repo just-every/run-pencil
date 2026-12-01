@@ -16,6 +16,7 @@ export async function selectPrivacyData(db: D1Database, workspaceId: string, inp
   const responses = (await db.prepare(`${identifierCte} SELECT r.id,r.flow_id AS flowId,r.revision_id AS revisionId,r.state,r.completed_at AS completedAt,r.response_context_json AS contextJson FROM responses r
     WHERE r.workspace_id=? AND (r.participant_id IN(SELECT value FROM json_each(?)) OR ${matchingJson('r.response_context_json')}
       OR EXISTS(SELECT 1 FROM response_answers a WHERE a.response_id=r.id AND ${matchingJson('a.value_json')})
+      OR EXISTS(SELECT 1 FROM response_signatures s JOIN identifiers i ON i.kind='email' AND i.value=s.signer_email WHERE s.response_id=r.id)
       OR EXISTS(SELECT 1 FROM response_versions v WHERE v.response_id=r.id AND (${matchingJson('v.answers_json')} OR ${matchingJson('v.context_json')}))) ORDER BY r.id`)
     .bind(known, workspaceId, participantIds).all<PrivacyResponse>()).results
   const hashes = JSON.stringify(await Promise.all(identifiers.filter(identity => identity.kind === 'email').map(identity => privacyEmailHash(identity.value))))
@@ -38,6 +39,6 @@ export async function selectPrivacyData(db: D1Database, workspaceId: string, inp
     .bind(responseIds).all<{ responseId: string; provider: string; state: string; amount: number; currency: string; checkoutSessionId: string | null; paymentIntentId: string | null; subscriptionId: string | null; refundedAmount: number }>()).results
   const forms = (await db.prepare(`SELECT DISTINCT f.id,f.title FROM flows f WHERE f.workspace_id=? AND (f.id IN(SELECT value FROM json_each(?)) OR f.id IN(SELECT flow_id FROM flow_revisions WHERE id IN(SELECT value FROM json_each(?)))) ORDER BY f.title,f.id`)
     .bind(workspaceId, JSON.stringify([...responses, ...partials, ...automatic].map(row => row.flowId)), JSON.stringify(participants.map(row => row.revisionId))).all<{ id: string; title: string }>()).results
-  return { identifier, known, contacts, participants, responses, partials, automatic, payments, forms, sessionIds: [...new Set([...[...partials, ...automatic].map(row => row.sessionId), ...sessions.map(row => row.id)])], counts: { responses: responses.length, partials: new Set([...partials, ...automatic].map(row => row.sessionId)).size, contacts: contacts.length, paymentReferences: payments.length } }
+  return { identifier, known, identifiers, contacts, participants, responses, partials, automatic, payments, forms, sessionIds: [...new Set([...[...partials, ...automatic].map(row => row.sessionId), ...sessions.map(row => row.id)])], counts: { responses: responses.length, partials: new Set([...partials, ...automatic].map(row => row.sessionId)).size, contacts: contacts.length, paymentReferences: payments.length } }
 }
 export type PrivacySelection = Awaited<ReturnType<typeof selectPrivacyData>>

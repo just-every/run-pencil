@@ -21,6 +21,7 @@ import { issueLoadTime, verifyLoadTime } from '../traffic'
 import { type CollectorService } from '../collectors'
 import { collectorFlowFailure } from './collectorFailure'
 import { runtimeAnswerValue, storedAnswerValue } from './answerStorage'
+import { signatureEvidence } from './signatures'
 import { revisionReviewEnabled, revisionBranchSelection, type BranchSelection } from '../../shared/flowPolicies'
 import manifest from '../../../../seed.json' with { type: 'json' }
 import { visibilityCondition } from '../../shared/screenLayout'
@@ -148,7 +149,7 @@ export class ResponseService {
       ? await this.repository.findResponseByParticipant(invitation.id) : undefined
     const completed = completedResponse && await completionReceipt(this.flowRepository, this.repository, completedResponse)
     const prefillProof = formSettings(revision.formSettingsJson).prefill?.length ? await issuePrefillProof(this.loadTimeSecret,{participantId:invitation.id,revisionId:revision.id,answers:prefilledAnswers}) : undefined
-    return { invitation, collector, flow, revision, steps, choices, rules, publicFlow: await withQuestionImageUrls(presentFlow({ formSettings: formSettings(revision.formSettingsJson), reviewBeforeSubmit: revisionReviewEnabled(revision.policySnapshotJson), branchSelection: revisionBranchSelection(revision.policySnapshotJson), flow: { id: flow.id, slug: flow.slug, title: revision.title }, revision: { id: revision.id, number: revision.number, publishedAt: revision.publishedAt, deadlineAt: revision.deadlineAt, targetCompletedResponses: revision.targetCompletedResponses }, steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules), prefilledAnswers, prefillProof, identity: 'identified' as const, completedStepId: invitation.responseStatus === 'completed' ? invitation.completionStepId : null }), flow.workspaceId, this.loadTimeSecret) }
+    return { invitation, collector, flow, revision, steps, choices, rules, publicFlow: await withQuestionImageUrls(presentFlow({ formSettings: formSettings(revision.formSettingsJson), reviewBeforeSubmit: revisionReviewEnabled(revision.policySnapshotJson), branchSelection: revisionBranchSelection(revision.policySnapshotJson), flow: { id: flow.id, slug: flow.slug, title: revision.title }, revision: { id: revision.id, number: revision.number, publishedAt: revision.publishedAt, deadlineAt: revision.deadlineAt, targetCompletedResponses: revision.targetCompletedResponses }, steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules), prefilledAnswers, prefillProof, identity: 'identified' as const, completedStepId: invitation.responseStatus === 'completed' ? completed?.completionStepId ?? invitation.completionStepId : null, ...(completed?.quiz ? { completedQuiz: completed.quiz } : {}) }), flow.workspaceId, this.loadTimeSecret) }
   }
 
   async surveyDocument<T extends PublicFlow>(flow: T, workspaceId: string, token: string, origin: string) {
@@ -374,6 +375,8 @@ export class ResponseService {
     const elapsed = Math.max(0, Date.now() - loadedAt)
     const quarantineReason = input.honeypot?.trim() ? 'honeypot' : elapsed < minimumFillMilliseconds ? 'minimum-fill-time' : settings.responseQuality?.straightLining && hasStraightLinedMatrix(publicSteps(steps), publicChoices(steps, choices), acceptedAnswers) ? 'matrix-straight-lining' : null
     const state = quarantineReason ? 'quarantined' as const : 'released' as const
+    const stored = acceptedAnswers.map(answer => ({ stepId: answer.stepId, value: storedAnswerValue(steps.find(step => step.stableId === answer.stepId)!, answer.value) }))
+    const signatures = await signatureEvidence(steps, revision.id, acceptedAnswers, stored, now)
     const files = await validateAttachments(steps, acceptedAnswers, input.uploads ?? [])
     const { db, bucket } = this.assets
     const scope = { workspaceId: flow.workspaceId, flowId: flow.id, responseId }
@@ -399,7 +402,8 @@ export class ResponseService {
         createdAt: now,
         updatedAt: now,
       },
-      answers: acceptedAnswers.map((answer) => ({ id: ulid(), responseId, stepId: answer.stepId, valueJson: JSON.stringify(storedAnswerValue(steps.find(step => step.stableId === answer.stepId)!, answer.value)), createdAt: now, updatedAt: now })),
+      answers: stored.map(answer => ({ id: ulid(), responseId, stepId: answer.stepId, valueJson: JSON.stringify(answer.value), createdAt: now, updatedAt: now })),
+      signatures,
       sessionTokenHash: tokenHash,
       completedAt: now,
       completionMilliseconds: elapsed,

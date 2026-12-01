@@ -5,6 +5,7 @@ import { screenLayout } from '../../../shared/screenLayout'
 import { DraftDiscussionPanel } from './DraftDiscussionPanel'
 import { PartialResponseSettings } from './PartialResponseSettings'
 import { QuizSettingsPanel } from './QuizSettings'
+import { defaultSignatureConsent } from '../../../shared/signatures'
 import { MatrixSettings } from './MatrixSettings'
 import { ChatFormSettings } from '../../chat-integrations/ui'
 import { ResponseEditSettings } from './ResponseEditSettings'
@@ -387,6 +388,7 @@ export function FlowBuilderPage({ initialSharing = false, requestedStep }: { ini
               if (!['single_choice', 'multiple_choice', 'priority', 'dropdown', 'matrix'].includes(nextType ?? '')) setChoices([])
               else if (!imageChoicesSupported(nextType)) setChoices(current => current.map(choice => choice.image ? { ...choice, image: null } : choice))
               if (nextType === 'file_upload') setSettingsText(JSON.stringify({ ...media, upload: defaultUploadSettings }))
+              if (nextType === 'signature') setSettingsText(JSON.stringify({ ...media, statement: defaultSignatureConsent }))
               if (nextType === 'matrix' && questionType !== 'matrix') { setSettingsText(JSON.stringify({ ...media, matrixMode: 'single', matrixRows: [{ id: crypto.randomUUID(), label: 'Row 1' }] })); setChoices([{ newId: crypto.randomUUID(), value: '1', label: 'Disagree' }, { newId: crypto.randomUUID(), value: '2', label: 'Agree' }]) }
               if (nextType !== questionType) { setCanvasAnswer(undefined); setRules([]) }
             }} value={questionType ?? ''}>{questionTypes.map(type => <option value={type} key={type}>{questionTypeLabels[type]}</option>)}</select></label> : null}

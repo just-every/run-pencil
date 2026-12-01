@@ -1,3 +1,4 @@
+import { isSignedAnswer } from '../../shared/signatures'
 import type { PublicFlow } from '../../app/api'
 import { interpolateAnswerRecall } from '../../shared/answerRecall'
 import { answerIssue, isUnanswered } from '../../shared/answers'
@@ -45,6 +46,7 @@ function pathAnswers(flow: PublicFlow, answers: Record<string, unknown>): Record
       const consent = value as Record<string, unknown>
       value = consent.statement === step.questionSettings?.statement ? consent.accepted : undefined
     }
+    if (step.questionType === 'signature' && isSignedAnswer(value)) return [[step.id, value]]
     const choices = flow.choices.filter(choice => choice.stepId === step.id).map(choice => choice.id)
     return isUnanswered(value) || answerIssue(step, choices, value) ? [] : [[step.id, value]]
   }))

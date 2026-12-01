@@ -6,6 +6,7 @@ import { displayContactAnswer } from '../../shared/contactAnswers'
 import { isContactType } from './contactReports'
 
 export function displayAnswer(value: unknown, questionType: string, settings: Record<string, unknown>, label: (id: unknown) => string) {
+  if (questionType === 'signature') return 'Signed'
   if (questionType === 'file_upload') return `${value} ${value === 1 ? 'attachment' : 'attachments'}`
   if (isContactType(questionType)) return displayContactAnswer(questionType, value)
   if (questionType === 'date' && typeof value === 'string') return displayCalendarDate(value, settings)

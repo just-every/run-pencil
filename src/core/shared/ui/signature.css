@@ -1,0 +1,13 @@
+.signature-input { display: grid; gap: 0.85rem; min-width: 0; }
+.signature-input > label:not(.signature-option) { display: grid; gap: 0.25rem; }
+.signature-input .text-input { width: 100%; min-width: 0; }
+.signature-consent { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.signature-option { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; }
+.signature-option input { width: 1.15rem; height: 1.15rem; flex-shrink: 0; }
+.signature-method { padding: 0; min-width: 0; border: 0; }
+.signature-method legend { padding: 0; font-weight: 600; }
+.signature-method-options { display: flex; flex-wrap: wrap; gap: 0 1.1rem; }
+.signature-pad, .signature-typed { border: 1px solid var(--line); border-radius: 0.65rem; background: var(--paper-deep); }
+.signature-pad svg { display: block; width: 100%; aspect-ratio: 10 / 3; touch-action: none; cursor: crosshair; }
+.signature-typed { margin: 0; padding: 0.75rem; font: 1.6rem Caveat, cursive; overflow-wrap: anywhere; }
+.signature-input button { justify-self: start; margin-top: 0.25rem; }

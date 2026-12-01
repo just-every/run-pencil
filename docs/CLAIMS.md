@@ -139,7 +139,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | WORK-002 | Approval flows | published | done | `src/core/features/submissions/`; `tests/runtime/submission-approvals.worker.test.ts`; `tests/e2e/submission-approvals.spec.ts`; `docs/guide/results.md` |
 | WORK-003 | Multi-person forms | target | missing |  |
 | WORK-004 | Workflow reminders and escalation | target | missing |  |
-| WORK-005 | Submission PDFs and generated documents | target | partial | `src/core/features/submissions/pdf-routes.ts`; `src/core/features/submissions/ui/SubmissionDetail.tsx`; `tests/runtime/submission-pdfs.worker.test.ts`; `tests/runtime/submissions.worker.test.ts`; `tests/e2e/response-search.spec.ts` |
+| WORK-005 | Submission PDFs and generated documents | target | partial | `src/core/features/submissions/pdf-routes.ts`; `src/core/features/submissions/ui/SubmissionDetail.tsx`; `tests/runtime/submission-pdfs.worker.test.ts`; `tests/runtime/submissions.worker.test.ts`; `tests/e2e/response-search.spec.ts`; `src/core/features/submissions/signature-pdf.ts`; `tests/e2e/signatures.spec.ts` |
 | RSLT-001 | Response summary | published | done | `tests/runtime/journey.worker.test.ts`; `tests/runtime/ledger-filters.worker.test.ts`; `tests/runtime/reporting-bounded.worker.test.ts`; `tests/e2e/answer-results.spec.ts`; `tests/e2e/distribution-foundation.spec.ts`; `tests/e2e/imported-results.spec.ts`; `tests/e2e/reporting-counts.spec.ts` |
 | RSLT-002 | Drop-off by question | published | done | `tests/e2e/answer-results.spec.ts`; `tests/e2e/imported-results.spec.ts`; `tests/runtime/statements.worker.test.ts` |
 | RSLT-003 | Stated denominators | published | done | `tests/runtime/journey.worker.test.ts`; `tests/runtime/ledger-filters.worker.test.ts`; `tests/runtime/reporting-bounded.worker.test.ts`; `tests/e2e/answer-results.spec.ts`; `tests/e2e/distribution-foundation.spec.ts`; `tests/e2e/imported-results.spec.ts`; `tests/e2e/reporting-counts.spec.ts`; `tests/e2e/analysis.spec.ts` |
@@ -210,7 +210,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | FILE-001 | File-upload questions | target | done | `tests/e2e/file-uploads.spec.ts`; `tests/runtime/file-uploads.worker.test.ts`; `scripts/deployment-data.check.mjs` |
 | FILE-002 | Storage sync | target | missing |  |
 | FILE-003 | Upload scanning | target | missing |  |
-| SIGN-001 | Signature fields | target | missing |  |
+| SIGN-001 | Signature fields | target | partial | `tests/e2e/signatures.spec.ts`; `tests/runtime/submissions.worker.test.ts`; `tests/runtime/calculations.worker.test.ts`; `migrations/core/0080_signature_questions.sql`; `migrations/core/0081_signature_payment_events.sql` |
 | AI-003 | Document extraction with respondent correction | target | missing |  |
 | PROG-001 | Program setup | target | partial | `src/core/features/flows/templates.ts`; `tests/runtime/new-question-types.worker.test.ts` |
 | PROG-002 | Transactional triggers | target | missing |  |

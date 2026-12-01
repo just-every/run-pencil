@@ -6,6 +6,7 @@ import { evaluateCondition, type Condition } from '../../shared/conditions'
 import { scoreOptions, scoreQuestionTypes } from '../../shared/scoreQuestions'
 import { textTypeLimit } from '../../shared/textValidation'
 import { contactQuestionTypes } from '../../shared/contactAnswers'
+import { signatureConsentValid } from '../../shared/signatures'
 import { numericCandidates, dateCandidates } from './ordered-answer-domain'
 import { selectionIsPossible } from './selection-constraints'
 import { priorityIsPossible } from './priority-constraints'
@@ -134,6 +135,7 @@ function localAnswerExists(question: ConditionQuestion, requirements: LeafRequir
   // Contact validators have no configurable domain restrictions and each admits
   // present values. Only blank/answered conditions are supported on these types.
   if ((contactQuestionTypes as readonly string[]).includes(step.questionType ?? '') && tests.length === 0) return true
+  if (step.questionType === 'signature' && tests.length === 0) return signatureConsentValid(settings.statement)
   throw new ConditionProofError(`Exact answered-condition reachability is not supported for ${step.questionType ?? 'this screen'} yet.`)
 }
 

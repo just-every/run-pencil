@@ -88,6 +88,7 @@ Pick the type that matches how people should answer. The types are:
 | **Date** | A calendar date, with no time zone. | **Earliest date**, **Latest date**. |
 | **Consent** | A tick box next to a statement you write. | **Consent statement** |
 | **File upload** | One or more PDF, JPEG, PNG or WebP files. | **Maximum files**, **Maximum size per file**, **Allowed file types**. |
+| **Signature** | A typed or drawn signature with the signer’s name, email and agreement to sign electronically. | **Electronic signature consent** |
 
 Nobody starts with an answer picked. A **No**, a **0** or a rating only counts once the person has chosen it. A required **Consent** question can only be answered by accepting.
 

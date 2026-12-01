@@ -16,6 +16,10 @@ import { providerFetch, providerEnv } from './deployment-data-hosted-test-helper
 import { preDeviceArchiveProof } from './deployment-data-pre-device-proof.mjs';
 
 const stamp = '2026-10-02T00:00:00.000Z';
+const signatureStatement = 'I consent to use electronic signatures under the ESIGN Act and UETA.';
+const signedAnswers = [{ stepId: 'stable-question', value: 'Synthetic answer 1' }, { stepId: 'stable-signature', value: { signed: true } }];
+const signatureEvidence = { method: 'drawn', name: 'Sam Rivera', email: 'sam.signature@example.test', consent: true, strokes: [[[50, 90], [120, 30], [300, 78]]], statement: signatureStatement,
+  signedAt: stamp, revisionId: 'old-revision', answersHash: createHash('sha256').update(JSON.stringify(signedAnswers)).digest('hex') };
 function fixture() {
   const directory = mkdtempSync(join(process.env.PENCIL_VERIFICATION_TMPDIR ?? tmpdir(), 'pencil-data-test-'));
   const source = join(directory, 'source.sqlite');
@@ -44,12 +48,15 @@ function fixture() {
     insert('flow_steps', { id: `${id}-question`, revision_id: id, position: 0, kind: 'question', question_type: 'long_text', prompt: `Question ${number}`, required: 1, stable_id: 'stable-question', created_at: stamp, updated_at: stamp });
     insert('flow_steps', { id: `${id}-end`, revision_id: id, position: 1, kind: 'completion', prompt: 'Recorded', required: 0, stable_id: 'stable-end', created_at: stamp, updated_at: stamp });
   }
+  insert('flow_steps', { id: 'old-signature', revision_id: 'old-revision', position: 2, kind: 'question', question_type: 'signature', prompt: 'Sign the request', required: 0, stable_id: 'stable-signature',
+    question_settings_json: JSON.stringify({ statement: signatureStatement }), created_at: stamp, updated_at: stamp });
   for (const [id, state, revision] of [['completed', 'released', 'old-revision'], ['suspected', 'quarantined', 'revision']]) {
     // Completed session rows are intentionally absent after privacy folding.
     insert('responses', { id, workspace_id: 'workspace', flow_id: 'flow', revision_id: revision, session_id: `${id}-removed-session`, session_token_hash: `${id}-hash`, idempotency_key: `${id}-receipt`, state, quarantine_reason: state === 'quarantined' ? 'minimum-fill-time' : null, released_at: state === 'released' ? stamp : null, completed_at: stamp, created_at: stamp, updated_at: stamp, source: 'direct', started_at: stamp, device_class: state === 'released' ? 'mobile' : 'tablet', response_context_json: JSON.stringify({prefill:{'stable-question':'edited'}}) });
     insert('response_answers', { id: `${id}-answer`, response_id: id, step_id: 'stable-question', value_json: JSON.stringify('  Exact 😀 line\n=literal,"quote"\u0000\t  '), created_at: stamp, updated_at: stamp });
   }
-  for(let number=1;number<=102;number++)insert('response_versions',{response_id:'completed',number,answers_json:JSON.stringify([{stepId:'question',value:`Synthetic answer ${number}`}]),context_json:JSON.stringify({prefill:{'stable-question':`version ${number}`},calculations:{total:number*2}}),created_at:stamp});
+  for(let number=1;number<=102;number++)insert('response_versions',{response_id:'completed',number,answers_json:JSON.stringify(number === 1 ? signedAnswers : [{stepId:'question',value:`Synthetic answer ${number}`}]),context_json:JSON.stringify({prefill:{'stable-question':`version ${number}`},calculations:{total:number*2}}),created_at:stamp});
+  insert('response_signatures', { response_id: 'completed', version: 1, step_id: 'stable-signature', signer_email: signatureEvidence.email, evidence_json: JSON.stringify(signatureEvidence) });
   insert('response_edit_links',{hash:'synthetic-pencil-edit-token-hash',response_id:'completed',version:1,expires_at:stamp,created_at:stamp});
   insert('submission_approval_plans', { flow_id: 'flow', version: 1, steps_json: JSON.stringify([{stage:1,reviewer:{kind:'external',name:'Synthetic reviewer',allowedFields:['stable-question']}}]), updated_at: stamp, notify_respondent: 1 });
   insert('submission_approval_steps', { id: 'previous-review', response_id: 'completed', response_version: 101, stage: 1, position: 0, external_name: 'Synthetic reviewer', allowed_fields_json: '["stable-question"]', decision: 'approved', comment: 'Previous decision retained.', decided_at: stamp, notify_respondent: 1 });
@@ -214,7 +221,9 @@ const archiveCase1 = { name: "full current-data roundtrip preserves prefill mark
     const database = new DatabaseSync(f.restored, { readOnly: true });
     assert.deepEqual(database.prepare('SELECT id,device_class FROM responses ORDER BY id').all().map(row=>[row.id,row.device_class]), [['completed','mobile'],['suspected','tablet']]);
     assert.deepEqual(JSON.parse(database.prepare("SELECT response_context_json AS context FROM responses WHERE id='completed'").get().context).prefill, {'stable-question':'edited'});
-    assert.deepEqual(database.prepare("SELECT number,answers_json,context_json FROM response_versions WHERE response_id='completed' ORDER BY number").all().map(row=>({number:row.number,answers:JSON.parse(row.answers_json),context:JSON.parse(row.context_json)})),Array.from({length:102},(_,index)=>({number:index+1,answers:[{stepId:'question',value:`Synthetic answer ${index+1}`}],context:{prefill:{'stable-question':`version ${index+1}`},calculations:{total:(index+1)*2}}})));
+    assert.deepEqual(database.prepare("SELECT number,answers_json,context_json FROM response_versions WHERE response_id='completed' ORDER BY number").all().map(row=>({number:row.number,answers:JSON.parse(row.answers_json),context:JSON.parse(row.context_json)})),Array.from({length:102},(_,index)=>({number:index+1,answers:index === 0 ? signedAnswers : [{stepId:'question',value:`Synthetic answer ${index+1}`}],context:{prefill:{'stable-question':`version ${index+1}`},calculations:{total:(index+1)*2}}})));
+    const restoredSignature = database.prepare('SELECT version,step_id,evidence_json FROM response_signatures WHERE response_id=?').get('completed');
+    assert.deepEqual([restoredSignature.version, restoredSignature.step_id, JSON.parse(restoredSignature.evidence_json)], [1, 'stable-signature', signatureEvidence]);
     assert.deepEqual({ ...database.prepare('SELECT * FROM targeted_surveys WHERE flow_id=?').get('flow') },
       { flow_id: 'flow', enabled: 1, page_path: '/checkout', event_name: 'purchased', attributes_json: '{"plan":"pro"}', sample_percent: 50, cooldown_days: 30, version: 1 });
     assert.deepEqual({ ...database.prepare('SELECT * FROM survey_workspace_settings WHERE workspace_id=?').get('workspace') },

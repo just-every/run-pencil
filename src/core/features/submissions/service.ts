@@ -1,3 +1,4 @@
+import { signedSubmissionPdf, signedSubmissionVersions } from './signed-submission'
 import { ulid } from 'ulid'
 import { submissionBatch, bulkSubmissions } from './write'
 import { readSubmissions, submissionDetail, submissionOptions } from './read'
@@ -7,7 +8,16 @@ export class SubmissionService {
   constructor(private readonly db: D1Database) {}
   options(workspaceId: string, flowId: string) { return submissionOptions(this.db, workspaceId, flowId) }
   read(workspaceId: string, flowId: string, responseIds: string[]) { return readSubmissions(this.db, workspaceId, flowId, submissionReadSchema.parse({ responseIds }).responseIds) }
-  detail(workspaceId: string, flowId: string, responseId: string, notesOffset = 0) { return submissionDetail(this.db, workspaceId, flowId, responseId, notesOffset) }
+  async detail(workspaceId: string, flowId: string, responseId: string, notesOffset = 0) {
+    const [detail, versions] = await Promise.all([
+      submissionDetail(this.db, workspaceId, flowId, responseId, notesOffset),
+      signedSubmissionVersions(this.db, workspaceId, flowId, responseId),
+    ])
+    return { ...detail, signedVersions: versions }
+  }
+  signedPdf(workspaceId: string, flowId: string, responseId: string, version: number) {
+    return signedSubmissionPdf(this.db, workspaceId, flowId, responseId, version)
+  }
   async createStatus(workspaceId: string, flowId: string, operatorId: string, name: string): Promise<{ status: SubmissionStatus }> {
     name = submissionStatusSchema.parse({ name }).name
     const id = ulid(), now = new Date().toISOString()
