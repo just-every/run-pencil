@@ -63,7 +63,15 @@ contract(['DIST-021', 'FIELD-001'], 'inline and popup embeds branch and export c
   try {
     for (const { mode, campaign, heading } of scenarios) {
       const fixed = campaign === 'fixed' ? ' data-pencil-utm_campaign="fixed"' : ''
-      const host = await nativeHost(`<script>window.pencil = [['hidden', {utm_source: 'newsletter', secret: '${privateParameter}'}]];
+      const hold = mode === 'inline' ? `window.holdInitialization = true;
+        addEventListener('message', event => {
+          if (window.holdInitialization && event.data?.type === 'pencil:loaded') {
+            window.withheldInitialization = true;
+            event.stopImmediatePropagation();
+          }
+        }, true);` : ''
+      const host = await nativeHost(`<script>${hold}
+        window.pencil = [['hidden', {utm_source: 'newsletter', secret: '${privateParameter}'}]];
         document.cookie = '_ga=GA1.1.123456789.1700000000; path=/';</script>
         <script async src="${origin}/embed.js?flow=${slug}" referrerpolicy="origin" data-pencil-mode="${mode}"
           data-pencil-forward="utm_campaign, gclid, fbclid, secret" data-pencil-ga4="cookie" data-pencil-secret="${privateParameter}"${fixed}></script>`)
@@ -75,18 +83,13 @@ contract(['DIST-021', 'FIELD-001'], 'inline and popup embeds branch and export c
         visitor.on('request', request => {
           if (new URL(request.url()).origin === origin) requests.push({ url: request.url(), referer: request.headers().referer, body: request.postData() })
         })
-        await visitor.addInitScript(withhold => {
+        await visitor.addInitScript(() => {
           const evidence = window as AttributionWindow
           evidence.embedInitializations = []
-          evidence.holdInitialization = withhold
           addEventListener('message', event => {
             if (event.data?.type === 'pencil:init') evidence.embedInitializations.push(event.data)
-            if (evidence.holdInitialization && window.parent === window && event.data?.type === 'pencil:loaded') {
-              evidence.withheldInitialization = true
-              event.stopImmediatePropagation()
-            }
           })
-        }, mode === 'inline')
+        })
         await visitor.goto(url)
         if (mode === 'popup') {
           const opener = visitor.getByRole('button', { name: 'Open form', exact: true })
@@ -103,6 +106,7 @@ contract(['DIST-021', 'FIELD-001'], 'inline and popup embeds branch and export c
         const child = visitor.frames().find(candidate => candidate.url() === src.href)!
         if (mode === 'inline') {
           await expect.poll(() => visitor.evaluate(() => (window as AttributionWindow).withheldInitialization)).toBe(true)
+          expect(await child.evaluate(() => (window as AttributionWindow).embedInitializations)).toEqual([])
           await expect(answer).toBeDisabled()
           await expect(frame.getByRole('button', { name: 'Submit response', exact: true })).toBeDisabled()
           await visitor.evaluate(() => { (window as AttributionWindow).holdInitialization = false })
