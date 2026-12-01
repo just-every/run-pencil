@@ -6,7 +6,7 @@ import { linkPreviewIssue, linkPreviewLimits, previewImageKey, type LinkPreviewR
 const allowedMime = new Set(['image/png', 'image/jpeg', 'image/webp'])
 const assetHeaders = { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Content-Security-Policy': "default-src 'none'; sandbox" }
 
-/** Custom share images live outside the transactional product-data snapshot. */
+/** Revision image bytes live in R2 alongside the database references. */
 export class LinkPreviewAssets {
   constructor(private readonly bucket: R2Bucket) {}
 
@@ -54,8 +54,8 @@ export class LinkPreviewAssets {
     return key
   }
 
-  async checkWorkspaceImage(workspaceId: string, key: string, mime: string) {
-    await this.owned(workspaceId, key.split('/')[2], key, mime)
+  async checkOwnedImage(workspaceId: string, flowId: string, key: string, mime: string) {
+    await this.owned(workspaceId, flowId, key, mime)
   }
 
   private withPreviewImage(settings: FormSettings, key: string, mime: string, alt: string) {
@@ -66,12 +66,16 @@ export class LinkPreviewAssets {
   async copyOwned(workspaceId: string, sourceFlowId: string, destinationFlowId: string, settings: FormSettings): Promise<FormSettings> {
     const image = settings.linkPreview?.image
     if (!image || 'base64' in image) return this.save(workspaceId, destinationFlowId, settings)
-    await this.owned(workspaceId, sourceFlowId, image.key, image.mime)
-    const object = await this.bucket.get(image.key)
+    const key = await this.copyImage(workspaceId, sourceFlowId, destinationFlowId, image.key, image.mime)
+    return this.withPreviewImage(settings, key, image.mime, image.alt)
+  }
+
+  async copyImage(workspaceId: string, sourceFlowId: string, destinationFlowId: string, key: string, mime: string) {
+    await this.owned(workspaceId, sourceFlowId, key, mime)
+    const object = await this.bucket.get(key)
     if (!object) throw new ValidationError('This share image is no longer available. Upload it again.')
-    const mime = this.metadata(object, image.key, workspaceId, sourceFlowId, image.mime)
-    const bytes = new Uint8Array(await object.arrayBuffer())
-    return this.withPreviewImage(settings, await this.storeImage(workspaceId, destinationFlowId, bytes, mime), mime, image.alt)
+    this.metadata(object, key, workspaceId, sourceFlowId, mime)
+    return this.storeImage(workspaceId, destinationFlowId, new Uint8Array(await object.arrayBuffer()), mime)
   }
 
   async readOwned(workspaceId: string, flowId: string, key: string): Promise<Response> {

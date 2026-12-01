@@ -1,5 +1,6 @@
 import { contrastRatio } from '../features/brand/brand'
 import { previewImageKey } from './linkPreview'
+import { questionVideoValid } from './questionVideo'
 
 export const questionImageAltLimit = 300
 export const questionAccentBackground = '#ffffff'
@@ -23,7 +24,7 @@ export function questionAccentStyle(accent: unknown) {
 }
 
 type CheckStep = { id: string; questionType?: string | null; questionSettings?: Record<string, unknown> | null }
-type Field = 'image-alt' | 'accent' | 'matrix' | 'choices'
+type Field = 'image-alt' | 'accent' | 'matrix' | 'choices' | 'video'
 export type StepAccessibilityIssue = { stepId: string; field: Field; reason: string; blocking: boolean }
 
 export function stepAccessibilityIssues(steps: readonly CheckStep[], choices: readonly { stepId: string }[]): StepAccessibilityIssue[] {
@@ -39,12 +40,15 @@ export function stepAccessibilityIssues(steps: readonly CheckStep[], choices: re
     if (hexColor(settings?.promptAccent)) {
       const ratio = contrastRatio(settings.promptAccent, questionAccentBackground)
       if (ratio < questionAccentMinimum) add('accent', `Question text against white has ${ratio.toFixed(2)}:1 contrast. Choose an accent with at least 4.5:1 contrast.`)
+    } else if (settings?.promptAccent !== undefined) {
+      add('accent', 'Enter a question accent in #rrggbb format.')
     }
     if (step.questionType === 'matrix' && Array.isArray(settings?.matrixRows) &&
       settings.matrixRows.some(row => typeof row?.label !== 'string' || !row.label.trim())) {
       add('matrix', 'Give every matrix row a label.')
     }
     if ((counts.get(step.id) ?? 0) > 20) add('choices', 'This question has more than 20 choices. Consider shortening the list.', false)
+    if (questionVideoValid(settings?.video)) add('video', 'Check that the video has accurate captions and that any essential visual information is also described.', false)
     return issues
   })
 }

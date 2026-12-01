@@ -21,7 +21,7 @@ import { evaluateCondition } from '../../shared/conditions'
 import { answerIssue, isUnanswered } from '../../shared/answers'
 import { ulid } from 'ulid'
 import { publicSteps, publicChoices, publicRules, questionSettings, resolveNextStep, type FlowRepository, type StoredBranchRule, type StoredChoice, type StoredStep } from '../flows'
-import { FlowClosedError, NotFoundError, RateLimitError, SessionUnavailableError, ValidationError } from '../../shared/errors'
+import { FlowClosedError, NotFoundError, PencilError, RateLimitError, SessionUnavailableError, ValidationError } from '../../shared/errors'
 import type { ResponseRepository } from './repository'
 import { validatePathAnswers } from './path'
 import type { PaymentResponses } from './payment-responses'
@@ -104,6 +104,17 @@ export class ResponseService {
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(sessionId) || !/^(?:i\.[a-f0-9]{64}\.)?[a-f0-9]{64}$/.test(sessionToken)) return false
     const session = await this.repository.findSession(sessionId, revisionId, await this.hash(sessionToken))
     return !!session && Date.parse(session.expiresAt) > Date.now()
+  }
+
+  async hasQuestionImageInvitation(slug: string, revisionId: string, token: string, accessToken?: string) {
+    if (!/^[a-f0-9]{64}$/.test(token)) return false
+    try {
+      const { flow, revision } = await this.invitationFlow(token, accessToken)
+      return flow.slug === slug && revision.id === revisionId
+    } catch (error) {
+      if (error instanceof PencilError) return false
+      throw error
+    }
   }
 
   async sessionAccessIdentity(sessionId:string,settings:import('../../shared/hiddenFields').FormSettings){return this.access.sessionIdentity(sessionId,settings)}

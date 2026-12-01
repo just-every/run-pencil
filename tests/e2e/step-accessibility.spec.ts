@@ -41,6 +41,8 @@ contract('A11Y-002', 'fixes image alt text and low contrast from the checklist, 
   await settings.click()
   const accent = editor.getByRole('textbox', { name: /Question accent/ })
   await accent.fill('#b7b7b7')
+  await editor.getByLabel('Question image', { exact: false }).first().setInputFiles({ name: 'mark.png', mimeType: 'image/png', buffer: logo })
+  await alt.fill('The mark to consider for the follow-up')
   await save()
   await expect(checklist.getByText(/2\.01:1 contrast/)).toBeVisible()
   await publish.click()
@@ -59,14 +61,27 @@ contract('A11Y-002', 'fixes image alt text and low contrast from the checklist, 
   await save()
   await page.getByText('Publication options', { exact: true }).click()
   await expect(checklist.getByText('No issues found by the draft checks.')).toBeVisible()
+
+  await editor.getByText('Video', { exact: true }).click()
+  const video = editor.getByLabel('Video URL')
+  await video.fill('https://youtu.be/abcdefghijk')
+  await save()
+  await expect(checklist.getByText(/accurate captions/)).toBeVisible()
+  await checklist.getByRole('link', { name: 'Review Any other feedback?' }).press('Enter')
+  await expect(video).toBeFocused()
   await publish.click()
   await expect(page.getByText('Published. New visitors see this version.')).toBeVisible()
 
-  const respondent = await browser.newPage({ viewport: page.viewportSize()! })
+  const respondent = await browser.newPage({ viewport: page.viewportSize()!, extraHTTPHeaders: {
+    'CF-Connecting-IP': info.project.name === 'desktop' ? '198.18.240.33' : '198.18.240.34',
+  } })
   try {
     const thirdParty: string[] = []
     const origin = new URL(page.url()).origin
-    respondent.on('request', request => { if (new URL(request.url()).origin !== origin) thirdParty.push(request.url()) })
+    respondent.on('request', request => {
+      const url = new URL(request.url())
+      if (['http:', 'https:'].includes(url.protocol) && url.origin !== origin) thirdParty.push(url.href)
+    })
     await respondent.goto(`${origin}/f/${slug}`)
     const image = respondent.getByRole('img', { name: 'The studio mark' })
     await expect(image).toBeVisible()
@@ -75,6 +90,31 @@ contract('A11Y-002', 'fixes image alt text and low contrast from the checklist, 
     const prompt = respondent.getByRole('heading', { name: 'Any other feedback?' })
     await expect(prompt).toHaveCSS('color', 'rgb(24, 48, 72)')
     await expect(prompt).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+    expect(thirdParty).toEqual([])
+
+    const workspace = await page.request.get('/api/app/workspace').then(response => response.json())
+    expect((await page.request.put('/api/app/workspace', { data: {
+      timeZone: workspace.timeZone, sendingWindowStart: workspace.sendingWindowStart,
+      sendingWindowEnd: workspace.sendingWindowEnd, embedAllowedOrigins: [origin],
+    } })).status()).toBe(200)
+    const password = 'Synthetic browser form password'
+    expect((await page.request.put(base + '/access', { data: {
+      expectedVersion: (await draft()).flow.draftVersion, rule: { mode: 'password', password },
+    } })).status()).toBe(200)
+    expect((await page.request.post(base + '/publish', { data: { expectedVersion: (await draft()).flow.draftVersion } })).status()).toBe(201)
+    await respondent.route('**/checklist-embed-host', route => route.fulfill({
+      contentType: 'text/html', body: `<iframe title="Feedback" src="${origin}/embed/${slug}"></iframe>`,
+    }))
+    await respondent.goto(`${origin}/checklist-embed-host`)
+    const frame = respondent.frameLocator('iframe')
+    await frame.getByLabel('Form password').fill(password)
+    await frame.getByRole('button', { name: 'Open form', exact: true }).click()
+    const firstImage = frame.getByRole('img', { name: 'The studio mark' })
+    await expect.poll(() => firstImage.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0)
+    await frame.getByRole('button', { name: 'Continue', exact: true }).click()
+    const secondImage = frame.getByRole('img', { name: 'The mark to consider for the follow-up' })
+    await expect.poll(() => secondImage.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0)
+    expect(await respondent.evaluate(() => document.querySelector('iframe')!.contentDocument)).toBeNull()
     expect(thirdParty).toEqual([])
   } finally {
     await respondent.close()

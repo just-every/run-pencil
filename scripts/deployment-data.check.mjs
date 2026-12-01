@@ -131,6 +131,14 @@ const archiveCase0 = { name: "complete archive restores R2 bytes and ownership m
     await proxy.env.SOURCE.delete(key);
     await assert.rejects(exportWithObjects(f.source,join(f.directory,'missing.rer'),proxy.env.SOURCE),{recoveryCode:'ATTACHMENT_REQUIRED'});
     assert.equal(existsSync(join(f.directory,'missing.rer')),false);
+    const templateOnly = new DatabaseSync(f.source);
+    templateOnly.prepare('UPDATE flow_steps SET question_settings_json=NULL').run();
+    const template = JSON.parse(templateOnly.prepare("SELECT structure_json FROM team_templates WHERE id='team-template'").get().structure_json);
+    template.steps[0].questionSettingsJson = JSON.stringify({image:{key,mime,alt:'Template question image'}});
+    templateOnly.prepare("UPDATE team_templates SET structure_json=? WHERE id='team-template'").run(JSON.stringify(template));
+    templateOnly.close();
+    await assert.rejects(exportWithObjects(f.source,join(f.directory,'missing-template.rer'),proxy.env.SOURCE),{recoveryCode:'ATTACHMENT_REQUIRED'});
+    assert.equal(existsSync(join(f.directory,'missing-template.rer')),false);
   } finally {await proxy?.dispose();rmSync(f.directory,{recursive:true});}
 } };
 

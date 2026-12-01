@@ -8,7 +8,8 @@ export type LinkPreviewSettings = { title?: string; description?: string; image?
 export type LinkPreviewDefaults = { image?: LinkPreviewImage; background?: string }
 export type LinkPreviewAssetStore = {
   save(workspaceId: string, flowId: string, settings: FormSettings): Promise<FormSettings>
-  checkWorkspaceImage(workspaceId: string, key: string, mime: string): Promise<void>
+  checkOwnedImage(workspaceId: string, flowId: string, key: string, mime: string): Promise<void>
+  copyImage(workspaceId: string, sourceFlowId: string, destinationFlowId: string, key: string, mime: string): Promise<string>
   copyOwned(workspaceId: string, sourceFlowId: string, destinationFlowId: string, settings: FormSettings): Promise<FormSettings>
 }
 export type PublishedLinkPreview = { title: string; description: string; image: LinkPreviewImage | null; allowIndexing: boolean; background?: string }

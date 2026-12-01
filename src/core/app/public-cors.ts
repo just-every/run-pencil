@@ -10,7 +10,11 @@ export const opaqueEmbedCors: MiddlewareHandler<WorkerEnvironment> = async (cont
   context.header('Vary', 'Origin')
   if (context.req.method === 'OPTIONS') {
     context.header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-    context.header('Access-Control-Allow-Headers', 'Content-Type, CF-Connecting-IP, X-Pencil-Access')
+    const headers = 'Content-Type, CF-Connecting-IP, X-Pencil-Access'
+    const questionImage = /^\/api\/public\/flows\/[^/]+\/question-image\/[^/]+\/[^/]+$/.test(context.req.path)
+    context.header('Access-Control-Allow-Headers', questionImage
+      ? headers + ', X-Pencil-Response-Session, X-Pencil-Response-Proof, X-Pencil-Response-Edit, X-Pencil-Invitation'
+      : headers)
     return context.body(null, 204)
   }
   await next()

@@ -92,6 +92,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   const navigating = useRef(false)
   const [honeypot, setHoneypot] = useState('')
   const sessionStart = useRef<Promise<SessionCredentials> | undefined>(resume ? Promise.resolve({ sessionId: resume.sessionId, sessionToken: resume.sessionToken, revisionId: resume.revisionId }) : undefined)
+  const [imageSession, setImageSession] = useState<SessionCredentials | undefined>(resume)
   const restartCandidate = useRef<Awaited<ReturnType<typeof api.startSession>> | undefined>(undefined)
   // A payment's cancel return keeps the response's RESP-012 key, so the next attempt replaces the cancelled one.
   const idempotencyKey = useRef(resume?.idempotencyKey ?? crypto.randomUUID())
@@ -121,12 +122,14 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
     if (!sessionStart.current) {
       const context = responseContext.current
       sessionStart.current = (invitationToken ? api.startSession(slug, deviceClass(), 'direct', invitationToken,undefined,accessToken,flow.presentation,initialFlow.identityLink) : api.startSession(slug, deviceClass(), embedded ? 'embed' : 'direct', undefined, collectorKey, accessToken,flow.presentation,initialFlow.identityLink)).then((session) => {
+        const credentials = { sessionId: session.sessionId, sessionToken: session.sessionToken, revisionId: session.revisionId }
         if (context === responseContext.current && session.revisionId !== flow.revision.id) {
           restartCandidate.current = session
           setFormChanged(true)
           setError('This form has changed. Your unsent answers are kept until you choose the current form.')
         }
-        return { sessionId: session.sessionId, sessionToken: session.sessionToken, revisionId: session.revisionId }
+        if (context === responseContext.current) setImageSession(credentials)
+        return credentials
       }).catch((error) => { sessionStart.current = undefined; throw error })
     }
     return sessionStart.current
@@ -175,9 +178,8 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   const progress = isCompletion ? 100 : progressDone / Math.max(1, progressTotal) * 100
   const configuredTheme = brandStyle(config)
   const imageSource = {
-    slug, revisionId: flow.revision.id, accessToken,
-    session: flow.formSettings?.access ? resume : undefined,
-    editToken: flow.formSettings?.access ? editToken : undefined,
+    slug, revisionId: flow.revision.id, accessToken, editToken, invitationToken,
+    session: imageSession?.revisionId === flow.revision.id ? imageSession : undefined,
   }
 
   const confirmFinal = async (attempt: PendingFinal) => {
@@ -217,6 +219,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
       const changed = session.revisionId !== flow.revision.id
       if (changed && Object.values(answers).some(filled) && !window.confirm('The form has changed. Start a new response and clear your unsent answers?')) return
       sessionStart.current = Promise.resolve({ sessionId: session.sessionId, sessionToken: session.sessionToken, revisionId: session.revisionId })
+      setImageSession({ sessionId: session.sessionId, sessionToken: session.sessionToken, revisionId: session.revisionId })
       restartCandidate.current = undefined
       setFlow(session.flow); setIndex(0); setReviewing(false)
       if (changed) { setAnswers({}); setSkipped(new Set()); setHoneypot('') }

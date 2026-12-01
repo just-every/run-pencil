@@ -10,12 +10,13 @@ import type { FlowStructure } from './structure'
 import { remapAnswerRecall } from '../../shared/answerRecall'
 import { remapChoiceSettings } from '../../shared/otherChoices'
 import type { LinkPreviewAssetStore } from '../../shared/linkPreview'
+import { copyQuestionImages } from './question-image-assets'
 
 type Content = Pick<FlowStructure, 'steps' | 'choices' | 'rules'> & {formSettings?:FormSettings}
 
 // Templates contain only builder content. No source flow/revision, audience,
 // response, credential, delivery or external-provider identifier is retained.
-function copyContent(source: Content, revisionId: string, now: string): Content {
+function copyContent(source: Content, revisionId: string, now: string): Required<Content> {
   const steps = source.steps ?? [], choices = source.choices ?? [], rules = source.rules ?? []
   const settings = source.formSettings ?? {hiddenFields:[],identityMode:'anonymous' as const}
   const variables = new Map((settings.calculations ?? []).map(value=>[value.id,ulid()]))
@@ -50,6 +51,7 @@ export class TeamTemplates {
     const steps = await this.flows.getSteps(revision.id), choices = await this.flows.getChoices(steps.map(s => s.id)), rules = await this.flows.getBranchRules(revision.id)
     const id = ulid(), now = new Date().toISOString()
     const content = copyContent({steps,choices,rules,formSettings:formSettings(revision.formSettingsJson)},ulid(),now)
+    await copyQuestionImages(content.steps, this.previewAssets, input.workspaceId, flow.id, id)
     if (content.formSettings?.linkPreview?.image) {
       if (!this.previewAssets) throw new ValidationError('Share image storage is not configured.')
       content.formSettings = await this.previewAssets.copyOwned(input.workspaceId, flow.id, id, content.formSettings)
@@ -69,6 +71,7 @@ export class TeamTemplates {
     if (!title || title.length>200 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length>120) throw new ValidationError('Enter a flow name and a valid public link.')
     const id=ulid(), revisionId=ulid(), now=new Date().toISOString()
     const content=copyContent(JSON.parse(template.content) as Content,revisionId,now)
+    await copyQuestionImages(content.steps, this.previewAssets, input.workspaceId, input.templateId, id)
     if (content.formSettings?.linkPreview?.image) {
       if (!this.previewAssets) throw new ValidationError('Share image storage is not configured.')
       content.formSettings = await this.previewAssets.copyOwned(input.workspaceId, input.templateId, id, content.formSettings)

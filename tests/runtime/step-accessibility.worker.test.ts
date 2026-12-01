@@ -71,6 +71,10 @@ contract('A11Y-002', 'reports both accessibility blockers by stable step ID and 
   expect(publishedImage.headers.get('content-disposition')).toBe('attachment')
   expect(new Uint8Array(await publishedImage.arrayBuffer())).toEqual(decodeLogo(previewImage.base64))
 
+  const session = await f.call(`/api/public/flows/${f.slug}/sessions`, { source: 'direct', deviceClass: 'desktop' }, { auth: false })
+  expect(session.status).toBe(201)
+  const { sessionId, sessionToken } = await session.json() as { sessionId: string; sessionToken: string }
+  const sessionHeaders = { 'x-pencil-response-session': sessionId, 'x-pencil-response-proof': sessionToken }
   const password = 'Synthetic respondent password'
   const restricted = await f.call(f.base + '/access', {
     expectedVersion: (await f.read()).flow.draftVersion, rule: { mode: 'password', password },
@@ -79,11 +83,59 @@ contract('A11Y-002', 'reports both accessibility blockers by stable step ID and 
   const publishedRestricted = await f.publish()
   expect(publishedRestricted.status).toBe(201)
   const { revision } = await publishedRestricted.json() as { revision: { id: string } }
+  expect((await f.call(imagePath(published.revision.id), undefined, { auth: false })).status).toBe(404)
+  const retained = await f.call(imagePath(published.revision.id), undefined, { auth: false, headers: sessionHeaders })
+  expect(retained.status).toBe(200)
+  expect(new Uint8Array(await retained.arrayBuffer())).toEqual(decodeLogo(previewImage.base64))
   expect((await f.call(imagePath(revision.id), undefined, { auth: false })).status).toBe(403)
+  expect((await f.call(imagePath(revision.id), undefined, { auth: false, headers: sessionHeaders })).status).toBe(403)
   const unlocked = await f.call(`/api/public/flows/${f.slug}/access`, { revisionId: revision.id, password }, { auth: false })
   expect(unlocked.status).toBe(200)
   const { accessToken } = await unlocked.json() as { accessToken: string }
   const authorized = await f.call(imagePath(revision.id), undefined, { auth: false, headers: { 'x-pencil-access': accessToken } })
   expect(authorized.status).toBe(200)
   expect(new Uint8Array(await authorized.arrayBuffer())).toEqual(decodeLogo(previewImage.base64))
+})
+
+contract(['A11Y-002', 'TMPL-002'], 'duplicates and templates keep their own question image bytes and alt text', async () => {
+  const f = await previewFixture()
+  const bytes = decodeLogo(previewImage.base64)
+  const uploaded = await f.call(f.base + '/question-image', new Blob([Uint8Array.from(bytes)], { type: previewImage.mime }), { method: 'PUT' })
+  expect(uploaded.status).toBe(201)
+  const image = { ...await uploaded.json() as { key: string; mime: string }, alt: previewImage.alt }
+  const draft = await f.read()
+  const question = draft.steps.find(step => step.kind === 'question')!
+  const settings = { image, promptAccent: '#183048' }
+  expect((await f.call(f.base + '/draft', {
+    expectedVersion: draft.flow.draftVersion, stepId: question.id, prompt: question.prompt,
+    required: question.required, questionSettings: settings,
+  }, { method: 'PUT' })).status).toBe(200)
+
+  const duplicate = await f.call(f.base + '/duplicate', { title: 'Image duplicate', slug: `dup-${f.slug}` })
+  expect(duplicate.status).toBe(201)
+  const template = await f.call(f.base + '/templates', { name: 'Image template', source: 'draft', expectedVersion: (await f.read()).flow.draftVersion })
+  expect(template.status).toBe(201)
+  const { id: templateId } = await template.json() as { id: string }
+  const storedTemplate = await env.DB.prepare('SELECT structure_json AS structure FROM team_templates WHERE id=?').bind(templateId).first<{ structure: string }>()
+  expect(storedTemplate?.structure).not.toContain(f.id)
+
+  // The source asset is no longer present. Each independent copy must still serve its own bytes.
+  await env.FORM_ASSETS.delete(image.key)
+  const fromTemplate = await f.call(`/api/app/templates/${templateId}/flows`, { title: 'From image template', slug: `tpl-${f.slug}` })
+  expect(fromTemplate.status).toBe(201)
+  for (const created of [duplicate, fromTemplate]) {
+    const { id, slug } = await created.json() as { id: string; slug: string }
+    const base = `/api/app/flows/${id}`
+    const copiedDraft = await (await f.call(base + '/draft')).json() as BuilderDraft
+    const step = copiedDraft.steps.find(step => step.kind === 'question')!
+    expect(step.id).not.toBe(question.id)
+    expect(step.questionSettings).toEqual({
+      ...settings, image: { ...image, key: image.key.replace('/' + f.id + '/', '/' + id + '/') },
+    })
+    const publish = await f.call(base + '/publish', { expectedVersion: copiedDraft.flow.draftVersion })
+    expect(publish.status).toBe(201)
+    const result = await f.call(`/api/public/flows/${slug}/question-image/${copiedDraft.revision.id}/${step.id}`, undefined, { auth: false })
+    expect(result.status).toBe(200)
+    expect(new Uint8Array(await result.arrayBuffer())).toEqual(bytes)
+  }
 })

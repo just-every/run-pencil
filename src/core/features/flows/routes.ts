@@ -144,10 +144,11 @@ export function registerFlowRoutes(app: Hono<WorkerEnvironment>, services: Reque
   app.get('/api/app/flows/:flowId/question-image', zValidator('param', z.object({ flowId: resourceId })), zValidator('query', z.object({ key: z.string().max(480), mime: z.enum(['image/png', 'image/jpeg', 'image/webp']) })), async context => {
     try {
       const { workspaceId } = context.get('operatorSession')
-      await services(context).flows.getBuilderDraft(workspaceId, context.req.valid('param').flowId)
+      const { flowId } = context.req.valid('param')
+      await services(context).flows.getBuilderDraft(workspaceId, flowId)
       const { key, mime } = context.req.valid('query')
       const assets = services(context).previewAssets
-      await assets.checkWorkspaceImage(workspaceId, key, mime)
+      await assets.checkOwnedImage(workspaceId, flowId, key, mime)
       return await assets.read(key, 'attachment')
     } catch (error) {
       return failure(context, error)
@@ -278,18 +279,19 @@ export function registerFlowRoutes(app: Hono<WorkerEnvironment>, services: Reque
 
   app.get('/api/public/flows/:slug/question-image/:revisionId/:stepId', zValidator('param', z.object({ slug: flowSlug, revisionId: resourceId, stepId: resourceId })), async context => {
     try {
-      const sessionId = context.req.header('x-pencil-response-session')
-      const sessionToken = context.req.header('x-pencil-response-proof')
       const params = context.req.valid('param')
-      const authorizedSession = sessionId && sessionToken
-        ? await services(context).responses.hasQuestionImageSession(params.revisionId, sessionId, sessionToken)
-        : false
-      const editToken = context.req.header('x-pencil-response-edit')
-      const authorizedEdit = editToken
-        ? await new ResponseEdits(context.get('platform').databaseBinding).authorizesQuestionImage(params.slug, params.revisionId, editToken)
-        : false
-      const key = await services(context).flows.publishedQuestionImage({ ...params, authorizedRevision: authorizedSession || authorizedEdit, accessToken: context.req.header('x-pencil-access') })
-      return await services(context).previewAssets.read(key, 'attachment')
+      const { responses, flows, previewAssets } = services(context)
+      const accessToken = context.req.header('x-pencil-access')
+      const key = await flows.publishedQuestionImage({ ...params, accessToken, authorizesRevision: async () => {
+        const sessionId = context.req.header('x-pencil-response-session')
+        const sessionToken = context.req.header('x-pencil-response-proof')
+        if (sessionId && sessionToken && await responses.hasQuestionImageSession(params.revisionId, sessionId, sessionToken)) return true
+        const editToken = context.req.header('x-pencil-response-edit')
+        if (editToken && await new ResponseEdits(context.get('platform').databaseBinding).authorizesQuestionImage(params.slug, params.revisionId, editToken)) return true
+        const invitationToken = context.req.header('x-pencil-invitation')
+        return invitationToken ? responses.hasQuestionImageInvitation(params.slug, params.revisionId, invitationToken, accessToken) : false
+      } })
+      return await previewAssets.read(key, 'attachment')
     } catch (error) {
       return failure(context, error)
     }

@@ -168,8 +168,14 @@ export class FlowRepository {
     return revision
   }
 
-  async findRevisionStep(revisionId: string, stableId: string) {
-    return this.database.select().from(flowSteps).where(and(eq(flowSteps.revisionId, revisionId), eq(flowSteps.stableId, stableId))).get()
+  async findPublishedQuestion(slug: string, revisionId: string, stableId: string) {
+    return this.database.select({ flow: flows, revision: flowRevisions, settings: flowSteps.questionSettingsJson })
+      .from(flowSteps)
+      .innerJoin(flowRevisions, eq(flowRevisions.id, flowSteps.revisionId))
+      .innerJoin(flows, eq(flows.id, flowRevisions.flowId))
+      .where(and(eq(flows.slug, slug), eq(flows.status, 'open'), eq(flowRevisions.state, 'published'),
+        eq(flowRevisions.id, revisionId), eq(flowSteps.stableId, stableId), eq(flowSteps.kind, 'question')))
+      .get()
   }
 
   async getSteps(revisionId: string) {
