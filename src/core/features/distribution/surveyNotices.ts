@@ -10,10 +10,15 @@ export async function sendSurveyNotices(db: D1Database, mail: { sender: MailSend
   const due = await db.prepare(`${scheduledSurveyRows} WHERE o.notice_at<=? AND o.due_at>? AND o.notice_state='pending'
     AND o.state='scheduled' AND s.armed=1 AND s.stopped_at IS NULL ORDER BY o.notice_at,o.id LIMIT 30`).bind(now, now).all<SurveyOccurrence>()
   for (const row of due.results) {
-    const claim = await db.prepare(`UPDATE survey_occurrences SET notice_state='sending',notice_claimed_at=?
-      WHERE id=? AND state='scheduled' AND notice_state='pending' AND EXISTS(
-        SELECT 1 FROM survey_schedules s WHERE s.id=schedule_id AND s.armed=1 AND s.stopped_at IS NULL)`)
-      .bind(now,row.occurrenceId).run()
+    const claimId = ulid()
+    const [claim] = await db.batch([
+      db.prepare(`INSERT INTO audit_entries(id,workspace_id,kind,subject_type,subject_id,details_json,created_at)
+        SELECT ?,?,'survey.notice.started','survey-occurrence',o.id,'{}',? FROM survey_occurrences o
+        JOIN survey_schedules s ON s.id=o.schedule_id WHERE o.id=? AND o.state='scheduled' AND o.notice_state='pending'
+        AND s.armed=1 AND s.stopped_at IS NULL`).bind(claimId,row.workspaceId,now,row.occurrenceId),
+      db.prepare(`UPDATE survey_occurrences SET notice_state='sending',notice_claimed_at=? WHERE id=?
+        AND EXISTS(SELECT 1 FROM audit_entries WHERE id=?)`).bind(now,row.occurrenceId,claimId),
+    ])
     if (!claim.meta.changes) continue
     const recipient = await db.prepare(`SELECT op.email FROM operators op JOIN survey_schedules s ON s.operator_id=op.id
       JOIN survey_occurrences o ON o.schedule_id=s.id WHERE o.id=? AND op.workspace_id=?
@@ -36,7 +41,8 @@ export async function sendSurveyNotices(db: D1Database, mail: { sender: MailSend
     await db.batch([
       db.prepare("UPDATE survey_occurrences SET notice_state=? WHERE id=? AND notice_state='sending'").bind(outcome,row.occurrenceId),
       db.prepare(`INSERT INTO audit_entries(id,workspace_id,kind,subject_type,subject_id,details_json,created_at)
-        VALUES(?,?,'survey.notice','survey-occurrence',?,json_object('status',?),?)`).bind(ulid(),row.workspaceId,row.occurrenceId,outcome,now),
+        SELECT ?,?,'survey.notice','survey-occurrence',id,json_object('status',notice_state),?
+        FROM survey_occurrences WHERE id=?`).bind(ulid(),row.workspaceId,now,row.occurrenceId),
     ])
   }
 }

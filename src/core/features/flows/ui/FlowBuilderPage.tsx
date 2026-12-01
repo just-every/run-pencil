@@ -89,6 +89,7 @@ export function FlowBuilderPage({ initialSharing = false }: { initialSharing?: b
   const [canvasAnswer, setCanvasAnswer] = useState<unknown>()
   const [previewing, setPreviewing] = useState(false)
   const [sharing, setSharing] = useState(initialSharing)
+  useEffect(() => { if (initialSharing) setSharing(true) }, [initialSharing])
   const [showAnswerPaths, setShowAnswerPaths] = useState(false)
   const [timeZone, setTimeZone] = useState<string>()
   const [timeZoneError, setTimeZoneError] = useState<string>()
@@ -113,7 +114,7 @@ export function FlowBuilderPage({ initialSharing = false }: { initialSharing?: b
   }
 
   const loadTimeZone = () => { setTimeZoneError(undefined); return api.workspace().then((workspace) => setTimeZone(workspace.timeZone)).catch((reason: unknown) => setTimeZoneError(reason instanceof Error ? reason.message : 'Workspace time zone could not load.')) }
-  useEffect(() => { mounted.current = true; setSharing(false); setTimeZone(undefined); void load(); void loadTimeZone(); return () => { mounted.current = false; loadVersion.current++ } }, [flowId])
+  useEffect(() => { mounted.current = true; setTimeZone(undefined); void load(); void loadTimeZone(); return () => { mounted.current = false; loadVersion.current++ } }, [flowId])
   const selected = useMemo(() => draft?.steps.find((step) => step.id === selectedId), [draft, selectedId])
 
   useLayoutEffect(() => {

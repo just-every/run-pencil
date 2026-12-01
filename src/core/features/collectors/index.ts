@@ -1,4 +1,5 @@
 export { CollectorRepository } from './repository'
+export { pinSurveyCollector } from './surveyCollector'
 export { CollectorService, CollectorClosedError } from './service'
 export { registerCollectorRoutes, type CollectorRequestServices } from './routes'
 export { collectorInput, collectorKey, collectorId, collectorChannels, collectorSources, collectorState, systemCollectorId, collectorLimits } from './model'

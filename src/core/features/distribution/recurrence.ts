@@ -5,7 +5,7 @@ import { calendarDate } from '../../shared/questionTypes'
 import { resourceId } from '../../shared/validation'
 
 const scheduleFields = {
-  name: z.string().trim().min(1).max(80),
+  name: z.string().trim().min(1).max(80).refine(value => !/[\u0000-\u001f\u007f]/.test(value)),
   cadence: z.enum(['weekly', 'monthly', 'quarterly', 'cron']),
   firstLocal: z.string().regex(/^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d$/).refine(value => calendarDate(value.slice(0, 10))),
   cron: z.string().trim().min(1).max(120).optional(),

@@ -1,6 +1,6 @@
 import type { MailSender } from '../../../base/operator-auth/index.mjs'
 import { PencilError } from '../../shared/errors'
-import { pinSurveyCollector } from '../collectors/surveyCollector'
+import { pinSurveyCollector } from '../collectors'
 import { surveyLaunchPrefix, type InvitationLaunches } from './launches'
 import { scheduledSurveyRows, type SurveyOccurrence, type SurveySchedules } from './surveySchedules'
 import { sendSurveyNotices } from './surveyNotices'

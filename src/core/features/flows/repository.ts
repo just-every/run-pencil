@@ -1,7 +1,7 @@
 import { admittedResponseSql } from '../payments/admission'
 import { agentAuditDetails, type NativeAgentAttribution } from '../audit'
 import { createFlowStructure, type FlowStructure } from './structure'
-import { readCurrentPublicSnapshot } from './publicSnapshot'
+import { readPublicSnapshot } from './publicSnapshot'
 import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm'
 import type { PencilDatabase } from '../../platform/db/repository'
 import { choiceOptions, flowBranchRules, flowRevisions, flowSteps, flows, workspaces } from '../../platform/db/schema'
@@ -135,8 +135,8 @@ export class FlowRepository {
     return result
   }
 
-  async getCurrentPublicSnapshot(slug: string, collectorKey?: string) {
-    return readCurrentPublicSnapshot(this.database, slug, collectorKey)
+  async getPublicSnapshot(slug: string, collectorKey?: string) {
+    return readPublicSnapshot(this.database, slug, collectorKey)
   }
 
   async getWorkspaceTimeZone(workspaceId: string) {

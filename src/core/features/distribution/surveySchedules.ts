@@ -4,8 +4,8 @@ import { civilOpening } from '../../shared/civilTime'
 import { nextSurveyOccurrence, type SurveyScheduleInput } from './recurrence'
 
 export type SurveyIdentity = { workspaceId: string; flowId: string; operatorId: string }
-type Schedule = Omit<SurveyScheduleInput, 'segmentId'> & {
-  id: string; zone: string; segmentId: string | null; stoppedAt: string | null; armed: number
+type Schedule = Omit<SurveyScheduleInput, 'segmentId' | 'cron'> & {
+  id: string; zone: string; cron: string | null; segmentId: string | null; stoppedAt: string | null; armed: number
 }
 export type SurveyOccurrence = Schedule & {
   occurrenceId: string; dueAt: string; state: 'scheduled' | 'launching' | 'launched' | 'skipped' | 'failed'

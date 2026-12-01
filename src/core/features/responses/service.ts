@@ -140,7 +140,7 @@ export class ResponseService {
     const invitationContext = input.invitationToken ? await this.invitationFlow(input.invitationToken,input.accessToken) : undefined
     if (invitationContext && invitationContext.flow.slug !== input.slug) throw new NotFoundError('This invitation belongs to another flow.')
     if (invitationContext?.invitation.responseStatus === 'completed') throw new ValidationError('This invitation has already completed its response.')
-    const { flow, revision, steps, choices, rules } = invitationContext ?? await this.currentPublicRevision(input.slug, input.collectorKey)
+    const { flow, revision, steps, choices, rules } = invitationContext ?? await this.publicRevision(input.slug, input.collectorKey)
     if (input.identityLink) {
       if (invitationContext) throw new ValidationError('An invitation cannot replace its identity with a public identifying link.')
       await readIdentityLink(this.loadTimeSecret,input.identityLink,{workspaceId:flow.workspaceId,flowId:flow.id,revisionId:revision.id},formSettings(revision.formSettingsJson))
@@ -343,8 +343,8 @@ export class ResponseService {
     return revision.targetCompletedResponses !== null && await this.repository.countAdmittedResponses(revision.id) >= revision.targetCompletedResponses
   }
 
-  private async currentPublicRevision(slug: string, collectorKey?: string) {
-    const resolved = await this.flowRepository.getCurrentPublicSnapshot(slug, collectorKey)
+  private async publicRevision(slug: string, collectorKey?: string) {
+    const resolved = await this.flowRepository.getPublicSnapshot(slug, collectorKey)
     const flow = resolved?.flow
     if (!flow || flow.status === 'draft' || flow.status === 'archived') throw new NotFoundError('This flow is not available for responses.')
     const revision = resolved?.revision

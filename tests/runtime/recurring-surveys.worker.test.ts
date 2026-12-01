@@ -158,6 +158,9 @@ contract(['DIST-016','RSLT-007','BASE-OPS-003'], 'monthly segment surveys pin th
   clock('2027-05-31T13:15:00.000Z'); await tick()
   expect((await captured()).filter(message=>message.to.includes('repeat@example.test'))).toHaveLength(0)
   await call(f,`${surveyPath(f)}/${plan.id}/stop`,{})
+  const erased = await call<{counts:{participants:number;responses:number}}>(f,`/api/app/distribution/contacts/${contact.id}/erase`,{confirm:true})
+  expect(erased.counts).toMatchObject({participants:3,responses:3})
+  expect((await trends(f,'2027-01-01','2027-05-01')).periods.map(point=>point.denominator)).toEqual([0,0,0])
 }, 60_000)
 
 contract('DIST-016', 'weekly and cron runs publish fresh links whose views and responses stay on their launch revisions', async () => {

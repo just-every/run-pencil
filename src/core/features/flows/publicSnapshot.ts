@@ -35,7 +35,7 @@ const snapshotFields = {
   ))`.mapWith(value => JSON.parse(value) as Array<typeof flowBranchRules.$inferSelect>),
 }
 
-export async function readCurrentPublicSnapshot(database: PencilDatabase, slug: string, collectorKey?: string) {
+export async function readPublicSnapshot(database: PencilDatabase, slug: string, collectorKey?: string) {
   // A single SQL statement reads live publication, closure, target and graph
   // authority together. Ordered JSON subqueries avoid a Cartesian join of the
   // three collections, with no payload or admission cache across requests.

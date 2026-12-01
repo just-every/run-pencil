@@ -529,7 +529,7 @@ export class FlowService {
   }
 
   async getPublicFlow(slug: string, accessToken?:string, identityLink?: string, secret?: string, collectorKey?: string) {
-    const resolved = await this.repository.getCurrentPublicSnapshot(slug, collectorKey)
+    const resolved = await this.repository.getPublicSnapshot(slug, collectorKey)
     const flow = resolved?.flow
     if (!flow || flow.status === 'draft' || flow.status === 'archived') throw new NotFoundError('This flow is not available for responses.')
     const revision = resolved?.revision
