@@ -11,6 +11,7 @@ export const webhookSecret = 'whsec_example_worker_signing_secret'
 export type { StripeSession }
 
 export const stripe = {
+  origin,
   async state() { return (await fetch(`${origin}/__control/state`)).json() as Promise<{ requests: StripeRequest[]; sessions: Record<string, StripeSession> }> },
   /** The respondent pays on the hosted page, or the session times out unpaid. */
   async settle(action: 'complete' | 'expire', id: string) { return (await fetch(`${origin}/__control/${action}/${id}`, { method: 'POST' })).json() as Promise<StripeSession> },

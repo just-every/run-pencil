@@ -9285,7 +9285,7 @@
       "executable": false
     },
     "tests/e2e/distribution-foundation.spec.ts": {
-      "sha256": "b9b4bd95cb0e3ee1f114f89e0ea0e50b57d9d21914eb87cb14712b7074ce7e28",
+      "sha256": "d966e9bc9944741a14dc1c44ae84992fc3df56520ebb773a42884dad247131f8",
       "executable": false
     },
     "tests/e2e/distribution-helpers.ts": {
@@ -10021,7 +10021,7 @@
       "executable": false
     },
     "tests/runtime/calculations.worker.test.ts": {
-      "sha256": "accec4ed624659754e198b535beee627b7b55ea316f965bf1e51ad44c419e349",
+      "sha256": "cfdab72c4a3b3205146f40e014d0d338590d10f78916def4405eaa9b92dd2f2a",
       "executable": false
     },
     "tests/runtime/chat-integrations-proof.ts": {
@@ -10229,7 +10229,7 @@
       "executable": false
     },
     "tests/runtime/payment-fixture.ts": {
-      "sha256": "e75f30d729d07f3df8878f0717dd4d5bafbe6cf004f513e3883d9076c0fb96dc",
+      "sha256": "e6a8da383d60752723047a87ef5a1b9fea05897c7e1e7e969eaca8594bafd2d6",
       "executable": false
     },
     "tests/runtime/policy-snapshot.worker.test.ts": {
@@ -10349,7 +10349,7 @@
       "executable": false
     },
     "tests/runtime/stripe-receiver.global.ts": {
-      "sha256": "c9c8a6f5bf03ece43766c257fc62ed675edcac394966631ee1ec1ed41a9feca6",
+      "sha256": "d9b0cd2a5bbc7465c42b5c4447cdde5f02c6a5699ac0b56d213348ea03649208",
       "executable": false
     },
     "tests/runtime/studio-scenario.ts": {

@@ -14,7 +14,12 @@ export default async function setup(project: TestProject) {
   let refundMode='ok'
   const refunds: Array<{id:string;amount:number;payment_intent:string;created:number;status:string}>=[]
   const read = (request: IncomingMessage) => new Promise<string>(resolve => { let body = ''; request.setEncoding('utf8'); request.on('data', chunk => { body += chunk }); request.on('end', () => resolve(body)) })
-  const json = (response: ServerResponse, status: number, value: unknown) => { response.writeHead(status, { 'content-type': 'application/json' }); response.end(JSON.stringify(value)) }
+  const json = (response: ServerResponse, status: number, value: unknown) => {
+    // Give each test request its own connection so the short-lived loopback
+    // fixture cannot race workerd's reuse of an idle socket.
+    response.writeHead(status, { 'content-type': 'application/json', connection: 'close' })
+    response.end(JSON.stringify(value))
+  }
   const refuse = (response: ServerResponse, status: number, message: string) => json(response, status, { error: { type: 'invalid_request_error', message } })
   const intentFor=(session:StripeSession)=>session.payment_intent??(session.invoice?'synthetic-pencil-'+(Number(session.invoice.split('-').at(-1))+1000):null)
   const server = createServer(async (request, response) => {

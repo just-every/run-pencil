@@ -572,7 +572,9 @@ async function retainCheckoutTotals() {
   await applyD1Migrations(legacyDb,__PENCIL_CORE_MIGRATIONS__)
   await legacyDb.prepare("UPDATE oa_operators SET role='owner' WHERE id=?").bind(legacyId).run()
   await legacyDb.prepare("INSERT INTO oa_sessions(id,token_hash,operator_id,operator_version,kind,created_at,expires_at) SELECT ?,?,id,version,'native',?,? FROM oa_operators WHERE id=?").bind(legacyId,await hashToken(env.SESSION_SECRET,'session',legacyToken),Date.now(),Date.now()+3600000,legacyId).run()
-  const legacyApp=createWorkerApp(undefined,createPencilPlatform('http://localhost',{...env,DB:legacyDb}))
+  const legacyPlatform = createPencilPlatform('http://localhost', { ...env, DB: legacyDb, STRIPE_API_ORIGIN: stripe.origin })
+  expect(legacyPlatform.configuration.paymentApiOrigin).toBe(stripe.origin)
+  const legacyApp = createWorkerApp(undefined, legacyPlatform)
   const legacyCall=(path:string,data:unknown,method='POST')=>legacyApp.request('http://localhost'+path,{method,headers:{Host:'localhost',Origin:'http://localhost',Cookie:'operator_session_local_80='+legacyToken,'Content-Type':'application/json'},body:JSON.stringify(data)})
   await accepted(await legacyCall('/api/app/connections/payment',{secretKey:stripeKey,webhookSecret},'PUT'))
   const disclosure='Historical payments from before the ledger upgrade use their recorded last-change date; verify those periods in Stripe.'

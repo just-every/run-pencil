@@ -240,7 +240,14 @@ contract(["DIST-011","BASE-PUBLIC-003","RESP-020","DIST-014","LOGIC-002","AUD-00
     await expect(page.getByText(/View-based rates are unfiltered by response filters;/)).toBeVisible()
     await page.getByLabel('Source', { exact: true }).selectOption('invitation')
     await page.getByLabel('Participant status', { exact: true }).selectOption('eligible')
-    await page.getByLabel('Device class',{exact:true}).selectOption(info.project.name==='mobile'?'mobile':'desktop')
+    const deviceClass = info.project.name === 'mobile' ? 'mobile' : 'desktop'
+    const refreshed = page.waitForResponse(response => {
+      const url = new URL(response.url())
+      return url.pathname === path + '/results' && url.searchParams.get('deviceClass') === deviceClass
+    })
+    await page.getByLabel('Device class', { exact: true }).selectOption(deviceClass)
+    expect((await refreshed).ok()).toBe(true)
+    await expect(page.locator('section.results')).toHaveAttribute('aria-busy', 'false')
     await expect(metric('Responses').locator('strong')).toHaveText('1')
     await expect(metric('Starts').locator('strong')).toHaveText('1')
     await expect(metric('Completion rate')).toContainText('1 completion / 1 filtered start')
