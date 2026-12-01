@@ -1,3 +1,4 @@
+import { currentAnonymousRevisionSql } from '../../shared/completionExperimentAdmission'
 import { FlowClosedError, NotFoundError } from '../../shared/errors'
 
 type PublicExperiment = {
@@ -9,12 +10,11 @@ export type ExperimentAssignment = { id: string; revisionId: string; flowId: str
 
 async function readExperiment(db: D1Database, slug: string, id: string) {
   const row = await db.prepare(`
-    SELECT e.id, f.id AS flowId, f.title, f.status, e.starts_per_variant AS startsPerVariant, e.window_minutes AS windowMinutes,
+    SELECT e.id, f.id AS flowId, r.title, f.status, e.starts_per_variant AS startsPerVariant, e.window_minutes AS windowMinutes,
       e.baseline_revision_id AS baselineId, e.variant_revision_id AS variantId, e.baseline_starts AS baselineStarts,
       e.variant_starts AS variantStarts, e.winner_revision_id AS winnerId,
       r.admission_closed_at IS NULL AS baselineOpen, v.admission_closed_at IS NULL AS variantOpen,
-      EXISTS (SELECT 1 FROM flow_revisions c WHERE c.flow_id = f.id AND c.is_current = 1
-        AND c.state = 'published' AND json_extract(c.form_settings_json, '$.access') IS NULL) AS publicCurrent
+      ${currentAnonymousRevisionSql} AS publicCurrent
     FROM completion_experiments e JOIN flows f ON f.id = e.flow_id
     JOIN flow_revisions r ON r.id = e.baseline_revision_id JOIN flow_revisions v ON v.id = e.variant_revision_id
     WHERE f.slug = ? AND e.id = ?
@@ -56,8 +56,7 @@ export async function chooseExperimentAssignment(db: D1Database, slug: string, i
 export const experimentAdmissionSql = `
   EXISTS (SELECT 1 FROM completion_experiments e
     WHERE e.id = ? AND e.flow_id = f.id AND f.status = 'open'
-      AND EXISTS (SELECT 1 FROM flow_revisions c WHERE c.flow_id = f.id AND c.is_current = 1
-        AND c.state = 'published' AND json_extract(c.form_settings_json, '$.access') IS NULL)
+      AND ${currentAnonymousRevisionSql}
       AND (e.winner_revision_id = r.id OR (
         e.winner_revision_id IS NULL AND e.baseline_starts + e.variant_starts = ?
         AND e.baseline_starts + e.variant_starts < 2 * e.starts_per_variant

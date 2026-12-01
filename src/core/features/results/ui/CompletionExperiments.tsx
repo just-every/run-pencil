@@ -6,6 +6,7 @@ import type { CompletionExperiment, CompletionExperimentInput, CompletionProposa
 import { keepIfSame, useQuietRefresh } from '../../../shared/ui/useQuietRefresh'
 
 const proposalKey = (proposal: CompletionProposal) => `${proposal.baselineRevisionId}:${proposal.questionId}`
+const seconds = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 })
 
 export function CompletionExperiments({ flowId, timeZone }: { flowId: string; timeZone: string }) {
@@ -79,7 +80,9 @@ function ExperimentProposal({ flowId, proposals, approve }: { flowId: string; pr
         </select>
       </label> : null}
       <p><strong>Suggested edit</strong> Make “{proposal.prompt}” optional.</p>
-      <p className="muted">{proposal.dropped} of {proposal.reached} sessions reached this question and dropped off here in revision {proposal.baselineNumber} ({percent.format(proposal.dropped / proposal.reached)}).</p>
+      {proposal.reached > 0 ? <p className="muted">{proposal.dropped} of {proposal.reached} sessions reached this question and dropped off here in revision {proposal.baselineNumber} ({percent.format(proposal.dropped / proposal.reached)}).</p> : null}
+      {proposal.timing ? <p className="muted">Respondents took an average of {seconds.format(proposal.timing.meanSeconds)} seconds to move on from this question across {proposal.timing.exits} measured visits.</p> : null}
+      {proposal.straightLiningFlags >= 5 ? <p className="muted">{proposal.straightLiningFlags} responses in quarantine chose the same answer in every row of this question.</p> : null}
       <p>Turn off Required for this question in the builder, then publish the revision with just that change.</p>
       <Link className="secondary-button focus-ring" to="/app/flows/$flowId/builder" params={{ flowId }}>Open builder</Link>
       {proposal.variants.length ? <>
@@ -98,7 +101,7 @@ function ExperimentProposal({ flowId, proposals, approve }: { flowId: string; pr
         <p className="muted">Enrollment closes when both revisions reach the target. Results appear after the last respondent’s time window ends. Only submissions released within each respondent’s window count.</p>
         <button className="primary-button focus-ring" type="submit" disabled={!variant || busy}>{busy ? 'Approving…' : 'Approve and start experiment'}</button>
       </> : null}
-    </form> : <p className="muted">Suggestions appear when at least five sessions reach a required text question and at least 30% drop off there.</p>}
+    </form> : <p className="muted">Suggestions use drop-off, measured step time and straight-lining flags on required text and matrix questions.</p>}
   </>
 }
 
@@ -128,12 +131,13 @@ function ExperimentResult({ experiment, timeZone, choose }: { experiment: Comple
     <p><a href={experiment.path}>Open experiment link</a> <button className="quiet-button focus-ring" type="button" onClick={() => void copy()}>Copy link</button>{copied ? <span role="status"> Link copied.</span> : null}</p>
     {experiment.state === 'observing' && experiment.stopsAt
       ? <p>Enrollment is full. Results are available after <time dateTime={experiment.stopsAt}>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(new Date(experiment.stopsAt))}</time> ({timeZone}).</p> : null}
-    {experiment.state === 'enrolling' ? <p>Enrolling · Target {experiment.startsPerVariant} starts per revision · {experiment.windowMinutes} minutes per start</p> : null}
+    {!experiment.publicOpen ? <p>The experiment link is closed because the form or an experiment revision is unavailable.</p> : null}
+    {experiment.state === 'enrolling' && experiment.publicOpen ? <p>Enrolling · Target {experiment.startsPerVariant} starts per revision · {experiment.windowMinutes} minutes per start</p> : null}
     <ul>
       <ArmResult label="A" arm={experiment.baseline} />
       <ArmResult label="B" arm={experiment.variant} />
     </ul>
-    {winner ? <p role="status">Revision {winner.revisionNumber} won. New respondents using the experiment link will get this revision.</p> : null}
+    {winner ? <p role="status">Revision {winner.revisionNumber} won.{experiment.publicOpen ? ' New respondents using the experiment link will get this revision.' : ''}</p> : null}
     {error ? <p className="status-note" data-tone="error" role="alert">{error}</p> : null}
     {experiment.resultsUnavailable ? <p>Completion rates are unavailable because this experiment has older submissions without retained attribution.</p> : null}
     {experiment.state === 'ready' && !experiment.resultsUnavailable ? <form onSubmit={event => void pick(event)}>

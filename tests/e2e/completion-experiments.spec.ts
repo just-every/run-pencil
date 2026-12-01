@@ -62,6 +62,9 @@ contract('AGENT-008', 'Results lets an operator approve a suggested edit, share 
     await signInEmptyWorkspace(otherCompany)
     const reportPath = root + '/completion-experiments'
     expect((await otherCompany.request.get(reportPath)).status()).toBe(404)
+    expect((await otherCompany.request.post(reportPath, { headers: appHeaders, data: {
+      baselineRevisionId: baseline, variantRevisionId: variant, questionId: question.id, startsPerVariant: 2, windowMinutes: 1,
+    } })).status()).toBe(404)
     expect((await otherCompany.request.post(`${reportPath}/${experimentId}/winner`, { headers: appHeaders, data: { revisionId: variant } })).status()).toBe(404)
   } finally { await otherCompany.close() }
 
@@ -69,6 +72,9 @@ contract('AGENT-008', 'Results lets an operator approve a suggested edit, share 
   try {
     await respondent.goto(new URL(path, process.env.PENCIL_E2E_BASE_URL!).href)
     await expect(respondent.getByRole('heading', { name: title })).toBeVisible()
+    expect(await call(root + '/completion-experiments')).toMatchObject({
+      experiments: [{ id: experimentId, baseline: { starts: 0 }, variant: { starts: 0 } }],
+    })
     await respondent.getByRole('button', { name: 'Start', exact: true }).click()
     await expect(respondent.getByRole('heading', { name: prompt })).toBeVisible()
     const required = await respondent.getByText('Required', { exact: true }).isVisible()

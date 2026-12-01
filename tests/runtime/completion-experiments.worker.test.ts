@@ -45,7 +45,7 @@ beforeAll(async () => {
   cookie = login.headers.get('set-cookie')!.split(';')[0]
 })
 
-contract('AGENT-008', 'suggests a specific drop-off edit, enrolls balanced revision-pinned sessions, and freezes rates before a human picks the winner', async () => {
+contract(['AGENT-008', 'FLOW-017'], 'suggests a specific drop-off edit, enrolls balanced revision-pinned sessions, and freezes rates before a human picks the winner', async () => {
   const slug = 'checkout-feedback-experiment'
   const flow = await call<{ id: string }>('/api/app/flows', { title: 'Checkout feedback experiment', slug })
   const root = `/api/app/flows/${flow.id}`
@@ -74,7 +74,7 @@ contract('AGENT-008', 'suggests a specific drop-off edit, enrolls balanced revis
   }
   await tick()
   expect((await report()).proposals).toEqual([{
-    questionId: dropOff.id, prompt: dropOff.prompt, reached: 6, dropped: 6, baselineRevisionId: baseline, baselineNumber: 1, variants: [],
+    questionId: dropOff.id, prompt: dropOff.prompt, reached: 6, dropped: 6, timing: null, straightLiningFlags: 0, baselineRevisionId: baseline, baselineNumber: 1, variants: [],
   }])
 
   await update(dropOff.id, dropOff.prompt, false)
@@ -158,6 +158,10 @@ contract('AGENT-008', 'suggests a specific drop-off edit, enrolls balanced revis
   expect((await start(id)).revisionId).toBe(variant)
   expect((await start()).revisionId).toBe(unrelatedRevision)
   expect((await read()).variant).toEqual(ready.variant)
+  const audit = (await env.DB.prepare('SELECT kind, actor_operator_id FROM audit_entries WHERE subject_id = ? ORDER BY created_at').bind(id).all()).results
+  expect(audit.map(entry => entry.kind)).toEqual(['completion-experiment.approved', 'completion-experiment.winner-chosen'])
+  expect(audit[0].actor_operator_id).toBeTruthy()
+  expect(audit[1].actor_operator_id).toBe(audit[0].actor_operator_id)
   const erased = await env.DB.prepare('SELECT id FROM responses WHERE session_id = ?').bind(b[1].sessionId).first<{ id: string }>()
   await call('/api/app/responses/' + erased!.id, {}, 'DELETE')
   expect(await env.DB.prepare('SELECT response_id FROM completion_experiment_responses WHERE response_id = ?').bind(erased!.id).first()).toBeNull()
@@ -165,4 +169,91 @@ contract('AGENT-008', 'suggests a specific drop-off edit, enrolls balanced revis
     state: 'decided', winnerRevisionId: variant, baseline: ready.baseline,
     variant: { starts: 3, result: { completions: 1, rate: 1 / 3 } },
   })
+
+  const currentDraft = await draft()
+  await call(root + '/draft/settings', { expectedVersion: currentDraft.flow.draftVersion,
+    settings: { ...currentDraft.formSettings, identityMode: 'identified' } }, 'PUT')
+  const identified = await publish()
+  expect((await start()).revisionId).toBe(identified)
+  expect((await request(respondent + '/sessions', { deviceClass: 'desktop', experimentId: id })).status).toBe(409)
+  expect((await report()).proposals).toEqual([])
+  expect((await read()).publicOpen).toBe(false)
+}, 60_000)
+
+contract('AGENT-008', 'uses measured question exits and attributable matrix quality flags as separate recommendation signals', async () => {
+  const slug = 'question-effort-experiment'
+  const flow = await call<{ id: string }>('/api/app/flows', { title: 'Question effort experiment', slug })
+  const root = '/api/app/flows/' + flow.id
+  const respondent = '/api/public/flows/' + slug
+  const experiments = root + '/completion-experiments'
+  const draft = () => call<BuilderDraft>(root + '/draft')
+  const publish = async () => (await call<{ revision: { id: string } }>(root + '/publish', {
+    expectedVersion: (await draft()).flow.draftVersion,
+  })).revision.id
+  const rows = [{ id: 'clarity', label: 'Clarity' }, { id: 'value', label: 'Value' }]
+  for (const step of [
+    { kind: 'question', questionType: 'long_text', prompt: 'Describe the entire visit', required: true },
+    { kind: 'question', questionType: 'matrix', prompt: 'Rate this one item', required: true,
+      questionSettings: { matrixRows: rows.slice(0, 1), matrixMode: 'single' },
+      choices: [{ label: 'Good', value: 'good' }, { label: 'Poor', value: 'poor' }] },
+    { kind: 'question', questionType: 'matrix', prompt: 'Rate each item', required: true,
+      questionSettings: { matrixRows: rows, matrixMode: 'single' },
+      choices: [{ label: 'Good', value: 'good' }, { label: 'Poor', value: 'poor' }] },
+    { kind: 'completion', questionType: null, prompt: 'Thanks for the feedback' },
+  ]) await call(root + '/draft/steps', { step, expectedVersion: (await draft()).flow.draftVersion })
+  const initial = await draft()
+  const [slow, singleRow, grid] = initial.steps
+  await call(root + '/draft/settings', { expectedVersion: initial.flow.draftVersion,
+    settings: { ...initial.formSettings, responseQuality: { straightLining: true } } }, 'PUT')
+  const baseline = await publish()
+  const singleOption = initial.choices.find(choice => choice.stepId === singleRow.id)!.id
+  const option = initial.choices.find(choice => choice.stepId === grid.id)!.id
+  const submitFlagged = async () => {
+    const session = await call<Session>(respondent + '/sessions', { deviceClass: 'desktop' })
+    const then = new Date(Date.now() - 40_000).toISOString()
+    await env.DB.batch([
+      env.DB.prepare('UPDATE respondent_sessions SET updated_at = ? WHERE id = ?').bind(then, session.sessionId),
+      env.DB.prepare('UPDATE respondent_session_step_events SET created_at = ? WHERE session_id = ?').bind(then, session.sessionId),
+    ])
+    const credentials = { sessionId: session.sessionId, sessionToken: session.sessionToken }
+    await call(respondent + '/sessions/advance', { ...credentials, stepId: singleRow.id })
+    await call(respondent + '/sessions/advance', { ...credentials, stepId: grid.id })
+    await call(respondent + '/sessions/advance', { ...credentials, stepId: grid.id })
+    const gridArrival = new Date(Date.now() - 10_000).toISOString()
+    await env.DB.batch([
+      env.DB.prepare('UPDATE respondent_sessions SET updated_at = ? WHERE id = ?').bind(gridArrival, session.sessionId),
+      env.DB.prepare('UPDATE respondent_session_step_events SET created_at = ? WHERE session_id = ? AND step_stable_id = ?')
+        .bind(gridArrival, session.sessionId, grid.id),
+    ])
+    await matureLoad(session)
+    const receipt = await call<{ disposition: string; responseId: string }>(respondent + '/responses', {
+      ...credentials, loadTime: session.loadTime, idempotencyKey: 'effort-' + session.sessionId,
+      answers: [{ stepId: slow.id, value: 'It took a little while.' },
+        { stepId: singleRow.id, value: { [rows[0].id]: singleOption } },
+        { stepId: grid.id, value: Object.fromEntries(rows.map(row => [row.id, option])) }],
+    })
+    expect(receipt.disposition).toBe('quarantined')
+    return receipt.responseId
+  }
+
+  for (let index = 0; index < 4; index += 1) await submitFlagged()
+  expect((await call<Report>(experiments)).proposals).toEqual([])
+  const held = await submitFlagged()
+  const proposals = (await call<Report>(experiments)).proposals
+  expect(proposals).toHaveLength(2)
+  const time = proposals.find(proposal => proposal.questionId === slow.id)
+  expect(time).toMatchObject({ reached: 5, dropped: 0, straightLiningFlags: 0, timing: { exits: 5 } })
+  expect(time!.timing!.meanSeconds).toBeGreaterThanOrEqual(40)
+  expect(proposals.find(proposal => proposal.questionId === grid.id)).toMatchObject({
+    reached: 5, dropped: 0, timing: { exits: 5 }, straightLiningFlags: 5, variants: [],
+  })
+
+  await call(root + '/draft', { stepId: grid.id, prompt: grid.prompt, required: false, expectedVersion: (await draft()).flow.draftVersion }, 'PUT')
+  const variant = await publish()
+  expect((await call<Report>(experiments)).proposals.find(proposal => proposal.questionId === grid.id)?.variants).toEqual([{ id: variant, number: 2 }])
+  await call(experiments, { baselineRevisionId: baseline, variantRevisionId: variant, questionId: grid.id, startsPerVariant: 2, windowMinutes: 1 })
+  await call('/api/app/responses/' + held + '/release', {})
+  expect((await call<Report>(experiments)).proposals.map(proposal => proposal.questionId)).toEqual([slow.id])
+  await call('/api/app/responses/' + held, {}, 'DELETE')
+  expect(await env.DB.prepare('SELECT response_id FROM response_final_step_timing WHERE response_id = ?').bind(held).first()).toBeNull()
 }, 60_000)

@@ -6,7 +6,7 @@ import { ValidationError } from '../../shared/errors'
 import { trafficDay } from '../../shared/trafficDay'
 import { bindSessionCollectorSql, collectorAdmissionSql, sessionCollectorAdmissionSql, throwCollectorAdmissionFailure } from '../collectors'
 import { and, count, eq, sql } from 'drizzle-orm'
-import { completionMetricStatements } from './completionMetrics'
+import { completionMetricStatements, finalStepTimingStatement } from './completionMetrics'
 import { eraseResponseLocalMail } from '../../platform/mail/erasure'
 import type { D1Sql } from '../../../base/import-kit/src/d1/types'
 import type { PencilDatabase } from '../../platform/db/repository'
@@ -342,6 +342,8 @@ export class ResponseRepository {
           ), 'digestOperatorIds', (SELECT json_group_array(json_object('operatorId',p.operator_id,'epoch',p.epoch)) FROM digest_preferences p JOIN operators o ON o.id=p.operator_id WHERE p.flow_id=r.flow_id AND p.enabled=1 AND o.workspace_id=r.workspace_id)), 'pending', ?, NULL, NULL, ?, ?, r.notification_eligible
         FROM responses r WHERE r.id = ? AND r.state = 'released'
       `).bind(`outbox-${response.id}`, `response.completed:${response.id}`, input.completedAt, input.completedAt, input.completedAt, response.id),
+      finalStepTimingStatement(this.binding, { responseId: response.id, sessionId: response.sessionId,
+        lastStepId: input.reachedStepIds.filter(id => id !== input.completionStepId).at(-1), completedAt: input.completedAt }),
       this.binding.prepare(`
         UPDATE respondent_sessions SET completed_at = ?, completion_outcome = ?, updated_at = ?
         WHERE id = ? AND session_token_hash = ? AND completed_at IS NULL AND EXISTS (SELECT 1 FROM responses WHERE id = ?)

@@ -5,6 +5,8 @@ export type CompletionProposal = {
   prompt: string
   reached: number
   dropped: number
+  timing: { exits: number; meanSeconds: number } | null
+  straightLiningFlags: number
   baselineRevisionId: string
   baselineNumber: number
   variants: Array<{ id: string; number: number }>
@@ -34,6 +36,7 @@ export type CompletionExperiment = {
   stopsAt: string | null
   state: 'enrolling' | 'observing' | 'ready' | 'decided'
   resultsUnavailable: boolean
+  publicOpen: boolean
   baseline: ExperimentArm
   variant: ExperimentArm
   winnerRevisionId: string | null

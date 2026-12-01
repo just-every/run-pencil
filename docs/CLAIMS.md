@@ -44,7 +44,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | FLOW-014 | Valid questions | published | done | `tests/e2e/review-corrections.spec.ts` |
 | FLOW-015 | Stable structure IDs | published | done | `tests/contract/data-release.contract.test.ts`; `tests/runtime/foundation.worker.test.ts` |
 | FLOW-016 | Published policy snapshot | published | done | `tests/runtime/graph-reachability.worker.test.ts`; `tests/runtime/policy-snapshot.worker.test.ts` |
-| FLOW-017 | Revision admission | published | done | `tests/runtime/distribution.worker.test.ts`; `tests/runtime/journey.worker.test.ts` |
+| FLOW-017 | Revision admission | published | done | `tests/runtime/distribution.worker.test.ts`; `tests/runtime/journey.worker.test.ts`; `tests/runtime/completion-experiments.worker.test.ts` |
 | FLOW-018 | Revision counts | published | done | `tests/runtime/journey.worker.test.ts` |
 | FLOW-019 | Answer values by type | published | done | `tests/e2e/ledger-filters.spec.ts`; `tests/runtime/foundation.worker.test.ts`; `tests/runtime/ledger-filters.worker.test.ts` |
 | FLOW-020 | Required applies to the path taken | published | done | `tests/runtime/journey.worker.test.ts` |
