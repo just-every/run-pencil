@@ -9,7 +9,7 @@ import { invalidCapabilityPath } from './core/app/capability-paths'
 import { runScheduledMaintenance } from './core/app/maintenance'
 import { publicRequestRateLimitResponse } from './core/app/public-paths'
 import start from '@tanstack/react-start/server-entry'
-import { workerApp, initializePencil } from './core/app/worker'
+import { workerApp, initializePencil, signInRedirect } from './core/app/worker'
 import { createPencilPlatform } from './core/platform/runtime'
 import type { WorkerBindings } from './core/app/environment'
 import { DeploymentConfigurationError, isLoopbackRequest } from './core/platform/config/runtime'
@@ -88,11 +88,7 @@ async function fetchPencil(request: Request, bindings: WorkerBindings, execution
         if (error instanceof AuthError) return new Response('Forbidden', { status: 403 })
         throw error
       }
-      if (!session) {
-        const signin = new URL('/signin', request.url)
-        signin.searchParams.set('returnTo', path)
-        return Response.redirect(signin, 302)
-      }
+      if (!session) return signInRedirect(request)
       if (await unfinishedOwnerSetup(services, request)) return Response.redirect(new URL('/setup', request.url), 302)
     }
     const denied = await publicRequestRateLimitResponse(request, services.responses)

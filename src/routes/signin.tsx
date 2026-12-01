@@ -15,9 +15,9 @@ function signInDestination(value: unknown) {
 }
 
 export const Route = createFileRoute('/signin')({
-  validateSearch: (search: Record<string, unknown>) => ({
+  validateSearch: (search: Record<string, unknown>): { invalid?: string; notice?: 'access-removed'; login_hint?: string; returnTo?: string } => ({
     invalid: typeof search.invalid === 'string' ? search.invalid : undefined,
-    notice: search.notice === 'access-removed' ? 'access-removed' as const : undefined,
+    notice: search.notice === 'access-removed' ? 'access-removed' : undefined,
     login_hint: emailHint(search.login_hint) ?? emailHint(search.email),
     returnTo: signInDestination(search.returnTo),
   }),

@@ -31,6 +31,7 @@ contract('WORK-004', 'operators open the linked submission, schedule handoff ema
   await expect(page).toHaveURL(url => url.pathname === '/signin' && url.searchParams.get('returnTo') === inboxLink)
   await page.getByLabel('Operator email').fill(email)
   await page.getByRole('button', { name: /Send.*link/i }).click()
+  await expect(page.getByText(/Check your email/)).toBeVisible()
   await openMailLink(page, email)
   await page.getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(page).toHaveURL(url => url.pathname + url.search === inboxLink)

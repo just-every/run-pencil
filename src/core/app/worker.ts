@@ -59,7 +59,7 @@ function unauthenticatedResponse() {
   )
 }
 
-function signInRedirect(request: Request) {
+export function signInRedirect(request: Request) {
   const current = new URL(request.url)
   const redirect = new URL('/signin', current)
   redirect.searchParams.set('returnTo', `${current.pathname}${current.search}`)

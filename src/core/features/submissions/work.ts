@@ -1,16 +1,13 @@
 import { ConflictError, ForbiddenError, NotFoundError } from '../../shared/errors'
 import { releasedSubmission } from './read'
 import type { FinishWork, ScheduleWork, SubmissionWork, WorkMail } from './work-model'
+import { activeWorkOperator, workCanFinish } from './work-policy'
 import { submissionBatch } from './write'
 
 export type WorkScope = { workspaceId: string; flowId: string; responseId: string; operatorId: string }
 const responseScope = `r.id=? AND r.flow_id=? AND r.workspace_id=? AND ${releasedSubmission}`
-export const activeWorkOperator = `trim(o.email)<>'' AND NOT EXISTS (
-  SELECT 1 FROM operator_auth_links l JOIN oa_operators auth ON auth.id=l.auth_id
-  WHERE l.operator_id=o.id AND auth.status='inactive'
-)`
 const operatorEligible = `EXISTS(SELECT 1 FROM operators o WHERE o.id=? AND o.workspace_id=r.workspace_id AND ${activeWorkOperator})`
-const finishable = `(work.assignee_id=? OR (work.escalation_id=? AND work.deadline_at<=?))`
+const finishable = workCanFinish('?', '?')
 
 export async function readSubmissionWork(db: D1Database, scope: WorkScope): Promise<{ work: SubmissionWork | null }> {
   const { workspaceId, flowId, responseId, operatorId } = scope
@@ -74,12 +71,19 @@ export async function finishSubmissionWork(db: D1Database, scope: WorkScope, wor
   const { workspaceId, flowId, responseId, operatorId } = scope
   const now = new Date().toISOString()
   const state = action === 'cancel' ? 'cancelled' : work.kind === 'approval' ? 'approved' : 'completed'
+  const status = state === 'approved' ? 'approved' : state === 'completed' ? 'done' : null
   await submissionBatch(db, [
     db.prepare(`INSERT INTO submission_write_assertions(ok) SELECT CASE WHEN EXISTS(
       SELECT 1 FROM responses r JOIN submission_work_items work ON work.response_id=r.id
       WHERE ${responseScope} AND ${operatorEligible} AND work.id=? AND work.state='pending' AND (?='cancel' OR ${finishable})
     ) THEN 1 ELSE 0 END`).bind(responseId, flowId, workspaceId, operatorId, workId, action, operatorId, operatorId, now),
     db.prepare('UPDATE submission_work_items SET state=?,updated_at=? WHERE id=?').bind(state, now, workId),
+    db.prepare(`INSERT INTO audit_entries(id,workspace_id,kind,actor_operator_id,subject_type,subject_id,details_json,created_at)
+      SELECT ?,?,'submission.status_changed',?,'response',response_id,'{"fields":1}',?
+      FROM submission_workflows WHERE response_id=? AND status_id<>?`)
+      .bind(crypto.randomUUID(), workspaceId, operatorId, now, responseId, status),
+    db.prepare(`UPDATE submission_workflows SET status_id=COALESCE(?,status_id),version=version+1,updated_at=? WHERE response_id=?`)
+      .bind(status, now, responseId),
     db.prepare(`INSERT INTO audit_entries(id,workspace_id,kind,actor_operator_id,subject_type,subject_id,details_json,created_at)
       VALUES(?,?,'submission.work_closed',?,'response',?,?,?)`).bind(crypto.randomUUID(), workspaceId, operatorId, responseId, JSON.stringify({ state }), now),
     db.prepare('DELETE FROM submission_write_assertions'),

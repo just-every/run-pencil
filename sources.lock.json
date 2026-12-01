@@ -825,7 +825,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "1f231ba149dee85b57e708242c03218a88b746508a3a0899975c09dc1af1cdb8",
+      "sha256": "34924e2f9472578ede582ba31f2f5ae6e4117c1d547035a3359cf76b28f151eb",
       "executable": false
     },
     "agent-surface.json": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "0a759d6fd9e4416f8f57ee0528571c24a63c15d79933c57a46f164966fa98622",
+      "sha256": "6f352db7d0db01f12d66764c87b96e7610607551e2a9b302706dd02a137f9dd0",
       "executable": false
     },
     "DEMO.md": {
@@ -5165,7 +5165,7 @@
       "executable": false
     },
     "src/core/app/worker.ts": {
-      "sha256": "c262ef432c28365db029958cae495bf979e59333c20b30f2320678b54583bce3",
+      "sha256": "08a6619407fcfe59487a5cbd3cf9abaa1c4d9cfa86b6fb2468b5dbc5e57a31a1",
       "executable": false
     },
     "src/core/features/actions/connection-routes.ts": {
@@ -7841,11 +7841,11 @@
       "executable": false
     },
     "src/core/features/submissions/ui/SubmissionDetail.tsx": {
-      "sha256": "246b09eeafd540f94c5d92e158e5632f2631cd341850379b8418ec297dae6db3",
+      "sha256": "4867c53ade041a0cc004267b911da239f700cd16b9d430b3a71b78f1d2262de7",
       "executable": false
     },
     "src/core/features/submissions/ui/SubmissionWorkPanel.tsx": {
-      "sha256": "e823340d398cfae286bb97c7fafff3f16c1f3b4a46c651b127e88af09966dcf4",
+      "sha256": "4cb4afc8e2a206e4ef271fd9e0bb5126ca684b490df517d8ffa70753a174b0f8",
       "executable": false
     },
     "src/core/features/submissions/ui/WorkflowFilters.tsx": {
@@ -7857,19 +7857,23 @@
       "executable": false
     },
     "src/core/features/submissions/work-dispatcher.ts": {
-      "sha256": "7183c1eb86e08ce514291658653944646b52071d21403bed8aaa268abc9004f5",
+      "sha256": "6e9c8d8c5a837b330476232c224a9fcfcc25ce14e6c9bd0d9ef2839ba1287909",
       "executable": false
     },
     "src/core/features/submissions/work-model.ts": {
       "sha256": "574099ff348bf4856f01b78ae8e54acd43839efba21a7f45ade03f57149a137c",
       "executable": false
     },
+    "src/core/features/submissions/work-policy.ts": {
+      "sha256": "3fdbc9d1ab26d83c1565050bacbb0e98d0a26276b85184d4f6e2847caea3b507",
+      "executable": false
+    },
     "src/core/features/submissions/work.ts": {
-      "sha256": "c2cdc68a424f47c97c297ff71404a40cdf91b6a3b084d9b247296a68448a8dd8",
+      "sha256": "3ea6c184fddb488401faac58aa0c1027bc59b0bd0f6101ff653cf84a79afa5a6",
       "executable": false
     },
     "src/core/features/submissions/write.ts": {
-      "sha256": "35031c58bf5fe35b09d9df48dc0b77bd2990864e669ea31235e74e5aca91105a",
+      "sha256": "8725c8ece46c6a5d1e55cdbd60a778781c7e64355a763c3d45bf0698f49c723b",
       "executable": false
     },
     "src/core/features/traffic/index.ts": {
@@ -8609,7 +8613,7 @@
       "executable": false
     },
     "src/routes/signin.tsx": {
-      "sha256": "78725083834b60081fcccff280eb639d842c100e9c2d741d0c680039e728c49f",
+      "sha256": "6a7e28b6469f15fb969b6318951fcb8fbd78469dc5f9725742029fe765e93a07",
       "executable": false
     },
     "src/routeTree.gen.ts": {
@@ -8621,7 +8625,7 @@
       "executable": false
     },
     "src/server.ts": {
-      "sha256": "629cb39908797616229906b0767bda4199eac11d95dca86090bb0ce42e0031f0",
+      "sha256": "36002b287ac8c8ffb958cd3e2e4e98d57a06ea0cd056280667d758bdafd91ceb",
       "executable": false
     },
     "src/site/client-plugin.ts": {
@@ -9117,7 +9121,7 @@
       "executable": false
     },
     "tests/e2e/submission-work.spec.ts": {
-      "sha256": "b402a85d4707bffb044edbc1475b15435b677535f84f8e4911dc4e545373fa0f",
+      "sha256": "1b2fb74d74388223c9a205b95dddd871d20f4af32fd47bd5f36cfaa70507a0c1",
       "executable": false
     },
     "tests/e2e/surveymonkey-import.spec.ts": {
@@ -9821,7 +9825,7 @@
       "executable": false
     },
     "tests/runtime/submission-work.worker.test.ts": {
-      "sha256": "44768fcfea506b1a565242436e79e34e9657a7ac417e1864666415c610292af3",
+      "sha256": "fc339efd6a90f688cc87ad4b87c626efc826b24d0b05a1e2c0d80e02f4781890",
       "executable": false
     },
     "tests/runtime/submissions.worker.test.ts": {

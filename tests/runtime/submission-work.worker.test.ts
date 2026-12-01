@@ -2,6 +2,7 @@ import { applyD1Migrations, env, type D1Migration } from 'cloudflare:test'
 import { beforeAll, expect, vi } from 'vitest'
 import { contract } from '../../src/test/contract'
 import type { SubmissionWork } from '../../src/core/features/submissions/work-model'
+import type { SubmissionDetail, SubmissionRead } from '../../src/core/features/submissions/model'
 import type { WorkerBindings } from '../../src/core/app/environment'
 import worker from '../../src/core/app/worker'
 import { actionsHttp } from './actions-fixture'
@@ -26,6 +27,19 @@ async function readWork(response: Response, status = 200) {
   return (await response.json<{ work: SubmissionWork }>()).work
 }
 
+async function readInbox(call: Awaited<ReturnType<typeof actionsHttp>>['call'], workUrl: string) {
+  const response = await call(workUrl.slice(0, -'/work'.length))
+  expect(response.status).toBe(200)
+  return (await response.json<SubmissionDetail>()).submission
+}
+
+async function setInboxStatus(call: Awaited<ReturnType<typeof actionsHttp>>['call'], workUrl: string, statusId: string, version?: number) {
+  const inbox = await readInbox(call, workUrl)
+  return call(workUrl.replace(/\/[^/]+\/work$/, '/bulk'), {
+    responses: [{ id: inbox.responseId, version: version ?? inbox.version }], changes: { statusId },
+  })
+}
+
 contract(['WORK-004', 'BASE-ACCESS-004'], 'submission work is scoped to a released submission and active workspace operators, and closing it cancels queued mail', async () => {
   const fixture = await actionsHttp()
   const url = await submission(fixture)
@@ -47,6 +61,7 @@ contract(['WORK-004', 'BASE-ACCESS-004'], 'submission work is scoped to a releas
   const approved = await readWork(await fixture.as(fixture.owner.token)(url + '/' + work.id, { action: 'finish' }))
   expect(approved.state).toBe('approved')
   expect(approved.deliveries.map(row => row.status)).toEqual(Array(4).fill('cancelled'))
+  expect((await readInbox(fixture.call, url)).statusId).toBe('approved')
 
   const handoff = await readWork(await fixture.call(url, { ...input, kind: 'handoff' }), 201)
   expect(handoff.id).not.toBe(work.id)
@@ -54,6 +69,26 @@ contract(['WORK-004', 'BASE-ACCESS-004'], 'submission work is scoped to a releas
   const cancelled = await readWork(await fixture.call(url + '/' + handoff.id, { action: 'cancel' }))
   expect(cancelled.state).toBe('cancelled')
   expect(cancelled.deliveries.map(row => row.status)).toEqual(Array(4).fill('cancelled'))
+})
+
+contract('WORK-004', 'closing through inbox statuses stops mail atomically without attributing an approval to another operator', async () => {
+  const fixture = await actionsHttp()
+  const url = await submission(fixture)
+  const input = schedule(fixture)
+  const approval = await readWork(await fixture.call(url, input), 201)
+  const inbox = await readInbox(fixture.call, url)
+  expect((await setInboxStatus(fixture.call, url, 'approved', inbox.version - 1)).status).toBe(409)
+  expect(await readWork(await fixture.call(url))).toMatchObject({ id: approval.id, state: 'pending' })
+  expect((await setInboxStatus(fixture.call, url, 'approved')).status).toBe(200)
+  expect(await readWork(await fixture.call(url))).toMatchObject({ id: approval.id, state: 'cancelled' })
+
+  const handoff = await readWork(await fixture.call(url, { ...input, kind: 'handoff', assigneeId: input.escalationId, escalationId: input.assigneeId }), 201)
+  expect((await setInboxStatus(fixture.call, url, 'approved')).status).toBe(200)
+  expect(await readWork(await fixture.call(url))).toMatchObject({ id: handoff.id, state: 'pending' })
+  expect((await setInboxStatus(fixture.call, url, 'done')).status).toBe(200)
+  const completed = await readWork(await fixture.call(url))
+  expect(completed).toMatchObject({ id: handoff.id, state: 'completed' })
+  expect(completed.deliveries.map(row => row.status)).toEqual(Array(4).fill('cancelled'))
 })
 
 type Mail = { subject: string; personalizations: { to: { email: string }[] }[]; headers: Record<string, string>; custom_args: { rer_delivery_id: string } }
@@ -107,7 +142,10 @@ contract(['WORK-004', 'WS-002', 'BASE-OPS-003'], 'two approval reminders and one
     expect(linked.responses.map(response => response.id)).toEqual([responseId])
 
     expect((await readWork(await fixture.call(url))).canFinish).toBe(true)
-    const approved = await readWork(await fixture.as(fixture.owner.token)(url + '/' + approval.id, { action: 'finish' }))
+    const approvalResult = await setInboxStatus(fixture.as(fixture.owner.token), url, 'approved')
+    expect(approvalResult.status).toBe(200)
+    expect((await approvalResult.json<SubmissionRead>()).submissions[0].statusId).toBe('approved')
+    const approved = await readWork(await fixture.call(url))
     expect(approved.state).toBe('approved')
     expect(approved.deliveries.map(delivery => delivery.status)).toEqual(['sent', 'sent', 'sent', 'cancelled'])
     await tick('2026-12-02T16:31:00.000Z')

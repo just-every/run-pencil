@@ -3,7 +3,7 @@ import type { MailConfiguration } from '../../platform/mail'
 import { insideSendingWindow, nextSendingInstant, retryInstant, type SendingWindow } from '../distribution'
 import { notificationSenderError } from '../notifications'
 import { releasedSubmission } from './read'
-import { activeWorkOperator } from './work'
+import { activeWorkOperator } from './work-policy'
 import type { SubmissionWork, WorkMail } from './work-model'
 
 const eligible = `work.state='pending' AND work.armed=1 AND ${releasedSubmission}`

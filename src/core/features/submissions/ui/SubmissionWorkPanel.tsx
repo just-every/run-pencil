@@ -8,9 +8,9 @@ import { WorkScheduleForm } from './WorkScheduleForm'
 const stateLabels = { pending: 'Pending', approved: 'Approved', completed: 'Completed', cancelled: 'Cancelled' }
 const deliveryLabels: Record<WorkMail['status'], string> = { pending: 'Scheduled', sending: 'Sending', sent: 'Sent', failed: 'Failed', unknown: 'Delivery unknown', cancelled: 'Cancelled' }
 
-export function SubmissionWorkPanel({ flowId, responseId, operators, assignee, time, onScheduled }: {
+export function SubmissionWorkPanel({ flowId, responseId, operators, assignee, time, onUpdated }: {
   flowId: string; responseId: string; operators: SubmissionOperator[]; assignee?: string
-  time: (value: string) => string; onScheduled: () => void
+  time: (value: string) => string; onUpdated: () => void
 }) {
   const [work, setWork] = useState<SubmissionWork | null>()
   const [error, setError] = useState('')
@@ -53,10 +53,10 @@ export function SubmissionWorkPanel({ flowId, responseId, operators, assignee, t
     }
   }
   async function schedule(input: ScheduleWork) {
-    if (await mutate(() => submissionsApi.scheduleWork(flowId, responseId, input))) onScheduled()
+    if (await mutate(() => submissionsApi.scheduleWork(flowId, responseId, input))) onUpdated()
   }
-  function finish(action: FinishWork['action']) {
-    if (work) void mutate(() => submissionsApi.finishWork(flowId, responseId, work.id, { action }))
+  async function finish(action: FinishWork['action']) {
+    if (work && await mutate(() => submissionsApi.finishWork(flowId, responseId, work.id, { action }))) onUpdated()
   }
 
   return <section className="submission-work" aria-labelledby="submission-work-title">
