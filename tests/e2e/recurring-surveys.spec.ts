@@ -19,6 +19,7 @@ contract('DIST-016', 'Share schedules and skips a recurring public survey and Re
 
   await page.goto(`/app/flows/${flow.id}/builder?panel=share`)
   await expect(page).toHaveURL(/\?panel=share$/)
+  await page.getByText('Surveys and invitations', {exact:true}).click()
   const schedule = page.getByRole('region', {name:'Recurring surveys'})
   await expect(schedule).toBeVisible()
   await schedule.getByLabel('Schedule name').fill('Monthly customer pulse')
@@ -56,6 +57,7 @@ contract('DIST-016', 'Share schedules and skips a recurring public survey and Re
   expect(updated.status()).toBe(200)
   await post(root + '/publish', {expectedVersion:await version()})
   await page.goto(`/app/flows/${flow.id}/builder?panel=share`)
+  await page.getByText('Surveys and invitations', {exact:true}).click()
   const launched = page.getByRole('region',{name:'Publish proof'})
   await expect(launched.getByText('Launched',{exact:true})).toBeVisible()
   await launched.getByText(/^QR and kiosk · Publish proof/).click()

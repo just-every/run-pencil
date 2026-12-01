@@ -95,10 +95,10 @@ export async function proveChatSettings(page:Page,info:TestInfo){
     for(const viewport of [{width:1440,height:900},{width:390,height:844}]){await page.setViewportSize(viewport);await settings.scrollIntoViewIfNeeded();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);await capture('teams-form')}
   }finally{
     try{
-      await Promise.all(['slack','teams'].map(async platform=>{
+      for(const platform of ['slack','teams']){
         if(flowId)await request(`/api/app/flows/${flowId}/chat/${platform}`,'DELETE',{})
         await request(`/api/app/connections/${platform}`,'DELETE',{})
-      }))
+      }
     }finally{await new Promise<void>(resolve=>{receiver.closeAllConnections();receiver.close(()=>resolve())})}
   }
 }

@@ -6281,7 +6281,7 @@
       "executable": false
     },
     "src/core/features/flows/ui/authoring.css": {
-      "sha256": "fee59af35e8ced00f33ef497eb65261fcc5123931b4f2ddcac605029b6664b25",
+      "sha256": "029d37689a96f866d9caa1aae1754e72682ee1ccef4e673420992e63bb4b7f5b",
       "executable": false
     },
     "src/core/features/flows/ui/BranchEditor.tsx": {
@@ -6341,7 +6341,7 @@
       "executable": false
     },
     "src/core/features/flows/ui/FlowBuilderPage.tsx": {
-      "sha256": "50614768190f9e8d4dfacb33510da7862795cf4eaa6e168b38a95ffe044453b9",
+      "sha256": "c0389b2cfbfd5ca2fed09f2fdf7ceba63edb2b718a2b4cb27ac72ea4c5b10c32",
       "executable": false
     },
     "src/core/features/flows/ui/FlowLifecycle.tsx": {
@@ -9249,7 +9249,7 @@
       "executable": false
     },
     "tests/e2e/chat-settings-proof.ts": {
-      "sha256": "d4ce07b00ba8371b3abcd912d6d52398b545587663b066d77b1fe180d255e18e",
+      "sha256": "83d3667456175de4f885c3f6b517e40bb661b28bec7dbc2fc4f35813e5561e1b",
       "executable": false
     },
     "tests/e2e/client-secrets.spec.ts": {
@@ -9285,7 +9285,7 @@
       "executable": false
     },
     "tests/e2e/distribution-foundation.spec.ts": {
-      "sha256": "b6f2eabe8a45189fba759e0b02e5b2a33b9eed880372dff38ed071ff4109fab5",
+      "sha256": "0999a9bcbf953b74eb7e1c832bd2f5a3e6bedabe18f79d50fa5a432b634c60b4",
       "executable": false
     },
     "tests/e2e/distribution-helpers.ts": {
@@ -9501,7 +9501,7 @@
       "executable": false
     },
     "tests/e2e/recurring-surveys.spec.ts": {
-      "sha256": "14d4903892f0531f680d0e806ea0896b834649c942bc813b4edf07597197c425",
+      "sha256": "f65e5482a0b905fa9af5031433742eeb8f8779106963d5dee201964edcc7b227",
       "executable": false
     },
     "tests/e2e/rendering-migration.spec.ts": {
@@ -9633,7 +9633,7 @@
       "executable": false
     },
     "tests/e2e/templates.spec.ts": {
-      "sha256": "eae8174ff3b80460a7091b41f5034eaadfc45a45e1a155ccb0cdecd8cd6f4e57",
+      "sha256": "bbbf1912283fde4f7620ae4c491d6868d169827e4dcf8f5176c5152d103366a3",
       "executable": false
     },
     "tests/e2e/text-privacy-foundation.spec.ts": {
