@@ -1,5 +1,6 @@
 /* The operator shell: lockup, Flows, Audience, Actions and Settings with the landing's yellow current-page stroke, and Sign out at the far right. */
-.pencil-wordmark { display: inline-flex; flex: 0 1 auto; min-width: 0; max-width: 260px; align-items: center; gap: 10px; color: var(--ink); font-size: clamp(17px, 4.5vw, 24px); font-weight: 600; letter-spacing: -0.035em; line-height: 1.1; text-decoration: none; }
+.operator-header > .control-tooltip { flex: 0 1 auto; min-width: 0; max-width: 260px; }
+.pencil-wordmark { display: inline-flex; flex: 0 1 auto; min-width: 0; max-width: 100%; align-items: center; gap: 10px; color: var(--ink); font-size: clamp(17px, 4.5vw, 24px); font-weight: 600; letter-spacing: -0.035em; line-height: 1.08; text-decoration: none; }
 .pencil-wordmark [data-rer-name] { min-width: 0; overflow-wrap: anywhere; }
 .pencil-mark { flex: none; }
 
@@ -26,7 +27,8 @@
 
 @media (max-width: 620px) {
   .operator-header { min-height: 60px; gap: 8px; }
-  .pencil-wordmark { gap: 8px; max-width: calc(100% - 96px); font-size: clamp(16px, 4.4vw, 20px); }
+  .operator-header > .control-tooltip { flex: 1 1 0; max-width: none; }
+  .pencil-wordmark { gap: 8px; font-size: clamp(16px, 4.4vw, 20px); }
   .pencil-wordmark .pencil-mark { width: 26px; height: 26px; }
   /* Flows, Audience, Actions and Settings plus Sign out stay on one row at phone width. */
   .operator-nav { gap: 10px; margin-left: auto; font-size: 14px; }
