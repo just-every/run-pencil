@@ -1,8 +1,9 @@
 import { useState } from 'react'
+import { handoffSearchParam } from '../../../shared/formHandoff'
 
 export function HandoffLink({ slug, token }: { slug: string; token: string }) {
   const [status, setStatus] = useState('')
-  const link = new URL(`/f/${encodeURIComponent(slug)}?handoff=1#${token}`, window.location.origin).href
+  const link = new URL(`/f/${encodeURIComponent(slug)}?${handoffSearchParam}=1#${token}`, window.location.origin).href
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(link)

@@ -1,3 +1,4 @@
+import { handoffSearchParam } from '../core/shared/formHandoff'
 import { HandoffFlowPage } from '../core/features/responses/ui/HandoffFlowPage'
 import { EditFlowPage } from '../core/features/responses/ui/EditFlowPage'
 import { createFileRoute, notFound } from '@tanstack/react-router'
@@ -8,8 +9,8 @@ import { PaymentReturnPage } from '../core/features/responses/ui/PaymentReturnPa
 import { PublicDocument } from '../core/features/responses/ui/PublicDocument'
 export const Route = createFileRoute('/f/$slug')({
   validateSearch:(search:Record<string,unknown>):{handoff?:1;completed?:1;identity?:string;edit?:string;collector?:string;resume?:string;kiosk?:number;'payment-return'?:'success'|'cancel';'payment-key'?:string}=>{
-    if (search.handoff !== undefined) {
-      if (String(search.handoff) !== '1' || Object.keys(search).some(key => key !== 'handoff' && (key !== 'completed' || String(search.completed) !== '1'))) throw notFound()
+    if (search[handoffSearchParam] !== undefined) {
+      if (String(search[handoffSearchParam]) !== '1' || Object.keys(search).some(key => key !== handoffSearchParam && (key !== 'completed' || String(search.completed) !== '1'))) throw notFound()
       return { handoff: 1, ...(search.completed === undefined ? {} : { completed: 1 }) }
     }
     if(search.edit!==undefined && (typeof search.edit!=='string' || !/^[a-f0-9]{64}$/.test(search.edit) || search.resume!==undefined || search.kiosk!==undefined || search['payment-key']!==undefined))throw notFound()

@@ -3,7 +3,7 @@ import { formattedAnswer, interpolateAnswerRecall } from '../../shared/answerRec
 import { closedFlowFor } from '../../shared/closedFlow'
 import { FlowClosedError, SessionUnavailableError, ValidationError } from '../../shared/errors'
 import { revisionBranchSelection } from '../../shared/flowPolicies'
-import { handoffSectionFlow } from '../../shared/formHandoff'
+import { handoffSectionFlow, sectionCalculations } from '../../shared/formHandoff'
 import { formSettings } from '../../shared/hiddenFields'
 import { matrixRows } from '../../shared/matrix'
 import { presentFlow, type PresentationOrder } from '../../shared/presentationOrder'
@@ -103,14 +103,16 @@ export class HandoffService {
     const second = handoffSectionFlow(presented, handoff, 'second')
     const { handoff: _handoff, ...settings } = presented.formSettings
     const sharedIds = new Set(handoff.sharedStepIds)
-    const sharedValues = Object.fromEntries((JSON.parse(row.answers_json) as AnswerInput[])
-      .filter(answer => sharedIds.has(answer.stepId)).map(answer => [answer.stepId, answer.value]))
-    const sharedAnswers = full.steps.filter(step => sharedIds.has(step.id) && Object.hasOwn(sharedValues, step.id)).map(step => {
-      const recall = (text: string) => text.includes('{{') ? interpolateAnswerRecall(text, full, sharedValues, step.id) : text
-      return { prompt: recall(step.prompt), value: sharedAnswerValue(step, full.choices.filter(choice => choice.stepId === step.id), sharedValues[step.id], recall) }
+    const answers = Object.fromEntries((JSON.parse(row.answers_json) as AnswerInput[]).map(answer => [answer.stepId, answer.value]))
+    const shareableVariables = sectionCalculations(settings.calculations ?? [], sharedIds)
+    const shareable = new Set([...sharedIds, ...shareableVariables.map(calculation => `variable:${calculation.id}`)])
+    const sharedAnswers = full.steps.filter(step => sharedIds.has(step.id) && Object.hasOwn(answers, step.id)).map(step => {
+      const recall = (text: string) => text.includes('{{') ? interpolateAnswerRecall(text, full, answers, step.id, id => shareable.has(id)) : text
+      return { prompt: recall(step.prompt), value: sharedAnswerValue(step, full.choices.filter(choice => choice.stepId === step.id), answers[step.id], recall) }
     })
+    const calculations = sectionCalculations(settings.calculations ?? [], new Set(second.steps.map(step => step.id)))
     return {
-      state: 'open' as const, flow: { ...second, formSettings: settings }, sharedAnswers,
+      state: 'open' as const, flow: { ...second, formSettings: { ...settings, calculations } }, sharedAnswers,
       sessionId: session.id, sessionToken: token, revisionId: revision.id, currentStepId: handoff.secondStepId,
       answers: [], loadTime: await issueLoadTime(this.loadTimeSecret, revision.id),
     }

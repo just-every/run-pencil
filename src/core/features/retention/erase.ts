@@ -22,6 +22,7 @@ export async function eraseRetainedItem(db:D1Database,item:RetainedItem,now:stri
       {sql:'DELETE FROM respondent_session_step_events WHERE session_id=?',params:[item.item_id]},
       {sql:'DELETE FROM respondent_sessions WHERE id=?',params:[item.item_id]},
       {sql:'DELETE FROM respondent_saves WHERE session_id=?',params:[item.item_id]},
+      {sql:'DELETE FROM respondent_handoffs WHERE session_id=? AND response_id IS NULL',params:[item.item_id]},
       restoreCheckpoint,
       {sql:'DELETE FROM ik_d1_assertions'},after,
     ].map(s=>db.prepare(s.sql).bind(...s.params ?? [])))

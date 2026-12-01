@@ -1,7 +1,10 @@
 import type { FlowStep, PublicFlow } from '../app/api'
+import { calculationInputs } from './calculationInputs'
+import type { Calculation } from './calculations'
 import { formLimits } from './formLimits'
 import { retainedPresentation } from './presentationOrder'
 
+export const handoffSearchParam = '__pencil_handoff'
 export type FormHandoff = { secondStepId: string; sharedStepIds: string[] }
 export type SharedHandoffAnswer = { prompt: string; value: string }
 
@@ -24,6 +27,13 @@ export function handoffSections<T extends Pick<FlowStep, 'id' | 'position'>>(ste
     first: steps.filter(step => step.position < start.position),
     second: steps.filter(step => step.position >= start.position),
   }
+}
+
+export function sectionCalculations(calculations: readonly Calculation[], stepIds: ReadonlySet<string>) {
+  return calculations.filter(calculation => {
+    const inputs = calculationInputs(calculations, calculation.id)
+    return inputs.hidden.size === 0 && [...inputs.answers].every(id => stepIds.has(id))
+  })
 }
 
 export function handoffSectionFlow(flow: PublicFlow, handoff: FormHandoff, section: 'first' | 'second'): PublicFlow {

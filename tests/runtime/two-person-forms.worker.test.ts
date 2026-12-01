@@ -1,5 +1,6 @@
 import { applyD1Migrations, env, SELF, type D1Migration } from 'cloudflare:test'
-import { beforeAll, expect } from 'vitest'
+import { beforeAll, expect, vi } from 'vitest'
+import { maintainPencil } from '../../src/core/app/maintenance'
 import type { BuilderDraft, HandoffResponseState, Ledger } from '../../src/core/app/api'
 import { contract } from '../../src/test/contract'
 import { devKeyHeaders } from '../helpers/dev-key.mjs'
@@ -55,10 +56,14 @@ contract('WORK-003', 'a private continuation locks the first section, shares onl
   await ok(app + '/draft/steps', { expectedVersion: (await draft()).flow.draftVersion, step: { kind: 'completion', questionType: null, prompt: 'Submitted together' } })
   const authored = await draft()
   const [shared, privateStep, second, last, done] = authored.steps
+  await ok(app + '/draft/steps', { expectedVersion: authored.flow.draftVersion, step: { kind: 'completion', questionType: null, prompt: 'Escalated' } })
+  const escalated = (await draft()).steps.at(-1)!
+  const privateCalculation = { id: 'private-derived', name: 'Private derived value', type: 'text', expression: { kind: 'answer', stepId: privateStep.id } }
+  const localCalculation = { id: 'manager-derived', name: 'Manager notes value', type: 'text', expression: { kind: 'answer', stepId: last.id } }
   const saveSettings = async (sharedStepIds: string[]) => {
     const { flow, formSettings } = await draft()
     return ok(app + '/draft/settings', {
-      expectedVersion: flow.draftVersion, settings: { ...formSettings, handoff: { secondStepId: second.id, sharedStepIds } },
+      expectedVersion: flow.draftVersion, settings: { ...formSettings, calculations: [privateCalculation, localCalculation], handoff: { secondStepId: second.id, sharedStepIds } },
     }, 'PUT')
   }
   const publish = async () => request(app + '/publish', { expectedVersion: (await draft()).flow.draftVersion })
@@ -67,7 +72,24 @@ contract('WORK-003', 'a private continuation locks the first section, shares onl
   expect(invalidPublication.status).toBe(400)
   expect(await invalidPublication.text()).toContain('Only first-section questions can be shared')
   await saveSettings([shared.id])
+  const branchOn = async (calculationId: string) => ok(app + '/draft/branches', {
+    expectedVersion: (await draft()).flow.draftVersion,
+    rules: [{
+      sourceStepId: last.id, destinationStepId: escalated.id, predicateKind: 'equals', expectedValue: null, position: 0,
+      condition: { kind: 'test', stepId: `variable:${calculationId}`, operator: 'equals', value: 'Escalate' },
+    }],
+  }, 'PUT')
+  await branchOn(privateCalculation.id)
+  const privateBranch = await publish()
+  expect(privateBranch.status).toBe(400)
+  expect(await privateBranch.text()).toContain('Second-section branch conditions must use second-section questions')
+  await branchOn(localCalculation.id)
   expect((await publish()).status).toBe(201)
+
+  const invite = await request(app + '/distribution', { contactIds: ['not-a-contact'], commandKey: crypto.randomUUID() })
+  expect(invite.status).toBe(400)
+  expect(await invite.text()).toContain('Invitations are unavailable')
+  expect(await ok(app + '/distribution')).toMatchObject({ launches: [], participants: [] })
 
   const first = await ok<Session>(publicFlow + '/sessions', { deviceClass: 'desktop' })
   await matureLoad(first)
@@ -100,13 +122,14 @@ contract('WORK-003', 'a private continuation locks the first section, shares onl
   expect(opened.headers.get('cache-control')).toBe('no-store')
   expect(opened.headers.get('x-robots-tag')).toBe('noindex, nofollow')
   const raw = await opened.text()
-  for (const privateValue of [privateStep.id, privateStep.prompt, firstAnswers[1].value, sessionToken]) expect(raw).not.toContain(privateValue)
+  for (const privateValue of [privateStep.id, privateStep.prompt, firstAnswers[1].value, privateCalculation.id, privateCalculation.name, sessionToken]) expect(raw).not.toContain(privateValue)
   const continuation = JSON.parse(raw) as Extract<HandoffResponseState, { state: 'open' }>
   expect(continuation).toMatchObject({
     state: 'open', revisionId, sessionId, currentStepId: second.id, answers: [],
     sharedAnswers: [{ prompt: shared.prompt, value: firstAnswers[0].value }],
   })
-  expect(continuation.flow.steps.map(step => step.id)).toEqual([second.id, last.id, done.id])
+  expect(continuation.flow.steps.map(step => step.id)).toEqual([second.id, last.id, done.id, escalated.id])
+  expect(continuation.flow.formSettings?.calculations).toEqual([localCalculation])
   await matureLoad(continuation)
   const submission = { sessionId, sessionToken: continuation.sessionToken, loadTime: continuation.loadTime, idempotencyKey: crypto.randomUUID(), answers: secondAnswers }
 
@@ -142,4 +165,55 @@ contract('WORK-003', 'a private continuation locks the first section, shares onl
   await request(`/api/app/responses/${receipts[0].responseId}`, {}, 'DELETE').then(response => expect(response.status).toBe(204))
   expect(await env.DB.prepare('SELECT session_id FROM respondent_handoffs WHERE session_id=?').bind(sessionId).first()).toBeNull()
   expect((await ledger()).total).toBe(0)
+}, 90_000)
+
+contract(['WORK-003', 'GOV-003'], 'closing a handoff revokes access while legal hold preserves its answers until notice elapses', async () => {
+  const slug = 'held-handoff-' + crypto.randomUUID().slice(0, 8)
+  const { id } = await ok<{ id: string }>('/api/app/flows', { title: 'Handoff under legal hold', slug })
+  const app = `/api/app/flows/${id}`
+  const publicFlow = `/api/public/flows/${slug}`
+  const draft = () => ok<BuilderDraft>(app + '/draft')
+  for (const prompt of ['Private first answer', 'Second answer']) {
+    await ok(app + '/draft/steps', { expectedVersion: (await draft()).flow.draftVersion, step: { kind: 'question', questionType: 'short_text', prompt, required: true } })
+  }
+  await ok(app + '/draft/steps', { expectedVersion: (await draft()).flow.draftVersion, step: { kind: 'completion', questionType: null, prompt: 'Done' } })
+  const authored = await draft()
+  const [first, second] = authored.steps
+  await ok(app + '/draft/settings', {
+    expectedVersion: authored.flow.draftVersion,
+    settings: { ...authored.formSettings, handoff: { secondStepId: second.id, sharedStepIds: [] } },
+  }, 'PUT')
+  await ok(app + '/publish', { expectedVersion: (await draft()).flow.draftVersion })
+  const { sessionId, sessionToken, loadTime } = await ok<Session>(publicFlow + '/sessions', { deviceClass: 'desktop' })
+  const answers = [{ stepId: first.id, value: 'Held private answer' }]
+  const { token } = await ok<{ token: string }>(publicFlow + '/sessions/handoff', { sessionId, sessionToken, loadTime, answers })
+  const stored = () => env.DB.prepare('SELECT answers_json,token_hash,created_at FROM respondent_handoffs WHERE session_id=?').bind(sessionId).first()
+  expect(await stored()).toMatchObject({ answers_json: JSON.stringify(answers), created_at: expect.any(String) })
+
+  await ok(app + '/retention', { days: 30, legalHold: true, version: 0, confirmAutomaticDeletion: false }, 'PUT')
+  expect((await request(app + '/close', {})).ok).toBe(true)
+  expect(await ok(publicFlow + '/handoff', { token })).toEqual({ state: 'unavailable' })
+  expect((await request(publicFlow + '/sessions/advance', { sessionId, sessionToken: token, stepId: second.id })).status).toBe(400)
+  expect(await stored()).toMatchObject({ answers_json: JSON.stringify(answers), token_hash: null })
+
+  const day = 86_400_000
+  const releaseAt = Date.now() + 60 * day
+  await env.DB.prepare('UPDATE oa_sessions SET expires_at=?').bind(releaseAt + day).run()
+  await maintainPencil(env, releaseAt)
+  expect(await stored()).toMatchObject({ answers_json: JSON.stringify(answers) })
+
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    vi.setSystemTime(releaseAt)
+    const released = await ok<{ notices: { saves: number; earliestDeletion: string } }>(
+      app + '/retention', { days: 30, legalHold: false, version: 1, confirmAutomaticDeletion: true }, 'PUT',
+    )
+    expect(released.notices).toMatchObject({ saves: 1, earliestDeletion: new Date(releaseAt + 7 * day).toISOString() })
+    await maintainPencil(env, releaseAt + 7 * day - 1)
+    expect(await stored()).toMatchObject({ answers_json: JSON.stringify(answers) })
+    await maintainPencil(env, releaseAt + 7 * day)
+    expect(await stored()).toBeNull()
+    expect(await env.DB.prepare('SELECT id FROM respondent_sessions WHERE id=?').bind(sessionId).first()).toBeNull()
+    expect(await env.DB.prepare("SELECT item_id FROM retention_notices WHERE kind='save' AND item_id=?").bind(sessionId).first()).toBeNull()
+  } finally { vi.useRealTimers() }
 }, 90_000)

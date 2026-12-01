@@ -241,7 +241,7 @@ test('[DATA-001,BASE-DATA-001,IMPORT-004,BASE-OPS-003,LEDG-006,PAY-001] whole-da
           const handoffAnswers = JSON.stringify([{stepId:'stable-question',value:'A private first-section answer'}])
           const expiresAt = '2026-11-06T00:00:00.000Z'
           insert('respondent_sessions', {id:'handoff-session',revision_id:'r',source:'direct',device_class:'desktop',furthest_step_id:'stable-question',session_token_hash:'synthetic-first-hash',expires_at:expiresAt,created_at:stamp,updated_at:stamp})
-          insert('respondent_handoffs', {session_id:'handoff-session',revision_id:'r',first_token_hash:'synthetic-first-hash',token_hash:'synthetic-handoff-hash',request_hash:'synthetic-request-hash',answers_json:handoffAnswers,expires_at:expiresAt})
+          insert('respondent_handoffs', {session_id:'handoff-session',revision_id:'r',first_token_hash:'synthetic-first-hash',token_hash:'synthetic-handoff-hash',request_hash:'synthetic-request-hash',answers_json:handoffAnswers,expires_at:expiresAt,created_at:stamp})
           insert('form_retention',{flow_id:'f',days:30,legal_hold:1,version:1,change_id:'retention-change',created_at:stamp,updated_at:stamp})
           for(const [kind,item_id] of [['response','response'],['save','saved-session']])insert('retention_notices',{flow_id:'f',kind,item_id,policy_version:1,notified_at:stamp,delete_after:'2026-11-06T00:00:00.000Z'})
           const value = JSON.stringify('CAFE\u0301 Straße · Original\n"quoted", =literal 😀\u0000')
@@ -286,7 +286,7 @@ test('[DATA-001,BASE-DATA-001,IMPORT-004,BASE-OPS-003,LEDG-006,PAY-001] whole-da
             assert.equal(restored.prepare("SELECT response_id FROM response_search_values WHERE instr(value,?)>0").get('café strasse').response_id,'response')
             assert.deepEqual({ ...restored.prepare('SELECT r.state, r.participant_id, p.contact_id, d.status FROM responses r JOIN invitation_participants p ON p.id=r.participant_id JOIN mail_deliveries d ON d.participant_id=p.id').get() }, { state: 'quarantined', participant_id: 'p', contact_id: 'c', status: 'unknown' })
             assert.deepEqual({...restored.prepare('SELECT token_hash,delivery_email,answers_json FROM respondent_saves').get()},{token_hash:null,delivery_email:null,answers_json:savedAnswers})
-            assert.deepEqual({...restored.prepare('SELECT session_id,first_token_hash,token_hash,request_hash,answers_json FROM respondent_handoffs').get()},{session_id:'handoff-session',first_token_hash:null,token_hash:null,request_hash:null,answers_json:handoffAnswers})
+            assert.deepEqual({...restored.prepare('SELECT session_id,first_token_hash,token_hash,request_hash,answers_json,expires_at,created_at FROM respondent_handoffs').get()},{session_id:'handoff-session',first_token_hash:null,token_hash:null,request_hash:null,answers_json:handoffAnswers,expires_at:expiresAt,created_at:stamp})
             assert.equal(restored.prepare("SELECT session_token_hash FROM respondent_sessions WHERE id='handoff-session'").get().session_token_hash,null)
             assert.equal(restored.prepare("SELECT count(*) n FROM audit_entries WHERE kind='response.resume-requested'").get().n,1)
             assert.equal(restored.prepare('SELECT count(*) n FROM rer_mail_development_outbox').get().n,0)

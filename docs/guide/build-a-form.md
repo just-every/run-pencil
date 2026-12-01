@@ -100,9 +100,9 @@ Behind each label sits an **Answer value** that Pencil makes from the label. CSV
 
 Open **Publication options**, then **Two-person form**. Choose the question that starts the second section. Check any earlier answers the second respondent should be able to read, then choose **Save two-person settings** and publish. Both sections can have answer paths. Every path through the first section must reach the chosen start question, and second-section routing and recall use questions in that section.
 
-Share the form's open collection link with the first respondent. After answering their section, they choose **Save and get link** and send the private continuation link to the next person. Anyone holding that link can fill in the second section before the response session expires, so send it privately. Earlier answers selected by the builder appear as read-only context. Pencil adds a single response to the ledger after both people finish. Republishing applies changes to new responses. In-progress handoffs keep their original questions and sharing settings.
+Share the form's open collection link with the first respondent. After answering their section, they choose **Save and get link** and send the private continuation link to the next person. Anyone holding that link can fill in the second section before the response session expires, so send it privately. Earlier answers selected by the builder appear as read-only context. Pencil adds a single response to the ledger after both people finish. Republishing applies changes to new responses. In-progress handoffs keep their original questions and sharing settings. Closing the form or its collector revokes pending continuation links. If the form has a retention policy, saved answers follow its notice and legal-hold rules.
 
-Use an open collection link for a two-person form. Invitation links, restricted access, identifying links, hidden fields, prefill, response editing, confirmation emails, email marketing, payments and completion redirects are unavailable with this setting.
+Use an open collection link for a two-person form. Invitation links, restricted access, identifying links, hidden fields, prefill, response editing, email save and resume, confirmation emails, email marketing, payments and completion redirects are unavailable with this setting.
 
 ## Calculations
 

@@ -47,7 +47,7 @@ export function formattedAnswer(step: FlowStep, choices: ChoiceOption[], value: 
  * Operator-authored choice labels resolve against the path before their question.
  * Missing, invalid, skipped and off-path answers insert an empty string.
  */
-export function interpolateAnswerRecall(text: string, flow: FlowGraph, answers: Answers, currentStepId: string): string {
+export function interpolateAnswerRecall(text: string, flow: FlowGraph, answers: Answers, currentStepId: string, canRecall: (id: string) => boolean = () => true): string {
   const choicesByStep = new Map(flow.steps.map(step => [step.id, flow.choices.filter(choice => choice.stepId === step.id)]))
   const valid = Object.fromEntries(flow.steps.flatMap(step => {
     if (step.kind !== 'question' || !Object.hasOwn(answers, step.id)) return []
@@ -61,13 +61,15 @@ export function interpolateAnswerRecall(text: string, flow: FlowGraph, answers: 
   const currentIndex = path.findIndex(step => step.id === currentStepId)
   const earlier = new Map(path.slice(0, Math.max(0, currentIndex)).filter(step => step.kind === 'question').map(step => [step.id, step]))
   return text.replace(/\{\{([^{}]*)\}\}/g, (_token, reference: string) => {
-    const id = reference.trim(), step = earlier.get(id)
+    const id = reference.trim()
+    if (!canRecall(id)) return ''
+    const step = earlier.get(id)
     if (id.startsWith('variable:') && flow.formSettings?.calculations?.some(value=>`variable:${value.id}`===id)) {
       const accepted=Object.fromEntries([...earlier.keys()].filter(id=>Object.hasOwn(valid,id)).map(id=>[id,valid[id]]))
       return String(evaluateCalculations(flow.formSettings.calculations,accepted,flow.hiddenContext?.hidden ?? {})[id.slice(9)] ?? '')
     }
     if (id.startsWith('hidden:') && flow.formSettings?.hiddenFields.some(field=>`hidden:${field.id}`===id)) return String(flow.hiddenContext?.hidden[id.slice(7)] ?? '')
-    return step && Object.hasOwn(valid, id) ? formattedAnswer(step, choicesByStep.get(id)!, valid[id], label => interpolateAnswerRecall(label, flow, answers, step.id)) : ''
+    return step && Object.hasOwn(valid, id) ? formattedAnswer(step, choicesByStep.get(id)!, valid[id], label => interpolateAnswerRecall(label, flow, answers, step.id, canRecall)) : ''
   })
 }
 

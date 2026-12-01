@@ -33,8 +33,8 @@ export class HandoffRepository {
   }) {
     const collector = sessionCollectorAdmissionSql('s.id', 'f.id', input.now, 's.source')
     const result = await this.db.prepare(`INSERT INTO respondent_handoffs
-      (session_id, revision_id, first_token_hash, token_hash, request_hash, answers_json, quarantine_reason, expires_at)
-      SELECT s.id,s.revision_id,s.session_token_hash,?,?,?,?,s.expires_at
+      (session_id, revision_id, first_token_hash, token_hash, request_hash, answers_json, quarantine_reason, expires_at, created_at)
+      SELECT s.id,s.revision_id,s.session_token_hash,?,?,?,?,s.expires_at,?
       FROM respondent_sessions s JOIN flow_revisions r ON r.id=s.revision_id JOIN flows f ON f.id=r.flow_id
       WHERE s.id=? AND s.revision_id=? AND s.session_token_hash=? AND s.completed_at IS NULL AND s.expires_at>?
         AND s.source!='invitation' AND f.status IN ('open','closed') AND r.admission_closed_at IS NULL
@@ -43,7 +43,7 @@ export class HandoffRepository {
           WHERE admitted.revision_id=r.id AND ${admittedResponseSql('admitted')})<r.target_completed_responses)
         AND ${collector.sql}
       ON CONFLICT(session_id) DO NOTHING RETURNING session_id`)
-      .bind(input.tokenHash, input.requestHash, input.answers, input.quarantineReason,
+      .bind(input.tokenHash, input.requestHash, input.answers, input.quarantineReason, input.now,
         input.sessionId, input.revisionId, input.firstHash, input.now, input.now, ...collector.params).all()
     return result.results.length === 1
   }

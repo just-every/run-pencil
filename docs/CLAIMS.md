@@ -137,7 +137,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | LEDG-006 | Response search | target | done | `migrations/core/0053_response_search_values.sql`; `src/core/features/reporting/search.ts`; `tests/runtime/ledger-filters.worker.test.ts`; `tests/runtime/ledger-search-upgrade.worker.test.ts`; `tests/runtime/other-choices.worker.test.ts`; `scripts/deployment-data-custody-replay.check.mjs`; `tests/e2e/response-search.spec.ts`; `tests/release/ledger-search.worker.test.ts`; `docs/evidence/ledger-search-2026-10-20.json`; `scripts/run-contract-lane.mjs`; `tests/release/ledger-search.worker.test.ts` |
 | WORK-001 | Submission inbox | target | done | `tests/e2e/response-search.spec.ts`; `tests/e2e/submission-inbox-journey.ts`; `tests/runtime/submissions.worker.test.ts` |
 | WORK-002 | Approval flows | target | missing |  |
-| WORK-003 | Multi-person forms | target | partial | `tests/runtime/two-person-forms.worker.test.ts`; `tests/e2e/two-person-forms.spec.ts`; `docs/guide/build-a-form.md` |
+| WORK-003 | Multi-person forms | target | partial | `tests/runtime/two-person-forms.worker.test.ts`; `tests/e2e/two-person-forms.spec.ts`; `docs/guide/build-a-form.md`; `scripts/deployment-data-custody-replay.check.mjs` |
 | WORK-004 | Workflow reminders and escalation | target | missing |  |
 | WORK-005 | Submission PDFs and generated documents | target | missing |  |
 | RSLT-001 | Response summary | published | done | `tests/runtime/journey.worker.test.ts`; `tests/runtime/ledger-filters.worker.test.ts`; `tests/runtime/reporting-bounded.worker.test.ts`; `tests/e2e/answer-results.spec.ts`; `tests/e2e/distribution-foundation.spec.ts`; `tests/e2e/imported-results.spec.ts`; `tests/e2e/reporting-counts.spec.ts`; `tests/e2e/text-answer-plurals.spec.ts` |
@@ -188,7 +188,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | DATA-002 | Response erasure | published | done | `tests/e2e/answer-results.spec.ts`; `tests/runtime/analysis-safety.worker.test.ts`; `tests/runtime/feedback-digest.worker.test.ts` |
 | GOV-001 | HIPAA mode | target | missing |  |
 | GOV-002 | Data location | target | missing |  |
-| GOV-003 | Retention schedules | published | done | `src/core/features/retention/`; `migrations/core/0052_retention.sql`; `tests/runtime/retention-schedule.worker.test.ts`; `tests/e2e/retention.spec.ts`; `tests/runtime/calculations.worker.test.ts` |
+| GOV-003 | Retention schedules | published | done | `src/core/features/retention/`; `migrations/core/0052_retention.sql`; `tests/runtime/retention-schedule.worker.test.ts`; `tests/e2e/retention.spec.ts`; `tests/runtime/calculations.worker.test.ts`; `tests/runtime/two-person-forms.worker.test.ts` |
 | GOV-004 | Sensitive fields | target | missing |  |
 | GOV-005 | Audit log viewer | target | partial | `src/core/features/audit/`; `src/core/features/audit/events.ts`; `tests/runtime/audit-viewer.worker.test.ts`; `tests/e2e/response-webhooks.spec.ts` |
 | GOV-006 | Respondent privacy requests | target | done | `tests/runtime/resuming.worker.test.ts`; `tests/e2e/retention.spec.ts`; `tests/runtime/analysis-safety.worker.test.ts` |

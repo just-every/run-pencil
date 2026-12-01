@@ -1,6 +1,6 @@
 import { validateAnswerRecall } from '../../shared/answerRecall'
 import { conditionTests } from '../../shared/conditions'
-import { handoffSections, type FormHandoff } from '../../shared/formHandoff'
+import { handoffSections, sectionCalculations, type FormHandoff } from '../../shared/formHandoff'
 import { screenLayout, visibilityCondition } from '../../shared/screenLayout'
 import type { AuthoringDraft } from './authoring'
 
@@ -12,6 +12,9 @@ export function handoffPublicationIssues(draft: Pick<AuthoringDraft, 'formSettin
   const { first, second } = handoffSections(draft.steps, secondStepId)
   const firstIds = new Set(first.map(step => step.id))
   const secondIds = new Set(second.map(step => step.id))
+  const secondOperands = new Set([...secondIds,
+    ...sectionCalculations(settings.calculations ?? [], secondIds).map(calculation => `variable:${calculation.id}`),
+  ])
   const boundary = second.find(step => step.id === secondStepId)
   const issues: Array<{ stepId: string; reason: string }> = []
   const issue = (reason: string, stepId = secondStepId) => issues.push({ stepId, reason })
@@ -39,13 +42,13 @@ export function handoffPublicationIssues(draft: Pick<AuthoringDraft, 'formSettin
       issue('A question group or page must stay in one section.', step.id)
     }
     const condition = visibilityCondition(step)
-    if (secondIds.has(step.id) && condition && conditionTests(condition).some(test => !secondIds.has(test.stepId))) {
+    if (secondIds.has(step.id) && condition && conditionTests(condition).some(test => !secondOperands.has(test.stepId))) {
       issue('Second-section visibility conditions must use second-section questions.', step.id)
     }
   }
   for (const rule of draft.branchRules) {
     if (crosses(rule.sourceStepId, rule.destinationStepId)) issue('A branch must stay in its section or lead to the second-section start.', rule.sourceStepId)
-    if (secondIds.has(rule.sourceStepId) && rule.condition && conditionTests(rule.condition).some(test => !secondIds.has(test.stepId))) {
+    if (secondIds.has(rule.sourceStepId) && rule.condition && conditionTests(rule.condition).some(test => !secondOperands.has(test.stepId))) {
       issue('Second-section branch conditions must use second-section questions.', rule.sourceStepId)
     }
   }

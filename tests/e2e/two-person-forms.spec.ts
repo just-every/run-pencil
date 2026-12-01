@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright'
 import { randomUUID } from 'node:crypto'
 import type { BuilderDraft } from '../../src/core/app/api'
 import { appHeaders } from './api-headers'
@@ -35,7 +36,8 @@ contract('WORK-003', 'the builder shares a private continuation with a second re
   expect((await publishing).status()).toBe(201)
 
   await page.context().clearCookies()
-  await page.goto(`/f/${slug}`)
+  // A normal collection link can already use this name as a hidden-field parameter.
+  await page.goto(`/f/${slug}?handoff=campaign`)
   await expect(page.getByRole('heading', { name: 'Project name' })).toBeVisible()
   await page.getByRole('textbox').fill('Community garden')
   await page.getByRole('button', { name: 'Continue' }).click()
@@ -44,6 +46,7 @@ contract('WORK-003', 'the builder shares a private continuation with a second re
   await new Promise(resolve => setTimeout(resolve, 3100))
   await page.getByRole('button', { name: 'Save and get link' }).click()
   await expect(page.getByRole('heading', { name: 'First section saved' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'First section saved' })).toBeFocused()
   const link = await page.getByRole('textbox', { name: 'Private continuation link' }).inputValue()
 
   const otherContext = await browser.newContext({ viewport: page.viewportSize() ?? undefined })
@@ -55,6 +58,7 @@ contract('WORK-003', 'the builder shares a private continuation with a second re
     await expect(second.getByText('Community garden', { exact: true })).toBeVisible()
     await expect(second.getByText(/Private budget|Budget for organizers only/)).toHaveCount(0)
     await expect(second.getByRole('button', { name: 'Back' })).toHaveCount(0)
+    expect((await new AxeBuilder({ page: second }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([])
     await second.getByRole('textbox').fill('Approved')
     await new Promise(resolve => setTimeout(resolve, 3100))
     await second.getByRole('button', { name: 'Submit response' }).click()
