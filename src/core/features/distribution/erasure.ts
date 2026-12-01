@@ -13,6 +13,7 @@ export const contactErasureCascade = [
   { target:'session_collector.*,invitation_launch_collector.*,collectors.*', action:'retained', reason:'Anonymous session attribution and operator campaign configuration contain no contact values.' },
   { target:'submission_workflows.*,submission_tags.*,submission_notes.*', action:'delete', reason:'Response foreign keys cascade internal workflow, tags and private notes.' },
   { target:'submission_statuses.*,submission_write_assertions.*', action:'retained', reason:'Per-form operator configuration and an empty transaction guard contain no contact data.' },
+  { target:'response_attachments.*,FORM_ASSETS uploads', action:'delete', reason:'Remove response attachments and confirm removal of each private object.' },
   { target:'responses.*,response_answers.*,response_outbox.*', action:'delete', reason:'Remove identified answers, responses and downstream payloads.' },
   { target:'rer_mail_development_outbox.*,local_mail_outbox.*', action:'delete', reason:'Remove invitation, reminder and response notification copies by delivery key.' },
   { target:'confirmation_deliveries.*,confirmation_attempts.*', action:'delete', reason:'Response cascade removes the receipt mailbox, rendered message and attempts; capture cleanup uses its delivery key.' },

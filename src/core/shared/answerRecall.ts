@@ -1,3 +1,4 @@
+import { attachmentCount } from './fileUploads'
 import { calculationInputs } from './calculationInputs'
 import { evaluateCalculations } from './calculations'
 import type { ChoiceOption, FlowStep, PublicFlow } from '../app/api'
@@ -26,6 +27,10 @@ function runtimeValue(step: FlowStep, value: unknown): unknown {
 
 export function formattedAnswer(step: FlowStep, choices: ChoiceOption[], value: unknown, choiceLabel: (text: string) => string): string {
   if ((contactQuestionTypes as readonly string[]).includes(step.questionType ?? '')) return displayContactAnswer(step.questionType!, value)
+  if (step.questionType === 'file_upload') {
+    const count = attachmentCount(value)
+    return `${count} ${count === 1 ? 'attachment' : 'attachments'}`
+  }
   if (step.questionType === 'date') return displayCalendarDate(value as string, step.questionSettings ?? {})
   if ((scoreQuestionTypes as readonly string[]).includes(step.questionType ?? '')) return scoreOptions(step.questionType!).find(option => option.value === value)!.label
   if (step.questionType === 'yes_no') return value ? 'Yes' : 'No'

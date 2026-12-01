@@ -1,3 +1,4 @@
+import { cleanupAttachments } from '../features/responses'
 import { createPencilServices } from './services'
 import { createScheduledPencilPlatform } from '../platform/runtime'
 import type { WorkerBindings } from './environment'
@@ -11,7 +12,10 @@ export async function maintainPencil(environment: WorkerBindings, scheduledTime:
   // Maintenance never initializes fixtures or bootstrap operators and never sends mail.
   const platform = createScheduledPencilPlatform(environment)
   const services = createPencilServices(platform)
-  await services.retention.run(now)
+  const retention = await services.retention.run(now)
+  await cleanupAttachments(platform.databaseBinding, platform.formAssets, { now, erasedResponses: retention.erased }).catch(() => {
+    console.error('Pencil could not remove private response files. The next maintenance run will retry.')
+  })
   await platform.databaseBinding.prepare('DELETE FROM google_oauth_states WHERE expires_at<=?').bind(now).run()
   await platform.databaseBinding.prepare('DELETE FROM access_challenges WHERE expires_at<=?').bind(now).run()
   const totals = { expiredRespondentSessions: 0, expiredOperatorSessions: 0, expiredRateWindows: 0, moreWorkMayRemain: false }

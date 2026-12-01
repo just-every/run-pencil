@@ -1,3 +1,4 @@
+import { attachmentCount } from '../../../shared/fileUploads'
 import { presentFlow } from '../../../shared/presentationOrder'
 import { AnswerFieldset } from '../../../shared/ui/AnswerFieldset'
 import { completionRedirect } from '../../../shared/completionRedirect'
@@ -49,7 +50,10 @@ export function DraftPreview({ draft, onClose, onReload, reloadDisabled = false 
     if (pending.current || stale) return false
     pending.current = true; setChecking(true); setError(undefined); setTrace(undefined)
     try {
-      const result = await api.previewDraft(draft.flow.id, answers,hidden)
+      const exampleAnswers = Object.fromEntries(Object.entries(answers).map(([id, value]) => [
+        id, draft.steps.find(step => step.id === id)?.questionType === 'file_upload' ? attachmentCount(value) : value,
+      ]))
+      const result = await api.previewDraft(draft.flow.id, exampleAnswers, hidden)
       if (!mounted.current) return false
       if (result.draftVersion !== draft.flow.draftVersion) {
         setStale(true); setError('Another operator changed this draft. Reload it before continuing the preview.')

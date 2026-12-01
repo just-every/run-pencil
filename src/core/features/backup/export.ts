@@ -3,7 +3,7 @@ import { backupBytes, backupRows, digest, type BackupArchive, type BackupCell } 
 import { checkBackup } from './check'
 import { assertLedgerShape, canonicalSchema, platformLedger, quote, rowExpression, rowsNeverTravel, sanitize, schemaQuery } from '../../../../scripts/deployment-data-browser-shared.mjs'
 import { ValidationError } from '../../shared/errors'
-import { bucketObjects } from '../../../../scripts/deployment-data-objects.mjs'
+import { bucketObjects, MissingArchiveAttachment, uploadObjectKeys } from '../../../../scripts/deployment-data-objects.mjs'
 
 function readCells(json: string): BackupCell[] {
   return (JSON.parse(json) as Array<BackupCell | {type: 'blob'; hex: string}>).map(cell => {
@@ -69,10 +69,15 @@ export async function exportBackup(db: D1Database, bucket: R2Bucket) {
   // Missing objects fail checkBackup below; no incomplete archive is returned.
   let size = new TextEncoder().encode(JSON.stringify(payload)).length
   const objects: NonNullable<BackupArchive['payload']['objects']> = []
-  for await (const object of bucketObjects(bucket)) {
-    size += new TextEncoder().encode(JSON.stringify(object)).length + 1
-    if (size > backupBytes - 256) throw new ValidationError('This archive exceeds the browser backup size limit. Use the large-workspace export instructions in Backup and restore.')
-    objects.push(object)
+  try {
+    for await (const object of bucketObjects(bucket, uploadObjectKeys(payload.tables))) {
+      size += new TextEncoder().encode(JSON.stringify(object)).length + 1
+      if (size > backupBytes - 256) throw new ValidationError('This archive exceeds the browser backup size limit. Use the large-workspace export instructions in Backup and restore.')
+      objects.push(object)
+    }
+  } catch (error) {
+    if (error instanceof MissingArchiveAttachment) throw new ValidationError('A referenced attachment is missing or exceeds the backup limit. No archive was created.')
+    throw error
   }
   if (objects.length) payload.objects = objects.sort((a,b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
   const archive = {payload, sha256: await digest(payload)}

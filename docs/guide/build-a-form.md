@@ -87,8 +87,17 @@ Pick the type that matches how people should answer. The types are:
 | **Number** | A number. | **Minimum**, **Maximum**, **Decimal places**. |
 | **Date** | A calendar date, with no time zone. | **Earliest date**, **Latest date**. |
 | **Consent** | A tick box next to a statement you write. | **Consent statement** |
+| **File upload** | One or more PDF, JPEG, PNG or WebP files. | **Maximum files**, **Maximum size per file**, **Allowed file types**. |
 
 Nobody starts with an answer picked. A **No**, a **0** or a rating only counts once the person has chosen it. A required **Consent** question can only be answered by accepting.
+
+### File uploads
+
+For each upload question, choose up to five files and a per-file limit up to 5 MiB. Each completed response can hold up to 20 files and 10 MiB total. Respondents send the files when they submit. They can use **Save and finish later** before selecting files, or remove the selection and save the other answers.
+
+Open the **Submission inbox**, choose a response, and select **Download** beside a file. Each click issues a one-minute link tied to your signed-in session. Backups include the private files. Erasing a response removes its files.
+
+Pencil validates the declared file type and content signature. Malware scanning is unavailable. File upload forms cannot use payments or editing after submission.
 
 ### Choices
 

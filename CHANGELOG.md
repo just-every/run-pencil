@@ -1,5 +1,9 @@
 # Release notes
 
+## Unreleased
+
+**File-upload questions (FILE-001).** The builder sets file count, size and types. Respondents send attachments with their completed response. The submission inbox downloads files through expiring links, and backups and response erasure include the files. The upgrade applies `0080_file_uploads.sql` through the existing migration runner.
+
 ## 0.7.2 — 2026-12-01
 
 Pencil 0.7.2 takes Run Edit Run's Business relay mail. Deploy with `MAIL_PROVIDER=rer`, the `MAIL_FROM` and `MAIL_RELAY_URL` the Business assigned and its `MAIL_API_KEY`: the owner's sign-in links, response notices and Daily digests go through Base's owner relay sender, and mail to anyone else is refused before it is sent and shows as failed. SendGrid, Resend and mail off (`none`) are unchanged.

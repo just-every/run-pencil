@@ -4,7 +4,7 @@ Pencil is a self-hosted form builder for one business. You build short forms tha
 
 ## What you get
 
-- **Short, adaptive forms.** A form is an optional welcome screen, a handful of questions, and a named completion screen. There are 13 question types, from short text and email to ratings, NPS, dates and consent. See [Build a form](build-a-form.md).
+- **Short, adaptive forms.** A form is an optional welcome screen, a handful of questions, and a named completion screen. Question types include short text, email, ratings, NPS, dates, consent and file uploads. See [Build a form](build-a-form.md).
 - **Answer paths.** Send people to different questions depending on what they said, and check the whole route in a preview before anyone sees it. See [Answer paths](branching.md).
 - **Numbered revisions.** Publishing makes an immutable revision. You can keep editing a new draft while the live form stays exactly as it was. See [Publish and share](publish-and-share.md).
 - **A public link, a script or an iframe.** Put the form on its own page or inside your website. See [Publish and share](publish-and-share.md).
