@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Locator, Page } from '@playwright/test'
-import type { BuilderDraft, FlowStep } from '../../src/core/app/api'
+import type { api, BuilderDraft, FlowStep } from '../../src/core/app/api'
 import { samplePdf } from '../file-upload-fixtures'
 import { contrastRatio } from '../../src/core/features/brand/brand'
 import { questionTypes } from '../../src/core/shared/questionKinds'
@@ -94,15 +94,21 @@ contract(['A11Y-001', 'RESP-003', 'BASE-PUBLIC-003'],'completes every shipped ty
   await call('/api/app/brand',{name:'Westside services',supportingLine:'Help us plan your next visit.',accent:'#215b46',publicFlowSlug:null},'PUT')
   const slug=`accessibility-${info.project.name}-${Date.now()}`,{id}=await call<{id:string}>('/api/app/flows',{title:'Plan your next visit',slug})
   const base=`/api/app/flows/${id}`,read=()=>call<BuilderDraft>(`${base}/draft`)
-  await call(`${base}/draft/steps`,{expectedVersion:(await read()).flow.draftVersion,step:{kind:'welcome',questionType:null,prompt:'Plan your next visit',helperText:'Tell us what works for you.'}})
+  let draftVersion=(await read()).flow.draftVersion
+  const addStep=async(step:Parameters<typeof api.addDraftStep>[1]['step'])=>{
+    const created=await call<{kind:'created';draftVersion:number}>(`${base}/draft/steps`,{expectedVersion:draftVersion,step})
+    expect(created.kind).toBe('created')
+    draftVersion=created.draftVersion
+  }
+  await addStep({kind:'welcome',questionType:null,prompt:'Plan your next visit',helperText:'Tell us what works for you.'})
   const prompts:Record<typeof questionTypes[number],string>={short_text:'What should we improve?',long_text:'Tell us about your visit',email:'Your work email',single_choice:'How will you attend?',multiple_choice:'Which services interest you?',rating:'How useful was your visit?',priority:'Rank your preferred channels',dropdown:'Preferred appointment channel',yes_no:'Would you visit again?',nps:'Would you recommend us?',number:'How many people will attend?',date:'Preferred visit date',consent:'Accept the visit terms',csat:'How satisfied are you?',ces:'How easy was it to get help?',emoji_rating:'How did your visit feel?',thumbs_rating:'Was this helpful?',phone:'Your phone number',postal_address:'Your mailing address',full_name:'Your name',url:'Your website',currency:'Your budget in USD',matrix:'How did our services compare?',file_upload:'Upload visit details',signature:'Sign the visit record'}
   for(const questionType of questionTypes) {
     const settings=questionType==='rating'?{min:0,max:10,lowLabel:'Not at all',middleLabel:'Neutral',highLabel:'Completely'}:questionType==='signature'?{statement:'I accept electronic records and signatures for this request under the ESIGN Act and UETA.'}:questionType==='file_upload'?{upload:{maxFiles:1,maxBytes:64*1024,mimeTypes:['application/pdf']}}:questionType==='consent'?{statement:'I agree to the visit terms.'}:questionType==='short_text'?{maxLength:30}:questionType==='matrix'?{matrixMode:'single',matrixRows:[{id:'synthetic-pencil-1',label:'Service quality'}]}:{}
     const choices = [{ label: 'Online', value: 'online' }, { label: 'In person', value: 'in-person' }]
     if (questionType === 'priority') choices.push({ label: 'Phone', value: 'phone' })
-    await call(`${base}/draft/steps`,{expectedVersion:(await read()).flow.draftVersion,step:{kind:'question',questionType,prompt:prompts[questionType],required:true,questionSettings:settings,...(['single_choice','multiple_choice','priority','dropdown','matrix'].includes(questionType)?{choices}:{})}})
+    await addStep({kind:'question',questionType,prompt:prompts[questionType],required:true,questionSettings:settings,...(['single_choice','multiple_choice','priority','dropdown','matrix'].includes(questionType)?{choices}:{})})
   }
-  await call(`${base}/draft/steps`,{expectedVersion:(await read()).flow.draftVersion,step:{kind:'completion',questionType:null,prompt:'Your visit preferences are saved'}})
+  await addStep({kind:'completion',questionType:null,prompt:'Your visit preferences are saved'})
   const questions=(await read()).steps.filter(step=>step.kind==='question')
   const groupedScreens = [
     { layout: { kind: 'group', title: 'About your visit' }, steps: questions.slice(0, 3) },

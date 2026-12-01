@@ -9525,7 +9525,7 @@
       "executable": false
     },
     "tests/e2e/respondent-accessibility.spec.ts": {
-      "sha256": "ad3df9ee005ec644ab9b86d133bf3604ff6a493156d66c188d63c7f8cf261f9c",
+      "sha256": "b7e26e9a67a468d37b53dc39e3ce394ce4b8eb0327820ac7f3a0ffc5450f65f4",
       "executable": false
     },
     "tests/e2e/response-search.spec.ts": {
