@@ -83,7 +83,7 @@ export class ResponseEdits {
   if(!revision)throw new NotFoundError('The published response form is unavailable.')
   return {versions:rows.map((row,index)=>{
    const answers=JSON.parse(row.answersJson) as AnswerInput[],context=JSON.parse(row.contextJson) as ResponseContext
-   const flow={steps:publicSteps(graph.steps),choices:publicChoices(graph.steps,graph.choices),branchRules:publicRules(graph.rules),formSettings:formSettings(revision.formSettingsJson),hiddenContext:{...context,quiz:undefined},branchSelection:revisionBranchSelection(revision.policySnapshotJson)}
+   const flow={steps:publicSteps(graph.steps),choices:publicChoices(graph.steps,graph.choices),branchRules:publicRules(graph.rules),formSettings:formSettings(revision.formSettingsJson),hiddenContext:context,branchSelection:revisionBranchSelection(revision.policySnapshotJson)}
    const values=Object.fromEntries(answers.map(answer=>[answer.stepId,runtimeAnswerValue(graph.steps.find(step=>step.stableId===answer.stepId),answer.value)]))
    return {number:row.number,current:index===0,createdAt:row.createdAt,context,answers,displayAnswers:answers.map(answer=>{
     const step=flow.steps.find(step=>step.id===answer.stepId)

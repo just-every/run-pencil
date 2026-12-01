@@ -6,6 +6,7 @@ import { expect, test } from './fixtures'
 
 contract('LOGIC-004', 'authors, previews and submits a graded quiz and reads its score and correctness in Results', async ({ page }, info) => {
   test.setTimeout(90_000)
+  page.setDefaultTimeout(12_000)
   await signInEmptyWorkspace(page)
   const slug = `quiz-${info.project.name}-${Date.now()}`
   const call = async <T,>(path: string, data?: unknown) => {
@@ -25,7 +26,7 @@ contract('LOGIC-004', 'authors, previews and submits a graded quiz and reads its
   await page.goto(`/app/flows/${id}/builder`)
   await expect(page.locator('.operator-shell[data-hydrated=true]')).toBeVisible()
   await page.getByText('Publication options', { exact: true }).click()
-  await page.getByText('Quiz scoring', { exact: true }).click()
+  await page.locator('summary').filter({ hasText: /^Quiz scoring$/ }).click()
   await page.getByLabel('Quiz type', { exact: true }).selectOption('graded')
   await page.getByLabel('Pass mark in points', { exact: true }).fill('2')
   await page.getByLabel('Question to score', { exact: true }).selectOption({ label: 'Which colour is the sky?' })
@@ -67,8 +68,8 @@ contract('LOGIC-004', 'authors, previews and submits a graded quiz and reads its
   await expect(report).toContainText('Pass rate 100.0% (1 of 1, pass mark 2 points)')
   await expect(report).toContainText('Which colour is the sky? · 1 of 1 correct')
   const crosstab = page.getByRole('region', { name: 'Cross two answers', exact: true })
-  await crosstab.getByLabel('Rows', { exact: true }).selectOption('quiz:score')
-  await crosstab.getByLabel('Columns', { exact: true }).selectOption('quiz:outcome')
+  await crosstab.getByRole('combobox', { name: 'Rows', exact: true }).selectOption('quiz:score')
+  await crosstab.getByRole('combobox', { name: 'Columns', exact: true }).selectOption('quiz:outcome')
   await crosstab.getByRole('button', { name: 'Cross', exact: true }).click()
   await expect(crosstab.getByRole('cell', { name: 'suppressed', exact: true })).toBeVisible()
 })

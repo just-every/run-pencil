@@ -47,7 +47,7 @@ export function QuizSettingsPanel({ draft, disabled, onDirtyChange, onSave }: Pr
     <form onSubmit={save}>
       <fieldset className="plain-fieldset" disabled={disabled}>
         <legend className="sr-only">Quiz scoring</legend>
-        <label className="inspector-field">Quiz type<select className="text-input" value={quiz?.mode ?? ''} onChange={event => {
+        <label className="inspector-field">Quiz type<select aria-label="Quiz type" className="text-input" value={quiz?.mode ?? ''} onChange={event => {
           setStepId('')
           setError(undefined)
           const mode = event.target.value
@@ -81,7 +81,7 @@ export function QuizSettingsPanel({ draft, disabled, onDirtyChange, onSave }: Pr
               }}>Remove scoring for this question</button>
             </fieldset>
           })}
-          <label className="inspector-field">Question to score<select className="text-input" value={stepId} onChange={event => setStepId(event.target.value)}>
+          <label className="inspector-field">Question to score<select aria-label="Question to score" className="text-input" value={stepId} onChange={event => setStepId(event.target.value)}>
             <option value="">Choose a choice question</option>
             {available.map(step => <option key={step.id} value={step.id}>{step.prompt}</option>)}
           </select></label>
@@ -93,7 +93,7 @@ export function QuizSettingsPanel({ draft, disabled, onDirtyChange, onSave }: Pr
               <legend>Outcome rule {index + 1}</legend>
               <ConditionEditor condition={rule.condition} draft={{ ...draft, choices: [...draft.choices, ...quizOutcomeChoices(quiz)] }}
                 operands={[...quizOperands(quiz), ...draft.steps.filter(step => step.kind === 'question')]} onChange={condition => setQuiz({ ...quiz, rules: quiz.rules.map((item, i) => i === index ? { ...item, condition } : item) })} />
-              <label className="inspector-field">Completion screen<select className="text-input" required value={rule.completionStepId} onChange={event => setQuiz({ ...quiz, rules: quiz.rules.map((item, i) => i === index ? { ...item, completionStepId: event.target.value } : item) })}>
+              <label className="inspector-field">Completion screen<select aria-label="Completion screen" className="text-input" required value={rule.completionStepId} onChange={event => setQuiz({ ...quiz, rules: quiz.rules.map((item, i) => i === index ? { ...item, completionStepId: event.target.value } : item) })}>
                 <option value="">Choose a completion screen</option>{completions.map(step => <option key={step.id} value={step.id}>{step.prompt}</option>)}
               </select></label>
               <button className="quiet-button" type="button" disabled={index === 0} onClick={() => {
@@ -141,7 +141,7 @@ function PersonalityChoices({ question, choices, outcomes, onChange }: { questio
   return <>
     {choices.map((choice, index) => <fieldset className="quiet-panel" key={choice.id}>
       <legend>{choice.label}</legend>
-      <label className="inspector-field">Points go to<select className="text-input" value={entries[index].outcomeId ?? ''} onChange={event => {
+      <label className="inspector-field">Points go to<select aria-label="Points go to" className="text-input" value={entries[index].outcomeId ?? ''} onChange={event => {
         const outcomeId = event.target.value || null
         onChange({ ...question, choices: entries.map((item, i) => i === index ? { ...item, outcomeId, points: outcomeId ? item.points || 1 : 0 } : item) })
       }}><option value="">No outcome</option>{outcomes.map((outcome, i) => <option key={outcome.id} value={outcome.id}>{outcome.label || `Outcome ${i + 1}`}</option>)}</select></label>

@@ -19,6 +19,12 @@ To act on what a question shows, choose **Turn this into an action** under it, o
 
 Use **Published revision** at the top to look at the current revision, an older revision or **All published revisions**. This selector combines with the response filters below and applies to the summary cards, answer summaries, device split, ledger and exports. Each published question version keeps its own answers and labels. When a flow has more than one revision, **Compare revisions** shows each question side by side. It never treats a question added later as unanswered by people who answered an earlier revision.
 
+## Quiz results
+
+Select a published quiz revision to see its score distribution. Graded quizzes show the pass rate among scored responses and how many answers to each question were correct. Skipped questions are outside that question's correctness count. Personality quizzes show how many responses received each outcome.
+
+In **Crosstab**, choose **Quiz score** or **Quiz outcome** as a row or column. The table applies the same shares, small-cell suppression and chi-square rules as other crosstabs. A graded quiz groups outcomes by completion screen. A personality quiz groups them by the top outcome.
+
 ## Starts, completion and drop-off
 
 Below the answers are four cards:

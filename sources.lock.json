@@ -825,7 +825,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "9ff7580af2018cdfea37ecf961e6d718f9ecd68c6a331b05eba5e6440f264f8d",
+      "sha256": "217fc5b0845d8a9899931d4082b09b6eaa7cf34822827461ae6d1100b5ad541a",
       "executable": false
     },
     "agent-surface.json": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dbd7b800b4377018e0e69b5c450112de0a76caa2214e8882505b907f651f19e7",
+      "sha256": "fd5d6b3a5f87bad45c1c14da1ef6a07ad54dd88b3ba1b9ef696bf02795eddd09",
       "executable": false
     },
     "DEMO.md": {
@@ -897,7 +897,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "9980408330f1817f4d403f3f249907aac76f1eb4d33cdd48b24ff96a0411c5bc",
+      "sha256": "08c4ff34e0acc8424d9251715c320108bd5689c0d77777d8e2d1eb0b73e5219a",
       "executable": false
     },
     "docs/contract-changes-20261002.json": {
@@ -1049,7 +1049,7 @@
       "executable": false
     },
     "docs/guide/build-a-form.md": {
-      "sha256": "f02f72e6dead34752d231786ec46f1f5d490e6a520895bcc53548a127203fb33",
+      "sha256": "829b4b4432f865255a873647b81dbed6c8c4ff6ad5e11b6c515cfbe5a9249a1f",
       "executable": false
     },
     "docs/guide/getting-started.md": {
@@ -1085,7 +1085,7 @@
       "executable": false
     },
     "docs/guide/results.md": {
-      "sha256": "eb355e238c3c3376f803eae8a9c6f29aad474abfff4903fde5aee4124c051b01",
+      "sha256": "03687027a2e4b35666819c3d5fbc3f5fa5f1cffca1607c0a0db498556f301bb8",
       "executable": false
     },
     "docs/HOSTING.md": {
@@ -6233,7 +6233,7 @@
       "executable": false
     },
     "src/core/features/flows/ui/QuizSettings.tsx": {
-      "sha256": "f33e4045097ade05ccd49a588c4142cf5e534c5de246453347697a18bd2e4f31",
+      "sha256": "b53a4981e02fc97e57daef3fb28e0157b750ffd8a10fe1233bbfeb9e59337acf",
       "executable": false
     },
     "src/core/features/flows/ui/RatingSettings.tsx": {
@@ -7277,7 +7277,7 @@
       "executable": false
     },
     "src/core/features/responses/edits.ts": {
-      "sha256": "6ff657d856f5e5c1be39ea50ac321e2f7b56cd87eb5519287943a95b785d877b",
+      "sha256": "0af09191965173cbdc5d4e6ffed34cd25a9505391aa58b17660c54ea7bd68b4e",
       "executable": false
     },
     "src/core/features/responses/erasure.ts": {
@@ -9013,7 +9013,7 @@
       "executable": false
     },
     "tests/e2e/quizzes.spec.ts": {
-      "sha256": "5d16fbd5fb941600cef26610db620e4a9084d31fd822a4fa4dd78c1331b72b09",
+      "sha256": "f3210d252dde7e3f34fae9027fa747c6f738eef5303060800b27be0ea5f8c094",
       "executable": false
     },
     "tests/e2e/randomized-order.spec.ts": {
