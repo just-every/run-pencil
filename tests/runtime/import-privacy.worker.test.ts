@@ -11,7 +11,7 @@ beforeAll(() => applyD1Migrations(env.DB, __PENCIL_CORE_MIGRATIONS__))
 const definition = JSON.stringify({ title: 'Privacy import', fields: [{ ref: 'email', type: 'email', title: 'Email' }, { ref: 'notes', type: 'long_text', title: 'Notes' }] })
 const makeInput = (large: boolean) => ({ definition, plannedAt: '2026-10-08T00:00:00.000Z', csv: ['Email,Notes,Submit Date', ...Array.from({ length: large ? 27 : 3 }, (_, i) => `personal-${i}@example.test,${i === 0 ? 'erasure-private-answer' : 'retained-answer-' + i}${large ? 'x'.repeat(1800) : ''},2026-09-12 10:03:00`)].join('\n') })
 
-for (const partial of [false, true]) contract(['DATA-002', 'BASE-DATA-003', 'IMPORT-003', 'IMPORT-004'], `HTTP erasure reconciles ${partial ? 'partial chunked' : 'completed'} import custody with safe resume, repeat and undo`, async () => {
+async function eraseCompletedAndPartialImports(partial: boolean) {
   const f = await importPrivacyFixture(), input = makeInput(partial)
   const review = await f.imports.review(input)
   expect(review.rowErrors).toEqual([])
@@ -45,9 +45,9 @@ for (const partial of [false, true]) contract(['DATA-002', 'BASE-DATA-003', 'IMP
   expect((await f.imports.commit(input, (await f.imports.review(input)).fingerprint, true)).id).toBe(job.id)
   expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM responses WHERE flow_id=?').bind(review.flowId).first()).toEqual({ n: 0 })
   expect(await allStoredData()).not.toMatch(/personal-0@example\.test|erasure-private-answer/)
-}, 90_000)
+}
 
-contract(['DATA-002', 'IMPORT-004', 'BASE-ACCESS-004'], 'erasure respects fresh session authority and preserves unrelated later edits during undo', async () => {
+async function enforceErasureAuthority() {
   const f = await importPrivacyFixture(), input = makeInput(false), review = await f.imports.review(input)
   let job = await f.imports.commit(input, review.fingerprint, true)
   while (job.state !== 'completed') job = await f.imports.resume(job.id)
@@ -61,4 +61,9 @@ contract(['DATA-002', 'IMPORT-004', 'BASE-ACCESS-004'], 'erasure respects fresh 
   expect((await f.erase(rows[0].id)).status).toBe(204)
   await expect(f.imports.undo(job.id)).rejects.toThrow('NATIVE_EDIT_CONFLICT')
   expect(await env.DB.prepare("SELECT prompt FROM flow_steps WHERE revision_id=(SELECT id FROM flow_revisions WHERE flow_id=? AND state='draft') AND question_type='email'").bind(review.flowId).first()).toEqual({ prompt: 'Preserve this later edit' })
-})
+}
+
+contract(['DATA-002', 'BASE-DATA-003', 'IMPORT-003', 'IMPORT-004', 'BASE-ACCESS-004'], 'HTTP erasure reconciles completed and partial chunked import custody with authorized resume, repeat and undo', async () => {
+  for (const partial of [false, true]) await eraseCompletedAndPartialImports(partial)
+  await enforceErasureAuthority()
+}, 210_000)

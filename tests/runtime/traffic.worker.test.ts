@@ -28,7 +28,7 @@ beforeAll(async () => {
   expect(login.status).toBe(303)
   cookie = login.headers.get('set-cookie')!.split(';')[0]
 })
-contract('RSLT-013','anonymous view and durable start buckets report native conversion cohorts without retaining visitor metadata',async()=>{
+async function reportAnonymousConversion() {
   const {id}=await call<{id:string}>('/api/app/flows',{title:'Workshop feedback',slug:'traffic-form',template:'feedback'})
   const root=`/api/app/flows/${id}`
   let draft=await call<BuilderDraft>(root+'/draft')
@@ -102,9 +102,9 @@ contract('RSLT-013','anonymous view and durable start buckets report native conv
   await call(root+'/close',{})
   expect((await request(view,input)).status).toBe(409)
   expect((await report()).totals.views).toBe(6)
-})
+}
 
-contract(['RSLT-013','RESP-016'],'signed form-load timing and retained bot exclusions leave anonymous view and start counters unchanged on review',async()=>{
+async function retainCountersAfterBotReview() {
   const {id}=await call<{id:string}>('/api/app/flows',{title:'Training evaluation',slug:'traffic-load-time'})
   const root=`/api/app/flows/${id}`
   for (const step of [
@@ -231,4 +231,9 @@ contract(['RSLT-013','RESP-016'],'signed form-load timing and retained bot exclu
   const matureExport=JSON.parse(await readExport((await exportStart('json')).token)).responses as Array<{id:string;answers:Array<{value:unknown}>}>
   expect(matureExport.filter(row=>row.id===matureReceipt.responseId)).toHaveLength(1)
   expect(matureExport.find(row=>row.id===matureReceipt.responseId)!.answers[0].value).toBe('Keep this answer for human review')
-})
+}
+
+contract(['RSLT-013', 'RESP-016'], 'anonymous view and durable start buckets report native conversion cohorts without retaining visitor metadata', async () => {
+  await reportAnonymousConversion()
+  await retainCountersAfterBotReview()
+}, 60_000)

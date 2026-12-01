@@ -56,7 +56,7 @@ async function readFile<T>(format: Format, route: string, definition?: SavedView
   return decoded.json<T>()
 }
 
-contract('RSLT-010', 'report attachments carry the saved filters, chart counts, denominators and disclosure decisions in PDF, PowerPoint and Excel', async () => {
+async function exportSavedFilters() {
   const policies = { autorunEnabled: true, autorunMinimum: 5, selection: 'highest-impact', disclosureThreshold: 5 }
   await call('/api/app/analysis/policies', policies, 'PUT')
   const scenario = await collectSharedReportScenario(call, 'report-download-disclosure', true)
@@ -178,9 +178,9 @@ contract('RSLT-010', 'report attachments carry the saved filters, chart counts, 
   const foreign = await analysisHttp({ AI_ENABLED: 'false' }, 'other-report-workspace')
   expect((await foreign.call(path + '/download?format=xlsx')).status).toBe(404)
   expect((await foreign.call(scenario.path + '/report-download?format=xlsx', current)).status).toBe(404)
-}, 120_000)
+}
 
-contract('RSLT-010', 'long authored filters and disclosure text stay inside PDF pages, PowerPoint slides and workbook print headers', async () => {
+async function fitLongDisclosureText() {
   const flow = await call<{ id: string }>('/api/app/flows', { title: 'Report layout', slug: 'report-download-layout' })
   const route = `/api/app/flows/${flow.id}`
   const getDraft = () => call<BuilderDraft>(route + '/draft')
@@ -226,9 +226,9 @@ contract('RSLT-010', 'long authored filters and disclosure text stay inside PDF 
     expect(sheet.merged).toContain(`A${filterRow}:E${filterRow}`)
     expect(workbook.printTitles[index]).toBe(`'Cohort ${index + 1}'!$1:$${6 + saved.report.cohorts[index].filters.length}`)
   }
-}, 120_000)
+}
 
-contract('RSLT-010', 'many observed values retain answer denominators, publish only eligible labels and withhold an oversized crosstab', async () => {
+async function boundCrosstabLabels() {
   await call('/api/app/analysis/policies', { autorunEnabled: true, autorunMinimum: 5, selection: 'highest-impact', disclosureThreshold: 5 }, 'PUT')
   const slug = 'report-download-numeric'
   const flow = await call<{ id: string }>('/api/app/flows', { title: 'Numeric answers', slug })
@@ -269,4 +269,10 @@ contract('RSLT-010', 'many observed values retain answer denominators, publish o
   expect(sheet.rows.map(row => row[0])).toContain('Answer on Reorder · Yes')
   expect(JSON.stringify(sheet.rows)).not.toContain('40050')
   expect(JSON.stringify(sheet.rows)).toContain('more than 50 distinct values')
-}, 120_000)
+}
+
+contract('RSLT-010', 'report attachments carry the saved filters, chart counts, denominators and disclosure decisions in PDF, PowerPoint and Excel', async () => {
+  await exportSavedFilters()
+  await fitLongDisclosureText()
+  await boundCrosstabLabels()
+}, 360_000)

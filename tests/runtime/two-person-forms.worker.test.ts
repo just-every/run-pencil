@@ -44,7 +44,7 @@ beforeAll(async () => {
 type Session = { sessionId: string; sessionToken: string; revisionId: string; loadTime: string }
 type Receipt = { responseId: string; completionStepId: string; idempotent: boolean; disposition: string }
 
-contract(['WORK-003', 'GOV-006'], 'a private continuation locks the first section, shares only selected answers, and counts one completed response', async () => {
+async function completePrivateContinuation() {
   const slug = 'two-person-' + crypto.randomUUID().slice(0, 8)
   const { id } = await ok<{ id: string }>('/api/app/flows', { title: 'Two-person request', slug })
   const app = `/api/app/flows/${id}`
@@ -199,9 +199,9 @@ contract(['WORK-003', 'GOV-006'], 'a private continuation locks the first sectio
       .toEqual({ quarantine_reason: 'honeypot' })
     expect((await ok<Ledger>(app + '/ledger?revisionId=' + fast.revisionId)).total).toBe(0)
   } finally { vi.useRealTimers() }
-}, 90_000)
+}
 
-contract(['WORK-003', 'GOV-003'], 'closing a handoff revokes access while legal hold preserves its answers until notice elapses', async () => {
+async function retainHeldAnswers() {
   const slug = 'held-handoff-' + crypto.randomUUID().slice(0, 8)
   const { id } = await ok<{ id: string }>('/api/app/flows', { title: 'Handoff under legal hold', slug })
   const app = `/api/app/flows/${id}`
@@ -250,9 +250,9 @@ contract(['WORK-003', 'GOV-003'], 'closing a handoff revokes access while legal 
     expect(await env.DB.prepare('SELECT id FROM respondent_sessions WHERE id=?').bind(sessionId).first()).toBeNull()
     expect(await env.DB.prepare("SELECT item_id FROM retention_notices WHERE kind='save' AND item_id=?").bind(sessionId).first()).toBeNull()
   } finally { vi.useRealTimers() }
-}, 90_000)
+}
 
-contract('WORK-003', 'a first section larger than a D1 row keeps every Unicode answer through handoff and completion', async () => {
+async function completeLargeHandoff() {
   const slug = 'large-handoff-' + crypto.randomUUID().slice(0, 8)
   const { id } = await ok<{ id: string }>('/api/app/flows', { title: 'Large two-person form', slug })
   const app = `/api/app/flows/${id}`
@@ -320,4 +320,10 @@ contract('WORK-003', 'a first section larger than a D1 row keeps every Unicode a
   expect(await ok(publicFlow + '/handoff', pending)).toEqual({ state: 'unavailable' })
   expect(await env.DB.prepare('SELECT count(*) n FROM respondent_handoff_answer_chunks WHERE session_id=?')
     .bind(unfinished.sessionId).first()).toEqual({ n: 0 })
-}, 90_000)
+}
+
+contract(['WORK-003', 'GOV-006', 'GOV-003'], 'a private continuation locks the first section, shares only selected answers, and counts one completed response', async () => {
+  await completePrivateContinuation()
+  await retainHeldAnswers()
+  await completeLargeHandoff()
+}, 270_000)

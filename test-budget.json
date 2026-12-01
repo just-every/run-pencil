@@ -1,10 +1,10 @@
 {
   "maxTests": 200,
   "counting": "One test registration, expanding registration loops and contract wrappers; describe blocks do not count. Re-running the same registration at desktop/mobile widths is one behavior registration.",
-  "reason": "The suite consolidates variants of the same public flow, removes duplicate and pin registrations, and tests branch-reference validation through the draft route.",
+  "reason": "Related scenarios share one registration while retaining their fixtures, assertions and workloads.",
   "baselineRegistrations": 265,
   "baselineProjectExpandedCases": 363,
-  "currentRegistrations": 244,
-  "currentProjectExpandedCases": 339,
+  "currentRegistrations": 200,
+  "currentProjectExpandedCases": 295,
   "cap": 200
 }

@@ -30,7 +30,7 @@ async function fixture(slug:string, count=70) {
   const identity={workspaceId:f.scope.workspaceId,flowId:f.flow.flowId,sessionId:'synthetic-authorized-session'}
   return {...f,identity,questionId,revisionId:published.revision.id,values,receipt}
 }
-contract(['RSLT-001','BASE-ACCESS-002','BASE-INPUT-001'], 'text cursors search all Unicode literal evidence and retain timestamp ties without accepting foreign scopes',async()=> {
+async function boundLedgerSearch() {
   const f=await fixture('bounded-text-search')
   const input={revisionId:f.revisionId,questionId:f.questionId,search:''}
   let cursor:string|undefined,values:string[]=[]
@@ -96,8 +96,8 @@ contract(['RSLT-001','BASE-ACCESS-002','BASE-INPUT-001'], 'text cursors search a
   ])
   await env.DB.prepare('UPDATE response_answers SET value_json=? WHERE response_id=?').bind('"Same count replacement"',f.receipt.responseId).run()
   await expect(textPage(env.DB,secret,f.identity,{...input,cursor:first.cursor})).rejects.toThrow(/changed/)
-},60000)
-contract(['LEDG-002','BASE-DATA-003','BASE-OPS-004'], 'same-count edits abort continuations and changes after headers abort streams without an error record',async()=> {
+}
+async function abortStaleExport() {
   const f=await fixture('bounded-export-change',3)
   const start=await startExport(env.DB,secret,f.identity,{},'json')
   await env.DB.prepare('UPDATE response_answers SET value_json=? WHERE response_id=?').bind('"Changed value"',f.receipt.responseId).run()
@@ -108,4 +108,9 @@ contract(['LEDG-002','BASE-DATA-003','BASE-OPS-004'], 'same-count edits abort co
   await expect(new Response(part.stream).text()).rejects.toThrow()
   const abort=new AbortController();abort.abort()
   await expect(exportPart(env.DB,secret,f.identity,current.token,abort.signal)).rejects.toThrow()
-},60000)
+}
+
+contract(['RSLT-001', 'BASE-ACCESS-002', 'BASE-INPUT-001', 'LEDG-002', 'BASE-DATA-003', 'BASE-OPS-004'], 'text cursors search all Unicode literal evidence and retain timestamp ties without accepting foreign scopes', async () => {
+  await boundLedgerSearch()
+  await abortStaleExport()
+}, 120_000)

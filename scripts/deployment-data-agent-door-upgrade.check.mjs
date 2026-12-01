@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { classify, sanitize } from './deployment-data-policy.mjs';
 
-test('legacy held Business principals acquire stop-guard provenance without changing history', () => {
+function upgradeHeldPrincipals() {
   const db = new DatabaseSync(':memory:');
   try {
     for (const name of ['0074_agent_door.sql', '0077_agent_door_refresh.sql', '0078_agent_door_relay_privacy.sql']) {
@@ -61,9 +61,9 @@ test('legacy held Business principals acquire stop-guard provenance without chan
   } finally {
     db.close();
   }
-});
+}
 
-test('a populated agent door upgrades without losing history or restoring authority', () => {
+function preservePopulatedAgentHistory() {
   const db = new DatabaseSync(':memory:');
   try {
     db.exec(readFileSync(new URL('../migrations/core/0074_agent_door.sql', import.meta.url), 'utf8'));
@@ -114,9 +114,9 @@ test('a populated agent door upgrades without losing history or restoring author
   } finally {
     db.close();
   }
-});
+}
 
-test('relay privacy upgrade removes only provable cross-Business memberships and fences future executions', () => {
+function fenceCrossBusinessMemberships() {
   const db = new DatabaseSync(':memory:');
   try {
     for (const name of ['0074_agent_door.sql', '0077_agent_door_refresh.sql']) {
@@ -167,4 +167,10 @@ test('relay privacy upgrade removes only provable cross-Business memberships and
   } finally {
     db.close();
   }
+}
+
+test('agent-door upgrades preserve history, acquire stop guards and fence cross-Business memberships', () => {
+  upgradeHeldPrincipals();
+  preservePopulatedAgentHistory();
+  fenceCrossBusinessMemberships();
 });

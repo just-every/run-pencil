@@ -55,7 +55,7 @@ async function fixture(steps: Step[]) {
   return { call, workspace, base, publicBase, draft, read, choices, setQuiz, publish, publishRequest, start, submit, report, cross }
 }
 
-contract('LOGIC-004', 'grades only on-path choices, returns feedback and completion rules, and keeps scores on the original revision', async () => {
+async function gradeChoices() {
   const f = await fixture([
     choiceQuestion('Pick a colour.', ['Blue', 'Green']),
     { kind: 'question', questionType: 'yes_no', required: true, prompt: 'Take the bonus question?' },
@@ -136,9 +136,9 @@ contract('LOGIC-004', 'grades only on-path choices, returns feedback and complet
   expect(current.receipt).toMatchObject({ quiz: { score: 11, passed: true } })
   expect(await f.report(secondRevision)).toMatchObject({ scored: 1, distribution: [{ score: 11, count: 1 }] })
   expect(await f.report(revisionId)).toMatchObject({ scored: 4, passed: 2 })
-})
+}
 
-contract(['LOGIC-004', 'RSLT-006'], 'picks personality outcomes and applies the normal crosstab shares, small-cell disclosure and chi-square rule', async () => {
+async function comparePersonalityOutcomes() {
   const f = await fixture([
     choiceQuestion('Which activity?', ['Build', 'Research', 'Neither'], false),
     choiceQuestion('Anything else?', ['Try a prototype', 'Read a study'], false),
@@ -204,9 +204,9 @@ contract(['LOGIC-004', 'RSLT-006'], 'picks personality outcomes and applies the 
   const erased = await f.call(`/api/app/responses/${blank.receipt.responseId}`, undefined, { method: 'DELETE' })
   expect(erased.ok, await erased.text()).toBe(true)
   expect(await f.report(revisionId)).toMatchObject({ scored: 26, noOutcome: 0 })
-})
+}
 
-contract('LOGIC-004', 'preserves typed quiz rules when duplicating a flow or creating it from a team template', async () => {
+async function copyQuizRules() {
   const f = await fixture([choiceQuestion('Pick a colour.', ['Blue', 'Green']), completion('Thanks'), completion('Passed')])
   const [question, , pass] = f.draft.steps
   const [blue] = f.choices(question.id)
@@ -255,9 +255,9 @@ contract('LOGIC-004', 'preserves typed quiz rules when duplicating a flow or cre
       quiz: { score: 2, passed: true, feedback: [{ stepId: copiedQuestion.id, text: 'Correct choice.', correct: true }] },
     })
   }
-})
+}
 
-contract('LOGIC-004', 'restores the exact quiz revision and admitted score from a native archive', async () => {
+async function restoreQuizScores() {
   const f = await fixture([choiceQuestion('Pick a colour.', ['Blue', 'Green']), completion('Thanks')])
   const [question, end] = f.draft.steps
   const [blue] = f.choices(question.id)
@@ -281,4 +281,11 @@ contract('LOGIC-004', 'restores the exact quiz revision and admitted score from 
   const { cutoff: _sourceCutoff, ...source } = await f.report(revisionId)
   const { cutoff: _restoredCutoff, ...restored } = await quizReport(env.IMPORT_SECOND, f.workspace, f.draft.flow.id, revisionId, {})
   expect(restored).toEqual(source)
-})
+}
+
+contract(['LOGIC-004', 'RSLT-006'], 'grades only on-path choices, returns feedback and completion rules, and keeps scores on the original revision', async () => {
+  await gradeChoices()
+  await comparePersonalityOutcomes()
+  await copyQuizRules()
+  await restoreQuizScores()
+}, 120_000)

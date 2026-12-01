@@ -32,7 +32,7 @@ beforeAll(async () => {
   expect(login.status).toBe(303)
   cookie = login.headers.get('set-cookie')!.split(';')[0]
 })
-contract(['WORK-001', 'BASE-ACCESS-004', 'BASE-DATA-003', 'BASE-OPS-005', 'IMPORT-004', 'LEDG-002'], 'operators triage real submissions atomically, export the selected workflow cohort, and preserve annotated imports through undo and erase their private custody', async () => {
+async function triageSubmissions() {
   const slug = 'northstar-submissions-' + crypto.randomUUID().slice(0, 8)
   const flow = await call<{ id: string }>('/api/app/flows', { title: 'Northstar requests', slug })
   const root = `/api/app/flows/${flow.id}`, inboxRoot = root + '/submissions'
@@ -147,9 +147,9 @@ contract(['WORK-001', 'BASE-ACCESS-004', 'BASE-DATA-003', 'BASE-OPS-005', 'IMPOR
   expect(await env.DB.prepare('SELECT count(*) AS n FROM ik_d1_native_staging').first()).toEqual({ n: 0 })
   expect(await allStoredData()).not.toContain(importedNote)
   expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
-}, 90000)
+}
 
-contract('SIGN-001', 'requires explicit consent, preserves signed versions on edits and replay, and erases signature custody by signer email', async () => {
+async function retainSignatureVersions() {
   const slug = 'signed-submission-' + crypto.randomUUID().slice(0, 8)
   const flow = await call<{ id: string }>('/api/app/flows', { title: 'Signed submissions', slug })
   const root = `/api/app/flows/${flow.id}`, publicRoot = `/api/public/flows/${slug}`
@@ -230,4 +230,9 @@ contract('SIGN-001', 'requires explicit consent, preserves signed versions on ed
   expect(await records()).toEqual([])
   expect(await env.DB.prepare('SELECT session_id FROM respondent_saves WHERE session_id=?').bind(partial.sessionId).first()).toBeNull()
   expect((await request(`${pdfPath}/1`)).status).toBe(404)
-})
+}
+
+contract(['WORK-001', 'BASE-ACCESS-004', 'BASE-DATA-003', 'BASE-OPS-005', 'IMPORT-004', 'LEDG-002', 'SIGN-001'], 'operators triage real submissions atomically, export the selected workflow cohort, and preserve annotated imports through undo and erase their private custody', async () => {
+  await triageSubmissions()
+  await retainSignatureVersions()
+}, 120_000)

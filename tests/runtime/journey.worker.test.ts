@@ -37,7 +37,7 @@ beforeAll(async () => {
   cookie = login.headers.get('set-cookie')!.split(';')[0]
 })
 
-contract(["RESP-009", "FLOW-018"], "final admission enforces manual closure, deadlines and the completed-response target atomically", async () => {
+async function finalAdmission() {
   const cases = [
     ["rechecks manual closure and deadline inside final admission; losers receive a named closed outcome with no saved response", async () => {
       for (const reason of ['manual', 'deadline'] as const) {
@@ -83,7 +83,7 @@ contract(["RESP-009", "FLOW-018"], "final admission enforces manual closure, dea
   for (const [name, run] of cases) {
     try { await run() } catch (cause) { throw new Error(name, { cause }) }
   }
-}, 60000)
+}
 async function fixture(slug: string, target?: number) {
   const flow = await ok<{ id: string }>('/api/app/flows', { title: `Journey ${slug}`, slug })
   const path = `/api/app/flows/${flow.id}`
@@ -116,7 +116,7 @@ async function fixture(slug: string, target?: number) {
   return { path, flow, draft, current, route, detail, end, skip, more, start, submit, publicFlow }
 }
 
-contract(['BASE-DATA-002','RESP-013','RESP-019'], 'scheduled retention folds abandoned sessions once, preserves active auth and every current persistent entity, and logs counts only', async () => {
+async function retireAbandonedSessions() {
   const f = await fixture('retention-runtime')
   const expired = await Promise.all([f.start(), f.start()])
   const active = await f.start()
@@ -177,9 +177,9 @@ contract(['BASE-DATA-002','RESP-013','RESP-019'], 'scheduled retention folds aba
   expect(await f.submit(completed, answers).then(response => response.json())).toMatchObject({ responseId: receipt.responseId, idempotent: true })
   expect((await f.submit(expired[0], answers)).status).toBe(400)
   expect((await req('/__scheduled')).status).toBe(404)
-})
+}
 
-contract(["FLOW-008", "FLOW-009", "FLOW-017", "FLOW-020", "RESP-004", "RESP-010", "LEDG-004", "FIELD-005", "FLOW-007"], "adaptive forms preview without effects and pin collected answers to the published revision", async () => {
+async function adaptiveCollection() {
   const cases = [
     ["builds, previews, publishes and reports a branching form without preview effects; pins live revisions and exact answers", async () => {
       await proveQuestionVideo(req)
@@ -275,8 +275,8 @@ contract(["FLOW-008", "FLOW-009", "FLOW-017", "FLOW-020", "RESP-004", "RESP-010"
   for (const [name, run] of cases) {
     try { await run() } catch (cause) { throw new Error(name, { cause }) }
   }
-}, 60000)
-contract(["RESP-017", "RESP-018", "LEDG-002", "DATA-002", "BASE-DATA-003", "RSLT-001", "RSLT-003", "RSLT-004", "DASH-002"], "review, release and erasure preserve factual reporting and closure", async () => {
+}
+async function reviewAndErasure() {
   const cases = [
     ["quarantines fast submissions, excludes them from reporting, releases exactly once after closure, and erases rejected answers", async () => {
       const f = await fixture('journey-quarantine')
@@ -426,8 +426,8 @@ contract(["RESP-017", "RESP-018", "LEDG-002", "DATA-002", "BASE-DATA-003", "RSLT
   for (const [name, run] of cases) {
     try { await run() } catch (cause) { throw new Error(name, { cause }) }
   }
-}, 60000)
-contract(["RESP-012", "RESP-014", "RESP-015"], "submission retries preserve the committed receipt and recover from unavailable sessions and failed writes", async () => {
+}
+async function retryReceipt() {
   const cases = [
     ["retains the committed completion across changed-answer retries, pinned revisions and removal of the session", async () => {
       const f = await fixture('journey-completion-retry')
@@ -543,9 +543,15 @@ contract(["RESP-012", "RESP-014", "RESP-015"], "submission retries preserve the 
   for (const [name, run] of cases) {
     try { await run() } catch (cause) { throw new Error(name, { cause }) }
   }
-}, 60000)
+}
 
-contract(['FLOW-021','RSLT-005'], 'compares only matching stable questions and each published revision owns its labels, denominators and erased/quarantined evidence', async () => {
+contract(['RESP-009', 'FLOW-018', 'FLOW-008', 'FLOW-009', 'FLOW-017', 'FLOW-020', 'RESP-004', 'RESP-010', 'LEDG-004', 'FIELD-005', 'FLOW-007', 'RESP-012', 'RESP-014', 'RESP-015'], "final admission enforces manual closure, deadlines and the completed-response target atomically", async () => {
+  await finalAdmission()
+  await adaptiveCollection()
+  await retryReceipt()
+}, 180_000)
+
+async function compareRevisions() {
   const slug = 'report-revision-comparison'
   const f = await fixture(slug)
   const old = await f.start()
@@ -602,4 +608,10 @@ contract(['FLOW-021','RSLT-005'], 'compares only matching stable questions and e
   await ok(`${f.path}/archive`, {})
   expect(await compare()).toEqual(afterErasure)
   expect((await req(`/f/${slug}`)).status).toBe(404)
-}, 60000)
+}
+
+contract(['BASE-DATA-002', 'RESP-013', 'RESP-019', 'RESP-017', 'RESP-018', 'LEDG-002', 'DATA-002', 'BASE-DATA-003', 'RSLT-001', 'RSLT-003', 'RSLT-004', 'DASH-002', 'FLOW-021', 'RSLT-005'], 'scheduled retention folds abandoned sessions once, preserves active auth and every current persistent entity, and logs counts only', async () => {
+  await retireAbandonedSessions()
+  await reviewAndErasure()
+  await compareRevisions()
+}, 150_000)

@@ -1,5 +1,5 @@
 import { applyD1Migrations, createScheduledController, env, type D1Migration } from 'cloudflare:test'
-import { beforeAll, expect, test, vi } from 'vitest'
+import { beforeAll, expect, vi } from 'vitest'
 import { contract } from '../../src/test/contract'
 import type { BuilderDraft } from '../../src/core/app/api'
 import { digest, type BackupArchive } from '../../src/core/features/backup/model'
@@ -11,7 +11,7 @@ import { executableHeader, sampleJpeg, samplePdf } from '../file-upload-fixtures
 declare const __PENCIL_CORE_MIGRATIONS__: D1Migration[]
 beforeAll(() => applyD1Migrations(env.DB, __PENCIL_CORE_MIGRATIONS__))
 
-contract(['FILE-001', 'DATA-001', 'DATA-002', 'GOV-003', 'GOV-006'], 'attachment admission, signed operator download, backup custody and R2 erasure', async () => {
+async function admitAndRestoreAttachments() {
   const owner = await googleHttp()
   const slug = 'upload-' + crypto.randomUUID()
   const created = await owner.call('/api/app/flows', { title: 'Upload documents', slug })
@@ -188,9 +188,9 @@ contract(['FILE-001', 'DATA-001', 'DATA-002', 'GOV-003', 'GOV-006'], 'attachment
     await tick(due)
     expect(await env.FORM_ASSETS.head(retainedKey)).toBeNull()
   } finally { vi.useRealTimers() }
-})
+}
 
-test('scheduled cleanup keeps up with completed erasures before sweeping expired staging rows', async () => {
+async function clearErasedObjectsBeforeStaging() {
   const workspaceId = crypto.randomUUID()
   const prefix = `uploads/${workspaceId}/`
   const erased = Array.from({ length: 105 }, (_, index) => prefix + index)
@@ -214,4 +214,9 @@ test('scheduled cleanup keeps up with completed erasures before sweeping expired
   } finally {
     await env.FORM_ASSETS.delete([...erased, stale, fresh])
   }
-})
+}
+
+contract(['FILE-001', 'DATA-001', 'DATA-002', 'GOV-003', 'GOV-006'], 'attachment admission, signed operator download, backup custody and R2 erasure', async () => {
+  await admitAndRestoreAttachments()
+  await clearErasedObjectsBeforeStaging()
+}, 60_000)

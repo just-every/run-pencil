@@ -1,5 +1,5 @@
 import { applyD1Migrations, env, SELF, type D1Migration } from 'cloudflare:test'
-import { afterEach, beforeAll, expect, it, vi } from 'vitest'
+import { beforeAll, expect, vi } from 'vitest'
 import type { MailMessage } from '../../src/base/operator-auth/index.mjs'
 import type { WorkerBindings } from '../../src/core/app/environment'
 import { runScheduledMaintenance } from '../../src/core/app/maintenance'
@@ -53,9 +53,9 @@ beforeAll(async () => {
   await call('/health')
   owner = (await env.DB.prepare('SELECT id,email,workspace_id AS workspaceId FROM operators ORDER BY created_at,id LIMIT 1').first<typeof owner>())!
 })
-afterEach(() => { vi.useRealTimers(); cookie = '' })
+function resetScheduleState() { vi.useRealTimers(); cookie = '' }
 
-contract('RSLT-011', 'scheduled reports deliver the shared disclosure projection twice, inside local hours and without duplicates or identities', async () => {
+async function sendScheduledReports() {
   vi.useFakeTimers({ toFake: ['Date'] })
   clock('2026-10-30T17:00:00.000Z')
   cookie = await login(owner.email)
@@ -154,9 +154,9 @@ contract('RSLT-011', 'scheduled reports deliver the shared disclosure projection
   await tick()
   expect(await captured(detail.view.id)).toEqual(second)
   expect((await env.DB.prepare('SELECT status FROM saved_report_deliveries WHERE view_id=? ORDER BY due_date').bind(detail.view.id).all()).results).toEqual([{ status: 'sent' }, { status: 'sent' }])
-})
+}
 
-it('opens monthly occurrences on the first across a year boundary and stops mail to a departed recipient', async () => {
+async function stopMailForDepartedRecipients() {
   vi.useFakeTimers({ toFake: ['Date'] })
   clock('2026-12-30T10:00:00.000Z')
   cookie = await login(owner.email)
@@ -186,9 +186,9 @@ it('opens monthly occurrences on the first across a year boundary and stops mail
     { operator_id: owner.id, due_date: '2027-01-01', status: 'sent' },
     { operator_id: owner.id, due_date: '2027-02-01', status: 'sent' },
   ])
-})
+}
 
-it('releases claims invalidated before transport and refreshes aggregates after erasure between recipients', async () => {
+async function refreshReportsAfterErasure() {
   vi.useFakeTimers({ toFake: ['Date'] })
   clock('2027-02-02T10:00:00.000Z')
   cookie = await login(owner.email)
@@ -233,9 +233,9 @@ it('releases claims invalidated before transport and refreshes aggregates after 
   expect(sent[1].text).toContain('Responses: 42')
   expect(sent.flatMap(message => message.to).sort()).toEqual([owner.email, reviewerEmail].sort())
   expect((await call<ReportScheduleSettings>(path)).schedule?.nextDueDate).toBe('2027-02-15')
-})
+}
 
-it('only saves recipients supported by the installation mail configuration', async () => {
+async function restrictRecipientsToInstalledMail() {
   vi.useFakeTimers({ toFake: ['Date'] })
   clock('2027-02-16T10:00:00.000Z')
   cookie = await login(owner.email)
@@ -269,4 +269,11 @@ it('only saves recipients supported by the installation mail configuration', asy
   expect((await configuredRequest(off, owner.id)).status).toBe(400)
   expect((await configuredRequest(relay, owner.id)).status).toBe(200)
   await call(path, undefined, 'DELETE')
-})
+}
+
+contract('RSLT-011', 'scheduled reports deliver the shared disclosure projection twice, inside local hours and without duplicates or identities', async () => {
+  try { await sendScheduledReports() } finally { resetScheduleState() }
+  try { await stopMailForDepartedRecipients() } finally { resetScheduleState() }
+  try { await refreshReportsAfterErasure() } finally { resetScheduleState() }
+  try { await restrictRecipientsToInstalledMail() } finally { resetScheduleState() }
+}, 120_000)

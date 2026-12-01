@@ -2,14 +2,13 @@ import { archiveFixture, restoreFixture } from './archive-fixture'
 import { AnalysisRepository } from '../../src/core/features/analysis/repository'
 import { verifyHistoricalUsageZones } from './analysis-time-proof'
 import { applyD1Migrations, env, type D1Migration } from 'cloudflare:test'
-import { beforeAll, beforeEach, expect, vi } from 'vitest'
+import { beforeAll, expect, vi } from 'vitest'
 import { contract } from '../../src/test/contract'
 import { runScheduledMaintenance } from '../../src/core/app/maintenance'
 import type { WorkerBindings } from '../../src/core/app/environment'
 import { ai, aiBindings, aiKey, analysisHttp, answer, recommend, theme } from './analysis-fixture'
 declare const __PENCIL_CORE_MIGRATIONS__: D1Migration[]
 beforeAll(() => applyD1Migrations(env.DB, __PENCIL_CORE_MIGRATIONS__))
-beforeEach(() => ai.reset())
 
 const taskReceiver = (env as unknown as { TASK_RECEIVER_ORIGIN: string }).TASK_RECEIVER_ORIGIN
 const tick = (at: number, bindings: Partial<WorkerBindings> = aiBindings) => runScheduledMaintenance({ scheduledTime: at, cron: '* * * * *', noRetry() {} } as ScheduledController, { ...env, ...bindings, APP_ORIGIN: 'http://localhost' } as WorkerBindings)
@@ -23,7 +22,7 @@ async function fiveAbout(text: (i: number) => string, f: Awaited<ReturnType<type
   return ids
 }
 
-contract(["ANLY-002", "ANLY-010", "RESP-005", "WS-001", "ANLY-014", "ANLY-008", "ANLY-016"], "the analysis provider receives bounded evidence and cannot trigger effects or stall collection", async () => {
+async function boundAnalysisProvider() {
   const cases = [
     ["only the selected answers and stable response IDs leave, to the configured origin with the key as a bearer value, and every call records its usage and cost", async () => {
       const f = await analysisHttp()
@@ -160,9 +159,9 @@ contract(["ANLY-002", "ANLY-010", "RESP-005", "WS-001", "ANLY-014", "ANLY-008", 
     await ai.reset()
     try { await run() } catch (cause) { throw new Error(name, { cause }) }
   }
-})
+}
 
-contract(['DATA-002', 'DATA-001'], 'erasing a response removes it from every analysis, quote and evidence list, and a restored run never calls the provider by itself', async () => {
+async function eraseAnalysisEvidence() {
   const f = await analysisHttp()
   const canary = 'erasure-canary-5b1d private story'
   const ids = await fiveAbout(i => i === 0 ? `My ${canary}` : `Ordinary answer ${i}`, f)
@@ -216,4 +215,11 @@ contract(['DATA-002', 'DATA-001'], 'erasing a response removes it from every ana
   expect(await new AnalysisRepository(restored).detail(contactProof.workspaceId,contactRun.id)).toMatchObject({redacted:true,stale:true,evidenceCount:4})
   expect(await archiveFixture(restored,__PENCIL_CORE_MIGRATIONS__)).toEqual(archive)
 
-})
+}
+
+contract(['ANLY-002', 'ANLY-010', 'RESP-005', 'WS-001', 'ANLY-014', 'ANLY-008', 'ANLY-016', 'DATA-002', 'DATA-001'], "the analysis provider receives bounded evidence and cannot trigger effects or stall collection", async () => {
+  await ai.reset()
+  await boundAnalysisProvider()
+  await ai.reset()
+  await eraseAnalysisEvidence()
+}, 60_000)

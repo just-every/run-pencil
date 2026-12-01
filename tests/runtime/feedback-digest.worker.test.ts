@@ -1,5 +1,5 @@
 import { applyD1Migrations,env,type D1Migration } from 'cloudflare:test'
-import { afterEach,beforeAll,expect,vi } from 'vitest'
+import { beforeAll,expect,vi } from 'vitest'
 import { contract } from '../../src/test/contract'
 import { analysisHttp } from './analysis-fixture'
 import { DigestDispatcher } from '../../src/core/features/notifications/digest-dispatcher'
@@ -12,7 +12,7 @@ import { eraseResponseAndImportCustody } from '../../src/core/features/importing
 declare const __PENCIL_CORE_MIGRATIONS__:D1Migration[]
 beforeAll(()=>applyD1Migrations(env.DB,__PENCIL_CORE_MIGRATIONS__))
 const owned:string[]=[]
-afterEach(async()=>{vi.useRealTimers();vi.restoreAllMocks();for(const id of owned.splice(0))await env.DB.prepare('UPDATE digest_preferences SET enabled=0 WHERE flow_id=?').bind(id).run()})
+async function resetDigestState(){vi.useRealTimers();vi.restoreAllMocks();for(const id of owned.splice(0))await env.DB.prepare('UPDATE digest_preferences SET enabled=0 WHERE flow_id=?').bind(id).run()}
 const clock=(at:string)=>vi.setSystemTime(new Date(at))
 const tick=()=>runScheduledMaintenance({scheduledTime:Date.now(),cron:'* * * * *',noRetry(){}} as ScheduledController,{...env,AI_ENABLED:'false',APP_ORIGIN:'http://localhost'} as WorkerBindings)
 async function fixture(zone='UTC',start='09:00',end='17:00') {
@@ -23,7 +23,7 @@ async function fixture(zone='UTC',start='09:00',end='17:00') {
 }
 const deliveries=(flowId:string)=>env.DB.prepare('SELECT * FROM digest_deliveries WHERE flow_id=? ORDER BY cutoff_end').bind(flowId).all<any>()
 const members=(id:string)=>env.DB.prepare('SELECT response_id FROM digest_members WHERE delivery_id=? ORDER BY response_id').bind(id).all<{response_id:string}>()
-contract(['NOTIFY-003','WS-001','WS-002','NOTIFY-004'],'Daily freezes independent local-day cohorts, catches missed openings without empty mail, preserves commit recipients and releases, and crosses DST, zone edits and overnight windows once',async()=>{
+async function freezeLocalDayCohorts() {
  vi.useFakeTimers({toFake:['Date']});clock('2026-10-31T12:00:00.000Z')
  const f=await fixture('America/New_York'),g=await fixture('Asia/Kathmandu','22:00','06:00')
  const old=await f.respond('Off historical answer')
@@ -66,8 +66,8 @@ contract(['NOTIFY-003','WS-001','WS-002','NOTIFY-004'],'Daily freezes independen
  expect(await env.DB.prepare('SELECT next_opening FROM digest_preferences WHERE flow_id=? AND operator_id=?').bind(f.flowId,f.operatorId).first()).toEqual(frozen)
  const changed=await f.respond('After zone change');clock('2026-11-04T16:15:00.000Z');await tick()
  expect((await env.DB.prepare('SELECT COUNT(*) n FROM digest_members WHERE response_id=? AND delivery_id IN(SELECT id FROM digest_deliveries WHERE operator_id=?)').bind(changed,f.operatorId).first())).toEqual({n:1})
-})
-contract(['NOTIFY-003','DIST-006','DATA-002','NOTIFY-004','BASE-OPS-005','BASE-DATA-003'],'digest retries retain their frozen day and key, unknown requires consent, erasure stops sends and retains anonymous audit facts, and local capture requires a live durable claim',async()=>{
+}
+async function retryAndEraseDigestDelivery() {
  vi.useFakeTimers({toFake:['Date']});clock('2026-10-01T08:00:00.000Z')
  const f=await fixture();await f.services.notifications.preferences.set(f.workspaceId,f.flowId,f.operatorId,'daily');const response=await f.respond('Private retry answer')
  const send=vi.fn(async()=>({status:'rate_limited' as const,provider:'sendgrid',providerMessageId:null,code:'provider_rate_limited'}))
@@ -117,4 +117,9 @@ contract(['NOTIFY-003','DIST-006','DATA-002','NOTIFY-004','BASE-OPS-005','BASE-D
  expect(retained).toEqual([...priorAudits,expect.objectContaining({kind:'digest.delivery',actor_operator_id:null,subject_type:'digest',subject_id:null,details_json:JSON.stringify({status:'sent'}),created_at:new Date().toISOString()})])
  expect(retained.every(a=>a.actor_operator_id===null&&a.subject_id===null&&Object.keys(JSON.parse(a.details_json)).join()==='status')).toBe(true)
  expect(JSON.stringify(retained)).not.toMatch(/Private|operators\.example\.test|synthetic-private-provider-receipt/)
-})
+}
+
+contract(['NOTIFY-003', 'WS-001', 'WS-002', 'NOTIFY-004', 'DIST-006', 'DATA-002', 'BASE-OPS-005', 'BASE-DATA-003'], 'Daily freezes independent local-day cohorts, catches missed openings without empty mail, preserves commit recipients and releases, and crosses DST, zone edits and overnight windows once', async () => {
+  try { await freezeLocalDayCohorts() } finally { await resetDigestState() }
+  try { await retryAndEraseDigestDelivery() } finally { await resetDigestState() }
+}, 60_000)

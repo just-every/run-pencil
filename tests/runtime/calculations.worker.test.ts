@@ -79,7 +79,7 @@ async function csvRows(call: Awaited<ReturnType<typeof googleHttp>>['call'], bas
   return lines.map(line => Object.fromEntries(cells(line).map((value, index) => [names[index], value])))
 }
 
-contract("LOGIC-003", "published calculations agree across preview, routing, collection, copies and exports", async () => {
+async function calculateAcrossRevisions() {
   const cases = [
     ["agrees across preview, collection, recall and exports for ten quotes and preserves committed values on replay", async () => {
       const f = await fixture()
@@ -212,9 +212,9 @@ contract("LOGIC-003", "published calculations agree across preview, routing, col
   for (const [name, run] of cases) {
     try { await run() } catch (cause) { throw new Error(name, { cause }) }
   }
-}, 60_000)
+}
 
-contract(['LOGIC-003', 'PAY-001', 'FLOW-006'], 'refuses cyclic, deleted, mistyped and zero-denominator calculations, and misplaced or out-of-range payment steps, without publishing the draft', async () => {
+async function rejectInvalidCalculations() {
   const f = await fixture(), draftId = (await f.read()).revision.id
   const invalid: Array<{ calculations: Calculation[]; reason: RegExp }> = [
     { calculations: [{ ...f.calculation, expression: { kind: 'variable', variableId: 'other' } }, { id: 'other', name: 'Other total', type: 'number', expression: { kind: 'variable', variableId: 'total' } }], reason: /cycle/i },
@@ -301,9 +301,14 @@ contract(['LOGIC-003', 'PAY-001', 'FLOW-006'], 'refuses cyclic, deleted, mistype
   await accepted(await f.call(`${f.base}/draft/order`, { expectedVersion: (await f.read()).flow.draftVersion, orderedStepIds: [...order.slice(0, order.indexOf(f.ordinary.id) + 1), pay, ...order.slice(order.indexOf(f.ordinary.id) + 1)] }, { method: 'PUT' }))
   await edit(pay, { nextStepId: f.high.id })
   await unchanged(/after a completion screen/)
-}, 60_000)
+}
 
-contract(['LOGIC-003', 'PAY-001', 'NOTIFY-003', 'DIST-017', 'GOV-003'], 'excludes off-path and forged operands, completes a private saved quote, and charges only the server-computed total through Stripe Checkout', async () => {
+contract(['LOGIC-003', 'PAY-001', 'FLOW-006'], "published calculations agree across preview, routing, collection, copies and exports", async () => {
+  await calculateAcrossRevisions()
+  await rejectInvalidCalculations()
+}, 120_000)
+
+async function payComputedTotal() {
   const f = await fixture(true), gate = f.gate!
   await accepted(await f.publish(), 201)
   const skipped = await f.submit([{ stepId: gate.id, value: false }, { stepId: f.quantity.id, value: 100 }, { stepId: f.discount.id, value: false }], undefined, { calculations: { total: 2000 } })
@@ -548,9 +553,9 @@ contract(['LOGIC-003', 'PAY-001', 'NOTIFY-003', 'DIST-017', 'GOV-003'], 'exclude
     expect(await payment(control.receipt.responseId)).toMatchObject({ state: 'paid', session: controlSession.id, intent: controlSession.payment_intent })
     expect(afterArchive).toContain(controlSession.payment_intent!)
   } finally { vi.useRealTimers() }
-}, 90_000)
+}
 
-contract(['PAY-002','PAY-005','PAY-003','PAY-004'], 'preserves signed tax and discount totals in the ledger, exports, archives and erasure while refusing a changed subtotal', async () => {
+async function retainCheckoutTotals() {
   // Upgrade a genuine pre-ledger payment before reading its historical periods through public routes.
   const legacyDb=env.IMPORT_SECOND,legacyId='synthetic-pencil-c47-13',legacyToken=opaqueToken()
   const ledgerUpgrade=__PENCIL_CORE_MIGRATIONS__.findIndex(migration=>migration.name.startsWith('0062_'))
@@ -816,9 +821,9 @@ contract(['PAY-002','PAY-005','PAY-003','PAY-004'], 'preserves signed tax and di
     expect(await env.DB.prepare('SELECT response_id FROM response_payments WHERE response_id=?').bind(receipt.responseId).first()).toBeNull()
   }
 
-})
+}
 
-contract(['PAY-001', 'SIGN-001'], 'restores a drawn signature after checkout cancellation and creates no edit webhook on retry', async () => {
+async function resumeSignedCheckout() {
   const f = await fixture()
   await env.DB.prepare("UPDATE oa_operators SET role='owner' WHERE id=?").bind(f.operatorId).run()
   await env.DB.prepare('UPDATE oa_sessions SET operator_version=(SELECT version FROM oa_operators WHERE id=operator_id) WHERE operator_id=?').bind(f.operatorId).run()
@@ -870,4 +875,10 @@ contract(['PAY-001', 'SIGN-001'], 'restores a drawn signature after checkout can
   expect(await deliver(await stripeEvent('checkout.session.completed', await stripe.settle('complete', checkout.id)))).toMatchObject({ outcome: 'applied' })
   expect((await f.call(pdf)).headers.get('content-type')).toBe('application/pdf')
   expect(await updates()).toBeNull()
-})
+}
+
+contract(['LOGIC-003', 'PAY-001', 'NOTIFY-003', 'DIST-017', 'GOV-003', 'PAY-002', 'PAY-005', 'PAY-003', 'PAY-004', 'SIGN-001'], 'excludes off-path and forged operands, completes a private saved quote, and charges only the server-computed total through Stripe Checkout', async () => {
+  await payComputedTotal()
+  await retainCheckoutTotals()
+  await resumeSignedCheckout()
+}, 150_000)

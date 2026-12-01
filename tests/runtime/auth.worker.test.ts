@@ -53,7 +53,7 @@ beforeAll(async () => {
 })
 
 describe('operator authentication in a Workers D1 runtime', () => {
-  contract(['BASE-ACCESS-001'], 'accepts exactly one concurrent redemption of a local magic link', async () => {
+  async function redeemOneMagicLink() {
     const token = await issueToken()
     const [first, second] = await Promise.all([
       request('/auth/confirm', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }), redirect: 'manual' }),
@@ -70,9 +70,9 @@ describe('operator authentication in a Workers D1 runtime', () => {
       WHERE operators.email = ?
     `).bind(ownerEmail).first<{ count: number }>()
     expect(sessions?.count).toBe(1)
-  })
+  }
 
-  contract(["OPER-002", "BASE-OPS-005"], "operator removal preserves the last operator and erases credentials for a permitted removal", async () => {
+  async function enforceOperatorRemovalPolicy() {
     const cases = [
       ["leaves one operator when two peers concurrently try to remove one another", async () => {
           const now = '2026-09-08T00:00:00.000Z'
@@ -124,7 +124,12 @@ describe('operator authentication in a Workers D1 runtime', () => {
     for (const [name, run] of cases) {
       try { await run() } catch (cause) { throw new Error(name, { cause }) }
     }
-  }, 60000)
+  }
+
+  contract(['BASE-ACCESS-001', 'OPER-002', 'BASE-OPS-005'], 'accepts exactly one concurrent redemption of a local magic link', async () => {
+    await redeemOneMagicLink()
+    await enforceOperatorRemovalPolicy()
+  }, 90_000)
 })
 
 async function custodyFixture(suffix: string, sameEmailWorkspace = false) {

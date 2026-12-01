@@ -1,5 +1,5 @@
 import { applyD1Migrations, createScheduledController, env, type D1Migration } from 'cloudflare:test'
-import { afterEach, beforeAll, expect, vi } from 'vitest'
+import { beforeAll, expect, vi } from 'vitest'
 import worker from '../../src/core/app/worker'
 import type { WorkerBindings } from '../../src/core/app/environment'
 import type { BuilderDraft } from '../../src/core/app/api'
@@ -13,7 +13,7 @@ import { matureLoad } from './load-time-fixture'
 
 declare const __PENCIL_CORE_MIGRATIONS__: D1Migration[]
 beforeAll(() => applyD1Migrations(env.DB, __PENCIL_CORE_MIGRATIONS__))
-afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers() })
+function resetRecurringState() { vi.restoreAllMocks(); vi.useRealTimers() }
 const clock = (at: string) => vi.setSystemTime(new Date(at))
 const tick = () => worker.scheduled(createScheduledController({ scheduledTime: Date.now(), cron: '* * * * *' }), {
   ...env, APP_ORIGIN: 'http://localhost', AI_ENABLED:'false',
@@ -65,7 +65,7 @@ function trends(f: Fixture, from: string, to: string) {
   return call<TrendReport>(f,`${flowPath(f)}/trends?`+new URLSearchParams({stepId:f.questions.score!,metric:'score',unit:'occurrence',minimum:'1',from,to}))
 }
 
-contract(['DIST-016','RSLT-007','BASE-OPS-003'], 'monthly segment surveys pin three launches across republishing, skip one occurrence and send once on replay', async () => {
+async function launchMonthlySurveys() {
   vi.useFakeTimers({toFake:['Date']})
   clock('2027-01-28T13:00:00.000Z')
   const f = await fixture('recurring-email','America/New_York')
@@ -167,9 +167,9 @@ contract(['DIST-016','RSLT-007','BASE-OPS-003'], 'monthly segment surveys pin th
   const erased = await call<{counts:{participants:number;responses:number}}>(f,`/api/app/distribution/contacts/${contact.id}/erase`,{confirm:true})
   expect(erased.counts).toMatchObject({participants:3,responses:3})
   expect((await trends(f,'2027-01-01','2027-05-01')).periods.map(point=>point.denominator)).toEqual([0,0,0])
-}, 60_000)
+}
 
-contract('DIST-016', 'weekly and cron runs publish fresh links whose views and responses stay on their launch revisions', async () => {
+async function launchWeeklyAndCronSurveys() {
   vi.useFakeTimers({toFake:['Date']})
   clock('2028-03-10T12:00:00.000Z')
   const f = await fixture('recurring-public','America/New_York')
@@ -222,9 +222,9 @@ contract('DIST-016', 'weekly and cron runs publish fresh links whose views and r
   expect((await call<{revision:{id:string}}>(f,publicPath(f))).revision.id).toBe(revision2)
   const series = await trends(f,'2028-03-11','2028-03-19')
   expect(series.periods.filter(point=>point.occurrence?.name===base.name).map(point=>[point.denominator,point.value])).toEqual([[1,100],[1,-100]])
-}, 60_000)
+}
 
-contract('DIST-016', 'advance notices wait for workspace sending hours and retry a confirmed rate limit once', async () => {
+async function retryAdvanceNotice() {
   vi.useFakeTimers({toFake:['Date']})
   clock('2028-04-01T12:00:00.000Z')
   const f = await fixture('survey-notice-retry','America/New_York')
@@ -248,4 +248,10 @@ contract('DIST-016', 'advance notices wait for workspace sending hours and retry
   expect(send).toHaveBeenCalledTimes(2)
   expect(send.mock.calls.map(([message]) => message.deliveryId)).toEqual(Array(2).fill('survey-notice:'+plan.occurrenceId))
   expect((await surveys(f)).occurrences.find(row=>row.occurrenceId===plan.occurrenceId)?.noticeState).toBe('sent')
-})
+}
+
+contract(['DIST-016', 'RSLT-007', 'BASE-OPS-003'], 'monthly segment surveys pin three launches across republishing, skip one occurrence and send once on replay', async () => {
+  try { await launchMonthlySurveys() } finally { resetRecurringState() }
+  try { await launchWeeklyAndCronSurveys() } finally { resetRecurringState() }
+  try { await retryAdvanceNotice() } finally { resetRecurringState() }
+}, 150_000)

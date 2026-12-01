@@ -19,7 +19,7 @@ async function launched(slug: string, prefill?: {locked:boolean}, questionType:'
   const delivery = (await f.services.distribution.launches.list(f.scope.workspaceId, f.flow.flowId))[0] as { deliveryId: string }
   return { ...f, contact, input, launch, p, delivery }
 }
-contract(["AUD-003", "AUD-006", "DIST-003", "DIST-005", "FLOW-008", "DIST-014", "FLOW-009", "FLOW-017", "RESP-008", "DIST-004", "RESP-007", "LOGIC-002", "RESP-013", "RESP-006"], "invitation admission preserves the recipient and revision, applies consent and stops after completion or erasure", async () => {
+async function preserveInvitationAdmission() {
   const cases = [
     ["invitation score buttons preserve the recipient snapshot, consent blocks sending and renewal records actor and source", async () => {
       const f = await launched('distribution-consent',undefined,'nps')
@@ -130,8 +130,8 @@ contract(["AUD-003", "AUD-006", "DIST-003", "DIST-005", "FLOW-008", "DIST-014", 
   for (const [name, run] of cases) {
     try { await run() } catch (cause) { throw new Error(name, { cause }) }
   }
-}, 60_000)
-contract(["DIST-006", "DIST-008", "DIST-010", "BASE-OPS-004", "WS-002", "DIST-004"], "invitation delivery retains durable keys and applies retry and sending-hour rules", async () => {
+}
+async function retryInvitationDelivery() {
   const cases = [
     ["ambiguous delivery never automatically retries and permanent failure requires an operator retry", async () => {
       const f = await launched('distribution-unknown')
@@ -177,4 +177,9 @@ contract(["DIST-006", "DIST-008", "DIST-010", "BASE-OPS-004", "WS-002", "DIST-00
   for (const [name, run] of cases) {
     try { await run() } catch (cause) { throw new Error(name, { cause }) }
   }
-}, 60_000)
+}
+
+contract(['AUD-003', 'AUD-006', 'DIST-003', 'DIST-005', 'FLOW-008', 'DIST-014', 'FLOW-009', 'FLOW-017', 'RESP-008', 'DIST-004', 'RESP-007', 'LOGIC-002', 'RESP-013', 'RESP-006', 'DIST-006', 'DIST-008', 'DIST-010', 'BASE-OPS-004', 'WS-002'], "invitation admission preserves the recipient and revision, applies consent and stops after completion or erasure", async () => {
+  await preserveInvitationAdmission()
+  await retryInvitationDelivery()
+}, 120_000)

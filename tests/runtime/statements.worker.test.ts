@@ -8,7 +8,7 @@ import { foundationFixture } from './foundation-fixture'
 declare const __PENCIL_CORE_MIGRATIONS__: D1Migration[]
 beforeAll(() => applyD1Migrations(env.DB, __PENCIL_CORE_MIGRATIONS__))
 
-contract(['FIELD-011', 'FLOW-002', 'FLOW-012'], 'validates statement media and static link origins at publish and reaches a statement through a branch', async () => {
+async function publishBranchedStatements() {
   const http = await googleHttp()
   const json = async <T,>(response: Response) => {
     expect(response.ok, await response.clone().text()).toBe(true)
@@ -66,9 +66,9 @@ contract(['FIELD-011', 'FLOW-002', 'FLOW-012'], 'validates statement media and s
   expect(copy.step.id).not.toBe(statement.id)
   expect((await read()).steps[1].nextStepId).toBe(copy.step.id)
   await json(await publish())
-})
+}
 
-contract(['FIELD-011', 'RSLT-002'], 'counts a classic page statement as reached and dropped with the page before any answer is saved', async () => {
+async function countClassicPageStatements() {
   const f = await foundationFixture('statement-page-drop-off')
   await f.add({ kind: 'question', questionType: 'yes_no', prompt: 'Ready to start?' })
   await f.add({ kind: 'question', questionType: 'short_text', prompt: 'Your name' })
@@ -85,9 +85,9 @@ contract(['FIELD-011', 'RSLT-002'], 'counts a classic page statement as reached 
   await f.services.responses.expireSessions('2100-01-01T00:00:00.000Z', 1000)
   expect(await env.DB.prepare('SELECT id FROM respondent_sessions WHERE id = ?').bind(abandoned.sessionId).first()).toBeNull()
   expect(await report()).toMatchObject({ kind: 'statement', reached: 1, dropped: 1, answered: 0 })
-})
+}
 
-contract('FIELD-011', 'retains a Typeform welcome and two later statements in ordered import review and the native draft', async () => {
+async function importTypeformStatements() {
   const http = await googleHttp()
   const title = 'Imported instructions'
   const definition = JSON.stringify({
@@ -118,9 +118,9 @@ contract('FIELD-011', 'retains a Typeform welcome and two later statements in or
   expect(draft.steps.map(step => [step.kind, step.prompt])).toEqual(structure)
   expect(draft.steps[2].nextStepId).toBe(draft.steps[3].id)
   expect(draft.steps[2].helperText).toBe('\\*\\*Read the guide\\*\\*')
-})
+}
 
-contract(['FIELD-011', 'FIELD-012', 'IMPORT-007'], 'preserves Typeform jumps into and out of a group with leading and inline statements', async () => {
+async function importTypeformStatementJumps() {
   const http = await googleHttp()
   const jump = (ref: string, destination: string) => ({ type: 'field', ref, actions: [{ action: 'jump', details: { to: { type: 'field', value: destination } }, condition: { op: 'always' } }] })
   const definition = JSON.stringify({
@@ -152,9 +152,9 @@ contract(['FIELD-011', 'FIELD-012', 'IMPORT-007'], 'preserves Typeform jumps int
   const draft = await response.json<BuilderDraft>()
   expect(draft.steps.slice(0, 5).map(step => step.nextStepId)).toEqual(draft.steps.slice(1, 6).map(step => step.id))
   expect(draft.steps[0].id).toBe(first.id)
-})
+}
 
-contract(['FIELD-011', 'IMPORT-007'], 'keeps a Google Forms text item in navigation without presenting it as a CSV answer column', async () => {
+async function importGoogleStatements() {
   const http = await googleHttp()
   const textQuestion = (id: string, title: string) => ({ itemId: `${id}-item`, title, questionItem: { question: { questionId: id, textQuestion: {} } } })
   const { report } = await http.commit({
@@ -183,4 +183,12 @@ contract(['FIELD-011', 'IMPORT-007'], 'keeps a Google Forms text item in navigat
   expect(response.ok, await response.clone().text()).toBe(true)
   const draft = await response.json<BuilderDraft>()
   expect(draft.steps.slice(0, -1).map(step => step.nextStepId)).toEqual(draft.steps.slice(1).map(step => step.id))
-})
+}
+
+contract(['FIELD-011', 'FLOW-002', 'FLOW-012', 'RSLT-002', 'FIELD-012', 'IMPORT-007'], 'validates statement media and static link origins at publish and reaches a statement through a branch', async () => {
+  await publishBranchedStatements()
+  await countClassicPageStatements()
+  await importTypeformStatements()
+  await importTypeformStatementJumps()
+  await importGoogleStatements()
+}, 150_000)

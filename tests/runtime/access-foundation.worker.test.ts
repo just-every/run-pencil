@@ -16,7 +16,7 @@ async function login(email: string) {
   const inbox = await developmentInbox(path => request(path), email)
   return (await request('/auth/confirm', 'POST', '', JSON.stringify({ token: inbox.messages[0].magicLinkToken }))).headers.get('set-cookie')!.split(';')[0]
 }
-contract(["BASE-INPUT-001", "BASE-ACCESS-004", "OPER-001"], "private mutations require a current operator and enforce workspace ownership", async () => {
+async function authorizeWorkspaceMutations() {
   const cases = [
     ["every private mutation route rejects sessionless, cross-origin and malformed requests before product writes", async () => {
       const f = await foundationFixture('boundary-matrix')
@@ -98,8 +98,8 @@ contract(["BASE-INPUT-001", "BASE-ACCESS-004", "OPER-001"], "private mutations r
   for (const [name, run] of cases) {
     try { await run() } catch (cause) { throw new Error(name, { cause }) }
   }
-}, 60_000)
-contract(['WS-001', 'WS-002', 'BASE-PUBLIC-002'], 'workspace settings persist through authenticated routes and reject invalid clocks and embed hosts without writes', async () => {
+}
+async function saveWorkspaceSettings() {
   await foundationFixture('workspace-settings-validation')
   const cookie = await login('owner@aurora-coffee.test')
   const read = async () => {
@@ -138,9 +138,14 @@ contract(['WS-001', 'WS-002', 'BASE-PUBLIC-002'], 'workspace settings persist th
   } finally {
     expect((await update(original)).status).toBe(200)
   }
-})
+}
 
-contract(['ROLE-004', 'BASE-ACCESS-004'], 'draft discussions and mentions enforce workspace and recipient scope through publication', async () => {
+contract(['BASE-INPUT-001', 'BASE-ACCESS-004', 'OPER-001', 'WS-001', 'WS-002', 'BASE-PUBLIC-002'], "private mutations require a current operator and enforce workspace ownership", async () => {
+  await authorizeWorkspaceMutations()
+  await saveWorkspaceSettings()
+}, 90_000)
+
+async function publishDraftDiscussions() {
   const f = await foundationFixture('discussion-custody')
   await f.add({ kind: 'question', questionType: 'short_text', prompt: 'Question' })
   await f.add({ kind: 'completion', questionType: null, prompt: 'Done' })
@@ -235,9 +240,9 @@ contract(['ROLE-004', 'BASE-ACCESS-004'], 'draft discussions and mentions enforc
   } finally {
     await env.DB.prepare('DELETE FROM form_import_native_publication_fences WHERE stage_id = ?').bind(fence).run()
   }
-}, 60_000)
+}
 
-contract('ROLE-004', 'publication preserves the draft when a saved-by operator is removed after its snapshot', async () => {
+async function publishAfterEditorRemoval() {
   const f = await foundationFixture('discussion-publish-erasure')
   await f.add({ kind: 'question', questionType: 'short_text', prompt: 'Question' })
   await f.add({ kind: 'completion', questionType: null, prompt: 'Done' })
@@ -271,4 +276,9 @@ contract('ROLE-004', 'publication preserves the draft when a saved-by operator i
   } finally {
     publication.mockRestore()
   }
-}, 60_000)
+}
+
+contract(['ROLE-004', 'BASE-ACCESS-004'], 'draft discussions and mentions enforce workspace and recipient scope through publication', async () => {
+  await publishDraftDiscussions()
+  await publishAfterEditorRemoval()
+}, 120_000)

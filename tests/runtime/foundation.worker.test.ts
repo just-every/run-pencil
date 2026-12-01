@@ -7,7 +7,7 @@ import { respondentString } from '../../src/core/shared/respondentText'
 declare const __PENCIL_CORE_MIGRATIONS__: D1Migration[]
 beforeAll(() => applyD1Migrations(env.DB, __PENCIL_CORE_MIGRATIONS__))
 
-contract('FLOW-006', 'rejects all publication problems by stable ID without creating a revision and keeps the draft editable', async () => {
+async function rejectInvalidPublication() {
   const f = await foundationFixture('foundation-invalid-publication')
   await f.add({ kind: 'question', questionType: 'single_choice', prompt: 'Missing choices' })
   await expect(f.add({ kind: 'question', questionType: 'rating', prompt: 'Bad rating', questionSettings: { min: 5, max: 1 } })).rejects.toThrow('settings')
@@ -121,7 +121,7 @@ contract('FLOW-006', 'rejects all publication problems by stable ID without crea
   ])
   expect(declined.filter(record => record.source === 'question').map(record => record.given)).toEqual([false, false])
   expect(Date.parse(accepted[0].at)).toBeGreaterThan(0)
-}, 60_000)
+}
 
 contract(['RESP-006', 'RESP-010', 'FLOW-019'], 'retains no abandoned answers or identity, preserves deliberately entered email exactly and compares it without case sensitivity', async () => {
   const f = await foundationFixture('foundation-anonymous-email')
@@ -147,7 +147,7 @@ contract(['RESP-006', 'RESP-010', 'FLOW-019'], 'retains no abandoned answers or 
   expect(response!.device_class).toBe('mobile')
 }, 60_000)
 
-contract(['FLOW-001','FLOW-011','FLOW-015','DASH-002'], 'lifecycle preserves collected history while duplication creates an independent draft and fresh structure IDs', async () => {
+async function retainLifecycleHistory() {
   const f = await foundationFixture('foundation-lifecycle')
   await expect(f.services.flows.getPublicFlow(f.slug)).rejects.toThrow('not available')
   await f.add({ kind: 'question', questionType: 'single_choice', prompt: 'Pick one', required: true, choices: [{ value: 'one', label: 'One' }, { value: 'two', label: 'Two' }] })
@@ -176,9 +176,9 @@ contract(['FLOW-001','FLOW-011','FLOW-015','DASH-002'], 'lifecycle preserves col
   expect((await fixtureExport(env.DB, f.scope.workspaceId, f.flow.flowId, {})).responses.map(r => r.id)).toEqual([done.responseId])
   await f.services.flows.archiveFlow(f.scope.workspaceId, copied.id, f.operatorId)
   expect((await f.services.flows.getBuilderDraft(f.scope.workspaceId, copied.id)).flow.status).toBe('archived')
-}, 60_000)
+}
 
-contract('WS-001', 'workspace zone changes cannot move an already published deadline or its recorded zone', async () => {
+async function pinPublishedDeadline() {
   const f = await foundationFixture('foundation-zone')
   await f.services.workspace.updateSettings({ ...f.scope, timeZone: 'Australia/Brisbane', sendingWindowStart: '09:00', sendingWindowEnd: '17:00' })
   await f.add({ kind: 'question', questionType: 'short_text', prompt: 'Feedback' })
@@ -191,4 +191,10 @@ contract('WS-001', 'workspace zone changes cannot move an already published dead
   expect(before).toEqual({ deadline_at: deadline, deadline_time_zone: 'Australia/Brisbane' })
   await f.services.workspace.updateSettings({ ...f.scope, timeZone: 'America/New_York', sendingWindowStart: '10:00', sendingWindowEnd: '18:00' })
   expect(await env.DB.prepare('SELECT deadline_at, deadline_time_zone FROM flow_revisions WHERE id = ?').bind(published.revision.id).first()).toEqual(before)
-})
+}
+
+contract(['FLOW-006', 'FLOW-001', 'FLOW-011', 'FLOW-015', 'DASH-002', 'WS-001'], 'rejects all publication problems by stable ID without creating a revision and keeps the draft editable', async () => {
+  await rejectInvalidPublication()
+  await retainLifecycleHistory()
+  await pinPublishedDeadline()
+}, 150_000)

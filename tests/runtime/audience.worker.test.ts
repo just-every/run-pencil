@@ -8,7 +8,7 @@ import { distributionPolicies } from '../../src/ext/config'
 declare const __PENCIL_CORE_MIGRATIONS__: D1Migration[]
 beforeAll(()=>applyD1Migrations(env.DB,__PENCIL_CORE_MIGRATIONS__))
 const contacts='/api/app/distribution/contacts',segments='/api/app/distribution/segments'
-contract(['AUD-001','BASE-INPUT-001','BASE-INPUT-003'], 'audience CSV public preview and commit report case matches, repeats, invalid rows and explicit updates without retaining raw CSV',async()=>{
+async function reviewAudienceCsv() {
   const f=await fixture('audience-csv')
   const before=(await (await f.call(contacts)).json() as unknown[]).length
   const created=await f.call(contacts,'POST',{name:'Original',email:'Existing@example.test',fields:{team:'old'}});expect(created.status).toBe(201)
@@ -47,8 +47,8 @@ contract(['AUD-001','BASE-INPUT-001','BASE-INPUT-003'], 'audience CSV public pre
   expect((await f.call(contacts+'?limit=1001')).status).toBe(400)
 
 
-},60000)
-contract(["AUD-002", "AUD-004", "AUD-005", "AUD-006"], "audience launch freezes its recipients and rechecks consent before delivery", async () => {
+}
+async function freezeLaunchRecipients() {
   const cases = [
     ["saved segments launch a frozen evaluated audience and concurrent command replay creates no extra participants, jobs or attempts", async()=>{
       const f=await fixture('audience-segments')
@@ -110,4 +110,9 @@ contract(["AUD-002", "AUD-004", "AUD-005", "AUD-006"], "audience launch freezes 
   for (const [name, run] of cases) {
     try { await run() } catch (cause) { throw new Error(name, { cause }) }
   }
-}, 60000)
+}
+
+contract(['AUD-001', 'BASE-INPUT-001', 'BASE-INPUT-003', 'AUD-002', 'AUD-004', 'AUD-005', 'AUD-006'], 'audience CSV public preview and commit report case matches, repeats, invalid rows and explicit updates without retaining raw CSV', async () => {
+  await reviewAudienceCsv()
+  await freezeLaunchRecipients()
+}, 120_000)

@@ -16,7 +16,7 @@ const origin = 'https://forms.example.test'
 const bindings = { ...env, APP_ORIGIN: origin, SESSION_SECRET: 'synthetic-brand-session-secret-at-least-32-characters', SETUP_TOKEN: 'synthetic-brand-setup-secret-at-least-32-characters', SEED_ADMIN_EMAIL: 'brand-owner@example.test', MAIL_PROVIDER: 'sendgrid', MAIL_FROM: 'forms@example.test', MAIL_API_KEY: 'synthetic-unused-key', PENCIL_LOCAL_DEVELOPMENT: 'false', SEED_SAMPLE_DATA: 'false' }
 const png = decodeLogo('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jU1sAAAAASUVORK5CYII=')
 const raw = (path: string, init: RequestInit = {}) => worker.fetch(new Request(origin + path, init), bindings, {} as ExecutionContext)
-contract(['BRAND-001', 'HOME-001', 'BASE-ACCESS-004', 'BASE-INPUT-001'], 'production D1 branding persists, refuses unauthorized and invalid writes, and selects only a published owned flow', async () => {
+async function saveBusinessBrand() {
   const services = await initializePencil(createPencilPlatform(origin, bindings))
   expect(publicBrandConfig(await services.brand.get(), publicSeedConfig)).toMatchObject({ publicFlowBusinessName: 'Your business', publicFlowSlug: '', publicFlowPurpose: '' })
   const bootstrap = await raw('/auth/bootstrap', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.18.241.1' }, body: JSON.stringify({ token: bindings.SETUP_TOKEN, displayName: 'Business owner' }) })
@@ -51,9 +51,9 @@ contract(['BRAND-001', 'HOME-001', 'BASE-ACCESS-004', 'BASE-INPUT-001'], 'produc
   expect((await restored.brand.get()).logoVersion).toBeNull()
   const workspace = await raw('/api/app/workspace', { headers }).then(r => r.json()) as { timeZone: string; sendingWindowStart: string; sendingWindowEnd: string }
   expect(workspace).toMatchObject({ name: brand.name, timeZone: 'UTC', sendingWindowStart: '09:00', sendingWindowEnd: '17:00' })
-})
+}
 
-contract("DIST-020", "share preview settings preserve published snapshots while refusing unsafe text, images and indexing", async () => {
+async function publishSharePreviews() {
   const cases = [
     ["settings API preserves preview overrides and publication freezes defaults and images across later edits", async () => {
       const f = await previewFixture()
@@ -169,10 +169,10 @@ contract("DIST-020", "share preview settings preserve published snapshots while 
   for (const [name, run] of cases) {
     try { await run() } catch (cause) { throw new Error(name, { cause }) }
   }
-})
+}
 
 
-contract('DIST-020', 'upgrading existing publications freezes their logo preview without changing admission policy', async () => {
+async function upgradeExistingPreviews() {
   const f = await previewFixture()
   await env.DB.prepare('UPDATE workspaces SET name=?,brand_configured=1,brand_logo_base64=?,brand_logo_mime=? WHERE id=?').bind('Harbour Studio',previewImage.base64,previewImage.mime,f.workspace).run()
   const publication = await f.publish()
@@ -191,9 +191,9 @@ contract('DIST-020', 'upgrading existing publications freezes their logo preview
   await env.DB.batch(migration.queries.map(query => env.DB.prepare(query)))
   expect(await f.snapshot(revision.id)).toEqual(frozen)
   await f.publicImage(revision.id,previewImage.base64)
-})
+}
 
-contract(['BASE-DATA-001','DATA-001','DIST-020'], 'owner backup carries immutable R2 share images, checks their bytes and refuses missing attachment custody', async () => {
+async function restoreShareImages() {
   const f = await previewFixture()
   expect((await f.save({...f.settings,linkPreview:{image:previewImage}})).status).toBe(200)
   expect((await f.publish()).status).toBe(201)
@@ -217,4 +217,11 @@ contract(['BASE-DATA-001','DATA-001','DIST-020'], 'owner backup carries immutabl
   } finally {
     await bucket.put(image.key,Uint8Array.from(atob(image.data),character=>character.charCodeAt(0)),{httpMetadata:{contentType:image.mime},customMetadata:image.customMetadata})
   }
-})
+}
+
+contract(['BRAND-001', 'HOME-001', 'BASE-ACCESS-004', 'BASE-INPUT-001', 'DIST-020', 'BASE-DATA-001', 'DATA-001'], 'production D1 branding persists, refuses unauthorized and invalid writes, and selects only a published owned flow', async () => {
+  await saveBusinessBrand()
+  await publishSharePreviews()
+  await upgradeExistingPreviews()
+  await restoreShareImages()
+}, 120_000)

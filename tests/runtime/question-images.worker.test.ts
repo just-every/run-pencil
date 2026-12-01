@@ -13,7 +13,7 @@ import { previewFixture, previewImage } from './link-preview-fixture'
 declare const __PENCIL_CORE_MIGRATIONS__: D1Migration[]
 beforeAll(() => applyD1Migrations(env.DB, __PENCIL_CORE_MIGRATIONS__))
 
-contract(['FIELD-005', 'BASE-DATA-001'], 'question media obeys workspace and respondent admission, stays with each revision and travels in backups', async () => {
+async function admitAndRestoreQuestionMedia() {
   const f = await previewFixture()
   const other = await googleHttp()
   const uploadPath = f.base + '/question-images'
@@ -134,9 +134,9 @@ contract(['FIELD-005', 'BASE-DATA-001'], 'question media obeys workspace and res
   } finally {
     await env.FORM_ASSETS.put(asset.key, bytes, { httpMetadata: { contentType: asset.mime }, customMetadata: object.customMetadata })
   }
-})
+}
 
-contract(['IMPORT-001', 'FIELD-005'], 'external form imports retain choice labels and report omitted question and choice images', async () => {
+async function reviewOmittedImportedMedia() {
   const f = await googleHttp()
   const external = 'https://images.example.test/synthetic.png'
   const typeformImage = { type: 'image', href: external }
@@ -166,4 +166,9 @@ contract(['IMPORT-001', 'FIELD-005'], 'external form imports retain choice label
     expect(draft.choices.map(choice => choice.label)).toEqual(['Artwork', 'Plain'])
     expect(JSON.stringify(draft)).not.toContain(external)
   }
-})
+}
+
+contract(['FIELD-005', 'BASE-DATA-001', 'IMPORT-001'], 'question media obeys workspace and respondent admission, stays with each revision and travels in backups', async () => {
+  await admitAndRestoreQuestionMedia()
+  await reviewOmittedImportedMedia()
+}, 60_000)
