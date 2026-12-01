@@ -26,9 +26,9 @@ async function transfer({ root, path, journal, store, signal, operationToken }, 
   // again under the same operation lock before its atomic write transaction.
   let archive, controller;
   try {
-   archive = readStore(path);
+   archive = readStore(path, { checkMigrationHistory: true });
    controller = archive.payload.d1Migrations.name;
-   if (journal) readStore(journal).close();
+   if (journal) readStore(journal, { checkMigrationHistory: true }).close();
   }
   catch (error) {
    if (error?.recoveryCode === 'MIGRATION_MISMATCH') throw new RerError('archive_source_mismatch', 'The archive or journal has a different migration history. Restore using the exact Pencil source commit that exported it, then upgrade the restored database. No destination was created or migrated.', 1);

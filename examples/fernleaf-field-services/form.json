@@ -1,0 +1,39 @@
+{
+  "business": {
+    "name": "Fernleaf Field Services",
+    "timeZone": "America/Los_Angeles",
+    "supportingLine": "Grounds care for Portland properties",
+    "accent": "#24543B"
+  },
+  "form": {
+    "title": "How was your grounds service?",
+    "slug": "fernleaf-service-feedback",
+    "steps": [
+      {
+        "kind": "question",
+        "questionType": "single_choice",
+        "prompt": "What kind of service are you contacting Fernleaf about?",
+        "required": true,
+        "choices": [
+          { "label": "Routine grounds care", "value": "grounds-care" },
+          { "label": "Irrigation", "value": "irrigation" },
+          { "label": "Seasonal cleanup", "value": "seasonal-cleanup" }
+        ]
+      },
+      {
+        "kind": "question",
+        "questionType": "yes_no",
+        "prompt": "Is water still running or pooling at the site?",
+        "required": true
+      },
+      {
+        "kind": "completion",
+        "questionType": null,
+        "prompt": "Thanks for letting Fernleaf know. For urgent property damage, contact your site manager directly."
+      }
+    ]
+  },
+  "report": {
+    "name": "Service categories for crew leads"
+  }
+}

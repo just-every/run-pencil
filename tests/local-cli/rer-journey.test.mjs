@@ -21,7 +21,12 @@ test('local import distinguishes migration history and hosted archives before to
   exportData(source, hosted);
   const { payload } = JSON.parse(await readFile(hosted, 'utf8'));
   const dated = join(exports, 'different-version.rer');
-  for (const migrations of [payload.migrations.slice(0, -1), [...payload.migrations, { name: 'later.sql', sha256: hash('later') }]]) {
+  const [first, ...remaining] = payload.migrations;
+  for (const migrations of [
+   payload.migrations.slice(0, -1),
+   [...payload.migrations, { name: 'later.sql', sha256: hash('later') }],
+   [{ ...first, sha256: hash('changed') }, ...remaining],
+  ]) {
    const changed = { ...payload, migrations };
    await writeFile(dated, JSON.stringify({ payload: changed, sha256: hash(JSON.stringify(changed)) }), { mode: 0o600 });
    const refused = await app.run(['import', '--input', 'exports/different-version.rer', '--yes']);

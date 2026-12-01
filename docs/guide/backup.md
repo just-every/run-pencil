@@ -61,7 +61,7 @@ Larger workspaces need the streaming maintainer command, which requires Cloudfla
 
 ## Back up a local installation
 
-Commit any source changes first so the exact source can be recovered. Stop local servers before exporting:
+Commit any source changes first so the exact source can be recovered. Export before changing source because `rer export` applies the checkout's pending migrations. Stop local servers before exporting:
 
 ```sh
 mkdir -p -m 700 exports
@@ -132,7 +132,7 @@ The [maintainer hosting reference](../HOSTING.md#hosted-replacement-boundary) ex
 
 ## Check the restored data
 
-Both the browser restoration test and the optional restore-test command compare archive checksums automatically. For a local `rer import`, before starting dev, re-export to a new filename:
+Both the browser restoration test and the optional restore-test command compare archive checksums automatically. Immediately after local `rer import`, before running `rer setup` or `rer dev`, re-export to a new filename:
 
 ```sh
 rer export --output exports/restored-check.rer
