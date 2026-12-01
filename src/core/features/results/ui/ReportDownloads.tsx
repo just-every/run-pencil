@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { reportFormats, type ReportFormat } from '../../reporting/reportFormat'
-import type { SavedViewDefinition } from '../../reporting'
+import { reportFormats, type ReportFormat, type SavedViewDefinition } from '../../reporting'
 
 const labels = { pdf: 'PDF', pptx: 'PowerPoint', xlsx: 'Excel' } satisfies Record<ReportFormat, string>
 type DownloadSource = { viewId: string } | { flowId: string; definition: SavedViewDefinition; allRevisions: boolean }

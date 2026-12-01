@@ -825,7 +825,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "4d7f9791c94ba33806ef1d6f30e28c3f8f02d64bda83e9cfa86f20567f24cb4d",
+      "sha256": "dd6dc094d8de05950334825884cd7c8477417f0d31de6755b7e25661ed4b8657",
       "executable": false
     },
     "agent-surface.json": {
@@ -841,7 +841,7 @@
       "executable": false
     },
     "ASSET-PROVENANCE.md": {
-      "sha256": "32c60c019bfe472e1116dfe74484462f31a87b4c466bd00bfae77231f9cc17e2",
+      "sha256": "d44cf1df0158f1a81bdd6820a63eb1490a3445f4f1a17f69c663de68003f506a",
       "executable": false
     },
     "base-copies.json": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "1a21b9cb0a3c58c281040699d11f65a85fd989c170475541106c9b718f22ccd6",
+      "sha256": "bd189560e28cbf84b3ffe20512ff30b6a431bd4d2937ffcca48d691ecdabc488",
       "executable": false
     },
     "DEMO.md": {
@@ -2693,7 +2693,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "0462ba71c3db0e3dbd57c1a3e598bb321d3ec982a4dab66bc9501eb0aed2df50",
+      "sha256": "2a11fb5726ccf755bcf47ced83fb0c3fdef73953b8b336e1fbadfa06819d793e",
       "executable": false
     },
     "src/agent-door/flow-tools.ts": {
@@ -7085,7 +7085,7 @@
       "executable": false
     },
     "src/core/features/reporting/crosstabDimensions.ts": {
-      "sha256": "bfcc5cab6aa4807ab2a3b853f818852aa43f0ff79adc1fa5e4248bcd599e4b76",
+      "sha256": "a51815ec13bf761b7cd2c18d41a241fd3fc0d892f7ab2ebcb7cea1b999ae45bf",
       "executable": false
     },
     "src/core/features/reporting/crosstabStats.ts": {
@@ -7121,7 +7121,7 @@
       "executable": false
     },
     "src/core/features/reporting/index.ts": {
-      "sha256": "149100e329fdd9ab22e4e84fb808a5b6b4b2c7dabeee487b1c29acb98097974c",
+      "sha256": "4ba1ab019c570adac3049b1c43d3c447367b1c52494eb83f03ccb74362ec7cde",
       "executable": false
     },
     "src/core/features/reporting/matrixExport.ts": {
@@ -7145,11 +7145,11 @@
       "executable": false
     },
     "src/core/features/reporting/report-files/pages.ts": {
-      "sha256": "689d642979eb881072c01df3fb2914fe215085afde4ca34d909cffd201523e20",
+      "sha256": "69c2c4784ec9e5f4677f163d86e5542ca64358f49f88a51f69301c21ad3e1396",
       "executable": false
     },
     "src/core/features/reporting/report-files/pdf.ts": {
-      "sha256": "f4643325d79464b6a17e13c7c7a94cacc39f6b63ed44c9ec27b16f4dacca31b8",
+      "sha256": "a16b653d412a04b5f1d38417bc3d07ef73c3e7096fea940552cf4253757663a0",
       "executable": false
     },
     "src/core/features/reporting/report-files/pptx.ts": {
@@ -7157,7 +7157,7 @@
       "executable": false
     },
     "src/core/features/reporting/report-files/xlsx.ts": {
-      "sha256": "57f8a4da322b2f545e6a25bb222ff169325b93e95708db2a2f987e87127dcbf1",
+      "sha256": "33f667b71e6f6fec1ce950826af76c00eecec0b1ac13d110da0e717257a5c3cc",
       "executable": false
     },
     "src/core/features/reporting/reportDownload.ts": {
@@ -7245,7 +7245,7 @@
       "executable": false
     },
     "src/core/features/reporting/sharedFilters.ts": {
-      "sha256": "3aed03811eeef1f44b8cb6a4dc09ebb23f1558a5c7df8bc5cac2a2828db79845",
+      "sha256": "7b22537340b8edee0ef3e8ff0924b52770ff2c347fe6ca45ed1e9bb55eff2e36",
       "executable": false
     },
     "src/core/features/reporting/sharedQuestionCounts.ts": {
@@ -7253,11 +7253,11 @@
       "executable": false
     },
     "src/core/features/reporting/sharedReport.ts": {
-      "sha256": "486b3cb5d73c8b5e3457581e5f65c291aa1850ddbc4dacf8ec6a9825186bc091",
+      "sha256": "1358723b2abe2c11fc5e194dc96082198d497f4b724d02a6c0033676eb001159",
       "executable": false
     },
     "src/core/features/reporting/sharedSummaries.ts": {
-      "sha256": "e1b38ffa7801853d7fbf5387d27a24a40da553e94b8cd3abaf161b3c8cb9521e",
+      "sha256": "5fccf4c3e5cb426d211f2ab700901b57b665f51fe10d5f4f0d88eca356a0799d",
       "executable": false
     },
     "src/core/features/reporting/summary.ts": {
@@ -7501,15 +7501,15 @@
       "executable": false
     },
     "src/core/features/results/ui/ReportDashboards.tsx": {
-      "sha256": "d1f4eacfe87ddaa6ce8a3db90a309188583da8924d235051023b6ebcc637adef",
+      "sha256": "3e4a5f26f0c3189f9bf685a2d4aeac75dd74e0e60b08ca212058bcacfe8ed222",
       "executable": false
     },
     "src/core/features/results/ui/ReportDownloads.tsx": {
-      "sha256": "ef592da340b115dae473e1afa677e04eaeb8790060dd7c9c01dd3fe9d683c0c4",
+      "sha256": "f4209912fdbc559c53099e8e1726d24841481a44d9a475a4d66d87fb3bf6e7ad",
       "executable": false
     },
     "src/core/features/results/ui/ReportFigures.tsx": {
-      "sha256": "f0e031d706a368363a014f533b370c2e0b9e1d68ff25f0820d4c395291f6e8b3",
+      "sha256": "36cc000391594eb6a27120edea7bd208ae7a54d1d651c7c40ca3a71f9ca917eb",
       "executable": false
     },
     "src/core/features/results/ui/ReportSharing.tsx": {
@@ -8749,7 +8749,7 @@
       "executable": false
     },
     "tests/e2e/answer-results.spec.ts": {
-      "sha256": "bcc977b193a4fef44fed6d616db59263e57b156dbbcd605aff61c16e12aa2314",
+      "sha256": "18eff204e63eacb3ce6786563c3dbcdace102567509cfd4dce33eb6d0617c4c1",
       "executable": false
     },
     "tests/e2e/api-headers.ts": {
@@ -9089,7 +9089,7 @@
       "executable": false
     },
     "tests/e2e/saved-reports-journey.ts": {
-      "sha256": "6f55ba530c2ac73c0484541f4ab2791a6e82a6f8ad4703888c60befb57b68dc4",
+      "sha256": "def3c8025654418be74c55d1399f27e71382f133624811377c7f3f94883c0564",
       "executable": false
     },
     "tests/e2e/script-embed.spec.ts": {
@@ -9773,11 +9773,11 @@
       "executable": false
     },
     "tests/runtime/report-downloads.worker.test.ts": {
-      "sha256": "f96df839834dc9d0500d1ab26321462fc3841a9b3dec2c2f3f65f1ab8fbe1794",
+      "sha256": "966a54e57ceb81ffd04e251dd1f2dd6860de7135b6c9ccb9f3eb94aa1c917a49",
       "executable": false
     },
     "tests/runtime/report-file-reader.ts": {
-      "sha256": "8298dc621bb31670709cfb05a5c3a863c3af54c3f3a6199227dbc7c721ea1d53",
+      "sha256": "f945c1d8dc33648cf1d1a56455e52f017126caa023e3970c8597f34eb5ba8849",
       "executable": false
     },
     "tests/runtime/reporting-bounded.worker.test.ts": {

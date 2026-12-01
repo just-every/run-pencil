@@ -1,4 +1,5 @@
 import { NotFoundError } from '../../shared/errors'
+import { crossableQuestionTypes, resolveDimension } from './crosstabDimensions'
 import type { LedgerFilter } from './repository'
 import type { StoredSavedView } from './savedRepository'
 
@@ -7,7 +8,7 @@ const devices = { mobile: 'Mobile', tablet: 'Tablet', desktop: 'Desktop', unknow
 const participants = { eligible: 'Eligible', 'opted-out': 'Opted out', bounced: 'Bounced' }
 
 /** Use authored labels and fixed choices. Filters may themselves contain respondent data. */
-export async function sharedFilters(db: D1Database, view: StoredSavedView, filter: LedgerFilter): Promise<string[]> {
+export async function sharedFilters(db: D1Database, view: StoredSavedView, filter: LedgerFilter & { revisionId: string }): Promise<string[]> {
   const revision = await db.prepare("SELECT number FROM flow_revisions WHERE id=? AND flow_id=? AND state='published'")
     .bind(filter.revisionId, view.flowId).first<{ number: number }>()
   if (!revision) throw new NotFoundError('This published revision is unavailable.')
@@ -36,17 +37,18 @@ export async function sharedFilters(db: D1Database, view: StoredSavedView, filte
   }
   if (filter.workflowAssignee) labels.push(filter.workflowAssignee === 'unassigned' ? 'Workflow assignee · Unassigned' : 'Workflow assignee · Name withheld')
   if (filter.workflowTag) labels.push('Workflow tag · Value withheld')
-  if (filter.answerStepId && filter.answerValue !== undefined) labels.push(await answerLabel(db, filter, filter.answerStepId, filter.answerValue))
+  if (filter.answerStepId && filter.answerValue !== undefined) labels.push(await answerLabel(db, view.flowId, filter.revisionId, filter.answerStepId, filter.answerValue))
   return labels
 }
 
-async function answerLabel(db: D1Database, filter: LedgerFilter, stepId: string, value: string) {
+async function answerLabel(db: D1Database, flowId: string, revisionId: string, stepId: string, value: string) {
   if (stepId.startsWith('hidden:')) return 'Hidden-field filter · Field and value withheld'
   if (stepId.startsWith('variable:')) return 'Calculated-value filter · Value withheld'
-  const choice = await db.prepare(`SELECT s.prompt, c.label FROM flow_steps s
-    LEFT JOIN choice_options c ON c.step_id=s.id AND c.stable_id=?
-      AND s.question_type IN ('single_choice','multiple_choice','dropdown','priority')
-    WHERE s.revision_id=? AND s.stable_id=? AND s.kind='question'`)
-    .bind(value, filter.revisionId, stepId).first<{ prompt: string; label: string | null }>()
-  return choice ? `Answer on ${choice.prompt} · ${choice.label ?? 'Value withheld'}` : 'Answer filter · Value withheld'
+  const step = await db.prepare("SELECT prompt, question_type AS type FROM flow_steps WHERE revision_id=? AND stable_id=? AND kind='question'")
+    .bind(revisionId, stepId).first<{ prompt: string; type: string }>()
+  if (!step) return 'Answer filter · Value withheld'
+  const fixed = crossableQuestionTypes.includes(step.type) && step.type !== 'number' && step.type !== 'date'
+  const categories = fixed ? (await resolveDimension(db, flowId, revisionId, `question:${stepId}`)).categories : undefined
+  const label = categories?.find(category => category.key === value)?.label
+  return `Answer on ${step.prompt} · ${label ?? 'Value withheld'}`
 }

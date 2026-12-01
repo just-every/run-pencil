@@ -23,13 +23,21 @@ const styles = `${declaration}<styleSheet xmlns="${main}">
 </styleSheet>`
 
 type Cell = string | number | undefined
+function rowHeight(text: string, width: number) {
+  const lines = text.split(/\r\n?|\n/).reduce((total, line) => {
+    const units = [...line].reduce((length, character) => length + (/[^\u0000-\u024f]/u.test(character) ? 2 : 1), 0)
+    return total + Math.max(1, Math.ceil(units / width))
+  }, 0)
+  return Math.min(409, Math.max(16, 15 * lines))
+}
+
 function sheet(report: SharedReport, cohort: SharedCohort) {
   let row = 0
-  const rows: string[] = [], bars: string[] = []
+  const rows: string[] = [], bars: string[] = [], merged: string[] = []
   const add = (values: Cell[], emphasis = false) => {
-    const text = String(values[0] ?? '')
-    const height = Math.min(400, Math.max(16, 15 * Math.ceil(text.length / 68)))
-    rows.push(xlsxRow(values, ++row, [emphasis ? 2 : 1, 0, 0, 0, 3], height))
+    const wide = values.length === 1
+    rows.push(xlsxRow(values, ++row, [emphasis ? 2 : 1, 0, 0, 0, 3], rowHeight(String(values[0] ?? ''), wide ? 124 : 66)))
+    if (wide) merged.push(`A${row}:E${row}`)
   }
   add([report.name], true)
   add([cohort.name], true)
@@ -40,14 +48,16 @@ function sheet(report: SharedReport, cohort: SharedCohort) {
   add(['Figure', 'Count', 'Denominator / row', 'Column denominator', 'Share of answers'], true)
   const headerRows = row
   for (const figure of figures(report, cohort)) {
-    add([figure.label, figure.values?.[0], figure.values?.[1], figure.values?.[2], figure.bar], figure.heading)
+    const [count, denominator, columnDenominator] = figure.values ?? []
+    add(figure.values ? [figure.label, count, denominator, columnDenominator, figure.bar] : [figure.label], figure.heading)
     if (figure.bar !== undefined) bars.push(`E${row}`)
   }
   add([report.protectionNotice])
   const dataBars = bars.length ? `<conditionalFormatting sqref="${bars.join(' ')}"><cfRule type="dataBar" priority="1"><dataBar><cfvo type="num" val="0"/><cfvo type="num" val="1"/><color rgb="FF267054"/></dataBar></cfRule></conditionalFormatting>` : ''
+  const mergeCells = `<mergeCells count="${merged.length}">${merged.map(reference => `<mergeCell ref="${reference}"/>`).join('')}</mergeCells>`
   return {
     headerRows,
-    xml: `${declaration}<worksheet xmlns="${main}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"><pane ySplit="2" topLeftCell="A3" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="84" customWidth="1"/><col min="2" max="2" width="12" customWidth="1"/><col min="3" max="4" width="22" customWidth="1"/><col min="5" max="5" width="27" customWidth="1"/></cols><sheetData>${rows.join('')}</sheetData>${dataBars}<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`,
+    xml: `${declaration}<worksheet xmlns="${main}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"><pane ySplit="2" topLeftCell="A3" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="84" customWidth="1"/><col min="2" max="2" width="12" customWidth="1"/><col min="3" max="4" width="22" customWidth="1"/><col min="5" max="5" width="27" customWidth="1"/></cols><sheetData>${rows.join('')}</sheetData>${mergeCells}${dataBars}<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`,
   }
 }
 

@@ -13,6 +13,7 @@ export type DimensionKind = 'question' | 'matrix' | 'hidden' | 'variable' | 'col
 /** Fixed categories come from the published revision; observed ones are the distinct retained values. */
 export type Dimension = { key: DimensionKey; kind: DimensionKind; label: string; questionType?: string; multipleSelect: boolean; categories?: CrosstabCategory[]; observed?: 'text' | 'number' | 'mixed'; omitEmpty?: boolean; valueSql: string; bindings: unknown[]; note?: string }
 export const observedCategoryLimit = 50
+export class CrosstabCategoryLimitError extends ValidationError {}
 export const crossableQuestionTypes = ['single_choice', 'dropdown', 'multiple_choice', 'priority', 'yes_no', 'consent', 'thumbs_rating', 'rating', 'nps', 'csat', 'ces', 'emoji_rating', 'number', 'date']
 export const dimensionPattern = /^(?:(?:question|hidden|variable):[^\u0000-\u001f\u007f]{1,200}|matrix:[^:\u0000-\u001f\u007f]{1,200}:[^:\u0000-\u001f\u007f]{1,200}|collector)$/
 
@@ -93,7 +94,11 @@ export function dimensionCategories(dimension: Dimension, observed: string[]): C
     if (observed.some(value => !known.has(value))) throw new Error('A retained answer is outside its published options. Results cannot be crossed until it is corrected or erased.')
     return dimension.omitEmpty ? dimension.categories.filter(category => observed.includes(category.key)) : dimension.categories
   }
-  if (observed.length > observedCategoryLimit) throw new ValidationError(`${dimension.label} has more than ${observedCategoryLimit} distinct values in this selection. Narrow the filter or choose another dimension.`)
+  if (observed.length > observedCategoryLimit) throw new CrosstabCategoryLimitError(`${dimension.label} has more than ${observedCategoryLimit} distinct values in this selection. Narrow the filter or choose another dimension.`)
+  return observedCategories(observed)
+}
+
+export function observedCategories(observed: string[]): CrosstabCategory[] {
   const parsed = observed.map(key => ({ key, value: JSON.parse(key) as string | number | boolean }))
   parsed.sort((a, b) => typeof a.value === 'number' && typeof b.value === 'number' ? a.value - b.value : a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
   return parsed.map(({ key, value }) => ({ key, label: String(value) }))

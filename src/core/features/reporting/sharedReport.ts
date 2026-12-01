@@ -1,5 +1,6 @@
 import { disclosureThreshold } from '../analysis/disclosure'
 import { crosstab } from './crosstab'
+import { CrosstabCategoryLimitError } from './crosstabDimensions'
 import { sharedCodeCrosstab } from './sharedCodeCrosstab'
 import { reportCohorts } from './sharedCohorts'
 import { sharedFilters } from './sharedFilters'
@@ -23,10 +24,15 @@ export async function sharedReport(db: D1Database, view: StoredSavedView, thresh
     const questions = await sharedSummaries(db, { workspaceId: view.workspaceId, flowId: view.flowId, revisionId, filter: cohort.filter, cutoff: view.cutoff, threshold, responseCount: cohort.responseCount }, dimensions.dimensions)
     const tables: SharedCrosstab[] = await Promise.all(view.definition.crosstabs.filter(cross => dimensions.permitted.includes(cross.rows) && dimensions.permitted.includes(cross.columns)).map(async cross => {
       const crossReport = cross.rows.startsWith('code:') || cross.columns.startsWith('code:') ? sharedCodeCrosstab : crosstab
-      const table = await crossReport(db, { workspaceId: view.workspaceId, flowId: view.flowId, revisionId, filter: cohort.filter, rows: cross.rows, columns: cross.columns, cutoff: view.cutoff, thresholdFloor: threshold })
-      if (table.suppressedCells) return { id: cross.id, withheld: true as const, reason: recoveryReason }
-      const { filter: _filter, ...safeTable } = table
-      return { id: cross.id, withheld: false as const, table: { ...safeTable, filter: { revisionId, offset: undefined } } }
+      try {
+        const table = await crossReport(db, { workspaceId: view.workspaceId, flowId: view.flowId, revisionId, filter: cohort.filter, rows: cross.rows, columns: cross.columns, cutoff: view.cutoff, thresholdFloor: threshold })
+        if (table.suppressedCells) return { id: cross.id, withheld: true as const, reason: recoveryReason }
+        const { filter: _filter, ...safeTable } = table
+        return { id: cross.id, withheld: false as const, table: { ...safeTable, filter: { revisionId, offset: undefined } } }
+      } catch (error) {
+        if (!(error instanceof CrosstabCategoryLimitError)) throw error
+        return { id: cross.id, withheld: true as const, reason: `Crosstab withheld. ${error.message}` }
+      }
     }))
     return { ...base, breakdownWithheld: false, questions, crosstabs: tables }
   }))

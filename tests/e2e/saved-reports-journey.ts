@@ -61,7 +61,7 @@ export async function savedReportsJourney(page: Page, call: ScenarioCall, slug: 
     await expect(savedDownloads.getByRole('button', { name: `Download ${label}`, exact: true })).toBeEnabled()
   }
   await expect(opened.getByText('Filters · Revision 1 / Released responses / Source · Direct link', { exact: true })).toBeVisible()
-  await cross.getByLabel('Filter by collector', { exact: true }).selectOption(scenario.subsetCollectorId)
+  await cross.getByRole('combobox', { name: 'Filter by collector', exact: true }).selectOption(scenario.subsetCollectorId)
   await cross.getByRole('button', { name: 'Cross', exact: true }).click()
   await expect(cross.getByText('Multiple select', { exact: true })).toBeVisible()
   const currentRequest = page.waitForRequest(request => new URL(request.url()).pathname === scenario.path + '/report-download')
@@ -103,6 +103,7 @@ export async function savedReportsJourney(page: Page, call: ScenarioCall, slug: 
   await expect(saved.getByRole('button', { name: 'New dashboard', exact: true })).toBeVisible()
   await expect(saved.locator('ol.report-list li > span')).toHaveText([second.view.name, created.view.name])
   await expect(saved.getByText('Arrange a dashboard', { exact: true }).locator('..').locator('article.saved-report')).toHaveCount(2)
+  await expect(saved.getByRole('group', { name: `Download ${second.view.name}`, exact: true }).getByRole('button', { name: 'Download Excel', exact: true })).toBeEnabled()
   await capture('dashboard')
   await saved.getByRole('button', { name: 'New dashboard', exact: true }).click()
   await saved.getByLabel('Dashboard name', { exact: true }).fill('Program renewal board')

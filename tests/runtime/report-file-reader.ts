@@ -43,6 +43,7 @@ export async function readReportPdf(bytes: Buffer) {
       pages.push({
         text: content.items.map(item => 'str' in item ? item.str : '').join(' '),
         shapes: operators.fnArray.filter(code => code === OPS.constructPath).length,
+        outOfBounds: content.items.filter(item => 'str' in item && item.str.trim() && (item.transform[5] < 0 || item.transform[5] + item.height > page.view[3])).length,
       })
     }
     return { pages, titleRendered }
@@ -56,14 +57,22 @@ export function readReportPptx(bytes: Buffer) {
   const slides = Object.keys(archive).filter(path => /^ppt\/slides\/slide\d+\.xml$/.test(path))
     .sort((left, right) => left.localeCompare(right, 'en', { numeric: true }))
   const presentation = xml(archive['ppt/presentation.xml'])
-  const slideCount = presentation.getElementsByTagNameNS('http://schemas.openxmlformats.org/presentationml/2006/main', 'sldId').length
+  const deck = 'http://schemas.openxmlformats.org/presentationml/2006/main'
+  const slideCount = presentation.getElementsByTagNameNS(deck, 'sldId').length
+  const slideHeight = Number(presentation.getElementsByTagNameNS(deck, 'sldSz')[0].getAttribute('cy'))
   if (!slideCount || slideCount !== slides.length) throw new Error('Slide index does not match the deck.')
   return {
     pages: slides.map(path => {
       const document = xml(archive[path])
+      const transforms = Array.from(document.getElementsByTagNameNS(drawing, 'xfrm'))
       return {
         text: Array.from(document.getElementsByTagNameNS(drawing, 't'), item => item.textContent).join(' '),
         shapes: Array.from(document.getElementsByTagNameNS(drawing, 'prstGeom')).filter(item => item.getAttribute('prst') === 'rect' && !item.parentElement?.parentElement?.getElementsByTagNameNS(drawing, 't').length).length,
+        outOfBounds: transforms.filter(transform => {
+          const top = Number(transform.getElementsByTagNameNS(drawing, 'off')[0]?.getAttribute('y'))
+          const height = Number(transform.getElementsByTagNameNS(drawing, 'ext')[0]?.getAttribute('cy'))
+          return top < 0 || top + height > slideHeight
+        }).length,
       }
     }),
   }
@@ -74,7 +83,11 @@ export async function readReportXlsx(bytes: Buffer) {
   return {
     sheets: (await readXlsxFile(bytes)).map((sheet, index) => {
       const document = xml(archive[`xl/worksheets/sheet${index + 1}.xml`])
-      return { rows: sheet.data, charts: document.getElementsByTagNameNS(spreadsheet, 'dataBar').length }
+      return {
+        rows: sheet.data,
+        charts: document.getElementsByTagNameNS(spreadsheet, 'dataBar').length,
+        merged: Array.from(document.getElementsByTagNameNS(spreadsheet, 'mergeCell'), node => node.getAttribute('ref')),
+      }
     }),
     printTitles: Array.from(xml(archive['xl/workbook.xml']).getElementsByTagNameNS(spreadsheet, 'definedName'))
       .filter(node => node.getAttribute('name') === '_xlnm.Print_Titles').map(node => node.textContent),

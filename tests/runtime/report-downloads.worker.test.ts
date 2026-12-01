@@ -20,7 +20,7 @@ const request = (path: string, data?: unknown, method = data === undefined ? 'GE
   })
 async function call<T>(path: string, data?: unknown, method?: string) {
   const response = await request(path, data, method)
-  expect(response.ok, response.ok ? path : await response.text()).toBe(true)
+  expect(response.ok, response.ok ? path : `${path}: ${await response.text()}`).toBe(true)
   return response.status === 204 ? undefined as T : response.json<T>()
 }
 beforeAll(async () => {
@@ -40,8 +40,8 @@ const mime = {
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 }
 type Format = keyof typeof mime
-type PagedFile = { pages: Array<{ text: string; shapes: number }>; titleRendered?: boolean }
-type Workbook = { sheets: Array<{ rows: unknown[][]; charts: number }>; printTitles: string[] }
+type PagedFile = { pages: Array<{ text: string; shapes: number; outOfBounds: number }>; titleRendered?: boolean }
+type Workbook = { sheets: Array<{ rows: unknown[][]; charts: number; merged: string[] }>; printTitles: string[] }
 const normalize = (text: string) => text.replace(/\s+/g, ' ').trim()
 
 async function readFile<T>(format: Format, route: string, definition?: SavedViewDefinition, allRevisions = false) {
@@ -155,14 +155,21 @@ contract('RSLT-010', 'report attachments carry the saved filters, chart counts, 
   expect(exported.sheets[0].rows[2].slice(0, 2)).toEqual(['Responses', 8])
   expect(exported.sheets[0].rows.map(row => row[0])).toContain('Answer on Plan · Scale')
   let draft = await call<BuilderDraft>(scenario.path + '/draft')
-  await call(scenario.path + '/draft/steps', { expectedVersion: draft.flow.draftVersion, step: { kind: 'question', questionType: 'yes_no', required: false, prompt: 'New question' } })
+  const { step: newQuestion } = await call<{ step: { id: string } }>(scenario.path + '/draft/steps', {
+    expectedVersion: draft.flow.draftVersion, step: { kind: 'question', questionType: 'yes_no', required: false, prompt: 'New question' },
+  })
+  draft = await call<BuilderDraft>(scenario.path + '/draft')
+  const previous = draft.steps.find(step => step.id === scenario.matrixId)!
+  await call(scenario.path + '/draft', {
+    expectedVersion: draft.flow.draftVersion, stepId: previous.id, prompt: previous.prompt, required: previous.required, nextStepId: newQuestion.id,
+  }, 'PUT')
   draft = await call<BuilderDraft>(scenario.path + '/draft')
   const latest = await call<{ revision: { id: string } }>(scenario.path + '/publish', { expectedVersion: draft.flow.draftVersion })
   const combined = await readFile<Workbook>('xlsx', scenario.path + '/report-download', { ...current, revisionId: latest.revision.id }, true)
   expect(combined.sheets.map(sheet => sheet.rows[2].slice(0, 2))).toEqual([['Responses', 0], ['Responses', 8]])
   expect(combined.sheets.map(sheet => sheet.rows[5][0])).toEqual(['Filters · Revision 2', 'Filters · Revision 1'])
   const latestOnly = await readFile<Workbook>('xlsx', scenario.path + '/report-download', {
-    ...current, revisionId: latest.revision.id, charts: [draft.steps.find(step => step.prompt === 'New question')!.id],
+    ...current, revisionId: latest.revision.id, charts: [newQuestion.id],
   }, true)
   expect(latestOnly.sheets[1].rows.map(row => row[0])).not.toContain('Plan')
   expect((await call<SavedView[]>(scenario.path + '/saved-views')).map(view => view.id)).toEqual([saved.view.id])
@@ -171,4 +178,95 @@ contract('RSLT-010', 'report attachments carry the saved filters, chart counts, 
   const foreign = await analysisHttp({ AI_ENABLED: 'false' }, 'other-report-workspace')
   expect((await foreign.call(path + '/download?format=xlsx')).status).toBe(404)
   expect((await foreign.call(scenario.path + '/report-download?format=xlsx', current)).status).toBe(404)
+}, 120_000)
+
+contract('RSLT-010', 'long authored filters and disclosure text stay inside PDF pages, PowerPoint slides and workbook print headers', async () => {
+  const flow = await call<{ id: string }>('/api/app/flows', { title: 'Report layout', slug: 'report-download-layout' })
+  const route = `/api/app/flows/${flow.id}`
+  const getDraft = () => call<BuilderDraft>(route + '/draft')
+  const prompt = '日'.repeat(989) + ' Prompt end'
+  const label = '茶'.repeat(285) + ' Choice end'
+  for (const step of [
+    { kind: 'question', questionType: 'single_choice', prompt, required: true, choices: [{ value: 'choice', label }, { value: 'other', label: 'Alternative' }] },
+    { kind: 'completion', questionType: null, prompt: 'Done' },
+  ]) {
+    const draft = await getDraft()
+    await call(route + '/draft/steps', { expectedVersion: draft.flow.draftVersion, step })
+  }
+  const draft = await getDraft()
+  const { revision } = await call<{ revision: { id: string } }>(route + '/publish', { expectedVersion: draft.flow.draftVersion })
+  const definition: SavedViewDefinition = {
+    name: '報'.repeat(195) + ' 📝', revisionId: revision.id, charts: [], crosstabs: [],
+    filter: {
+      answerStepId: draft.steps.find(step => step.kind === 'question')!.id, answerValue: draft.choices[0].id,
+      source: 'direct', deviceClass: 'desktop', participantStatus: 'eligible', from: '2025-01-01T00:00:00.000Z', to: '2026-01-01T00:00:00.000Z',
+      workflowAssignee: 'unassigned', workflowStatus: 'new', workflowTag: 'test', search: 'private search',
+    },
+    cohorts: [{ id: 'comparison', name: '比'.repeat(200), filter: { participantStatus: 'bounced' } }],
+  }
+  const saved = await call<SavedViewDetail>(route + '/saved-views', definition)
+  const path = `/api/app/saved-views/${saved.view.id}/download`
+  for (const format of ['pdf', 'pptx'] as const) {
+    const { pages } = await readFile<PagedFile>(format, path)
+    expect(pages).toHaveLength(2)
+    for (const page of pages) {
+      expect(page.outOfBounds).toBe(0)
+      expect(normalize(page.text)).toContain('Choice end')
+      expect(normalize(page.text)).toContain('no breakdown is published')
+      expect(normalize(page.text)).toContain('Presentation protection applies')
+      expect(page.text).not.toContain('private search')
+    }
+    expect(pages[0].text).toContain(format === 'pdf' ? '[U+1F4DD]' : '📝')
+    if (format === 'pdf') expect(normalize(pages[0].text)).toContain('Unicode code points in brackets')
+  }
+  const workbook = await readFile<Workbook>('xlsx', path)
+  for (const [index, sheet] of workbook.sheets.entries()) {
+    const filterRow = sheet.rows.findIndex(row => row[0] === `Answer on ${prompt} · ${label}`) + 1
+    expect(filterRow).toBeGreaterThan(6)
+    expect(sheet.merged).toContain(`A${filterRow}:E${filterRow}`)
+    expect(workbook.printTitles[index]).toBe(`'Cohort ${index + 1}'!$1:$${6 + saved.report.cohorts[index].filters.length}`)
+  }
+}, 120_000)
+
+contract('RSLT-010', 'many observed values retain answer denominators, publish only eligible labels and withhold an oversized crosstab', async () => {
+  await call('/api/app/analysis/policies', { autorunEnabled: true, autorunMinimum: 5, selection: 'highest-impact', disclosureThreshold: 5 }, 'PUT')
+  const slug = 'report-download-numeric'
+  const flow = await call<{ id: string }>('/api/app/flows', { title: 'Numeric answers', slug })
+  const path = `/api/app/flows/${flow.id}`
+  const getDraft = () => call<BuilderDraft>(path + '/draft')
+  for (const step of [
+    { kind: 'question', questionType: 'number', prompt: 'Inventory count', required: true },
+    { kind: 'question', questionType: 'yes_no', prompt: 'Reorder', required: true },
+    { kind: 'completion', questionType: null, prompt: 'Done' },
+  ]) {
+    const draft = await getDraft()
+    await call(path + '/draft/steps', { expectedVersion: draft.flow.draftVersion, step })
+  }
+  const draft = await getDraft()
+  const [inventory, reorder] = draft.steps.filter(step => step.kind === 'question')
+  const { revision } = await call<{ revision: { id: string } }>(path + '/publish', { expectedVersion: draft.flow.draftVersion })
+  for (let index = 0; index < 55; index++) {
+    const session = await call<{ sessionId: string; sessionToken: string }>(`/api/public/flows/${slug}/sessions`, { deviceClass: 'desktop', source: 'direct' })
+    const receipt = await call<{ responseId: string; disposition: string }>(`/api/public/flows/${slug}/responses`, {
+      ...session, idempotencyKey: `${slug}-${index}`,
+      answers: [{ stepId: inventory.id, value: 40000 + (index < 51 ? index : 0) }, { stepId: reorder.id, value: true }],
+    })
+    if (receipt.disposition === 'quarantined') await call(`/api/app/responses/${receipt.responseId}/release`, {})
+    else expect(receipt.disposition).toBe('released')
+  }
+  const saved = await call<SavedViewDetail>(path + '/saved-views', {
+    name: 'Inventory report', revisionId: revision.id, charts: [inventory.id],
+    filter: { answerStepId: reorder.id, answerValue: 'true' },
+    crosstabs: [{ id: 'inventory-reorder', rows: `question:${inventory.id}`, columns: `question:${reorder.id}` }],
+  })
+  const [cohort] = saved.report.cohorts
+  expect(cohort.questions.find(question => question.id === inventory.id)).toMatchObject({
+    answered: 55, unanswered: 0, distribution: [{ label: '40000', count: 5 }],
+  })
+  expect(cohort.crosstabs[0]).toMatchObject({ withheld: true, reason: expect.stringContaining('more than 50 distinct values') })
+  const [sheet] = (await readFile<Workbook>('xlsx', `/api/app/saved-views/${saved.view.id}/download`)).sheets
+  expect(sheet.rows).toContainEqual(['40000', 5, 55, null, 5 / 55])
+  expect(sheet.rows.map(row => row[0])).toContain('Answer on Reorder · Yes')
+  expect(JSON.stringify(sheet.rows)).not.toContain('40050')
+  expect(JSON.stringify(sheet.rows)).toContain('more than 50 distinct values')
 }, 120_000)

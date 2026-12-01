@@ -1,5 +1,4 @@
-import type { SharedReport, SharedCrosstabTable } from '../../reporting'
-import { showsSharedChart } from '../../reporting/savedModel'
+import { showsSharedChart, type SharedReport, type SharedCrosstabTable } from '../../reporting'
 import './saved-reports.css'
 
 function CrossFigures({ table }: { table: SharedCrosstabTable }) {

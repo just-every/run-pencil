@@ -17,11 +17,15 @@ export async function reportPdf(report: SharedReport, readUnicodeFont: () => Pro
   const source = JSON.stringify(report)
   let unicode: typeof regular | undefined
   let supported: Set<number> | undefined
+  let protectionNotice = report.protectionNotice
   if ([...clean(source)].some(char => !standard.has(char.codePointAt(0)!))) {
     const [{ default: fontkit }, font] = await Promise.all([import('@pdf-lib/fontkit'), readUnicodeFont()])
     document.registerFontkit(fontkit)
     unicode = await document.embedFont(font, { subset: true })
     supported = new Set(unicode.getCharacterSet())
+    if ([...clean(source)].some(char => !supported!.has(char.codePointAt(0)!) && !standard.has(char.codePointAt(0)!))) {
+      protectionNotice += ' This PDF shows characters outside its embedded font as Unicode code points in brackets.'
+    }
   }
   const styled = (value: string, emphasis: boolean) => {
     const text = clean(value)
@@ -36,7 +40,7 @@ export async function reportPdf(report: SharedReport, readUnicodeFont: () => Pro
     return font.widthOfTextAtSize(text, size)
   }
   const { width, height, margin } = pageSize
-  for (const lines of reportPages(report, pageSize, measure)) {
+  for (const lines of reportPages({ ...report, protectionNotice }, pageSize, measure)) {
     const page = document.addPage([width, height])
     for (const { text: value, top, size, emphasis, bar } of lines) {
       const { text, font } = styled(value, emphasis)

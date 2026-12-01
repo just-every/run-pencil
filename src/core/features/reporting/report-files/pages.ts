@@ -1,4 +1,4 @@
-import type { SharedReport } from '../savedModel'
+import type { SharedCohort, SharedReport } from '../savedModel'
 import { figures } from './figures'
 
 export type PageLine = { text: string; top: number; size: number; emphasis: boolean; bar?: number }
@@ -29,6 +29,31 @@ function wrap(text: string, width: number, measure: (text: string) => number) {
 }
 
 type Measure = (text: string, size: number, emphasis: boolean) => number
+
+function reportHeader(report: SharedReport, cohort: SharedCohort, page: PageSize, measure: Measure) {
+  const entries: [string, number, boolean?][] = [
+    [report.name, 1.6, true],
+    [cohort.name, 1.2, true],
+    [`Responses · ${cohort.responseCount}`, 1, true],
+    [`Evidence cutoff · ${report.cutoff} / Disclosure threshold · ${report.threshold}`, 0.85],
+    ...cohort.filters.map((filter, index): [string, number] => [index ? filter : `Filters · ${filter}`, 0.85]),
+  ]
+  const width = page.width - 2 * page.margin
+  const headerLimit = page.margin + (page.height - 2 * page.margin) * 0.64
+  for (let scale = 1; ; scale *= 0.9) {
+    let top = page.margin
+    const lines = entries.flatMap(([text, multiplier, emphasis = false]) => {
+      const size = page.text * multiplier * scale
+      return wrap(text, width, value => measure(value, size, emphasis)).map(line => {
+        const item = { text: line, top, size, emphasis }
+        top += size * 1.28
+        return item
+      })
+    })
+    if (top <= headerLimit) return { lines, bottom: top }
+  }
+}
+
 export function* reportPages(report: SharedReport, page: PageSize, measure: Measure): Generator<PageLine[]> {
   const width = page.width - 2 * page.margin
   const bottom = page.height - page.margin
@@ -36,29 +61,20 @@ export function* reportPages(report: SharedReport, page: PageSize, measure: Meas
   const wrapAt = (text: string, size: number, emphasis: boolean) =>
     wrap(text, width, value => measure(value, size, emphasis))
   for (const cohort of report.cohorts) {
-    const header: PageLine[] = []
-    let top = page.margin
-    const addHeader = (text: string, size = page.text, emphasis = false) => {
-      for (const line of wrapAt(text, size, emphasis)) {
-        header.push({ text: line, top, size, emphasis })
-        top += lineHeight(size)
-      }
-    }
-    addHeader(report.name, page.text * 1.6, true)
-    addHeader(cohort.name, page.text * 1.2, true)
-    addHeader(`Responses · ${cohort.responseCount}`, page.text, true)
-    addHeader(`Evidence cutoff · ${report.cutoff} / Disclosure threshold · ${report.threshold}`, page.text * 0.85)
-    for (const [i, filter] of cohort.filters.entries()) addHeader(i ? filter : `Filters · ${filter}`, page.text * 0.85)
-    const bodyTop = top + page.text * 0.65
+    const { lines: header, bottom: headerBottom } = reportHeader(report, cohort, page, measure)
+    const bodyTop = headerBottom + page.text * 0.65
     let lines = [...header]
-    top = bodyTop
+    let top = bodyTop
     const emit = () => {
       const complete = lines
       lines = [...header]
       top = bodyTop
       return complete
     }
-    const body = [...figures(report, cohort), { text: report.protectionNotice }]
+    const body = (function* () {
+      yield* figures(report, cohort)
+      yield { text: report.protectionNotice }
+    })()
     for (const figure of body) {
       const emphasis = 'heading' in figure && Boolean(figure.heading)
       const size = page.text * (emphasis ? 1.2 : 1)
