@@ -1,3 +1,5 @@
+export const completionExperimentParameter = 'completion-experiment'
+
 export type CompletionProposal = {
   questionId: string
   prompt: string

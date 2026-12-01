@@ -50,7 +50,7 @@ export const loadPublicFlow = createServerFn({ method: 'GET' })
   })
 
 export const loadCompletionExperiment = createServerFn({ method: 'GET' })
-  .inputValidator(z.object({ slug: z.string().min(1).max(120), experimentId: z.ulid() }))
+  .validator(z.object({ slug: z.string().min(1).max(120), experimentId: z.ulid() }))
   .handler(async ({ data }) => {
     const [{ requestServices }, { completionExperimentEntry }, { NotFoundError }] = await Promise.all([
       import('../platform/request.server'), import('../features/responses'), import('../shared/errors'),

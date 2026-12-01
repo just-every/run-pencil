@@ -1,7 +1,7 @@
 import { ulid } from 'ulid'
 import { experimentalRevisionGraph, type FlowRepository } from '../flows'
 import { ConflictError, NotFoundError, ValidationError } from '../../shared/errors'
-import type { CompletionExperiment, CompletionExperimentInput, CompletionProposal, ExperimentArm } from '../../shared/completionExperiments'
+import { completionExperimentParameter, type CompletionExperiment, type CompletionExperimentInput, type CompletionProposal, type ExperimentArm } from '../../shared/completionExperiments'
 import { ReportingRepository } from './repository'
 
 type ExperimentRow = {
@@ -69,7 +69,7 @@ export async function completionExperiments(db: D1Database, workspaceId: string,
       const state = row.winnerRevisionId ? 'decided' : !row.stopsAt ? 'enrolling' : row.stopsAt > now ? 'observing' : 'ready'
       const ready = state === 'ready' || state === 'decided'
       return {
-        id: row.id, path: `/f/${encodeURIComponent(flow.slug)}?experiment=${row.id}`, prompt: row.prompt,
+        id: row.id, path: `/f/${encodeURIComponent(flow.slug)}?${completionExperimentParameter}=${row.id}`, prompt: row.prompt,
         startsPerVariant: row.startsPerVariant, windowMinutes: row.windowMinutes, stopsAt: row.stopsAt, state, winnerRevisionId: row.winnerRevisionId,
         baseline: arm(row.baselineId, row.baselineNumber, row.baselineStarts, row.baselineCompletions, ready),
         variant: arm(row.variantId, row.variantNumber, row.variantStarts, row.variantCompletions, ready),
@@ -106,6 +106,7 @@ export async function approveCompletionExperiment(db: D1Database, flows: FlowRep
 }
 
 export async function chooseCompletionWinner(db: D1Database, actor: { workspaceId: string; operatorId: string }, flowId: string, experimentId: string, revisionId: string) {
+  if (!await new ReportingRepository(db).flow(actor.workspaceId, flowId)) throw new NotFoundError('This form is unavailable.')
   const now = new Date().toISOString()
   const result = await db.prepare(`
     UPDATE completion_experiments SET winner_revision_id = ?, chosen_by = ?, chosen_at = ?

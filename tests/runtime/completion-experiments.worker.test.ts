@@ -90,7 +90,7 @@ contract('AGENT-008', 'suggests a specific drop-off edit, enrolls balanced revis
   const { id } = await call<{ id: string }>(experiments, approval)
   const winnerPath = `${experiments}/${id}/winner`
   const read = async () => (await report()).experiments[0]
-  expect(await read()).toMatchObject({ state: 'enrolling', path: `/f/${slug}?experiment=${id}`, stopsAt: null })
+  expect(await read()).toMatchObject({ state: 'enrolling', path: `/f/${slug}?completion-experiment=${id}`, stopsAt: null })
   expect((await request(winnerPath, { revisionId: variant })).status).toBe(409)
   expect((await request('/api/public/flows/aurora-visit/sessions', { deviceClass: 'desktop', experimentId: id })).status).toBe(404)
   expect((await request(respondent + '/sessions', { deviceClass: 'desktop', experimentId: id, source: 'embed' })).status).toBe(400)

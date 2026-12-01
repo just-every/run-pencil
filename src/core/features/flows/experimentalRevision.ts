@@ -15,7 +15,7 @@ export async function experimentalRevisionGraph(repository: FlowRepository, revi
     review: revisionReviewEnabled(revision.policySnapshotJson),
     branchSelection: revisionBranchSelection(revision.policySnapshotJson),
     steps: publicSteps(steps).map(step => step.id === questionId ? { ...step, required: false } : step),
-    choices: publicChoices(steps, choices).sort((left, right) => left.id.localeCompare(right.id)),
+    choices: publicChoices(steps, choices).sort((left, right) => left.stepId.localeCompare(right.stepId) || left.position - right.position),
     rules: publicRules(rules).map(({ id, ...rule }) => rule),
   })
 }

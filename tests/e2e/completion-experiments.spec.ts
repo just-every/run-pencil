@@ -6,6 +6,7 @@ import { openStateDatabase, stateDatabaseFile } from './state-database'
 import type { BuilderDraft } from '../../src/core/app/api'
 
 contract('AGENT-008', 'Results lets an operator approve a suggested edit, share the respondent link, and choose a winner', async ({ page, browser }, info) => {
+  info.setTimeout(60_000)
   await signInEmptyWorkspace(page)
   async function call<T>(path: string, data?: unknown, method = data === undefined ? 'GET' : 'POST'): Promise<T> {
     const response = await page.request.fetch(path, { method, headers: appHeaders, ...(data === undefined ? {} : { data }) })
@@ -53,7 +54,16 @@ contract('AGENT-008', 'Results lets an operator approve a suggested edit, share 
   const link = panel.getByRole('link', { name: 'Open experiment link' })
   await expect(link).toBeVisible()
   const path = (await link.getAttribute('href'))!
-  expect(path).toMatch(/\/f\/delivery-feedback-.*\?experiment=/)
+  expect(path).toMatch(/\/f\/delivery-feedback-.*\?completion-experiment=/)
+
+  const experimentId = new URL(path, process.env.PENCIL_E2E_BASE_URL!).searchParams.get('completion-experiment')!
+  const otherCompany = await browser.newPage({ baseURL: process.env.PENCIL_E2E_BASE_URL })
+  try {
+    await signInEmptyWorkspace(otherCompany)
+    const reportPath = root + '/completion-experiments'
+    expect((await otherCompany.request.get(reportPath)).status()).toBe(404)
+    expect((await otherCompany.request.post(`${reportPath}/${experimentId}/winner`, { headers: appHeaders, data: { revisionId: variant } })).status()).toBe(404)
+  } finally { await otherCompany.close() }
 
   const respondent = await browser.newPage()
   try {
@@ -70,13 +80,14 @@ contract('AGENT-008', 'Results lets an operator approve a suggested edit, share 
     expect(await (await sent).json()).toMatchObject({ disposition: 'released' })
     await expect(respondent.getByRole('heading', { name: thanks })).toBeVisible()
 
-    const experimentId = new URL(path, process.env.PENCIL_E2E_BASE_URL!).searchParams.get('experiment')!
     for (let index = 0; index < 3; index += 1) {
       await call(`/api/public/flows/${slug}/sessions`, { deviceClass: 'desktop', source: 'direct', experimentId })
     }
     await page.reload()
     await expect(panel.getByText(/Enrollment is full/)).toBeVisible()
 
+    // Leave Results before adjusting the native fixture so its concurrent reads have finished.
+    await page.goto('/health')
     const cutoffDb = openStateDatabase(stateDatabaseFile(process.env.PENCIL_MIGRATION_STATE!))
     try {
       const past = new Date(Date.now() - 1000).toISOString()
@@ -84,7 +95,7 @@ contract('AGENT-008', 'Results lets an operator approve a suggested edit, share 
       cutoffDb.prepare('UPDATE completion_experiments SET stops_at = ? WHERE id = ?').run(past, experimentId)
     } finally { cutoffDb.close() }
 
-    await page.reload()
+    await page.goto(`/app/flows/${flow.id}/results`)
     await expect(panel.getByText(/95% Wilson interval/)).toHaveCount(2)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await panel.getByLabel('Winning revision').selectOption(variant)
@@ -95,5 +106,7 @@ contract('AGENT-008', 'Results lets an operator approve a suggested edit, share 
     await respondent.getByRole('button', { name: 'Start', exact: true }).click()
     await expect(respondent.getByRole('heading', { name: prompt })).toBeVisible()
     await expect(respondent.getByText('Required', { exact: true })).toHaveCount(0)
+    await respondent.goto(new URL(`/f/${slug}?experiment=campaign-name`, process.env.PENCIL_E2E_BASE_URL!).href)
+    await expect(respondent.getByRole('heading', { name: prompt })).toBeVisible()
   } finally { await respondent.close() }
 })
