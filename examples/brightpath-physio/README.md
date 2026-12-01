@@ -5,7 +5,7 @@ Brightpath Physio is a fictional group of 30 practitioners across four Leeds cli
 ## Set up the form
 
 1. Finish local setup with business name **Brightpath Physio** and time zone **Europe/London**. In **Settings**, set **Accent colour** to `#17635B` and **Supporting line** to **Help us improve your next visit.** Choose **Save business branding**.
-2. Create a **Blank flow** named **Tell us about your physio visit** with the public link `brightpath-visit`.
+2. Create a **Blank flow** named **Tell us about your physio visit** with the public link `brightpath-visit`. If you run the example again in the same installation, choose a new link and use it in the checks below.
 3. Under **Add step**, add a completion screen with the prompt **Thanks for helping us improve.** Save. Add a **Long text** question with the prompt **How could we improve your visit?** Leave it optional, set its **Default next screen** to the completion screen and save.
 4. Add a second question. Choose **Single choice**, turn on **Required response** and set the prompt to **Which Brightpath clinic did you visit?** Add the four choices below. Set its **Default next screen** to the comment question. Save, then **Move up** so the clinic question comes first.
 

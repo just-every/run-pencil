@@ -7,6 +7,7 @@ import { expect, test } from './fixtures'
 
 test('a clinic category and pre-submit review survive reuse and a label-only republication', async ({ page, browser }, info) => {
   test.setTimeout(120_000)
+  const slug = `${example.slug}-${crypto.randomUUID().slice(0, 8)}`
   await signInEmptyWorkspace(page)
   await page.goto('/app/settings')
   await expect(page.locator('.operator-shell[data-hydrated=true]')).toBeVisible()
@@ -19,7 +20,7 @@ test('a clinic category and pre-submit review survive reuse and a label-only rep
   await page.goto('/app')
   await expect(page.locator('.operator-shell[data-hydrated=true]')).toBeVisible()
   await page.getByLabel('Flow name', { exact: true }).fill(example.title)
-  await page.getByLabel('Public link', { exact: true }).fill(example.slug)
+  await page.getByLabel('Public link', { exact: true }).fill(slug)
   await click(page, 'Create draft flow')
   await expect(page.getByRole('heading', { name: example.title, exact: true })).toBeVisible()
   const builderUrl = page.url()
@@ -67,8 +68,8 @@ test('a clinic category and pre-submit review survive reuse and a label-only rep
   const respondent = await browser.newContext({ ...info.project.use, acceptDownloads: false })
   try {
     const publicPage = await respondent.newPage()
-    await submit(publicPage, 'City Centre', 'Headingley')
-    await submit(publicPage, 'Roundhay')
+    await submit(publicPage, slug, 'City Centre', 'Headingley')
+    await submit(publicPage, slug, 'Roundhay')
     await page.getByRole('link', { name: 'Results', exact: true }).click()
     const ledger = page.getByRole('region', { name: 'Response ledger' })
     const rows = ledger.getByRole('button', { name: 'View answers', exact: true })
@@ -96,7 +97,7 @@ test('a clinic category and pre-submit review survive reuse and a label-only rep
     await saveStep(page, inspector)
     await click(page, 'Publish')
     await expect(page.getByRole('region', { name: 'Share this flow' })).toBeVisible()
-    await submit(publicPage, 'Headingley Clinic')
+    await submit(publicPage, slug, 'Headingley Clinic')
     await page.getByRole('link', { name: 'Results', exact: true }).click()
     await filterClinic(ledger, 'Headingley Clinic')
     const renamed = await exportClinic(ledger, 'Headingley Clinic')
@@ -138,8 +139,8 @@ async function saveStep(page: Page, inspector: Locator) {
   await expect(page.getByText('Saved.', { exact: true })).toBeVisible()
 }
 
-async function submit(page: Page, initialClinic: string, correctedClinic?: string) {
-  await page.goto(`/f/${example.slug}`)
+async function submit(page: Page, slug: string, initialClinic: string, correctedClinic?: string) {
+  await page.goto(`/f/${slug}`)
   await expect(page.locator('.respondent-shell[data-hydrated=true]')).toBeVisible()
   const brand = page.locator('.brand-identity')
   await expect(brand).toContainText(example.businessName)

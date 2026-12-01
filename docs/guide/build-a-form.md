@@ -11,6 +11,8 @@ In Pencil a form is called a flow. A flow is a short run of screens that people 
 5. Enter a **Flow name** (for example "Post-visit feedback") and a **Public link**. The public link is the last part of the form's web address, `/f/` followed by the link, written in lowercase letters, numbers and hyphens. When you type a name, Pencil suggests a link made from it. Picking a template fills in the template's name and a link that ends in eight random letters and numbers, such as `customer-feedback-25e5a2da`. Edit the link to something short and readable before you create the draft, because it is the address people see.
 6. Choose **Create draft flow**. The builder opens.
 
+The public link must be unique across the installation, including across workspaces. If the link is already in use, choose a different one before creating the draft.
+
 ### Templates
 
 A template is only a starting point. It creates an ordinary draft that you can edit freely before you publish.
