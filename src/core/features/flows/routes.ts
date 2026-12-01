@@ -78,7 +78,7 @@ export function registerFlowRoutes(app: Hono<WorkerEnvironment>, services: Reque
     maxSize: 20 * 1024,
     onError: context => context.json({ error: 'VALIDATION_ERROR', message: 'The comment exceeds the upload limit.' }, 413),
   }), zValidator('json', z.object({
-    body: z.string().trim().min(1).max(2000),
+    body: z.string().trim().min(1).max(2000).refine(value => !value.includes('\u0000')),
     mentionedOperatorId: resourceId.nullable(),
   }).strict()), async context => {
     try {

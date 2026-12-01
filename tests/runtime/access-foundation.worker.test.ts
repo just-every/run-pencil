@@ -1,7 +1,8 @@
 import { devKeyHeaders } from '../helpers/dev-key.mjs'
 import { developmentInbox } from '../helpers/development-outbox'
 import { applyD1Migrations, env, SELF, type D1Migration } from 'cloudflare:test'
-import { beforeAll, expect } from 'vitest'
+import { beforeAll, expect, vi } from 'vitest'
+import { FlowRepository } from '../../src/core/features/flows/repository'
 import { contract } from '../../src/test/contract'
 import { foundationFixture } from './foundation-fixture'
 declare const __PENCIL_CORE_MIGRATIONS__: D1Migration[]
@@ -141,6 +142,9 @@ contract(['ROLE-004', 'BASE-ACCESS-004'], 'draft discussions and mentions enforc
   expect((await post(foreignDiscussion, peerId)).status).toBe(404)
   expect((await request(`${foreignDiscussion}/resolve`, 'POST', owner, '{}')).status).toBe(404)
   expect((await post(discussion, 'foreign-editor')).status).toBe(400)
+  const nullByte = await request(discussion, 'POST', owner, JSON.stringify({ body: '\u0000invalid comment', mentionedOperatorId: peerId }))
+  expect(nullByte.status).toBe(400)
+  expect(await nullByte.json()).toMatchObject({ error: 'VALIDATION_ERROR' })
   const empty = await (await request(discussion, 'GET', owner)).json()
   expect(empty).toMatchObject({ thread: null, comments: [], operators: expect.arrayContaining([expect.objectContaining({ id: peerId })]) })
   expect(empty).toMatchObject({ operators: expect.not.arrayContaining([expect.objectContaining({ id: 'foreign-editor' })]) })
@@ -201,5 +205,41 @@ contract(['ROLE-004', 'BASE-ACCESS-004'], 'draft discussions and mentions enforc
       .rejects.toThrow('IMPORT_NATIVE_PUBLICATION_CHANGED')
   } finally {
     await env.DB.prepare('DELETE FROM form_import_native_publication_fences WHERE stage_id = ?').bind(fence).run()
+  }
+}, 60_000)
+
+contract('ROLE-004', 'publication preserves the draft when a saved-by operator is removed after its snapshot', async () => {
+  const f = await foundationFixture('discussion-publish-erasure')
+  await f.add({ kind: 'question', questionType: 'short_text', prompt: 'Question' })
+  await f.add({ kind: 'completion', questionType: null, prompt: 'Done' })
+  const owner = await login('owner@aurora-coffee.test')
+  const editorEmail = 'discussion-publish-editor@example.test'
+  const invited = await request('/api/app/operators', 'POST', owner, JSON.stringify({ email: editorEmail, displayName: 'Publishing test editor' }))
+  expect(invited.status).toBe(201)
+  const { id: editorId } = await invited.json() as { id: string }
+  const editor = await login(editorEmail)
+  const flow = `/api/app/flows/${f.flow.flowId}`
+  const draft = await f.draft()
+  const step = draft.steps.find(item => item.kind === 'question')!
+  const prompt = 'Question saved before the editor left'
+  const saved = await request(`${flow}/draft`, 'PUT', editor, JSON.stringify({
+    stepId: step.id, prompt, required: step.required, expectedVersion: draft.flow.draftVersion,
+  }))
+  expect(await saved.json()).toMatchObject({ kind: 'updated' })
+  expect((await f.draft()).steps.find(item => item.id === step.id)).toMatchObject({ prompt, lastSavedBy: 'Publishing test editor' })
+
+  const publishDraft = FlowRepository.prototype.publishDraft
+  const publication = vi.spyOn(FlowRepository.prototype, 'publishDraft').mockImplementationOnce(async function (this: FlowRepository, input) {
+    expect((await request(`/api/app/operators/${editorId}`, 'DELETE', owner, '{}')).status).toBe(204)
+    return publishDraft.call(this, input)
+  })
+  try {
+    const response = await request(`${flow}/publish`, 'POST', owner, JSON.stringify({ expectedVersion: draft.flow.draftVersion + 1 }))
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ kind: 'published' })
+    expect(publication).toHaveBeenCalledOnce()
+    expect((await f.draft()).steps.find(item => item.id === step.id)).toMatchObject({ prompt, lastSavedBy: null })
+  } finally {
+    publication.mockRestore()
   }
 }, 60_000)

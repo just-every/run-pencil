@@ -362,9 +362,10 @@ export class FlowRepository {
       `).bind(input.newDraft.id, input.newDraft.flowId, input.newDraft.number, input.newDraft.title, input.currentRevisionId, input.newDraft.formSettingsJson ?? '{}', input.newDraft.createdAt, input.newDraft.updatedAt, input.flowId, input.expectedVersion),
       ...input.newSteps.map((step) => this.binding.prepare(`
         INSERT INTO flow_steps (id, revision_id, position, stable_id, kind, question_type, prompt, helper_text, required, next_step_stable_id, question_settings_json, created_at, updated_at, last_saved_by_operator_id)
-        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+          (SELECT last_saved_by_operator_id FROM flow_steps WHERE revision_id = ? AND stable_id = ?)
         WHERE EXISTS (SELECT 1 FROM flow_revisions WHERE id = ?) AND ${guarded}
-      `).bind(step.id, step.revisionId, step.position, step.stableId, step.kind, step.questionType, step.prompt, step.helperText, step.required ? 1 : 0, step.nextStepStableId, step.questionSettingsJson, step.createdAt, step.updatedAt, step.lastSavedByOperatorId ?? null, input.newDraft.id, input.flowId, input.expectedVersion)),
+      `).bind(step.id, step.revisionId, step.position, step.stableId, step.kind, step.questionType, step.prompt, step.helperText, step.required ? 1 : 0, step.nextStepStableId, step.questionSettingsJson, step.createdAt, step.updatedAt, input.currentRevisionId, step.stableId, input.newDraft.id, input.flowId, input.expectedVersion)),
       this.binding.prepare(`
         UPDATE draft_step_threads SET step_id = (
           SELECT successor.id FROM flow_steps previous JOIN flow_steps successor
