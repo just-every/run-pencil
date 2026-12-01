@@ -5529,7 +5529,7 @@
       "executable": false
     },
     "src/core/features/auth/ui/SignInPage.tsx": {
-      "sha256": "0bcfad5eeff44c47219889c20899c5886bb62db7bf980a1b9f6267b5cd56e2d9",
+      "sha256": "757cdd18babd76708372e063b62af835242808730ca7ccc975b1dc7c7d23e1d0",
       "executable": false
     },
     "src/core/features/backup/BackupPage.tsx": {
@@ -8609,7 +8609,7 @@
       "executable": false
     },
     "src/routes/signin.tsx": {
-      "sha256": "0a68e79460cb4992620f229f6e22bbb09500421cd9cc543c3016b09b95fd9961",
+      "sha256": "78725083834b60081fcccff280eb639d842c100e9c2d741d0c680039e728c49f",
       "executable": false
     },
     "src/routeTree.gen.ts": {
@@ -9117,7 +9117,7 @@
       "executable": false
     },
     "tests/e2e/submission-work.spec.ts": {
-      "sha256": "bb8df8e785891aaf36d92b52a8daf657e2537dcd5739dc5393438b9060f3d426",
+      "sha256": "b402a85d4707bffb044edbc1475b15435b677535f84f8e4911dc4e545373fa0f",
       "executable": false
     },
     "tests/e2e/surveymonkey-import.spec.ts": {
