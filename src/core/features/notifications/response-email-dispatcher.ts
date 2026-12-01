@@ -10,6 +10,7 @@ import { materializeResponseEmails, responseEmailEligible, subscriptionCurrent }
 import { renderResponseEmail } from './response-email-compose'
 
 const unchangedResponse = `r.id=d.response_id AND r.flow_id=s.flow_id AND r.updated_at=d.response_updated_at AND ${responseEmailEligible}`
+const activeSubscription = `EXISTS(SELECT 1 FROM response_email_subscriptions s WHERE s.id=d.subscription_id AND s.nonce IS NOT NULL)`
 export const responseEmailDeliveryLive = `s.nonce IS NOT NULL AND s.unsubscribed_at IS NULL AND ${subscriptionCurrent} AND (
   (d.response_id IS NULL AND s.confirmed_at IS NULL AND EXISTS (
     SELECT 1 FROM response_email_deliveries waiting WHERE waiting.subscription_id=s.id AND waiting.response_id IS NOT NULL AND waiting.status='pending'
@@ -71,14 +72,17 @@ export class ResponseEmailDispatcher {
     const retryDeadline = new Date(Date.parse(now) - 3_600_000).toISOString()
     await this.db.batch([
       this.db.prepare(`INSERT OR IGNORE INTO response_email_attempts(id,delivery_id,ordinal,event,created_at)
-        SELECT 'interrupted:'||id||':'||attempts,id,attempts,'unknown',? FROM response_email_deliveries WHERE status='sending' AND last_attempt_at<=?`).bind(now, interrupted),
-      this.db.prepare("UPDATE response_email_deliveries SET status='unknown' WHERE status='sending' AND last_attempt_at<=?").bind(interrupted),
+        SELECT 'interrupted:'||id||':'||attempts,id,attempts,'unknown',? FROM response_email_deliveries d
+        WHERE status='sending' AND last_attempt_at<=? AND ${activeSubscription}`).bind(now, interrupted),
+      this.db.prepare(`UPDATE response_email_deliveries AS d SET status='unknown'
+        WHERE status='sending' AND last_attempt_at<=? AND ${activeSubscription}`).bind(interrupted),
       this.db.prepare(`UPDATE response_email_deliveries AS d SET status='expired' WHERE status='pending' AND expires_at<=? AND EXISTS (
         SELECT 1 FROM response_email_subscriptions s WHERE s.id=d.subscription_id AND s.nonce IS NOT NULL AND (s.confirmed_at IS NULL OR s.confirmed_at>d.expires_at))`).bind(now),
       this.db.prepare(`UPDATE response_email_deliveries AS d SET status='cancelled' WHERE status='pending' AND EXISTS (
         SELECT 1 FROM response_email_subscriptions s WHERE s.id=d.subscription_id AND s.nonce IS NOT NULL
           AND (s.unsubscribed_at IS NOT NULL OR NOT ${subscriptionCurrent} OR (d.response_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM responses r WHERE ${unchangedResponse}))))`),
-      this.db.prepare("UPDATE response_email_deliveries SET status='failed' WHERE status='pending' AND first_attempt_at<?").bind(retryDeadline),
+      this.db.prepare(`UPDATE response_email_deliveries AS d SET status='failed'
+        WHERE status='pending' AND first_attempt_at<? AND ${activeSubscription}`).bind(retryDeadline),
     ])
   }
 
@@ -87,22 +91,24 @@ export class ResponseEmailDispatcher {
     const headers = { 'Auto-Submitted': 'auto-generated', 'X-Pencil-Response-Email-Claim': claim }
     const envelope = { deliveryId: row.id, from, to: [row.email] }
     const brand = await readNotificationBrand(this.db, row.workspaceId)
+    const unsubscribeUrl = await responseEmailConsentUrl(origin, secret, row, 'unsubscribe')
+    const unsubscribe = new URL(unsubscribeUrl).protocol === 'https:' ? { unsubscribe: { url: unsubscribeUrl, oneClick: true as const } } : {}
     if (!row.responseId) {
       const link = await responseEmailConsentUrl(origin, secret, row, 'confirm')
       const subject = 'Confirm response emails'
-      const text = `${brand.businessName} added this address to a form response email rule. Confirm to receive matching responses.\n\n${link}\n\nIf you did not expect this, ignore this message.`
-      return { ...envelope, subject, text, html: `<p>${escapeNotificationHtml(brand.businessName)} added this address to a form response email rule.</p><p><a href="${escapeNotificationHtml(link)}">Confirm response emails</a></p><p>If you did not expect this, ignore this message.</p>`, headers }
+      const notice = `${brand.businessName} added this address to a form response email rule.`
+      const text = `${notice} Confirm to receive matching responses.\n\n${link}\n\nUnsubscribe from this rule: ${unsubscribeUrl}`
+      const html = `<p>${escapeNotificationHtml(notice)}</p><p><a href="${escapeNotificationHtml(link)}">Confirm response emails</a></p><p><a href="${escapeNotificationHtml(unsubscribeUrl)}">Unsubscribe from this rule</a></p>`
+      return { ...envelope, subject, text, html, headers, ...unsubscribe }
     }
     const rule = formSettings(row.settingsJson).responseEmails?.find(rule => rule.id === row.ruleId)
     if (!rule) throw new Error('Response email rule is missing from its published revision.')
     const details = await renderResponseEmail(this.db, { ...row, responseId: row.responseId }, rule)
-    const unsubscribeUrl = await responseEmailConsentUrl(origin, secret, row, 'unsubscribe')
     const replyTo = provider === 'rer' ? undefined : details.replyTo
     const message = composeResponseNotification({ ...brand, ...(provider === 'rer' ? { logo: undefined } : {}),
       flowTitle: row.flowTitle, submittedAt: row.submittedAt, timeZone: row.timeZone,
       resultsUrl: new URL(`/app/flows/${encodeURIComponent(row.flowId)}/results`, origin).href, details: { ...details, replyTo, unsubscribeUrl } })
-    return { ...envelope, ...message, headers, ...(replyTo ? { replyTo } : {}),
-      ...(new URL(unsubscribeUrl).protocol === 'https:' ? { unsubscribe: { url: unsubscribeUrl, oneClick: true as const } } : {}) }
+    return { ...envelope, ...message, headers, ...(replyTo ? { replyTo } : {}), ...unsubscribe }
   }
 
   private async deliver(row: Due, claim: string, now: string) {

@@ -12,9 +12,10 @@ export const responseEmailEligible = `r.state='released' AND r.notification_elig
 
 // Even an older published response can only mail recipients on the current rule.
 export const currentResponseEmailRecipient = (flow: string, rule: string, email: string) => `EXISTS (
-  SELECT 1 FROM flow_revisions cv JOIN json_each(cv.form_settings_json,'$.responseEmails') cr
+  SELECT 1 FROM flows active JOIN flow_revisions cv ON cv.flow_id=active.id
+    JOIN json_each(cv.form_settings_json,'$.responseEmails') cr
     JOIN json_each(cr.value,'$.recipients') recipient
-  WHERE cv.flow_id=${flow} AND cv.is_current=1 AND cv.state='published'
+  WHERE active.id=${flow} AND active.status<>'archived' AND cv.is_current=1 AND cv.state='published'
     AND json_extract(cr.value,'$.id')=${rule} AND lower(recipient.value)=${email}
 )`
 export const subscriptionCurrent = currentResponseEmailRecipient('s.flow_id', 's.rule_id', 's.email')

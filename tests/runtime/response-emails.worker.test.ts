@@ -39,6 +39,7 @@ contract(['NOTIFY-006', 'LOGIC-001', 'FIELD-015'], 'confirms each rule recipient
   const enterprise = authored.choices.find(choice => choice.value === 'enterprise')!.id
   const basic = authored.choices.find(choice => choice.value === 'basic')!.id
   const sales = 'sales-receive@example.test', leads = 'leads-receive@example.test', delayed = 'delayed-receive@example.test'
+  const declined = 'declined-receive@example.test', archived = 'archived-receive@example.test'
   const settings: NonNullable<BuilderDraft['formSettings']> = {
     ...authored.formSettings!,
     hiddenFields: [{ id: 'campaign', name: 'campaign', type: 'text', category: 'plain' }],
@@ -55,6 +56,10 @@ contract(['NOTIFY-006', 'LOGIC-001', 'FIELD-015'], 'confirms each rule recipient
         ] } },
       { id: 'delayed', name: 'Delayed confirmation', recipients: [delayed], subject: 'Later response', body: 'An answer arrived.',
         condition: { kind: 'test', stepId: size.id, operator: 'equals', value: 13 } },
+      { id: 'declined', name: 'Declined confirmation', recipients: [declined], subject: 'Declined response', body: 'An answer arrived.',
+        condition: { kind: 'test', stepId: size.id, operator: 'equals', value: 23 } },
+      { id: 'archived', name: 'Archived rule', recipients: [archived], subject: 'Archived response', body: 'An answer arrived.',
+        condition: { kind: 'test', stepId: size.id, operator: 'equals', value: 33 } },
     ],
   }
   const save = (value: typeof settings, expectedVersion: number) => f.call(`${base}/draft/settings`, { settings: value, expectedVersion }, { method: 'PUT' })
@@ -100,6 +105,12 @@ contract(['NOTIFY-006', 'LOGIC-001', 'FIELD-015'], 'confirms each rule recipient
     const url = mail.text.match(/https:\/\/[^\s]+/)![0]
     expect((await consentApp.request(url)).status).toBe(200)
     return () => consentApp.request(url, { method: 'POST', body: new URLSearchParams({ 'response-email': 'confirm' }) })
+  }
+  const optOutOf = (mail: Mail) => {
+    expect(mail.headers['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click')
+    return consentApp.request(mail.headers['List-Unsubscribe'].slice(1, -1), {
+      method: 'POST', body: new URLSearchParams({ 'List-Unsubscribe': 'One-Click' }),
+    })
   }
 
   const invalid = await respond(await submission(enterprise, 'person@example.com\r\nBcc: other@example.test', 3))
@@ -175,4 +186,25 @@ contract(['NOTIFY-006', 'LOGIC-001', 'FIELD-015'], 'confirms each rule recipient
   expect((await lateConsent()).status).toBe(200)
   await dispatcher.run()
   expect(await messages(delayed)).toHaveLength(1)
+
+  await submit(basic, 'decline@different.test', 23)
+  await dispatcher.run()
+  const [declineInvitation] = await messages(declined)
+  const declineConsent = await confirm(declineInvitation)
+  expect((await optOutOf(declineInvitation)).status).toBe(204)
+  expect((await declineConsent()).status).toBe(404)
+  await submit(basic, 'decline-again@different.test', 23)
+  await dispatcher.run()
+  expect(await messages(declined)).toHaveLength(1)
+
+  await submit(basic, 'archive@different.test', 33)
+  await dispatcher.run()
+  const [archiveInvitation] = await messages(archived)
+  const archiveConsent = await confirm(archiveInvitation)
+  expect((await f.call(`${base}/archive`, {})).ok).toBe(true)
+  expect((await archiveConsent()).status).toBe(404)
+  await dispatcher.run()
+  expect(await messages(archived)).toHaveLength(1)
+  expect(await env.DB.prepare(`SELECT d.status FROM response_email_deliveries d JOIN response_email_subscriptions s ON s.id=d.subscription_id
+    WHERE s.email=? AND d.response_id IS NOT NULL`).bind(archived).first()).toEqual({ status: 'cancelled' })
 })
