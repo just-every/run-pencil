@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import type { QuestionReport } from '../../../app/api'
 import type { TrendReport } from '../../reporting'
 import { civilParts, nextDay } from '../../../shared/civilTime'
+import { csvCell } from '../../../shared/csvCell'
 import './trends.css'
 import { TrendChart } from './TrendChart'
 import { shortDateTime, shortDay, shortPeriod } from '../../../shared/ui/shortDate'
@@ -38,9 +39,8 @@ export function TrendsPanel({ flowId, questions, timeZone, revisionId }: { flowI
   }
   const download = () => {
     if (!report) return
-    const cell = (value: unknown) => `"${String(value ?? '').replaceAll('"','""')}"`
-    const rows = [['question_id','question_type','metric','answer_share_value','collector_id','revision_id','minimum','cutoff','period','start','end_exclusive','zone','numerator','denominator','value','suppressed','revision_boundaries','survey_occurrence_id','scheduled_at','launch_revision_id'],...report.periods.map(point=>[report.stableStepId,report.questionType,report.metric,report.shareValue,report.collector?.id,report.filter.revisionId,report.minimum,report.cutoff,point.label,point.start,point.end,report.zone,point.numerator,point.denominator,point.value,point.suppressed,point.revisions.map(revision=>`Revision ${revision.revisionNumber}`).join('; '),point.occurrence?.id,point.occurrence?.dueAt,point.occurrence?.revisionId])]
-    const url=URL.createObjectURL(new Blob([rows.map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='pencil-trends.csv';link.click();URL.revokeObjectURL(url)
+    const rows = [['question_id','question_type','metric','answer_share_value','collector_id','revision_id','minimum','cutoff','period','start','end_exclusive','zone','numerator','denominator','value','suppressed','revision_boundaries','survey_occurrence_id','scheduled_at','launch_revision_id'],...report.periods.map(point=>[report.stableStepId,report.questionType,report.metric,report.shareValue,point.occurrence?.collectorId ?? report.collector?.id,report.filter.revisionId,report.minimum,report.cutoff,point.label,point.start,point.occurrence ? null : point.end,point.occurrence?.zone ?? report.zone,point.numerator,point.denominator,point.value,point.suppressed,point.revisions.map(revision=>`Revision ${revision.revisionNumber}`).join('; '),point.occurrence?.id,point.occurrence?.dueAt,point.occurrence?.revisionId])]
+    const url=URL.createObjectURL(new Blob([rows.map(row=>row.map(value => csvCell(typeof value === 'boolean' ? String(value) : value)).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='pencil-trends.csv';link.click();URL.revokeObjectURL(url)
   }
   return <section className="panel results-card trends-panel" aria-labelledby="trends-title">
     <h2 id="trends-title" className="display">Trends over time</h2>

@@ -7061,7 +7061,7 @@
       "executable": false
     },
     "src/core/features/privacy/selection.ts": {
-      "sha256": "71568e83614e070f38eb5917f40337896d88ba056e9f9347498da917c962b5bc",
+      "sha256": "5619ab6b19b00024b6f6d8352be5e3ca582619f092f8ab7681cb2959a63c9e56",
       "executable": false
     },
     "src/core/features/privacy/ui/index.ts": {
@@ -7573,7 +7573,7 @@
       "executable": false
     },
     "src/core/features/results/ui/TrendsPanel.tsx": {
-      "sha256": "7846dbfa218a9d5a9b60a37ddc32bd73b40e137fd0b5017e03869d3fc37dd7e5",
+      "sha256": "a8ade64a951e351e0ab1efee5c621f9df39a5ac26ba93461ecf725097fbee5f6",
       "executable": false
     },
     "src/core/features/resuming/answers.ts": {
@@ -9645,7 +9645,7 @@
       "executable": false
     },
     "tests/runtime/install-restore.worker.test.ts": {
-      "sha256": "0b79fbe55e5ba66eecb479f9ca389d181eb45b61c9900fcef6cda09b259b7266",
+      "sha256": "a36eac6734c8f1a13df02b3ab73727f8a18bd502458757436a64d89c2c7e0bcb",
       "executable": false
     },
     "tests/runtime/journey.worker.test.ts": {
@@ -9765,7 +9765,7 @@
       "executable": false
     },
     "tests/runtime/recurring-surveys.worker.test.ts": {
-      "sha256": "2d85143c9ccb79c125a24e09f1c2830d2b45cb7844d03f1d626c6b8e05363c7a",
+      "sha256": "3eb5a2fda0dd39c6f4e078ce361a8077cac68812f3447a2077f72c46781396ed",
       "executable": false
     },
     "tests/runtime/reporting-bounded.worker.test.ts": {

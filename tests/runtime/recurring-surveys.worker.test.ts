@@ -152,6 +152,9 @@ contract(['DIST-016','RSLT-007','BASE-OPS-003'], 'monthly segment surveys pin th
     ['2027-03-31',revision2,revision2,1,-100],
     ['2027-04-30',revision2,revision2,1,0],
   ])
+  await env.DB.prepare("UPDATE oa_operators SET role='owner' WHERE id=?").bind(f.operatorId).run()
+  const privacy = await call<{invitations: Array<{contactId: string}>}>(f,'/api/app/privacy/export',{identifier:'repeat@example.test'})
+  expect(privacy.invitations.map(invitation => invitation.contactId)).toEqual([contact.id, contact.id, contact.id])
   const optedOut = (await captured()).find(message => message.deliveryId === invites[2])?.text.match(/\/optout\/([a-f0-9]{64})/)?.[1]
   expect(!!optedOut).toBe(true)
   await call(f,'/api/public/optout',{token:optedOut})
