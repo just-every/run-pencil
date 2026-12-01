@@ -9,15 +9,17 @@ import { templatePreview, type FlowTemplateId } from '../../flows'
 export function TemplatePreview({ template }: { readonly template: FlowTemplateId }) {
   const [flow] = useState(() => templatePreview(template))
   const [answers, setAnswers] = useState<Record<string, unknown>>({})
-  const [index, setIndex] = useState(0)
+  const [position, setPosition] = useState<number>()
   const [error, setError] = useState<string>()
   const titleId = useId()
   const path = visiblePath(flow, answers)
+  const index = position ?? 0
   const step = path[index]
   const choices = flow.choices.filter(choice => choice.stepId === step?.id)
   const isQuestion = step?.kind === 'question'
 
-  useRespondentFocus(step?.id, true, titleId)
+  // Keep focus on the gallery selection until the operator navigates the preview.
+  useRespondentFocus(step?.id, position !== undefined, titleId)
 
   function changeAnswer(value: unknown) {
     const next = { ...answers, [step.id]: value }
@@ -28,10 +30,15 @@ export function TemplatePreview({ template }: { readonly template: FlowTemplateI
 
   return <form className="note-sheet template-preview" aria-label="Template preview" noValidate onSubmit={event => {
     event.preventDefault()
+    if (step?.kind === 'completion') {
+      setAnswers({})
+      setPosition(0)
+      return
+    }
     if (!isQuestion) return
     const issue = answerIssue(step, choices.map(choice => choice.id), answers[step.id])
     setError(issue)
-    if (!issue) setIndex(index + 1)
+    if (!issue) setPosition(index + 1)
   }}>
     <header className="template-preview__header">
       <p className="eyebrow">Template preview</p>
@@ -47,9 +54,10 @@ export function TemplatePreview({ template }: { readonly template: FlowTemplateI
         </AnswerFieldset>
       </> : null}
       <div className="builder-actions">
-        {index > 0 ? <button className="secondary-button focus-ring" type="button" onClick={() => { setError(undefined); setIndex(index - 1) }}>Back</button> : null}
-        {isQuestion ? <button className="primary-button focus-ring" type="submit">{path[index + 1]?.kind === 'completion' ? 'Finish preview' : 'Continue'}</button>
-          : <button className="primary-button focus-ring" type="button" onClick={() => { setAnswers({}); setIndex(0) }}>Restart preview</button>}
+        {index > 0 ? <button className="secondary-button focus-ring" type="button" onClick={() => { setError(undefined); setPosition(index - 1) }}>Back</button> : null}
+        <button className="primary-button focus-ring" type="submit">
+          {step.kind === 'completion' ? 'Restart preview' : path[index + 1]?.kind === 'completion' ? 'Finish preview' : 'Continue'}
+        </button>
       </div>
     </> : <p className="status-note" role="alert">This template has no preview path from this screen.</p>}
   </form>

@@ -5789,7 +5789,7 @@
       "executable": false
     },
     "src/core/features/dashboard/ui/TemplatePreview.tsx": {
-      "sha256": "35993ff6f159f2807a83910e0095fa15ec6688f5f8c1694c2648b432b1197043",
+      "sha256": "c761673bb09d7543b843109886a386c8729b65f01d919ab32882d7f2cc13789f",
       "executable": false
     },
     "src/core/features/distribution/contact-import.ts": {
@@ -9101,7 +9101,7 @@
       "executable": false
     },
     "tests/e2e/templates.spec.ts": {
-      "sha256": "d93a381e45678ca6f2ee11259bd9d7ef1a744008a04d484d6559283a5d712e7f",
+      "sha256": "f471aa951d59c75ece8e79db5de56e9cb011ee83fd4d1d3972dbeed35790ff24",
       "executable": false
     },
     "tests/e2e/text-answer-plurals.spec.ts": {

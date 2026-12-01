@@ -78,6 +78,7 @@ test('built-in templates each progress from an empty dashboard to publication, r
 
 test('Delivery experience previews both paths before creating and publishing a draft', async ({ page }, info) => {
   test.setTimeout(90_000)
+  await page.context().newCDPSession(page).then(session => session.send('Emulation.setCPUThrottlingRate', { rate: 4 }))
   await signInEmptyWorkspace(page)
   const previewRequests: string[] = []
   const recordPreviewRequest = (request: Request) => {
@@ -102,7 +103,7 @@ test('Delivery experience previews both paths before creating and publishing a d
   const improveAnswer = preview.getByRole('textbox', { name: 'What should we improve?', exact: true })
   const completion = 'Thank you. Your response has been received.'
 
-  await expect(firstQuestion).toBeFocused()
+  await expect(firstQuestion).toBeVisible()
   await continuePreview.press('Enter')
   await expect(preview.getByRole('alert')).toHaveText(/Please answer this question/)
   await positive.click()
