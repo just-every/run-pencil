@@ -124,7 +124,7 @@
   .builder-canvas .answer-stack { max-height: 40svh; overflow-y: auto; }
 }
 @media (max-width: 620px) {
-  .operator-content:has(.flow-authoring) { padding-bottom: 48px; }
+  .operator-content:has(.flow-authoring) { padding-bottom: 32px; }
   .builder-header { display: grid; gap: 14px; margin-bottom: 18px; }
   .builder-header h1 { margin-top: 10px; font-size: 38px; }
   .builder-header .builder-actions { gap: 8px; }
@@ -181,9 +181,9 @@
   .branch-rule { margin: 6px 0; padding: 6px 10px; }
   .builder-save { margin-top: 12px; }
   .publication-options, .builder-lifecycle { margin-top: 12px; }
-  .builder-lifecycle { gap: 8px; padding: 12px 14px; }
+  .builder-lifecycle { gap: 8px; padding: 8px 14px; }
   .builder-lifecycle-status { gap: 6px 12px; }
-  .builder-lifecycle-status p:last-child { border: 0; padding: 0; font-size: 14px; }
+  .builder-lifecycle-status p:last-child { margin: 0; border: 0; padding: 0; font-size: 14px; }
   .publication-options { padding: 10px 16px; }
   .publication-options > p { margin-block: 8px; }
   .publication-options > .ledger-filters { gap: 8px; margin-top: 8px; }

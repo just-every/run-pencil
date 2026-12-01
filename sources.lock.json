@@ -6281,7 +6281,7 @@
       "executable": false
     },
     "src/core/features/flows/ui/authoring.css": {
-      "sha256": "6407554559d46e83e351499300fba957d1d6e4b7ff7d95112d14dbbbdd0c7958",
+      "sha256": "06f72818cc95c2057c339798393aa18e700029459ed77d6b10177f4619fbc152",
       "executable": false
     },
     "src/core/features/flows/ui/BranchEditor.tsx": {
