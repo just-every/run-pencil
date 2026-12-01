@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+export const surveyGrantParameter = '__pencil_survey'
 export const cooldownDays = z.number().int().min(0).max(365)
 export const maximumSurveyAge = 365 * 86_400_000
 export const eventName = z.string().max(120).regex(/^[a-zA-Z0-9_.:-]*$/)

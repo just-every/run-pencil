@@ -24,13 +24,14 @@ export async function provePlainIframeHiddenFields(page: Page, info: TestInfo) {
     { kind: 'completion', questionType: null, prompt: 'Thank you for the campaign feedback.' },
   ]) await call(`${base}/draft/steps`, 'POST', { expectedVersion: (await read()).flow.draftVersion, step })
   const campaign = { id: 'synthetic-pencil-campaign', name: 'utm_campaign', type: 'text', category: 'campaign' }
+  const survey = { id: 'synthetic-pencil-survey', name: 'survey', type: 'text', category: 'plain' }
   await call(`${base}/draft/settings`, 'PUT', {
     expectedVersion: (await read()).flow.draftVersion,
-    settings: { identityMode: 'anonymous', hiddenFields: [campaign] },
+    settings: { identityMode: 'anonymous', hiddenFields: [campaign, survey] },
   })
   await call(`${base}/publish`, 'POST', { expectedVersion: (await read()).flow.draftVersion })
   const origin = process.env.PENCIL_E2E_BASE_URL!
-  const src = `${origin}/embed/${slug}?utm_campaign=spring&secret=x`
+  const src = `${origin}/embed/${slug}?utm_campaign=spring&survey=follow-up&secret=x`
   const workspace = await call<Record<string, unknown>>('/api/app/workspace')
   const host = await nativeHost(`<iframe src="${src.replaceAll('&', '&amp;')}" title="Campaign feedback" width="100%" height="700" sandbox="allow-scripts allow-forms" referrerpolicy="origin" style="border:0"></iframe>`)
   let context: BrowserContext | undefined
@@ -70,7 +71,10 @@ export async function provePlainIframeHiddenFields(page: Page, info: TestInfo) {
     expect(ledger.responses).toHaveLength(1)
     const stored = ledger.responses[0]
     expect(stored).toMatchObject({ id: receipt.responseId, identityMode: 'anonymous', source: 'embed', state: 'released', discardedParameters: 1 })
-    const expectedHidden = [{ id: campaign.id, name: 'utm_campaign', type: 'text', value: 'spring' }]
+    const expectedHidden = [
+      { id: campaign.id, name: 'utm_campaign', type: 'text', value: 'spring' },
+      { id: survey.id, name: 'survey', type: 'text', value: 'follow-up' },
+    ]
     expect(stored.hiddenFields).toEqual(expectedHidden)
     expect(stored.answers.map(answer => answer.value)).toEqual([privateAnswer])
     expect(stored.participant).toBeUndefined()
@@ -81,7 +85,7 @@ export async function provePlainIframeHiddenFields(page: Page, info: TestInfo) {
     try {
       const row = database.prepare('SELECT response_context_json FROM responses WHERE id = ?').get(receipt.responseId) as { response_context_json: string }
       const context = JSON.parse(row.response_context_json)
-      expect(context.hidden).toEqual({ [campaign.id]: 'spring' })
+      expect(context.hidden).toEqual({ [campaign.id]: 'spring', [survey.id]: 'follow-up' })
       expect(context).toMatchObject({ identityMode: 'anonymous', discarded: 1 })
       expect(row.response_context_json).not.toContain('secret')
     } finally { database.close() }

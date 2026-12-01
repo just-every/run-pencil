@@ -39,7 +39,7 @@ contract('DIST-015', 'host SDK matches page, event and typed attributes, enforce
     name: 'Browser test contact', email: `survey-${reference}@example.test`, fields: { comment: 'Stored contact value' },
   })
 
-  async function publish(label: string) {
+  async function publish(label: string, identityMode: 'identified' | 'anonymous' = 'identified') {
     const { id, slug } = await call<{ id: string; slug: string }>('/api/app/flows', 'POST', {
       title: `Survey ${label}`, slug: `survey-${label}-${reference}`,
     })
@@ -53,10 +53,10 @@ contract('DIST-015', 'host SDK matches page, event and typed attributes, enforce
     await call(path + '/draft/settings', 'PUT', {
       expectedVersion: draft.flow.draftVersion,
       settings: {
-        identityMode: 'identified',
+        identityMode,
         reviewBeforeSubmit: true,
         hiddenFields: [
-          { id: 'email', name: 'email', type: 'email', category: 'identifying' },
+          ...(identityMode === 'identified' ? [{ id: 'email', name: 'email', type: 'email', category: 'identifying' }] : []),
           { id: 'campaign', name: 'utm_campaign', type: 'text', category: 'campaign' },
         ],
         prefill: [{ stepId: draft.steps[0].id, field: 'comment', locked: false }],
@@ -67,7 +67,7 @@ contract('DIST-015', 'host SDK matches page, event and typed attributes, enforce
   }
 
   const first = await publish('checkout')
-  const second = await publish('page')
+  const second = await publish('page', 'anonymous')
   await page.goto(`/app/flows/${first.id}/builder`)
   await page.getByRole('button', { name: 'Share', exact: true }).click()
   await page.getByText('Targeted in-product surveys', { exact: true }).click()
@@ -142,8 +142,12 @@ contract('DIST-015', 'host SDK matches page, event and typed attributes, enforce
     const subject = `account-${reference}`
     const claims = { audience: install, origin: host.origin, workspaceId: original.workspaceId, subject, expiresAt: Date.now() + 5 * 60_000, contactId: contact.id, hidden: { email: 'signed-member@example.test' } }
     const payload = Buffer.from(JSON.stringify(claims)).toString('base64url')
-    const signature = sign(null, Buffer.from('pencil-survey-identity.v1.' + payload), keyPair.privateKey).toString('base64url')
-    const signed = payload + '.' + signature
+    function signedClaims(value: typeof claims) {
+      const encoded = Buffer.from(JSON.stringify(value)).toString('base64url')
+      const signature = sign(null, Buffer.from('pencil-survey-identity.v1.' + encoded), keyPair.privateKey).toString('base64url')
+      return encoded + '.' + signature
+    }
+    const signed = signedClaims(claims)
 
     expect(await trigger(visitor, checkoutEvent, {
       attributes: { plan: 'pro', seats: 4, subject }, identity: payload,
@@ -161,8 +165,9 @@ contract('DIST-015', 'host SDK matches page, event and typed attributes, enforce
     await setSecondSample(0)
     expect(await visitor.evaluate(() => window.PencilSurveys.page())).toBe(false)
     await setSecondSample(100)
-    expect(await visitor.evaluate(() => window.PencilSurveys.page())).toBe(true)
-    await expect(frame(visitor).getByRole('textbox', { name: 'How was your visit?' })).toBeVisible()
+    expect(await visitor.evaluate(identity => window.PencilSurveys.page({ identity }), signed)).toBe(true)
+    await expect(frame(visitor).getByText('Your response is anonymous.', { exact: false })).toBeVisible()
+    await expect(frame(visitor).getByRole('textbox', { name: 'How was your visit?' })).toHaveValue('')
     await expect(frame(visitor).getByRole('button', { name: 'Review answers' })).toBeEnabled()
     await visitor.getByRole('button', { name: 'Close survey' }).press('Enter')
     await expect(visitor.getByRole('dialog')).toHaveCount(0)
@@ -182,6 +187,13 @@ contract('DIST-015', 'host SDK matches page, event and typed attributes, enforce
 
     const anotherDevice = await open()
     expect(await trigger(anotherDevice, checkoutEvent, { attributes: { plan: 'pro', seats: 4 }, identity: signed })).toBe(false)
+
+    const outsideWorkspace = await open()
+    expect(await trigger(outsideWorkspace, checkoutEvent, {
+      attributes: { plan: 'pro', seats: 4 }, identity: signedClaims({ ...claims, workspaceId: 'different-workspace' }),
+    })).toBe(true)
+    await expect(frame(outsideWorkspace).getByText('Your response is anonymous.', { exact: false })).toBeVisible()
+    await expect(frame(outsideWorkspace).getByRole('textbox', { name: 'How was your visit?' })).toHaveValue('')
 
     await setGlobal(14)
     const race1 = await open()

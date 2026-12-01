@@ -97,7 +97,7 @@ The two methods resolve to `true` when a survey opens, or `false` when the trigg
 
 #### Sign identities on the host server
 
-For identified surveys, paste the base64url encoding of your raw 32-byte Ed25519 public key into **Host signing public key**. Keep the private key on the host server. Mint a token for the currently authenticated user, then pass it as `identity` in the options for `track` or `page`. Here is the token format in Node.js, where `privateKey` is your server-held Ed25519 key and the workspace ID appears in the copied SDK URL.
+For identified surveys, choose identified public links and embeds in the form's publication options and publish that revision. Paste the base64url encoding of your raw 32-byte Ed25519 public key into **Host signing public key**. Keep the private key on the host server. Mint a token for the currently authenticated user, then pass it as `identity` in the options for `track` or `page`. Here is the token format in Node.js, where `privateKey` is your server-held Ed25519 key and the workspace ID appears in the copied SDK URL.
 
 ```js
 import { sign } from 'node:crypto'
@@ -114,7 +114,7 @@ const signature = sign(null, Buffer.from('pencil-survey-identity.v1.' + payload)
 const identity = payload + '.' + signature.toString('base64url')
 ```
 
-Use exact origins without trailing slashes and a stable subject. A valid signature lets Pencil count the same account across devices. The form discloses the subject before the first answer and shows it on the response ledger. Missing, invalid and expired signatures yield anonymous responses. Use signed `hidden` claims if you need to collect identifying values declared on an identified revision. If you set up known-data prefill, include an optional signed `contactId` for the corresponding Pencil Audience contact. Only the mapped answers are prefilled. Respondents complete these surveys in the host page.
+Use exact origins without trailing slashes and a stable subject. A valid signature lets Pencil count the same account across devices for cooldowns. On identified revisions, the form discloses the subject before the first answer and includes it in the response ledger. Anonymous revisions and triggers with missing, invalid or expired signatures collect anonymously. Use signed `hidden` claims if you need to collect identifying values declared on an identified revision. If you set up known-data prefill, include an optional signed `contactId` for the corresponding Pencil Audience contact. Only the mapped answers are prefilled. Respondents complete these surveys in the host page.
 
 ### Campaign values in a plain iframe
 
