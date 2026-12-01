@@ -9285,7 +9285,7 @@
       "executable": false
     },
     "tests/e2e/distribution-foundation.spec.ts": {
-      "sha256": "d966e9bc9944741a14dc1c44ae84992fc3df56520ebb773a42884dad247131f8",
+      "sha256": "b6f2eabe8a45189fba759e0b02e5b2a33b9eed880372dff38ed071ff4109fab5",
       "executable": false
     },
     "tests/e2e/distribution-helpers.ts": {
@@ -9993,7 +9993,7 @@
       "executable": false
     },
     "tests/runtime/archive-stream.worker.test.ts": {
-      "sha256": "e0c89bff159295a4a527078179ec9e7c5aed0a135a48cdb1a46751bee4bec088",
+      "sha256": "15d66c681d96e4cad6954d2c3cfb2e4990d2a9363c900754224a673c68e27ca0",
       "executable": false
     },
     "tests/runtime/audience-fixture.ts": {

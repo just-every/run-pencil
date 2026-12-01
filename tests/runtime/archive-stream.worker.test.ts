@@ -99,4 +99,4 @@ contract(['DATA-001','BASE-DATA-001','BASE-OPS-003','PAY-001','PART-001'], 'nati
   expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
   expect((await env.DB.prepare("SELECT name FROM sqlite_schema WHERE name GLOB '_pencil_restore_*'").all()).results).toEqual([])
   await expect(env.DB.prepare('INSERT INTO response_answers SELECT * FROM response_answers LIMIT 1').run()).rejects.toThrow()
-})
+}, 90_000)

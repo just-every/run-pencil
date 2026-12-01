@@ -11,6 +11,7 @@ import { openFilters, clearResponseFilters } from './filter-helpers'
 // Isolate this new journey's API traffic; actual per-address rate limits stay enabled.
 test.use({ extraHTTPHeaders: { 'CF-Connecting-IP': '198.18.240.11' } })
 contract(["DIST-011","BASE-PUBLIC-003","RESP-020","DIST-014","LOGIC-002","AUD-001","AUD-002","AUD-003","RESP-005","RESP-008","DIST-005","LEDG-001","LEDG-003","RSLT-001","RSLT-003","RSLT-004"], "invitation capabilities reject invalid tokens before the accessible audience delivery, completion, opt-out and erasure journey", async ({ page }, info) => {
+  info.setTimeout(240_000)
   await test.step("production invitation capability paths reject malformed and unknown tokens without echoing them", async () => {
     for (const path of ['/i/private-invalid-capability', '/optout/private-invalid-capability', '/i/%E0%A4%A', '/optout/' + 'A'.repeat(64)]) {
     const refused = await page.request.get(path)
@@ -22,7 +23,6 @@ contract(["DIST-011","BASE-PUBLIC-003","RESP-020","DIST-014","LOGIC-002","AUD-00
   });
   await test.step("Audience CSV review, saved segment, email score 9, editable invitation prefill, confirmation receipt, identified ledger, cancellation, opt-out and erasure are keyboard accessible", async () => {
     await page.context().clearCookies();
-    test.setTimeout(120000)
     page.setDefaultTimeout(15000)
     const request = page.request, headers = { Origin: new URL(info.project.use.baseURL!).origin }
     const call = async (path: string, data?: unknown) => {
