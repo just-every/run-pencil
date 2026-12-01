@@ -1,11 +1,13 @@
 import { applyD1Migrations, env, SELF, type D1Migration } from 'cloudflare:test'
 import { beforeAll, expect } from 'vitest'
 import type { BuilderDraft, Ledger, QuestionReport } from '../../src/core/app/api'
+import { ResponseEventDispatcher } from '../../src/core/features/webhooks/dispatcher'
 import { contract } from '../../src/test/contract'
 import { developmentInbox } from '../helpers/development-outbox'
 import { devKeyHeaders } from '../helpers/dev-key.mjs'
 import { httpExport } from '../helpers/report-download'
 import { matureLoad } from './load-time-fixture'
+import { deliver, stripe, stripeEvent, stripeKey, webhookSecret } from './payment-fixture'
 
 declare const __PENCIL_CORE_MIGRATIONS__: D1Migration[]
 let cookie = '', address = 0
@@ -119,4 +121,69 @@ contract(['RESP-022', 'RESP-016', 'LEDG-004'], 'holds each enabled quality flag 
   }
   expect(await quarantine()).toEqual([])
   expect((await httpExport(request, exportPath)).responses).toHaveLength(13)
+
+  const pinned = await call<{ sessionId: string; sessionToken: string; loadTime: string }>(publicPath + '/sessions', { source: 'direct', deviceClass: 'desktop' })
+  await matureLoad(pinned, 90_000)
+  const updated = await read()
+  await call(root + '/draft/settings', { expectedVersion: updated.flow.draftVersion, settings: { ...updated.formSettings, responseQuality: { gibberish: false } } }, 'PUT')
+  expect(await call(root + '/publish', { expectedVersion: (await read()).flow.draftVersion })).toMatchObject({ kind: 'published' })
+  const pinnedReceipt = await call(publicPath + '/responses', {
+    ...pinned, idempotencyKey: pinned.sessionId,
+    answers: [{ stepId: grid.id, value: mixed }, { stepId: openText.id, value: 'asdfghjkl' }],
+  })
+  expect(pinnedReceipt).toMatchObject({ disposition: 'quarantined' })
+  expect(await quarantine()).toMatchObject([{ quarantineReason: 'likely-gibberish' }])
+  expect(await submit('asdfghjkl')).toMatchObject({ disposition: 'released' })
+})
+
+contract(['RESP-022', 'PAY-001'], 'checks replacement answers before an unpaid checkout can contribute to results', async () => {
+  const slug = 'synthetic-pencil-quality-checkout'
+  const flow = await call<{ id: string }>('/api/app/flows', { title: 'Checkout quality review', slug })
+  const root = `/api/app/flows/${flow.id}`, publicPath = `/api/public/flows/${slug}`
+  const read = () => call<BuilderDraft>(root + '/draft')
+  const add = async (step: unknown) => call<{ step: { id: string } }>(root + '/draft/steps', { expectedVersion: (await read()).flow.draftVersion, step })
+  const { step: note } = await add({ kind: 'question', questionType: 'long_text', prompt: 'Delivery instructions', required: true })
+  await add({
+    kind: 'payment', questionType: null, prompt: 'Pay for delivery',
+    questionSettings: { payment: { products: [{ id: 'delivery', name: 'Delivery', unitAmount: 4000 }], options: [], minimum: 50, maximum: 10000 } },
+  })
+  await add({ kind: 'completion', questionType: null, prompt: 'Thank you' })
+  await call('/api/app/connections/payment', { secretKey: stripeKey, webhookSecret }, 'PUT')
+  await call('/api/app/webhooks', { url: 'http://127.0.0.1:9/response-quality', flowId: flow.id })
+  const draft = await read()
+  await call(root + '/draft/settings', { expectedVersion: draft.flow.draftVersion, settings: { ...draft.formSettings, responseQuality: { repeatedText: true, gibberish: true } } }, 'PUT')
+  const { revision } = await call<{ revision: { id: string } }>(root + '/publish', { expectedVersion: (await read()).flow.draftVersion })
+  const session = await call<{ sessionId: string; sessionToken: string; loadTime: string }>(publicPath + '/sessions', { source: 'direct', deviceClass: 'desktop' })
+  await matureLoad(session)
+  const idempotencyKey = session.sessionId
+  const submit = (credentials: typeof session, value: string) => call<{ responseId: string; disposition: string; payment: { checkoutUrl: string } }>(
+    publicPath + '/responses', { ...credentials, idempotencyKey, answers: [{ stepId: note.id, value }] },
+  )
+  const first = await submit(session, 'Use the main entrance.')
+  expect(first.disposition).toBe('released')
+  const creations = async () => (await env.DB.prepare("SELECT id, attempts FROM response_event_deliveries WHERE response_id=? AND event_type='response.created'").bind(first.responseId).all<{ id: string; attempts: number }>()).results
+  const originalEvents = await creations()
+  expect(originalEvents).toHaveLength(1)
+  const checkoutId = (receipt: typeof first) => new URL(receipt.payment.checkoutUrl).pathname.split('/').at(-1)!
+  const cancel = async (receipt: typeof first) => {
+    const url = new URL((await stripe.state()).sessions[checkoutId(receipt)].cancel_url)
+    const { sessionId, sessionToken, loadTime } = await call<typeof session>(publicPath + '/payments/return', { token: url.searchParams.get('payment-key'), outcome: 'cancel' })
+    return { sessionId, sessionToken, loadTime }
+  }
+  const flagged = await submit(await cancel(first), 'asdfghjkl')
+  expect(flagged).toMatchObject({ responseId: first.responseId, disposition: 'quarantined' })
+  const corrected = await submit(await cancel(flagged), 'Use the side entrance.')
+  expect(corrected).toMatchObject({ responseId: first.responseId, disposition: 'quarantined' })
+  expect(await deliver(await stripeEvent('checkout.session.completed', await stripe.settle('complete', checkoutId(corrected))))).toMatchObject({ outcome: 'applied' })
+  expect(await call(`/api/app/revisions/${revision.id}/quarantine`)).toMatchObject([{
+    id: first.responseId, quarantineReason: 'likely-gibberish', answers: [{ stepId: note.id, value: 'Use the side entrance.' }],
+  }])
+  expect(await call(root + '/results')).toMatchObject({ completedResponses: 0 })
+  expect(await call<Ledger>(root + '/ledger')).toMatchObject({ total: 0 })
+  const dispatcher = new ResponseEventDispatcher(env.DB, env.SESSION_SECRET, true)
+  expect(await dispatcher.sendNow(originalEvents[0].id)).toBe(false)
+  expect(await creations()).toEqual(originalEvents)
+  await call(`/api/app/responses/${first.responseId}/release`, {})
+  expect(await call(root + '/results')).toMatchObject({ completedResponses: 1 })
+  expect(await creations()).toEqual(originalEvents)
 })

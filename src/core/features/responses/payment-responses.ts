@@ -14,9 +14,10 @@ import { runtimeAnswerValue, storedAnswerValue } from './answerStorage'
 import { validatePathAnswers, type AnswerInput } from './path'
 import { completionReceipt } from './receipt'
 import type { ResponseRepository } from './repository'
+import { submissionQuality } from './submissionQuality'
 
 type ResponseRow = NonNullable<Awaited<ReturnType<ResponseRepository['findResponseBySession']>>>
-export type PaymentSubmission = { slug: string; idempotencyKey: string; answers: AnswerInput[]; hidden?: Record<string, unknown> }
+export type PaymentSubmission = { slug: string; idempotencyKey: string; answers: AnswerInput[]; hidden?: Record<string, unknown>; honeypot?: string }
 const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('')
 const unpaidEnd = (payment: PaymentRow) => payment.state === 'cancelled' || payment.state === 'expired'
   || ((payment.state === 'pending' || payment.state === 'failed') && !!payment.checkoutExpiresAt && payment.checkoutExpiresAt <= new Date().toISOString())
@@ -65,20 +66,25 @@ export class PaymentResponses {
     if (settings.calculations?.length) context.calculations = evaluateCalculations(settings.calculations, Object.fromEntries(path.accepted.map(answer => [answer.stepId, answer.value])), context.hidden)
     const next = path.paymentStepId ? await this.attempt(response.id, current.attempt + 1, steps, choices, { ...path, paymentStepId: path.paymentStepId }, context.calculations ?? {}) : undefined
     const now = new Date().toISOString()
-    const replaced = await this.responses.replaceUnpaidResponse({
+    const graph = { steps: publicSteps(steps), choices: publicChoices(steps, choices) }
+    const state = await this.responses.replaceUnpaidResponse({
       response, attempt: current.attempt, contextJson: JSON.stringify(context), completionStepId: path.completionStepId, payment: next, now,
+      quality: submissionQuality({
+        settings: settings.responseQuality, ...graph, answers: path.accepted,
+        abuseReason: input.honeypot?.trim() ? 'honeypot' : null,
+      }),
       answers: path.accepted.map(answer => ({ id: ulid(), responseId: response.id, stepId: answer.stepId, valueJson: JSON.stringify(storedAnswerValue(steps.find(step => step.stableId === answer.stepId)!, answer.value)), createdAt: now, updatedAt: now })),
       ...(rebind ? { rebind: { ...rebind, idempotencyKey: input.idempotencyKey, reachedStepIds: path.reachedStepIds } } : {}),
     })
-    if (!replaced) {
+    if (!state) {
       const latestFlow = await this.flows.findFlow(flow.id), latestRevision = await this.flows.findRevisionById(revision.id)
       if (!latestFlow || !['open', 'closed'].includes(latestFlow.status) || latestRevision?.admissionClosedAt || (latestRevision?.deadlineAt && Date.parse(latestRevision.deadlineAt) <= Date.now())
         || (latestRevision?.targetCompletedResponses != null && await this.responses.countAdmittedResponses(revision.id) >= latestRevision.targetCompletedResponses)) throw new FlowClosedError(closedFlowFor(revision, flow.slug))
       throw new ValidationError('This response changed while it was being sent. Retry with the same answers.')
     }
-    if (next) return this.checkoutReceipt(response, flow.slug, false)
-    const redirectUrl = completionRedirect({ steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules), formSettings: settings, hiddenContext: context }, path.completionStepId, Object.fromEntries(path.accepted.map(answer => [answer.stepId, answer.value])))
-    return { responseId: response.id, idempotent: false, disposition: response.state, completionStepId: path.completionStepId, redirectUrl: response.state === 'released' ? redirectUrl : null }
+    if (next) return this.checkoutReceipt({ id: response.id, state }, flow.slug, false)
+    const redirectUrl = completionRedirect({ ...graph, branchRules: publicRules(rules), formSettings: settings, hiddenContext: context }, path.completionStepId, Object.fromEntries(path.accepted.map(answer => [answer.stepId, answer.value])))
+    return { responseId: response.id, idempotent: false, disposition: state, completionStepId: path.completionStepId, redirectUrl: state === 'released' ? redirectUrl : null }
   }
 
   /** Stripe's success and cancel links. Success shows the completion screen the path reached (RESP-011). Cancel ends the

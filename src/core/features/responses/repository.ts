@@ -12,7 +12,7 @@ import type { PencilDatabase } from '../../platform/db/repository'
 import { flowRevisions, flows, respondentSessions, responseAnswers, responses, revisionMetricCounters } from '../../platform/db/schema'
 import { admittedResponseSql, unpaidResponseSql } from '../payments/admission'
 import { paymentInsertStatement, type PaymentAttempt } from '../payments'
-import { submissionQualitySql, type submissionQuality } from './submissionQuality'
+import { mergeQualityReasonsSql, submissionQualitySql, type submissionQuality } from './submissionQuality'
 
 type SessionInsert = typeof respondentSessions.$inferInsert
 export type ResponseErasureInput = { workspaceId: string; responseId: string; operatorId: string; sessionId?: string }
@@ -208,7 +208,7 @@ export class ResponseRepository {
    * response. Final admission is rechecked as for a first submission, and only an unpaid end can be replaced. With no
    * payment step on the new path the response completes as an ordinary one. */
   async replaceUnpaidResponse(input: {
-    response: { id: string; revisionId: string; participantId: string | null }
+    response: { id: string; revisionId: string; workspaceId: string; flowId: string; completionMilliseconds: number | null }
     attempt: number
     contextJson: string
     answers: Array<typeof responseAnswers.$inferInsert>
@@ -216,29 +216,54 @@ export class ResponseRepository {
     completionStepId: string
     rebind?: { sessionId: string; sessionTokenHash: string; idempotencyKey: string; reachedStepIds: string[] }
     now: string
+    quality: ReturnType<typeof submissionQuality>
   }) {
     const auditId = crypto.randomUUID(), replaced = 'EXISTS (SELECT 1 FROM audit_entries WHERE id = ?)', id = input.response.id
     const collectorOpen = collectorAdmissionSql('held_collector.collector_id', 'r.flow_id', input.now)
+    const review = submissionQualitySql(input.quality, {
+      workspaceId: input.response.workspaceId, flowId: input.response.flowId,
+      elapsed: input.response.completionMilliseconds ?? 0,
+    })
+    const addedReasons = "(SELECT json_extract(details_json, '$.addedReasons') FROM audit_entries WHERE id = ?)"
+    const newHold = "json_extract(marker.details_json, '$.previousState') = 'released' AND json_extract(marker.details_json, '$.addedReasons') IS NOT NULL"
     const statements: D1PreparedStatement[] = [
-      this.binding.prepare(`INSERT INTO audit_entries (id, workspace_id, kind, actor_operator_id, subject_type, subject_id, details_json, created_at)
-        SELECT ?, r.workspace_id, 'response.payment-replaced', NULL, 'response', r.id, json_object('attempt', ?), ?
-        FROM responses r JOIN flow_revisions v ON v.id = r.revision_id JOIN flows f ON f.id = r.flow_id
+      this.binding.prepare(`WITH ${review.cte}
+        INSERT INTO audit_entries (id, workspace_id, kind, actor_operator_id, subject_type, subject_id, details_json, created_at)
+        SELECT ?, r.workspace_id, 'response.payment-replaced', NULL, 'response', r.id,
+          json_object('attempt', ?, 'previousState', r.state, 'addedReasons', review.reason), ?
+        FROM responses r JOIN flow_revisions v ON v.id = r.revision_id JOIN flows f ON f.id = r.flow_id CROSS JOIN review
         WHERE r.id = ? AND EXISTS (SELECT 1 FROM response_payments WHERE response_id = r.id AND attempt = ? AND state IN ('cancelled', 'expired'))
           AND f.status IN ('open', 'closed') AND v.admission_closed_at IS NULL AND (v.deadline_at IS NULL OR v.deadline_at > ?)
-          AND (r.state = 'quarantined' OR v.target_completed_responses IS NULL OR (SELECT COUNT(*) FROM responses held WHERE held.revision_id = v.id AND ${admittedResponseSql('held')}) < v.target_completed_responses)
+          AND (r.state = 'quarantined' OR review.reason IS NOT NULL OR v.target_completed_responses IS NULL OR (SELECT COUNT(*) FROM responses held WHERE held.revision_id = v.id AND ${admittedResponseSql('held')}) < v.target_completed_responses)
           AND NOT EXISTS (SELECT 1 FROM response_collector held_collector WHERE held_collector.response_id = r.id AND NOT ${collectorOpen.sql})
           ${input.rebind ? 'AND EXISTS (SELECT 1 FROM respondent_sessions s WHERE s.id = ? AND s.revision_id = r.revision_id AND s.session_token_hash = ? AND s.completed_at IS NULL AND s.expires_at > ?)' : ''}`)
-        .bind(auditId, input.attempt + 1, input.now, id, input.attempt, input.now, ...collectorOpen.params, ...(input.rebind ? [input.rebind.sessionId, input.rebind.sessionTokenHash, input.now] : [])),
+        .bind(...review.bindings, auditId, input.attempt + 1, input.now, id, input.attempt, input.now, ...collectorOpen.params, ...(input.rebind ? [input.rebind.sessionId, input.rebind.sessionTokenHash, input.now] : [])),
       input.payment
         ? this.binding.prepare(`UPDATE response_payments SET step_id = ?, completion_step_id = ?, livemode = ?, state = 'pending', attempt = ?, amount = ?, lines_json = ?, checkout_session_id = NULL, checkout_url = NULL,
             checkout_expires_at = NULL, payment_intent_id = NULL, provider_amount = NULL, return_token_hash = ?, state_changed_at = ?, updated_at = ? WHERE response_id = ? AND ${replaced}`)
           .bind(input.payment.stepId, input.payment.completionStepId, input.payment.livemode ? 1 : 0, input.payment.attempt, input.payment.amount, JSON.stringify(input.payment.lines), input.payment.returnTokenHash, input.now, input.now, id, auditId)
         : this.binding.prepare(`DELETE FROM response_payments WHERE response_id = ? AND ${replaced}`).bind(id, auditId),
-      this.binding.prepare(`UPDATE responses SET response_context_json = ?, completed_at = ?, updated_at = ?${input.rebind ? ', session_id = ?, session_token_hash = ?, idempotency_key = ?' : ''} WHERE id = ? AND ${replaced}`)
-        .bind(input.contextJson, input.now, input.now, ...(input.rebind ? [input.rebind.sessionId, input.rebind.sessionTokenHash, input.rebind.idempotencyKey] : []), id, auditId),
+      this.binding.prepare(`UPDATE responses SET response_context_json = ?, completed_at = ?, updated_at = ?,
+          quarantine_reason = ${mergeQualityReasonsSql('quarantine_reason', addedReasons)},
+          state = CASE WHEN ${addedReasons} IS NULL THEN state ELSE 'quarantined' END,
+          released_at = CASE WHEN ${addedReasons} IS NULL THEN released_at END,
+          released_by_operator_id = CASE WHEN ${addedReasons} IS NULL THEN released_by_operator_id END
+          ${input.rebind ? ', session_id = ?, session_token_hash = ?, idempotency_key = ?' : ''}
+          WHERE id = ? AND ${replaced} RETURNING state`)
+        .bind(input.contextJson, input.now, input.now, auditId, auditId, auditId, auditId, ...(input.rebind ? [input.rebind.sessionId, input.rebind.sessionTokenHash, input.rebind.idempotencyKey] : []), id, auditId),
       this.binding.prepare(`DELETE FROM response_answers WHERE response_id = ? AND ${replaced}`).bind(id, auditId),
       ...input.answers.map(answer => this.binding.prepare(`INSERT INTO response_answers (id, response_id, step_id, value_json, created_at, updated_at) SELECT ?, ?, ?, ?, ?, ? WHERE ${replaced}`)
         .bind(answer.id, id, answer.stepId, answer.valueJson, answer.createdAt, answer.updatedAt, auditId)),
+      this.binding.prepare(`UPDATE revision_metric_counters SET completions = completions - 1,
+          total_completion_milliseconds = total_completion_milliseconds - ?, updated_at = ?
+        WHERE revision_id = ? AND EXISTS (SELECT 1 FROM audit_entries marker WHERE marker.id = ? AND ${newHold})`)
+        .bind(input.response.completionMilliseconds ?? 0, input.now, input.response.revisionId, auditId),
+      this.binding.prepare(`DELETE FROM response_outbox WHERE response_id = ? AND kind = 'response.completed' AND status = 'pending'
+        AND EXISTS (SELECT 1 FROM audit_entries marker WHERE marker.id = ? AND ${newHold})`).bind(id, auditId),
+      this.binding.prepare(`INSERT INTO audit_entries (id, workspace_id, kind, actor_operator_id, subject_type, subject_id, details_json, created_at)
+        SELECT ?, workspace_id, 'response.quarantined', NULL, 'flow-revision', ?, json_object('defence', json_extract(details_json, '$.addedReasons')), ?
+        FROM audit_entries WHERE id = ? AND json_extract(details_json, '$.addedReasons') IS NOT NULL`)
+        .bind(crypto.randomUUID(), input.response.revisionId, input.now, auditId),
     ]
     if (!input.payment) statements.push(
       this.binding.prepare(`UPDATE invitation_participants SET response_status = 'completed', completed_at = ?, completion_step_id = ? WHERE id = (SELECT participant_id FROM responses WHERE id = ?) AND ${replaced}`).bind(input.now, input.completionStepId, id, auditId),
@@ -254,8 +279,8 @@ export class ResponseRepository {
       this.binding.prepare(`DELETE FROM respondent_sessions WHERE id = ? AND ${replaced}`).bind(input.rebind.sessionId, auditId),
     )
     try {
-      const results = await this.binding.batch(statements)
-      return changes(results[0]) > 0
+      const [, , updated] = await this.binding.batch<{ state: 'released' | 'quarantined' }>(statements)
+      return updated.results[0]?.state
     } catch (error) { throwCollectorAdmissionFailure(error) }
   }
 

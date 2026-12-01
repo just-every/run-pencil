@@ -83,7 +83,7 @@ In the form builder, open **Publication options** and choose **Response quality 
 - **Repeated open-text answers** flags text of 12 or more characters that matches an earlier answer to the same question. Matching ignores surrounding whitespace and ASCII letter case.
 - **Likely gibberish** flags patterns such as keyboard runs or repeated letters in standalone Latin-letter answers.
 
-The timing and repeat checks use up to 100 recently completed, released native responses for that form. **Quarantined responses**, under **Human review**, shows each held response’s reasons and answers. Choose **Release into results** to count the response from that moment, even after the flow has closed. Choose **Delete quarantined response**, then **Confirm deletion**, to erase it.
+The timing and repeat checks use up to 100 recently completed, released native responses for that form. If a respondent replaces an unpaid checkout, Pencil checks the replacement answers and keeps any existing hold for review. **Quarantined responses**, under **Human review**, shows each held response’s reasons and answers. Choose **Release into results** to count the response from that moment, even after the flow has closed. Choose **Delete quarantined response**, then **Confirm deletion**, to erase it.
 
 ## Erase a response
 

@@ -25,7 +25,7 @@ export class ResponseEventDispatcher {
       WHERE id IN (SELECT id FROM response_event_deliveries WHERE status = 'sending' AND last_attempt_at <= ? LIMIT 50) RETURNING id, attempts`)
       .bind(now, new Date(Date.parse(now) - abandonedAfterMilliseconds).toISOString()).all<{ id: string; attempts: number }>()
     for (const row of stale.results) await this.db.prepare(`INSERT OR IGNORE INTO response_event_attempts (id, delivery_id, ordinal, event, outcome_class, created_at) VALUES (?, ?, ?, 'abandoned', 'abandoned', ?)`).bind(ulid(), row.id, row.attempts, now).run()
-    const due = await this.db.prepare(`${this.selectDue} WHERE d.status = 'pending' AND d.available_at <= ? AND e.state = 'active' AND e.sealed_secret IS NOT NULL ORDER BY d.available_at, d.id LIMIT 50`).bind(now).all<Due>()
+    const due = await this.db.prepare(`${this.selectDue} WHERE d.status = 'pending' AND d.available_at <= ? AND e.state = 'active' AND e.sealed_secret IS NOT NULL AND ${this.creationReleased} ORDER BY d.available_at, d.id LIMIT 50`).bind(now).all<Due>()
     let attempted = 0
     for (const row of due.results) if (await this.attempt(row, now)) attempted++
     if (attempted) await this.disableFailing(now)
@@ -34,7 +34,7 @@ export class ResponseEventDispatcher {
 
   /** Sends one queued event now (the endpoint test). */
   async sendNow(deliveryId: string, now = new Date().toISOString()) {
-    const row = await this.db.prepare(`${this.selectDue} WHERE d.id = ? AND d.status = 'pending' AND e.sealed_secret IS NOT NULL`).bind(deliveryId).first<Due>()
+    const row = await this.db.prepare(`${this.selectDue} WHERE d.id = ? AND d.status = 'pending' AND e.sealed_secret IS NOT NULL AND ${this.creationReleased}`).bind(deliveryId).first<Due>()
     const attempted = row ? await this.attempt(row, now) : false
     await this.disableFailing(now)
     return attempted
@@ -53,6 +53,8 @@ export class ResponseEventDispatcher {
     (SELECT COALESCE(MAX(ordinal), 0) FROM response_event_attempts r WHERE r.delivery_id = d.id AND r.event = 'replay') AS replayBase
     FROM response_event_deliveries d JOIN response_webhook_endpoints e ON e.id = d.endpoint_id`
 
+  private readonly creationReleased = "(d.event_type <> 'response.created' OR EXISTS (SELECT 1 FROM responses r WHERE r.id = d.response_id AND r.workspace_id = d.workspace_id AND r.state = 'released'))"
+
   private async attempt(row: Due, now: string) {
     if (row.firstAttemptAt && Date.parse(now) > Date.parse(row.firstAttemptAt) + 24 * 3_600_000 + 60_000) {
       await this.finish(row, now, row.attempts, { event: 'abandoned', reason: 'The 24-hour retry window ended without a confirmed delivery.', httpStatus: null, outcomeClass: 'expired' }, false)
@@ -62,7 +64,7 @@ export class ResponseEventDispatcher {
     const claimed = await this.db.batch([
       this.db.prepare(`INSERT INTO response_event_attempts (id, delivery_id, ordinal, event, created_at)
         SELECT ?, d.id, d.attempts + 1, 'started', ? FROM response_event_deliveries d JOIN response_webhook_endpoints e ON e.id = d.endpoint_id
-        WHERE d.id = ? AND d.status = 'pending' AND d.attempts = ? AND d.available_at <= ? AND e.state = 'active'`).bind(claim, now, row.id, row.attempts, now),
+        WHERE d.id = ? AND d.status = 'pending' AND d.attempts = ? AND d.available_at <= ? AND e.state = 'active' AND ${this.creationReleased}`).bind(claim, now, row.id, row.attempts, now),
       this.db.prepare(`UPDATE response_event_deliveries SET status = 'sending', attempts = attempts + 1, first_attempt_at = COALESCE(first_attempt_at, ?), last_attempt_at = ?, updated_at = ?
         WHERE id = ? AND status = 'pending' AND EXISTS (SELECT 1 FROM response_event_attempts WHERE id = ?)`).bind(now, now, now, row.id, claim),
     ])
