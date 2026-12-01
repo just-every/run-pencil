@@ -87,9 +87,12 @@ export class HandoffService {
     const hash = await hashResumeValue(token)
     const row = await this.repository.handoffs.byToken(hash, slug, now)
     if (row?.response_id) return { state: 'completed' as const }
-    if (!row?.answers_json) return { state: 'unavailable' as const }
-    const context = await this.repository.findSubmissionContext(row.session_id, hash)
-    if (!context) {
+    if (!row) return { state: 'unavailable' as const }
+    const [context, firstAnswers] = await Promise.all([
+      this.repository.findSubmissionContext(row.session_id, hash),
+      this.repository.handoffs.firstSectionAnswers(row),
+    ])
+    if (!context || !firstAnswers) {
       const latest = await this.repository.handoffs.byToken(hash, slug, now)
       return { state: latest?.response_id ? 'completed' as const : 'unavailable' as const }
     }
@@ -104,7 +107,7 @@ export class HandoffService {
     const second = handoffSectionFlow(presented, handoff, 'second')
     const { handoff: _handoff, ...settings } = presented.formSettings
     const sharedIds = new Set(handoff.sharedStepIds)
-    const answers = Object.fromEntries((JSON.parse(row.answers_json) as AnswerInput[]).map(answer => [answer.stepId, answer.value]))
+    const answers = Object.fromEntries(firstAnswers.map(answer => [answer.stepId, answer.value]))
     const shareableVariables = sectionCalculations(settings.calculations ?? [], sharedIds)
     const shareable = new Set([...sharedIds, ...shareableVariables.map(calculation => `variable:${calculation.id}`)])
     const sharedAnswers = full.steps.filter(step => sharedIds.has(step.id) && Object.hasOwn(answers, step.id)).map(step => {

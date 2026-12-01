@@ -8,7 +8,7 @@ export const surveyMonkeyDetails = {
     {id:'synthetic-pencil-108',family:'matrix',subtype:'rating',headings:[{heading:'How helpful was this?'}],answers:{rows:[{id:'synthetic-pencil-109',text:'Helpfulness'}],choices:Array.from({length:7},(_,weight)=>({id:`synthetic-pencil-${110+weight}`,text:weight===0?'Not at all':weight===3?'Neutral':weight===6?'Completely':String(weight),weight}))}},
     {id:'synthetic-pencil-120',family:'matrix',subtype:'single',headings:[{heading:'Service experience matrix'}],answers:{rows:[{id:'synthetic-pencil-121',text:'Clarity'},{id:'synthetic-pencil-122',text:'Speed'},{id:'synthetic-pencil-125',text:'Support'}],choices:[{id:'synthetic-pencil-123',text:'Good'},{id:'synthetic-pencil-126',text:'Needs work'},{id:'synthetic-pencil-127',text:'Not used'}],other:[]}},
     {id:'synthetic-pencil-130',family:'matrix',subtype:'menu',headings:[{heading:'Unsupported matrix menus'}],answers:{rows:[{id:'synthetic-pencil-131',text:'One'}],choices:[{id:'synthetic-pencil-132',text:'Yes'}]}},
-    {id:'synthetic-pencil-124',family:'presentation',subtype:'descriptive_text',headings:[{heading:'Later descriptive text'}]},
+    {id:'synthetic-pencil-124',family:'presentation',subtype:'descriptive_text',headings:[{heading:'Later descriptive text'}],display_options:{alignment:'center'}},
   ]}]}
 export const surveyMonkeyResponses = {total:3,data:[{id:'synthetic-pencil-200',survey_id:surveyMonkeyDetails.id,collector_id:'synthetic-pencil-201',response_status:'completed',date_created:'2026-10-20T09:00:00Z',date_modified:'2026-10-20T09:05:00Z',custom_variables:{plan:'enterprise'},pages:[{id:'synthetic-pencil-101',questions:[
   {id:'synthetic-pencil-103',answers:[{text:'555-0100'}]},

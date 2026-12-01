@@ -1,6 +1,7 @@
 import { attachmentBase64 } from '../../shared/upload-content.mjs'
 import { uploadLimits } from '../../shared/fileUploads'
 import { signatureAnswerSchema } from '../../shared/signatures'
+import { HandoffRepository } from '../responses/handoff-repository'
 import { identifierCte } from './identity'
 import type { PrivacySelection } from './selection'
 import type { PrivacyIntegration } from './integrations'
@@ -36,6 +37,12 @@ export async function privacyBundle(db: D1Database, selected: PrivacySelection, 
     if (rows.length) automatic.push({ ...partial, context: JSON.parse(contextJson ?? '{}'),
       answers: rows.map(({ stepId, value }) => ({ stepId, value: JSON.parse(value) })), source: 'automatic' })
   }
+  const handoffs = []
+  const repository = new HandoffRepository(db)
+  for (const { session_id, response_id, answers_json, ...partial } of selected.handoffs) {
+    const answers = await repository.firstSectionAnswers({ session_id, response_id, answers_json })
+    if (answers) handoffs.push({ ...partial, sessionId: session_id, context: {}, answers, source: 'handoff' })
+  }
   const contactIds = JSON.stringify(selected.contacts.map(row => row.id))
   const consent = (await db.prepare('SELECT contact_id AS contactId,consent,source,created_at AS createdAt FROM contact_consent_events WHERE contact_id IN(SELECT value FROM json_each(?)) ORDER BY created_at,id').bind(contactIds).all()).results
   const smsConsent = (await db.prepare('SELECT contact_id AS contactId,mobile,given,wording,source,created_at AS createdAt FROM sms_consent_events WHERE contact_id IN(SELECT value FROM json_each(?)) ORDER BY created_at,id').bind(contactIds).all()).results
@@ -49,7 +56,7 @@ export async function privacyBundle(db: D1Database, selected: PrivacySelection, 
         return !signature.success || signerEmails.has(signature.data.email.toLowerCase())
       })
       return { ...row, answers, context: JSON.parse(contextJson ?? '{}') }
-    }), ...automatic],
+    }), ...automatic, ...handoffs],
     paymentReferences: selected.payments, integrations,
     // These data classes have no collection door yet; this is no claim that a provider removed data.
     uncollected: [],

@@ -14,7 +14,7 @@ async function reportRuntime() {
       export { drizzle } from 'drizzle-orm/d1';
       export { AuditService, AuditRepository } from './src/core/features/audit';
       export { registerSavedReportRoutes } from './src/core/features/reporting/savedRoutes';
-    `, resolveDir: root, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' });
+    `, resolveDir: root, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.ttf': 'dataurl' } });
     runtime = await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`);
   }
   return runtime;

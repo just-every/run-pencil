@@ -91,6 +91,7 @@ contract(["IMPORT-001", "IMPORT-002", "IMPORT-003", "IMPORT-004", "LEDG-002", "I
       expect(review).toMatchObject({source:'surveymonkey',responseCount:3,rowErrors:[]})
       expect(review.report).toEqual(expect.arrayContaining([
         expect.objectContaining({label:'Unsupported matrix menus',state:'unsupported'}),expect.objectContaining({label:'Later descriptive text',state:'imported',change:'Statement screen'}),expect.objectContaining({sourceType:'collector',state:'unsupported'}),
+        expect.objectContaining({location:'/pages/0/questions/6/display_options',label:'Later descriptive text',state:'unsupported',change:'Display options not imported'}),
       ]))
       const text=review.questions.find((step:any)=>step.prompt==='Your reference code'), choice=review.questions.find((step:any)=>step.prompt==='Which option fits?'), scale=review.questions.find((step:any)=>step.prompt==='How helpful was this?')
       const matrix=review.questions.find((step:any)=>step.prompt==='Service experience matrix')

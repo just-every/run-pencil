@@ -24,6 +24,7 @@ export async function erasePrivacyData(db: D1Database, workspaceId: string, oper
     db.prepare(`${identifierCte} UPDATE invitation_candidates SET contact_id=NULL,email_snapshot=NULL,name_snapshot=NULL,sms_mobile_snapshot=NULL,outcome=CASE WHEN outcome='pending' THEN 'noAddress' ELSE outcome END WHERE launch_id IN(SELECT id FROM invitation_launches WHERE workspace_id=?) AND (${matchingValue('email_snapshot')} OR ${matchingValue('sms_mobile_snapshot')})`).bind(selected.known, workspaceId),
     db.prepare('DELETE FROM respondent_session_step_events WHERE session_id IN(SELECT value FROM json_each(?))').bind(sessions),
     db.prepare('DELETE FROM respondent_sessions WHERE id IN(SELECT value FROM json_each(?))').bind(sessions),
+    db.prepare('DELETE FROM respondent_handoffs WHERE response_id IS NULL AND session_id IN(SELECT value FROM json_each(?))').bind(sessions),
     db.prepare('DELETE FROM partial_responses WHERE session_id IN(SELECT value FROM json_each(?))').bind(sessions),
     db.prepare('DELETE FROM respondent_saves WHERE session_id IN(SELECT value FROM json_each(?))').bind(sessions),
     db.prepare(`${identifierCte} DELETE FROM access_challenges WHERE rule_id IN(SELECT a.id FROM form_access_rules a JOIN flows f ON f.id=a.flow_id WHERE f.workspace_id=?) AND ${matchingValue('email')}`).bind(selected.known, workspaceId),

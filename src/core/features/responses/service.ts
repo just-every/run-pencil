@@ -363,7 +363,8 @@ export class ResponseService {
     const { steps, choices, rules } = await this.flowRepository.getRevisionGraph(revision.id)
     const settings = formSettings(revision.formSettingsJson)
     const handoff = settings.handoff ? await this.repository.handoffs.byToken(tokenHash, input.slug, new Date().toISOString()) : undefined
-    if (settings.handoff && (!handoff?.answers_json || handoff.session_id !== session.id)) {
+    const firstAnswers = handoff?.session_id === session.id ? await this.repository.handoffs.firstSectionAnswers(handoff) : null
+    if (settings.handoff && !firstAnswers) {
       const concurrent = await receipt()
       if (concurrent) return concurrent
       throw new ValidationError('The first section must be handed off before this response can be submitted.')
@@ -375,7 +376,7 @@ export class ResponseService {
         throw new ValidationError('The continuation link can answer only second-section questions.')
       }
     }
-    const answers = handoff?.answers_json ? [...JSON.parse(handoff.answers_json) as AnswerInput[], ...input.answers] : input.answers
+    const answers = firstAnswers ? [...firstAnswers, ...input.answers] : input.answers
     const hiddenContext = await this.resolveIdentityContext(context,input)
     const accessIdentity=await this.access.sessionIdentity(session.id,settings)
     if(accessIdentity?.email){hiddenContext.verifiedEmail=accessIdentity.email;hiddenContext.identityMode='identified'}
@@ -404,7 +405,8 @@ export class ResponseService {
     const responseId = ulid()
     const payment = paymentStepId ? await this.payments.attempt(responseId, 1, steps, choices, { paymentStepId, completionStepId, accepted: acceptedAnswers }, hiddenContext.calculations ?? {}) : undefined
     const elapsed = Math.max(0, Date.now() - loadedAt)
-    const quarantineReason = handoff?.quarantine_reason ?? responseAbuseReason(input.honeypot, elapsed) ??
+    const abuseReason = responseAbuseReason(input.honeypot, elapsed)
+    const quarantineReason = abuseReason === 'honeypot' ? abuseReason : handoff?.quarantine_reason ?? abuseReason ??
       (settings.responseQuality?.straightLining && hasStraightLinedMatrix(publicSteps(steps), publicChoices(steps, choices), acceptedAnswers) ? 'matrix-straight-lining' : null)
     const state = quarantineReason ? 'quarantined' as const : 'released' as const
     const stored = acceptedAnswers.map(answer => ({ stepId: answer.stepId, value: storedAnswerValue(steps.find(step => step.stableId === answer.stepId)!, answer.value) }))

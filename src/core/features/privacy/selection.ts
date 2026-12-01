@@ -32,13 +32,27 @@ export async function selectPrivacyData(db: D1Database, workspaceId: string, inp
     WHERE f.workspace_id=? AND (p.participant_id IN(SELECT value FROM json_each(?)) OR ${matchingJson('p.identity_json')}
       OR EXISTS(SELECT 1 FROM partial_response_answers a WHERE a.session_id=p.session_id AND ${matchingJson('a.value_json')}))
     ORDER BY p.session_id`).bind(known, workspaceId, participantIds).all<Omit<PrivacySave, 'answersJson'>>()).results
+  // Compare complete JSON values so an identifier split across chunks still matches.
+  const handoffs = (await db.prepare(`${identifierCte}
+    SELECT h.session_id,h.response_id,h.answers_json,r.flow_id AS flowId,h.revision_id AS revisionId,
+      json_extract(r.form_settings_json,'$.handoff.secondStepId') AS currentStepId,h.created_at AS createdAt,h.expires_at AS expiresAt
+    FROM respondent_handoffs h JOIN flow_revisions r ON r.id=h.revision_id JOIN flows f ON f.id=r.flow_id
+    WHERE f.workspace_id=? AND h.response_id IS NULL AND (
+      ${matchingJson(`COALESCE(h.answers_json,(SELECT group_concat(content, '' ORDER BY position)
+        FROM respondent_handoff_answer_chunks WHERE session_id=h.session_id))`)}
+      OR EXISTS(SELECT 1 FROM session_access a WHERE a.session_id=h.session_id AND ${matchingValue('a.email')}))
+    ORDER BY h.session_id`).bind(known, workspaceId).all<{
+      session_id: string; response_id: null; answers_json: string | null
+      flowId: string; revisionId: string; currentStepId: string; createdAt: string | null; expiresAt: string
+    }>()).results
   const sessions = (await db.prepare(`${identifierCte} SELECT a.session_id AS id FROM session_access a JOIN respondent_sessions s ON s.id=a.session_id JOIN flow_revisions r ON r.id=s.revision_id JOIN flows f ON f.id=r.flow_id
     WHERE f.workspace_id=? AND ${matchingValue('a.email')}`).bind(known, workspaceId).all<{ id: string }>()).results
   const responseIds = JSON.stringify(responses.map(response => response.id))
   const payments = (await db.prepare(`SELECT response_id AS responseId,provider,state,amount,currency,checkout_session_id AS checkoutSessionId,payment_intent_id AS paymentIntentId,subscription_id AS subscriptionId,refunded_amount AS refundedAmount FROM response_payments WHERE response_id IN(SELECT value FROM json_each(?)) ORDER BY response_id`)
     .bind(responseIds).all<{ responseId: string; provider: string; state: string; amount: number; currency: string; checkoutSessionId: string | null; paymentIntentId: string | null; subscriptionId: string | null; refundedAmount: number }>()).results
   const forms = (await db.prepare(`SELECT DISTINCT f.id,f.title FROM flows f WHERE f.workspace_id=? AND (f.id IN(SELECT value FROM json_each(?)) OR f.id IN(SELECT flow_id FROM flow_revisions WHERE id IN(SELECT value FROM json_each(?)))) ORDER BY f.title,f.id`)
-    .bind(workspaceId, JSON.stringify([...responses, ...partials, ...automatic].map(row => row.flowId)), JSON.stringify(participants.map(row => row.revisionId))).all<{ id: string; title: string }>()).results
-  return { identifier, known, identifiers, contacts, participants, responses, partials, automatic, payments, forms, sessionIds: [...new Set([...[...partials, ...automatic].map(row => row.sessionId), ...sessions.map(row => row.id)])], counts: { responses: responses.length, partials: new Set([...partials, ...automatic].map(row => row.sessionId)).size, contacts: contacts.length, paymentReferences: payments.length } }
+    .bind(workspaceId, JSON.stringify([...responses, ...partials, ...automatic, ...handoffs].map(row => row.flowId)), JSON.stringify(participants.map(row => row.revisionId))).all<{ id: string; title: string }>()).results
+  const partialIds = new Set([...partials, ...automatic].map(row => row.sessionId).concat(handoffs.map(row => row.session_id)))
+  return { identifier, known, identifiers, contacts, participants, responses, partials, automatic, handoffs, payments, forms, sessionIds: [...new Set([...partialIds, ...sessions.map(row => row.id)])], counts: { responses: responses.length, partials: partialIds.size, contacts: contacts.length, paymentReferences: payments.length } }
 }
 export type PrivacySelection = Awaited<ReturnType<typeof selectPrivacyData>>
