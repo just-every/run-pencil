@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { TrendReport } from '../../reporting'
 import { shortPeriod } from '../../../shared/ui/shortDate'
-export function TrendChart({report}:{report:TrendReport}) {
+type ChartReport = Pick<TrendReport, 'metric'> & { periods: Array<Pick<TrendReport['periods'][number], 'start' | 'label' | 'value' | 'revisions'>> }
+export function TrendChart({report}:{report:ChartReport}) {
   const figure=useRef<HTMLElement>(null),[width,setWidth]=useState(780)
   useEffect(()=>{
     const element=figure.current

@@ -10,7 +10,7 @@ import type { TrendPeriod } from './trendPeriods'
 export type TrendAggregate = { period: number; denominator: number; invalid: number; numerator: number | null; value: number | null }
 const value = "json_extract(a.value_json, '$')", kind = 'json_type(a.value_json)', settings = "COALESCE(s.question_settings_json,'{}')"
 
-function answerValid(type: string): string {
+export function answerValid(type: string): string {
   const numeric = `${kind} IN ('integer','real') AND abs(${value}) <= 1.7976931348623157e308`
   if (['nps','csat','ces','emoji_rating','rating'].includes(type)) {
     const min = type === 'nps' ? '0' : type === 'rating' ? `COALESCE(json_extract(${settings},'$.min'),1)` : '1'

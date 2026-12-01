@@ -19,6 +19,14 @@ To act on what a question shows, choose **Turn this into an action** under it, o
 
 Use **Published revision** at the top to look at the current revision, an older revision or **All published revisions**. This selector combines with the response filters below and applies to the summary cards, answer summaries, device split, ledger and exports. Each published question version keeps its own answers and labels. When a flow has more than one revision, **Compare revisions** shows each question side by side. It never treats a question added later as unanswered by people who answered an earlier revision.
 
+## Program scorecards
+
+On **Results**, open **Saved views and dashboards** and save a view of a form with a published NPS, CSAT or CES question. Under **Arrange a dashboard**, choose **Program**, include the saved view and save the dashboard. Open the dashboard, select the view and question under **Program scorecards**, then choose **Show scorecard**.
+
+Scorecards use live released answers from the selected form. Weeks start on Monday in the workspace time zone. NPS is the promoter share minus the detractor share, CSAT is the share of scores of 4 or 5, and CES averages the 1–7 ease scale. Each period shows the score distribution and an approximate 95% margin of error when at least two answers are available.
+
+Invitation response rates count confirmed initial sends by send date and released replies received by the report cutoff. Open links and embeds may contribute scores without a known invitation count. To compare groups, select **Channel** or a declared hidden field, such as agent, account or plan. The workspace disclosure threshold withholds small groups and may withhold an additional group when the totals would expose the small group.
+
 ## Starts, completion and drop-off
 
 Below the answers are four cards:

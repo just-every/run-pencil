@@ -4,6 +4,9 @@ import { checkGeneration, generation } from './cursor'
 import type { LedgerFilter } from './repository'
 import { trendPeriods, type TrendPeriod, type TrendUnit } from './trendPeriods'
 import { scoreTrendTypes, shareTrendTypes, trendAggregation, type TrendAggregate } from './trendQueries'
+import { scorecardCounts, type ScorecardInput } from './scorecardQueries'
+import { breakdownRows, isProgramScoreType, summarizeScore, type ScorecardBucket, type ScorecardReport } from './scorecardModel'
+import { disclosureThreshold } from '../analysis/disclosure'
 
 export type TrendRevision = { revisionId: string; revisionNumber: number; publishedAt: string; prompt: string | null; questionType: string | null; shareLabel: string | null; settings: Record<string, unknown> }
 export type TrendPoint = TrendPeriod & { denominator: number; numerator: number | null; value: number | null; suppressed: boolean; revisions: TrendRevision[] }
@@ -20,11 +23,8 @@ function validateShare(type: string, value: unknown, revisions: TrendRevision[])
   if (['single_choice','dropdown','multiple_choice','priority'].includes(type) && revisions.some(revision => revision.questionType && revision.shareLabel === null)) throw new ValidationError('The selected stable choice ID is not present in every selected question revision. Choose a revision containing that choice.')
 }
 
-/** One bounded SQL aggregate, with revision metadata; individual answers never leave D1. */
-export async function reportTrends(input: TrendInput): Promise<TrendReport> {
+async function trendSelection(input: Pick<TrendInput, 'db' | 'workspaceId' | 'flowId' | 'filter' | 'cutoff' | 'from' | 'to' | 'unit' | 'stableStepId' | 'shareValue'>) {
   const { db } = input
-  if (!Number.isSafeInteger(input.minimum) || input.minimum < 1 || input.minimum > 1_000_000) throw new ValidationError('Choose a minimum period size from 1 to 1000000.')
-  if (!['score','share'].includes(input.metric)) throw new ValidationError('Choose a score or answer-share trend.')
   if (!input.stableStepId || input.stableStepId.length > 200) throw new ValidationError('Choose a valid stable question ID for trends.')
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(input.cutoff) || !calendarDate(input.cutoff.slice(0,10)) || !Number.isFinite(Date.parse(input.cutoff))) throw new ValidationError('Choose a valid trend evidence cutoff instant.')
   const cutoff = new Date(input.cutoff).toISOString()
@@ -50,6 +50,15 @@ export async function reportTrends(input: TrendInput): Promise<TrendReport> {
   if (!types.length) throw new NotFoundError('This stable question ID is not in a selected published revision.')
   if (types.length !== 1) throw new ValidationError('This question changes type between revisions. Choose a single revision for the trend.')
   const type = types[0]
+  return { cutoff, zone: workspace.zone, periods, scope, collector, revisions, type }
+}
+
+/** One bounded SQL aggregate, with revision metadata; individual answers never leave D1. */
+export async function reportTrends(input: TrendInput): Promise<TrendReport> {
+  if (!Number.isSafeInteger(input.minimum) || input.minimum < 1 || input.minimum > 1_000_000) throw new ValidationError('Choose a minimum period size from 1 to 1000000.')
+  if (!['score','share'].includes(input.metric)) throw new ValidationError('Choose a score or answer-share trend.')
+  const { db } = input
+  const { cutoff, zone, periods, scope, collector, revisions, type } = await trendSelection(input)
   const allowed: readonly string[] = input.metric === 'score' ? scoreTrendTypes : shareTrendTypes
   if (!allowed.includes(type)) throw new ValidationError('This question does not support the selected trend metric.')
   if (input.metric === 'share') validateShare(type,input.shareValue,revisions)
@@ -61,5 +70,39 @@ export async function reportTrends(input: TrendInput): Promise<TrendReport> {
     const row = byPeriod.get(index), denominator = row?.denominator ?? 0, suppressed = denominator < input.minimum
     return {...period,denominator,numerator:suppressed ? null : row?.numerator ?? null,value:suppressed ? null : row!.value,suppressed,revisions:revisions.filter(revision => revision.publishedAt>=period.startAt && revision.publishedAt<period.endAt)}
   })
-  return {filter:{...input.filter},collector,zone:workspace.zone,unit:input.unit,from:input.from,to:input.to,cutoff,stableStepId:input.stableStepId,questionType:type,metric:input.metric,minimum:input.minimum,...(input.metric === 'share' ? {shareValue:input.shareValue} : {}),revisions,periods:points}
+  return {filter:{...input.filter},collector,zone,unit:input.unit,from:input.from,to:input.to,cutoff,stableStepId:input.stableStepId,questionType:type,metric:input.metric,minimum:input.minimum,...(input.metric === 'share' ? {shareValue:input.shareValue} : {}),revisions,periods:points}
+}
+
+export async function reportScorecard(input: ScorecardInput): Promise<ScorecardReport> {
+  const { db, workspaceId, breakdown } = input
+  const { cutoff, zone, periods, scope, revisions, type } = await trendSelection({ ...input, filter: { revisionId: input.revisionId } })
+  if (!isProgramScoreType(type)) throw new ValidationError('Choose an NPS, CSAT or CES question.')
+  const threshold = await disclosureThreshold(db, workspaceId)
+  const { scores, groups, rates } = await scorecardCounts({ ...input, cutoff, periods, type })
+  await checkGeneration(db, scope)
+
+  const byPeriod = new Map<number, ScorecardBucket[]>()
+  for (const row of scores) {
+    if (row.invalid) throw new ValidationError('Invalid retained answer. Correct or erase it before reporting scores.')
+    const buckets = byPeriod.get(row.period) ?? []
+    buckets.push(row)
+    byPeriod.set(row.period, buckets)
+  }
+  const rateByPeriod = new Map(rates.map(row => [row.period, row]))
+  return {
+    type, zone, cutoff, threshold, unit: input.unit,
+    periods: periods.map((period, index) => {
+      const stats = summarizeScore(type, byPeriod.get(index) ?? [], threshold)
+      const rate = rateByPeriod.get(index)
+      return {
+        ...period,
+        stats,
+        responseRate: rate && rate.invited >= threshold
+          ? { invited: rate.invited, responded: rate.responded, percentage: 100 * rate.responded / rate.invited }
+          : null,
+        revisions: revisions.filter(revision => revision.publishedAt >= period.startAt && revision.publishedAt < period.endAt),
+      }
+    }),
+    breakdown: breakdown ? breakdownRows(type, groups, threshold) : null,
+  }
 }

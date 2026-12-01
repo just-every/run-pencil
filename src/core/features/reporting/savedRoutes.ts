@@ -10,10 +10,22 @@ import { createSavedView, savedViewDetail } from './savedService'
 import { listSavedViews, listDashboards } from './savedRepository'
 import { writeDashboard, dashboardDetail } from './savedDashboards'
 import { createReportShare, listReportShares, readSharedReport, revokeReportShare } from './sharedAccess'
+import { programScorecardSource, scorecardOptions, validateScorecardBreakdown } from './scorecardSources'
+import { reportScorecard } from './trends'
 
 const flowParam = validateInput('param', z.object({ flowId: resourceId }))
 const viewParam = validateInput('param', z.object({ viewId: resourceId }))
 const dashboardParam = validateInput('param', z.object({ dashboardId: resourceId }))
+const scorecardParam = validateInput('param', z.object({ dashboardId: resourceId, flowId: resourceId }))
+const scorecardDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+const scorecardQuery = validateInput('query', z.object({
+  stepId: resourceId,
+  revisionId: resourceId.optional(),
+  from: scorecardDate,
+  to: scorecardDate,
+  unit: z.enum(['day', 'week', 'month', 'quarter']).default('week'),
+  breakdown: z.string().regex(/^(?:channel|hidden:[A-Za-z0-9_-]{1,100})$/).optional(),
+}))
 const tokenParam = validateInput('param', z.object({ token: z.string().min(1).max(256) }))
 
 export function registerSavedReportRoutes(app: Hono<WorkerEnvironment>) {
@@ -39,6 +51,20 @@ export function registerSavedReportRoutes(app: Hono<WorkerEnvironment>) {
   app.get('/api/app/report-dashboards', async context => context.json(await listDashboards(context.get('platform').databaseBinding, context.get('operatorSession').workspaceId)))
   app.post('/api/app/report-dashboards', validateInput('json', dashboardInput), async context => context.json(await writeDashboard(context.get('platform').databaseBinding, context.get('operatorSession'), context.req.valid('json')), 201))
   app.get('/api/app/report-dashboards/:dashboardId', dashboardParam, async context => context.json(await dashboardDetail(context.get('platform').databaseBinding, context.get('operatorSession').workspaceId, context.req.param('dashboardId'))))
+  app.get('/api/app/report-dashboards/:dashboardId/scorecards/:flowId', scorecardParam, async context => {
+    const db = context.get('platform').databaseBinding, { workspaceId } = context.get('operatorSession')
+    const { dashboardId, flowId } = context.req.valid('param')
+    const source = await programScorecardSource(db, workspaceId, dashboardId, flowId)
+    return context.json({ ...await scorecardOptions(db, flowId, source.zone), title: source.title })
+  })
+  app.get('/api/app/report-dashboards/:dashboardId/scorecards/:flowId/trends', scorecardParam, scorecardQuery, async context => {
+    const db = context.get('platform').databaseBinding, { workspaceId } = context.get('operatorSession')
+    const { dashboardId, flowId } = context.req.valid('param')
+    const { stepId, breakdown, ...input } = context.req.valid('query')
+    await programScorecardSource(db, workspaceId, dashboardId, flowId)
+    if (breakdown) await validateScorecardBreakdown(db, flowId, breakdown)
+    return context.json(await reportScorecard({ ...input, db, workspaceId, flowId, breakdown, stableStepId: stepId, cutoff: new Date().toISOString() }))
+  })
   app.put('/api/app/report-dashboards/:dashboardId', dashboardParam, validateInput('json', dashboardInput), async context => context.json(await writeDashboard(context.get('platform').databaseBinding, context.get('operatorSession'), context.req.valid('json'), context.req.param('dashboardId'))))
   app.use('/api/public/reports/*', async (context, next) => {
     context.header('Cache-Control', 'no-store')
