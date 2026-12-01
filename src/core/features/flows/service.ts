@@ -189,7 +189,7 @@ export class FlowService {
     const rowIdByOldRowId = new Map(sourceSteps.map((step) => [step.id, ulid()]))
     const choiceStableIdByOldStableId = new Map(sourceChoices.map((choice) => [choice.stableId, ulid()]))
     copiedSettings.answerAlerts=remapAnswerAlerts(copiedSettings.answerAlerts,stableIdByOldStableId,choiceStableIdByOldStableId)
-    copiedSettings.quiz = remapQuiz(copiedSettings.quiz, stableIdByOldStableId, choiceStableIdByOldStableId)
+    if (copiedSettings.quiz) copiedSettings.quiz = remapQuiz(copiedSettings.quiz, stableIdByOldStableId, choiceStableIdByOldStableId, publicChoices(sourceSteps, sourceChoices))
     copiedSettings.calculations=remapCalculations(copiedSettings.calculations ?? [],stableIdByOldStableId,fieldIds,variableIds,choiceStableIdByOldStableId)
     const created = await this.repository.createStructure({
       flow: { id: flowId, workspaceId: input.workspaceId, title, slug, status: 'draft', draftVersion: 0, lastActivityAt: now, createdAt: now, updatedAt: now },

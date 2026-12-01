@@ -825,7 +825,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "217fc5b0845d8a9899931d4082b09b6eaa7cf34822827461ae6d1100b5ad541a",
+      "sha256": "30e6a696d667300ce659bdf3f49bb0222521bf609992a0553b62ef0901954b35",
       "executable": false
     },
     "agent-surface.json": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "fd5d6b3a5f87bad45c1c14da1ef6a07ad54dd88b3ba1b9ef696bf02795eddd09",
+      "sha256": "b8a274b15bdf1a10c3a1672be588fcc08226b6656b0c00a6880e714b7dae4565",
       "executable": false
     },
     "DEMO.md": {
@@ -2685,7 +2685,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "0462ba71c3db0e3dbd57c1a3e598bb321d3ec982a4dab66bc9501eb0aed2df50",
+      "sha256": "c5b9c23a9386a0b429cee931ab82d74aa973f027827b33ebc952ef8266b2981a",
       "executable": false
     },
     "src/agent-door/flow-tools.ts": {
@@ -6073,7 +6073,7 @@
       "executable": false
     },
     "src/core/features/flows/quiz-authoring.ts": {
-      "sha256": "01f1597a4ef52a585a514e9f594dde201ce12a88a175369d477b17f065eb5d81",
+      "sha256": "0ccd479d504d4efaa8a3e28a0fef80f65d31a965b1423ec1e50c3f5df64f64de",
       "executable": false
     },
     "src/core/features/flows/reachable-destinations.ts": {
@@ -6101,11 +6101,11 @@
       "executable": false
     },
     "src/core/features/flows/serialization.ts": {
-      "sha256": "1761b51b6b76be244712accdcaa913a331fec37a1716f899fb8ac46b56079f19",
+      "sha256": "dcb653f0de99ed575471bc59eaa676a24104340388014a039b5fa26b3cc0fce5",
       "executable": false
     },
     "src/core/features/flows/service.ts": {
-      "sha256": "dff2c59ca3ba4c88224214247fa11824adac46e681b43d9b91183d977e7cb3ee",
+      "sha256": "0a24466a6a3bfe25ddeb37796e23dd3a177ca1cf4c1d7ebe3061e62f29694607",
       "executable": false
     },
     "src/core/features/flows/structure.ts": {
@@ -6113,7 +6113,7 @@
       "executable": false
     },
     "src/core/features/flows/team-templates.ts": {
-      "sha256": "c0b1da9a33dad40a48ad70bdd0e3beab253165f44c183a22711a0a033451c25e",
+      "sha256": "d2175d3e780a2fd36443a27a86ac24795c1279b3db3d08bb2991a2205e2c7d1d",
       "executable": false
     },
     "src/core/features/flows/templates.ts": {
@@ -6169,7 +6169,7 @@
       "executable": false
     },
     "src/core/features/flows/ui/DraftPreview.tsx": {
-      "sha256": "e931c33d0526beb4c862cde82da5e0f68c69cf41983dd7f8a7ee4cde5612a460",
+      "sha256": "e193877293239776270f3b0e653b15b845c9c96ef604ea6cb68bd03dd4515f02",
       "executable": false
     },
     "src/core/features/flows/ui/FlowBuilderPage.tsx": {
@@ -7349,7 +7349,7 @@
       "executable": false
     },
     "src/core/features/responses/ui/RespondentFlowPage.tsx": {
-      "sha256": "5c97026415ac9c732e6335eb5ab9543f8276d27a0fcdd3e3209cae47a0d057cd",
+      "sha256": "5bde9aae89b5761ed6f8a39830f5deec48a05b68a2a7cdea1d5a7296c8c9ba05",
       "executable": false
     },
     "src/core/features/responses/ui/RespondentPaymentNotice.tsx": {
@@ -8061,7 +8061,7 @@
       "executable": false
     },
     "src/core/shared/answerRecall.ts": {
-      "sha256": "045ef52d09718e1518d0d8188c56a80c67e233d9456785eb97b157a85f1ae2c2",
+      "sha256": "6c5e247ba684521f33ea5b64fb19a44e904486ff813c00ed1d5de812a19cb4a0",
       "executable": false
     },
     "src/core/shared/answers.ts": {
@@ -8113,7 +8113,7 @@
       "executable": false
     },
     "src/core/shared/conditions.ts": {
-      "sha256": "2306df421a8a330c0b66c4616d6f9a646f2b9b32c58a4a1d015ec7376c784d82",
+      "sha256": "a6d33e12e9a7f8cfb12afcd100298d4d3fb0c8d6d1c8858ad98ee8d6925354e5",
       "executable": false
     },
     "src/core/shared/conditionValidation.ts": {
@@ -9753,7 +9753,7 @@
       "executable": false
     },
     "tests/runtime/quizzes.worker.test.ts": {
-      "sha256": "11c708541a56c6740f082375e29fadc1a7317bebd7e7d9891ed9959538072021",
+      "sha256": "2d967d507e524a754e2b67cfda61c981d94c5d55d61d8445973875685f2bf99f",
       "executable": false
     },
     "tests/runtime/randomized-order.worker.test.ts": {

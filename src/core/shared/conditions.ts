@@ -41,8 +41,9 @@ export function evaluateCondition(condition: Condition, answers: Record<string, 
 export function conditionTests(condition: Condition): Extract<Condition, { kind: 'test' }>[] {
   return condition.kind === 'test' ? [condition] : condition.conditions.flatMap(conditionTests)
 }
-export function remapCondition(condition: Condition, steps: ReadonlyMap<string, string>, choices: ReadonlyMap<string, string>): Condition {
-  if (condition.kind === 'group') return { ...condition, conditions: condition.conditions.map(child => remapCondition(child, steps, choices)) }
-  const map = (value: unknown): unknown => typeof value === 'string' ? choices.get(value) ?? value : Array.isArray(value) ? value.map(map) : value && typeof value === 'object' && 'choiceId' in value ? { ...value, choiceId: choices.get(String(value.choiceId)) ?? value.choiceId } : value
+export function remapCondition(condition: Condition, steps: ReadonlyMap<string, string>, choices: ReadonlyMap<string, string>, choiceOwners?: ReadonlyMap<string, string>): Condition {
+  if (condition.kind === 'group') return { ...condition, conditions: condition.conditions.map(child => remapCondition(child, steps, choices, choiceOwners)) }
+  const remapChoice = (id: string) => !choiceOwners || choiceOwners.get(id) === condition.stepId ? choices.get(id) : undefined
+  const map = (value: unknown): unknown => typeof value === 'string' ? remapChoice(value) ?? value : Array.isArray(value) ? value.map(map) : value && typeof value === 'object' && 'choiceId' in value ? { ...value, choiceId: remapChoice(String(value.choiceId)) ?? value.choiceId } : value
   return { ...condition, stepId: steps.get(condition.stepId) ?? condition.stepId, ...(condition.value !== undefined ? { value: map(condition.value) as ConditionValue } : {}) }
 }

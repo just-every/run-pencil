@@ -47,7 +47,7 @@ export function formattedAnswer(step: FlowStep, choices: ChoiceOption[], value: 
  * Operator-authored choice labels resolve against the path before their question.
  * Missing, invalid, skipped and off-path answers insert an empty string.
  */
-export function interpolateAnswerRecall(text: string, flow: FlowGraph, answers: Answers, currentStepId: string): string {
+export function interpolateAnswerRecall(text: string, flow: FlowGraph, answers: Answers, currentStepId: string, quizCompletion = false): string {
   const choicesByStep = new Map(flow.steps.map(step => [step.id, flow.choices.filter(choice => choice.stepId === step.id)]))
   const valid = Object.fromEntries(flow.steps.flatMap(step => {
     if (step.kind !== 'question' || !Object.hasOwn(answers, step.id)) return []
@@ -60,9 +60,8 @@ export function interpolateAnswerRecall(text: string, flow: FlowGraph, answers: 
   const path = visiblePath(flow, valid)
   // Quiz rules can choose another completion after the ordinary path ends.
   const indexOnPath = path.findIndex(step => step.id === currentStepId)
-  const currentIndex = indexOnPath < 0 && flow.steps.some(step => step.id === currentStepId && step.kind === 'completion')
-    ? path.length
-    : indexOnPath
+  const outcome = quizCompletion || flow.formSettings?.quiz?.rules.some(rule => rule.completionStepId === currentStepId)
+  const currentIndex = indexOnPath < 0 && outcome ? path.length : indexOnPath
   const earlier = new Map(path.slice(0, Math.max(0, currentIndex)).filter(step => step.kind === 'question').map(step => [step.id, step]))
   return text.replace(/\{\{([^{}]*)\}\}/g, (_token, reference: string) => {
     const id = reference.trim(), step = earlier.get(id)

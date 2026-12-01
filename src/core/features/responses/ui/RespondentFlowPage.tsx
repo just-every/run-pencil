@@ -157,7 +157,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   if (!current) return <main className="pencil-canvas respondent-shell"><p className="status-note" data-tone="error">This published flow has no visible steps.</p></main>
   const questionSteps = path.filter((step) => step.kind === 'question')
   const questionPosition = questionSteps.findIndex((step) => step.id === current.id)
-  const recall = (text: string) => interpolateAnswerRecall(text, flow, answers, current.id)
+  const recall = (text: string) => interpolateAnswerRecall(text, flow, answers, current.id, current.kind === 'completion' && quiz !== undefined)
   const displayedStep = { ...current, prompt: recall(current.prompt), helperText: current.helperText ? recall(current.helperText) : current.helperText }
   const currentChoices = choicesForStep(flow.choices, current.id).map(choice => ({ ...choice, label: recall(choice.label) }))
   const isCompletion = current.kind === 'completion'

@@ -22,7 +22,7 @@ import { PaymentSummary, paymentQuoteFor } from '../../payments/ui'
 type Trace = Awaited<ReturnType<typeof api.previewDraft>>
 export function DraftPreview({ draft, onClose, onReload, reloadDisabled = false }: { draft: BuilderDraft; onClose: () => void; onReload: () => void; reloadDisabled?: boolean }) {
   const [presentation] = useState(() => presentFlow(draft).presentation)
-  const presentedDraft = useMemo(() => presentFlow(draft, presentation), [draft, presentation])
+  const presentedDraft = useMemo(() => ({ ...presentFlow(draft, presentation), formSettings: draft.formSettings }), [draft, presentation])
   const [hidden,setHidden]=useState<Record<string,string>>({})
   draft = useMemo(() => ({ ...presentedDraft, hiddenContext: normalizeHidden(presentedDraft.formSettings ?? { hiddenFields: [], identityMode: 'anonymous' }, hidden) }), [presentedDraft, hidden])
   const [brand, setBrand] = useState<PublicSeedConfig>()

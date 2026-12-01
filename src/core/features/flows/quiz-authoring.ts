@@ -1,4 +1,4 @@
-import type { PublicFlow } from '../../app/api'
+import type { ChoiceOption, PublicFlow } from '../../app/api'
 import { calculationOperands } from '../../shared/calculationInputs'
 import { conditionValueValid } from '../../shared/conditionValidation'
 import { conditionTests, remapCondition } from '../../shared/conditions'
@@ -53,11 +53,12 @@ export function quizPublicationIssues(quiz: QuizSettings | undefined, flow: Pick
   return issues
 }
 
-export function remapQuiz(quiz: QuizSettings | undefined, steps: ReadonlyMap<string, string>, choices: ReadonlyMap<string, string>): QuizSettings | undefined {
+export function remapQuiz(quiz: QuizSettings | undefined, steps: ReadonlyMap<string, string>, choices: ReadonlyMap<string, string>, sourceChoices: ChoiceOption[]): QuizSettings | undefined {
   if (!quiz) return undefined
+  const choiceOwners = new Map(sourceChoices.map(choice => [choice.id, choice.stepId]))
   const rules = quiz.rules.map(rule => ({
     completionStepId: steps.get(rule.completionStepId) ?? rule.completionStepId,
-    condition: remapCondition(rule.condition, steps, choices),
+    condition: remapCondition(rule.condition, steps, choices, choiceOwners),
   }))
   const remapQuestion = <T extends { stepId: string; choices: Array<{ choiceId: string }> }>(question: T): T => ({
     ...question, stepId: steps.get(question.stepId) ?? question.stepId,

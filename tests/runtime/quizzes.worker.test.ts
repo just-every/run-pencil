@@ -2,18 +2,19 @@ import { applyD1Migrations, env, type D1Migration } from 'cloudflare:test'
 import { beforeAll, expect } from 'vitest'
 import type { BuilderDraft, PublicFlow } from '../../src/core/app/api'
 import type { Crosstab } from '../../src/core/features/reporting/crosstab'
-import type { QuizReport } from '../../src/core/features/reporting/quizReport'
+import { quizReport, type QuizReport } from '../../src/core/features/reporting/quizReport'
 import { issueLoadTime } from '../../src/core/features/traffic/loadTime'
 import type { FormSettings } from '../../src/core/shared/hiddenFields'
 import type { QuizReceipt, QuizSettings } from '../../src/core/shared/quiz'
 import { contract } from '../../src/test/contract'
+import { archiveFixture, restoreFixture } from './archive-fixture'
 import { googleHttp } from './google-import-http'
 
 declare const __PENCIL_CORE_MIGRATIONS__: D1Migration[]
 beforeAll(() => applyD1Migrations(env.DB, __PENCIL_CORE_MIGRATIONS__))
 
 type Session = { sessionId: string; sessionToken: string; revisionId: string; flow: PublicFlow }
-type Receipt = { responseId: string; completionStepId: string; disposition: string; idempotent: boolean; quiz: QuizReceipt }
+type Receipt = { responseId: string; completionStepId: string; disposition: string; idempotent: boolean; redirectUrl: string | null; quiz: QuizReceipt }
 type Step = { kind: string; questionType: string | null; prompt: string; required?: boolean; choices?: Array<{ value: string; label: string }> }
 
 async function accepted<T>(response: Response, status = 200): Promise<T> {
@@ -27,7 +28,7 @@ function choiceQuestion(prompt: string, labels: string[], required = true, quest
 const completion = (prompt: string): Step => ({ kind: 'completion', questionType: null, prompt })
 
 async function fixture(steps: Step[]) {
-  const { call } = await googleHttp()
+  const { call, workspace } = await googleHttp()
   const slug = `quiz-${crypto.randomUUID()}`
   const { id } = await accepted<{ id: string }>(await call('/api/app/flows', { title: 'Quiz proof', slug }), 201)
   const base = `/api/app/flows/${id}`, publicBase = `/api/public/flows/${slug}`
@@ -51,7 +52,7 @@ async function fixture(steps: Step[]) {
   const cross = async (revisionId: string, rows: string, columns: string) => accepted<Crosstab>(await call(`${base}/crosstab?${new URLSearchParams({ revisionId, rows, columns })}`))
   const draft = await read()
   const choices = (id: string) => draft.choices.filter(choice => choice.stepId === id).map(choice => choice.id)
-  return { call, base, publicBase, draft, read, choices, setQuiz, publish, publishRequest, start, submit, report, cross }
+  return { call, workspace, base, publicBase, draft, read, choices, setQuiz, publish, publishRequest, start, submit, report, cross }
 }
 
 contract('LOGIC-004', 'grades only on-path choices, returns feedback and completion rules, and keeps scores on the original revision', async () => {
@@ -198,4 +199,81 @@ contract(['LOGIC-004', 'RSLT-006'], 'picks personality outcomes and applies the 
   const erased = await f.call(`/api/app/responses/${blank.receipt.responseId}`, undefined, { method: 'DELETE' })
   expect(erased.ok, await erased.text()).toBe(true)
   expect(await f.report(revisionId)).toMatchObject({ scored: 26, noOutcome: 0 })
+})
+
+contract('LOGIC-004', 'preserves typed quiz rules when duplicating a flow or creating it from a team template', async () => {
+  const f = await fixture([choiceQuestion('Pick a colour.', ['Blue', 'Green']), completion('Thanks'), completion('Passed')])
+  const [question, , pass] = f.draft.steps
+  const [blue] = f.choices(question.id)
+  const hiddenFields: FormSettings['hiddenFields'] = [{ id: 'edition', name: 'edition', type: 'text', category: 'plain' }]
+  const quiz: QuizSettings = {
+    mode: 'graded', passPoints: 2,
+    questions: [{ stepId: question.id, choices: [{ choiceId: blue, points: 2, correct: true }], correctFeedback: 'Correct choice.', incorrectFeedback: '' }],
+    rules: [{ completionStepId: pass.id, condition: { kind: 'group', join: 'and', conditions: [
+      { kind: 'test', stepId: 'quiz:score', operator: 'equals', value: 2 },
+      { kind: 'test', stepId: question.id, operator: 'equals', value: blue },
+      { kind: 'test', stepId: 'hidden:edition', operator: 'equals', value: blue },
+      { kind: 'test', stepId: 'variable:bonus', operator: 'equals', value: 3 },
+    ] } }],
+  }
+  await accepted(await f.call(`${f.base}/draft/settings`, {
+    expectedVersion: (await f.read()).flow.draftVersion,
+    settings: { identityMode: 'anonymous', hiddenFields, quiz, redirectOrigins: ['https://example.test'],
+      calculations: [{ id: 'bonus', name: 'Bonus', type: 'number', expression: { kind: 'literal', value: 3 } }] },
+  }, { method: 'PUT' }))
+  await accepted(await f.call(`${f.base}/draft`, {
+    expectedVersion: (await f.read()).flow.draftVersion, stepId: pass.id, prompt: pass.prompt, required: false,
+    questionSettings: { redirect: { url: 'https://example.test/passed', parameters: [{ name: 'answer', operand: question.id }] } },
+  }, { method: 'PUT' }))
+  const template = await accepted<{ id: string }>(await f.call(`${f.base}/templates`, {
+    name: 'Quiz template', source: 'draft', expectedVersion: (await f.read()).flow.draftVersion,
+  }), 201)
+  for (const path of [`${f.base}/duplicate`, `/api/app/templates/${template.id}/flows`]) {
+    const slug = `quiz-copy-${crypto.randomUUID()}`
+    const { id } = await accepted<{ id: string }>(await f.call(path, { title: 'Quiz copy', slug }), 201)
+    const draft = await accepted<BuilderDraft>(await f.call(`/api/app/flows/${id}/draft`))
+    const [copiedQuestion, , copiedPass] = draft.steps
+    const copiedBlue = draft.choices.find(choice => choice.stepId === copiedQuestion.id && choice.label === 'Blue')!.id
+    expect(copiedQuestion.id).not.toBe(question.id)
+    expect(copiedBlue).not.toBe(blue)
+    expect(copiedPass.id).not.toBe(pass.id)
+    await accepted(await f.call(`/api/app/flows/${id}/publish`, { expectedVersion: draft.flow.draftVersion }), 201)
+    const publicBase = `/api/public/flows/${slug}`
+    const session = await accepted<Session>(await f.call(`${publicBase}/sessions`, { deviceClass: 'desktop', source: 'direct' }, { auth: false }), 201)
+    const receipt = await accepted<Receipt>(await f.call(`${publicBase}/responses`, {
+      sessionId: session.sessionId, sessionToken: session.sessionToken, idempotencyKey: crypto.randomUUID(),
+      loadTime: await issueLoadTime(env.SESSION_SECRET, session.revisionId, Date.now() - 5000),
+      answers: [{ stepId: copiedQuestion.id, value: copiedBlue }], hidden: { edition: blue },
+    }, { auth: false }), 201)
+    expect(receipt).toMatchObject({
+      completionStepId: copiedPass.id, redirectUrl: 'https://example.test/passed?answer=Blue',
+      quiz: { score: 2, passed: true, feedback: [{ stepId: copiedQuestion.id, text: 'Correct choice.', correct: true }] },
+    })
+  }
+})
+
+contract('LOGIC-004', 'restores the exact quiz revision and admitted score from a native archive', async () => {
+  const f = await fixture([choiceQuestion('Pick a colour.', ['Blue', 'Green']), completion('Thanks')])
+  const [question, end] = f.draft.steps
+  const [blue] = f.choices(question.id)
+  const settings: QuizSettings = {
+    mode: 'graded', passPoints: 2, rules: [],
+    questions: [{ stepId: question.id, choices: [{ choiceId: blue, correct: true, points: 2 }], correctFeedback: 'Correct choice.', incorrectFeedback: '' }],
+  }
+  await f.setQuiz(settings)
+  const revisionId = await f.publish()
+  const { receipt } = await f.submit({ [question.id]: blue })
+  await applyD1Migrations(env.IMPORT_SECOND, __PENCIL_CORE_MIGRATIONS__)
+  await restoreFixture(env.IMPORT_SECOND, await archiveFixture(env.DB, __PENCIL_CORE_MIGRATIONS__))
+  const restoredRevision = await env.IMPORT_SECOND.prepare('SELECT form_settings_json AS settings FROM flow_revisions WHERE id = ?')
+    .bind(revisionId).first<string>('settings')
+  expect(JSON.parse(restoredRevision!).quiz).toEqual(settings)
+  const restoredResponse = await env.IMPORT_SECOND.prepare('SELECT response_context_json AS context FROM responses WHERE id = ?')
+    .bind(receipt.responseId).first<string>('context')
+  expect(JSON.parse(restoredResponse!).quiz).toEqual({
+    score: 2, passed: true, completionStepId: end.id, correctness: [{ stepId: question.id, correct: true }],
+  })
+  const { cutoff: _sourceCutoff, ...source } = await f.report(revisionId)
+  const { cutoff: _restoredCutoff, ...restored } = await quizReport(env.IMPORT_SECOND, f.workspace, f.draft.flow.id, revisionId, {})
+  expect(restored).toEqual(source)
 })
