@@ -11,4 +11,6 @@ export type { MatrixRowSummary } from './matrixReport'
 export { resultSummary, responseRateFilter } from './summary'
 export { ledgerFilterSchema } from './filter'
 
+export { reportFormats, type ReportFormat } from './reportFormat'
+export { showsSharedChart } from './savedModel'
 export type { SavedViewDefinition, SavedView, SavedViewDetail, SavedDashboard, SavedReportShare, SharedReport, SharedCrosstabTable } from './savedModel'

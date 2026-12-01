@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import type { SavedDashboard, SavedView, SavedViewDetail } from '../../reporting'
 import { savedReportApi } from './savedReportApi'
 import { ReportFigures } from './ReportFigures'
+import { ReportDownloads } from './ReportDownloads'
 
 export function ReportDashboards({ flowId, views }: { flowId: string; views: SavedView[] }) {
   const [allViews, setAllViews] = useState(views)
@@ -31,6 +32,9 @@ export function ReportDashboards({ flowId, views }: { flowId: string; views: Sav
     </form>
     <ol className="report-list">{viewIds.map((id, index) => <li key={id}><span>{allViews.find(view => view.id === id)?.name ?? reports.find(item => item.view.id === id)?.view.name ?? 'Saved view'}</span><button className="quiet-button focus-ring" type="button" aria-label={`Move view ${index + 1} earlier`} disabled={!index} onClick={() => move(index, -1)}>Move earlier</button><button className="quiet-button focus-ring" type="button" aria-label={`Move view ${index + 1} later`} disabled={index === viewIds.length - 1} onClick={() => move(index, 1)}>Move later</button></li>)}</ol>
     {error ? <p role="alert">{error}</p> : null}
-    {reports.map(item => <ReportFigures key={item.view.id} report={item.report} />)}
+    {reports.map(item => <div key={item.view.id}>
+      <ReportFigures report={item.report} />
+      <ReportDownloads label={`Download ${item.view.name}`} source={{ viewId: item.view.id }} />
+    </div>)}
   </details>
 }

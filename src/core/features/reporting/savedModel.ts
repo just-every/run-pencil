@@ -24,12 +24,20 @@ export type SharedCrosstab = { id: string } & (
   { withheld: true; reason: string } | { withheld: false; table: SharedCrosstabTable }
 )
 export type SharedCohort = {
-  id: string; name: string; responseCount: number; breakdownWithheld: boolean; reason?: string
+  id: string; name: string; filters: string[]; responseCount: number; breakdownWithheld: boolean; reason?: string
   questions: SharedQuestion[]; crosstabs: SharedCrosstab[]
 }
 export type SharedReport = {
   name: string; cutoff: string; threshold: number; policy: 'analysis.disclosure.v1'
-  protectionNotice: string; charts: string[]; cohorts: SharedCohort[]
+  protectionNotice: string; allCharts: boolean; charts: string[]; cohorts: SharedCohort[]
+}
+export function sharedChartId(question: SharedQuestion) {
+  const matrixRow = /^matrix:([^:]+):[^:]+$/.exec(question.id)
+  return question.questionType === 'matrix' && matrixRow ? matrixRow[1] : question.id
+}
+
+export function showsSharedChart(report: SharedReport, question: SharedQuestion) {
+  return report.allCharts || report.charts.includes(sharedChartId(question))
 }
 export type SavedViewDetail = { view: SavedView; report: SharedReport }
 export type SavedReportShare = {

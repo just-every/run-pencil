@@ -1,5 +1,5 @@
-// Test harness only: a loopback edge that reads exported XLSX and SAV bytes with published, independent
-// readers (read-excel-file and sav-reader) in Node, so the Worker test checks Pencil's writers against code they share nothing with.
+// Test harness only: a loopback edge that reads exported files with published, independent
+// readers (read-excel-file, sav-reader, PDF.js and an Office XML parser) in Node, so the Worker test checks Pencil's writers against code they share nothing with.
 import { createServer, type IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import readXlsxFile from 'read-excel-file/node'
@@ -22,11 +22,20 @@ async function readSav(bytes: Buffer) {
   return { header: { n_cases: reader.meta.header.n_cases, encoding: reader.meta.header.encoding }, variables: reader.meta.sysvars.map(variable => ({ name: variable.name, label: variable.label, type: variable.type })), valueLabels: reader.meta.valueLabels.map(set => ({ appliesTo: set.appliesToNames, entries: set.entries })), rows }
 }
 
+const readers = {
+  '/xlsx': readXlsx,
+  '/sav': readSav,
+  '/report/pdf': async (bytes: Buffer) => (await import('./report-file-reader')).readReportPdf(bytes),
+  '/report/pptx': async (bytes: Buffer) => (await import('./report-file-reader')).readReportPptx(bytes),
+  '/report/xlsx': async (bytes: Buffer) => (await import('./report-file-reader')).readReportXlsx(bytes),
+}
+
 export default async function setup(project: TestProject) {
   const server = createServer(async (request, response) => {
     try {
       const bytes = await body(request)
-      const result = request.url === '/xlsx' ? await readXlsx(bytes) : request.url === '/sav' ? await readSav(bytes) : undefined
+      const reader = readers[request.url as keyof typeof readers]
+      const result = reader ? await reader(bytes) : undefined
       response.writeHead(result ? 200 : 404, { 'content-type': 'application/json' }); response.end(JSON.stringify(result ?? { error: 'unknown reader' }))
     } catch (error) { response.writeHead(422, { 'content-type': 'application/json' }); response.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) })) }
   })

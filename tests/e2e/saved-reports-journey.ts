@@ -40,7 +40,7 @@ export async function savedReportsJourney(page: Page, call: ScenarioCall, slug: 
   await saved.getByRole('combobox', { name: 'Row code', exact: true }).selectOption(rowCode.id)
   await saved.getByRole('combobox', { name: 'Column code', exact: true }).selectOption(columnCode.id)
   await saved.getByRole('button', { name: 'Include code crosstab', exact: true }).click()
-  await saved.getByLabel('View name', { exact: true }).fill('Renewal dashboard view')
+  await saved.getByLabel('View name', { exact: true }).fill('Renewal dashboard view 日本語')
   await capture('saved-editor')
   const pending = page.waitForResponse(response => new URL(response.url()).pathname === scenario.path + '/saved-views' && response.request().method() === 'POST')
   await saved.getByRole('button', { name: 'Save current view', exact: true }).click()
@@ -55,6 +55,25 @@ export async function savedReportsJourney(page: Page, call: ScenarioCall, slug: 
   await expect(opened.getByText(/This subset cohort/)).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await capture('saved-view')
+  const currentDownloads = saved.getByRole('group', { name: 'Current results report', exact: true })
+  const savedDownloads = opened.getByRole('group', { name: 'Saved report downloads', exact: true })
+  for (const label of ['PDF', 'PowerPoint', 'Excel']) {
+    await expect(savedDownloads.getByRole('button', { name: `Download ${label}`, exact: true })).toBeEnabled()
+  }
+  await expect(opened.getByText('Filters · Revision 1 / Released responses / Source · Direct link', { exact: true })).toBeVisible()
+  await cross.getByRole('combobox', { name: 'Filter by collector', exact: true }).selectOption(scenario.subsetCollectorId)
+  await cross.getByRole('button', { name: 'Cross', exact: true }).click()
+  await expect(cross.getByText('Multiple select', { exact: true })).toBeVisible()
+  const currentRequest = page.waitForRequest(request => new URL(request.url()).pathname === scenario.path + '/report-download')
+  for (const [group, label, extension] of [[currentDownloads, 'Excel', 'xlsx'], [savedDownloads, 'PDF', 'pdf'], [savedDownloads, 'PowerPoint', 'pptx']] as const) {
+    const downloadEvent = page.waitForEvent('download')
+    await group.getByRole('button', { name: `Download ${label}`, exact: true }).click()
+    const download = await downloadEvent
+    expect(download.suggestedFilename()).toMatch(new RegExp(`^pencil-report-[a-z0-9-]+\\.${extension}$`))
+    expect(await download.failure()).toBeNull()
+  }
+  expect((await currentRequest).postDataJSON().filter).toMatchObject({ source: 'direct', revisionId: scenario.revisionId })
+  expect((await currentRequest).postDataJSON().filter).not.toHaveProperty('collectorId')
   const expectedText = await opened.locator('article.saved-report').innerText()
 
   const operators = await call<Array<{ id: string; email: string; displayName: string }>>('/api/app/operators')
@@ -84,6 +103,7 @@ export async function savedReportsJourney(page: Page, call: ScenarioCall, slug: 
   await expect(saved.getByRole('button', { name: 'New dashboard', exact: true })).toBeVisible()
   await expect(saved.locator('ol.report-list li > span')).toHaveText([second.view.name, created.view.name])
   await expect(saved.getByText('Arrange a dashboard', { exact: true }).locator('..').locator('article.saved-report')).toHaveCount(2)
+  await expect(saved.getByRole('group', { name: `Download ${second.view.name}`, exact: true }).getByRole('button', { name: 'Download Excel', exact: true })).toBeEnabled()
   await capture('dashboard')
   await saved.getByRole('button', { name: 'New dashboard', exact: true }).click()
   await saved.getByLabel('Dashboard name', { exact: true }).fill('Program renewal board')

@@ -20,7 +20,7 @@ import { keepIfSame, useQuietRefresh } from '../../../shared/ui/useQuietRefresh'
 
 export function ResultsPage() {
   const { flowId } = useParams({ from: '/app/flows/$flowId/results' })
-  const [crossing, setCrossing] = useState<ReportCrossSelection>()
+  const [crossing, setCrossing] = useState<ReportCrossSelection & { flowId: string; revisionId: string }>()
   const [results, setResults] = useState<FlowResults>()
   const [comparing, setComparing] = useState(false)
   const [questions, setQuestions] = useState<QuestionReport[]>([])
@@ -112,8 +112,8 @@ export function ResultsPage() {
       <p className="muted">Traffic panel: revision {results.revision.number}. Its view-based rates are unfiltered by response filters.</p>
       <TrafficPanel key={`traffic:${results.revision.id}`} flowId={flowId} revisionId={results.revision.id} />
       <CollectorComparison flowId={flowId} />
-      {revisions.find(revision => revision.id === results.revision.id) ? <CrosstabPanel key={`crosstab:${results.revision.id}`} flowId={flowId} revision={revisions.find(revision => revision.id === results.revision.id)!} questions={questions.filter(question=>question.revisionId===results.revision.id)} onSelection={setCrossing} /> : null}
-      <SavedReports key={`saved:${results.revision.id}`} flowId={flowId} revisionId={results.revision.id} filter={filter} questions={questions.filter(question=>question.revisionId===results.revision.id)} crossing={crossing} />
+      {revisions.find(revision => revision.id === results.revision.id) ? <CrosstabPanel key={`crosstab:${results.revision.id}`} flowId={flowId} revision={revisions.find(revision => revision.id === results.revision.id)!} questions={questions.filter(question=>question.revisionId===results.revision.id)} onSelection={selection => setCrossing({ ...selection, flowId, revisionId: results.revision.id })} /> : null}
+      <SavedReports key={`saved:${results.revision.id}`} flowId={flowId} title={results.flow.title} revisionId={results.revision.id} allRevisions={results.allRevisions} updating={busy} filter={filter} questions={questions.filter(question=>question.revisionId===results.revision.id)} crossing={crossing?.flowId === flowId && crossing.revisionId === results.revision.id ? crossing : undefined} />
       <TrendsPanel key={`trends:${results.revision.id}`} flowId={flowId} questions={questions.filter(question=>question.revisionId===results.revision.id)} timeZone={timeZone} revisionId={results.revision.id} />
       <ResponseLedger key={`${results.revision.id}:${refresh}`} flowId={flowId} timeZone={timeZone} questions={questions} filter={filter} onFilterChange={setResponseFilter} onChanged={() => setRefresh((value) => value + 1)} exportSlot={exportSlot} />
       <QuarantineReview key={`quarantine:${results.revision.id}`} revisionId={results.revision.id} timeZone={timeZone} questions={questions} onChanged={() => setRefresh((value) => value + 1)} />

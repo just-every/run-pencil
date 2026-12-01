@@ -6,6 +6,9 @@ from the pinned `lucide-react` dependency (ISC with retained Feather MIT portion
 `@fontsource/dm-sans`, `@fontsource/dm-serif-display` and `@fontsource/caveat` packages (SIL Open Font
 License 1.1; Caveat is the product site's pencil handwriting face), served locally by the built application. Their upstream license files
 remain in installed packages and must accompany any repackaged font/icon assets.
+PDF reports use the bundled GNU Unifont 13.0.06 for characters outside the PDF standard fonts. The
+font was repacked as gzip-compressed TrueType from `@fontsource/unifont` 5.3.0 and ships with
+`public/fonts/Unifont-OFL.txt` under the SIL Open Font License 1.1.
 The product site's pencil mark is authored SVG path data in `src/core/features/site/brand/mark.ts`; its
 committed SVG and PNG icons are rendered from that data by `scripts/generate-site-icons.mjs`.
 The product page's hero illustration (`src/core/features/landing-hero/art/note-card-{720,1200}.{webp,avif}`: a
