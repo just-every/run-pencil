@@ -26,7 +26,7 @@ export type ThemeDesign = z.infer<typeof themeDesignSchema>
 export type ThemeAssetSlot = typeof themeAssetSlots[number]
 export type ThemeAsset = { key: string; mime: z.infer<typeof themeAssetMime> }
 export type FormTheme = ThemeDesign & { image?: ThemeAsset; font?: ThemeAsset }
-export type ThemeEntry = { id: string; name: string; version: number; appearance: FormTheme; forms: { id: string; title: string }[] }
+export type ThemeEntry = { id: string; name: string; version: number; appearance: FormTheme; forms: { id: string; title: string }[]; templates: string[] }
 
 export function newThemeDesign(accent: string, accentText: string): ThemeDesign {
   return {

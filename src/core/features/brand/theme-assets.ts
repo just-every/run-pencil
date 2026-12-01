@@ -37,10 +37,11 @@ export class ThemeAssets {
     return { key, mime }
   }
 
-  async read(asset: ThemeAsset | undefined) {
-    if (!asset || !assetKey.test(asset.key) || !themeAssetMime.safeParse(asset.mime).success) throw new NotFoundError('This theme asset is not available.')
+  async read(workspaceId: string, asset: ThemeAsset | undefined, published = false) {
+    if (!asset || !assetKey.test(asset.key) || !asset.key.startsWith(`themes/${workspaceId}/`) ||
+        !themeAssetMime.safeParse(asset.mime).success) throw new NotFoundError('This theme asset is not available.')
     const object = await this.bucket.get(asset.key)
-    const [, workspaceId, themeId] = asset.key.split('/')
+    const [, , themeId] = asset.key.split('/')
     if (!object || object.size < 1 || object.size > logoByteLimit || object.httpMetadata?.contentType !== asset.mime ||
         object.customMetadata?.workspaceId !== workspaceId || object.customMetadata.flowId !== themeId || object.customMetadata.mime !== asset.mime) {
       throw new NotFoundError('This theme asset is not available.')
@@ -48,7 +49,8 @@ export class ThemeAssets {
     return new Response(object.body, { headers: {
       'Content-Type': asset.mime, 'Content-Disposition': 'attachment',
       'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': "default-src 'none'; sandbox", 'Access-Control-Allow-Origin': '*',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+      ...(published ? { 'Access-Control-Allow-Origin': '*' } : {}),
     } })
   }
 }

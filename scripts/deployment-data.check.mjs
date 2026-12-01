@@ -87,16 +87,30 @@ const archiveCase0 = { name: "complete archive restores R2 bytes and ownership m
   writeFileSync(config,JSON.stringify({name:'synthetic-pencil-archive',compatibility_date:'2026-09-08',r2_buckets:[{binding:'SOURCE',bucket_name:'synthetic-pencil-source'},{binding:'TARGET',bucket_name:'synthetic-pencil-target'}]}));
   const mime='image/png', data='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jU1sAAAAASUVORK5CYII=', bytes=Buffer.from(data,'base64');
   const hash=createHash('sha256').update(mime+'\0').update(bytes).digest('hex'),key=`previews/workspace/flow/${hash}`,customMetadata={workspaceId:'workspace',flowId:'flow',mime};
+  const themeId='ee869c1e-f84b-422b-898c-7f74d484eef4';
+  const fontMime='font/woff2',fontBytes=readFileSync(new URL('../public/fonts/dm-sans-latin-400-normal.woff2',import.meta.url));
+  const fontHash=createHash('sha256').update(fontMime+'\0').update(fontBytes).digest('hex'),fontKey=`themes/workspace/${themeId}/${fontHash}`;
+  const fontMetadata={workspaceId:'workspace',flowId:themeId,mime:fontMime};
+  const appearance={
+    questionFont:'custom',answerFont:'serif',question:'#ffffff',answer:'#f7f4ed',button:'#ffca58',buttonText:'#17152b',background:'#17152b',
+    brightness:11,focalX:21,focalY:81,corners:'round',
+    layouts:{welcome:{desktop:'above',phone:'backdrop'},question:{desktop:'left',phone:'right'},completion:{desktop:'backdrop',phone:'above'}},
+    font:{key:fontKey,mime:fontMime},
+  };
   try {
     proxy=await getPlatformProxy({configPath:config,persist:{path:join(f.directory,'state')},remoteBindings:false});
     await proxy.env.SOURCE.put(key,bytes,{httpMetadata:{contentType:mime},customMetadata});
+    await proxy.env.SOURCE.put(fontKey,fontBytes,{httpMetadata:{contentType:fontMime},customMetadata:fontMetadata});
     const source=new DatabaseSync(f.source);
-    source.prepare('UPDATE flow_revisions SET form_settings_json=? WHERE flow_id=?').run(JSON.stringify({linkPreview:{image:{key,mime,alt:'Synthetic image'}}}),'flow');source.close();
+    source.prepare('INSERT INTO form_themes(id,workspace_id,name,appearance_json,version) VALUES (?,?,?,?,4)').run(themeId,'workspace','Evening campaign',JSON.stringify(appearance));
+    source.prepare('UPDATE flow_revisions SET form_settings_json=? WHERE flow_id=?').run(JSON.stringify({themeId,themeSnapshot:appearance,linkPreview:{image:{key,mime,alt:'Synthetic image'}}}),'flow');source.close();
     const exported=await exportWithObjects(f.source,f.archive,proxy.env.SOURCE);
     const target=new DatabaseSync(f.restored);initialize(target);target.close();
     assert.deepEqual(await restoreWithObjects(f.archive,f.restored,proxy.env.TARGET),exported);
     const image=await proxy.env.TARGET.get(key);
     assert.deepEqual(Buffer.from(await image.arrayBuffer()),bytes);assert.deepEqual(image.customMetadata,customMetadata);assert.equal(image.httpMetadata.contentType,mime);
+    const font=await proxy.env.TARGET.get(fontKey);
+    assert.deepEqual(Buffer.from(await font.arrayBuffer()),fontBytes);assert.deepEqual(font.customMetadata,fontMetadata);assert.equal(font.httpMetadata.contentType,fontMime);
     const after=join(f.directory,'after.rer');assert.deepEqual(await exportWithObjects(f.restored,after,proxy.env.TARGET),exported);
     assert.equal(readFileSync(after,'utf8'),readFileSync(f.archive,'utf8'));
     await assert.rejects(restoreWithObjects(f.archive,f.restored,proxy.env.TARGET),{recoveryCode:'NONEMPTY_TARGET'});
@@ -104,7 +118,7 @@ const archiveCase0 = { name: "complete archive restores R2 bytes and ownership m
     assert.equal(proof.reexportSha256,exported.sha256);
     assert.deepEqual(readFileSync(join(proof.attachmentDirectory,key)),bytes);
     assert.deepEqual(JSON.parse(readFileSync(join(proof.attachmentDirectory,key+'.json'),'utf8')).customMetadata,customMetadata);
-    await proxy.env.TARGET.delete(key);
+    await proxy.env.TARGET.delete([key,fontKey]);
     const concurrent=join(f.directory,'concurrent.sqlite'),empty=new DatabaseSync(concurrent);initialize(empty);empty.close();
     const raced={list:options=>proxy.env.TARGET.list(options),async put(key,bytes,options){await proxy.env.TARGET.put(key,bytes,options);return null;},delete:key=>proxy.env.TARGET.delete(key),head:key=>proxy.env.TARGET.head(key)};
     await assert.rejects(restoreWithObjects(f.archive,concurrent,raced),{recoveryCode:'NONEMPTY_TARGET'});

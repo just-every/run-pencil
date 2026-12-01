@@ -10,6 +10,7 @@ const path = '/api/app/imports/typeform/definition'
 const token = 'synthetic-pencil-1'
 const definition = {
   id: 'AbCd1234', title: 'Imported from Typeform', fields: [{ ref: 'recommend', title: 'Would you recommend us?', type: 'nps' }],
+  theme: { href: 'https://api.typeform.com/themes/synthetic-campaign' },
   settings: { language: 'en', meta: { title: 'A source share title', description: 'The original source preview description.', allow_indexing: true, image: { href: 'https://images.typeform.com/images/synthetic-pencil-2' } } },
 }
 const image = { mime: 'image/png', base64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jU1sAAAAASUVORK5CYII=', alt: definition.settings.meta.title }
@@ -39,6 +40,7 @@ test('the authenticated Typeform retrieval feeds the real reviewed import withou
     // A normal definition file still reports its external image, without fetching it.
     const file = await f.review({ source: 'typeform', definition: JSON.stringify(definition), csv: '' })
     expect(file.report).toContainEqual(expect.objectContaining({ location: '/settings/meta/image', state: 'unsupported', reason: expect.stringContaining(definition.settings.meta.image.href) }))
+    expect(file.report).toContainEqual(expect.objectContaining({ location: '/theme', state: 'unsupported' }))
     expect(file.settings?.linkPreview?.image).toBeUndefined()
     expect(edge).toHaveBeenCalledTimes(2)
     const assets = (env as unknown as { FORM_ASSETS: R2Bucket }).FORM_ASSETS
@@ -54,6 +56,7 @@ test('the authenticated Typeform retrieval feeds the real reviewed import withou
       expect.objectContaining({ location: '/settings/meta/allow_indexing', state: 'imported' }),
       expect.objectContaining({ location: '/settings/meta/image', state: 'imported' }),
       expect.objectContaining({ location: '/settings/language', state: 'unsupported' }),
+      expect.objectContaining({ location: '/theme', state: 'unsupported' }),
     ]))
     // Both revisions retain the reviewed preview and image; rendering never fetches the external source.
     const revisions = (await env.DB.prepare('SELECT state,form_settings_json FROM flow_revisions WHERE flow_id=? ORDER BY number').bind(report.flowId).all<{ state: string; form_settings_json: string }>()).results

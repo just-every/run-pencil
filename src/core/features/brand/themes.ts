@@ -6,7 +6,8 @@ type ThemeRow = { id: string; name: string; version: number; appearanceJson: str
 type ThemeInput = { name: string; design: ThemeDesign; image?: ThemeUpload | null; font?: ThemeUpload | null }
 const themeColumns = 'id, name, version, appearance_json AS appearanceJson'
 const referenced = `SELECT 1 FROM flow_revisions r JOIN flows f ON f.id=r.flow_id
-  WHERE f.workspace_id=form_themes.workspace_id AND json_extract(r.form_settings_json,'$.themeId')=form_themes.id
+  WHERE f.workspace_id=form_themes.workspace_id AND (r.state='draft' OR r.is_current=1)
+    AND json_extract(r.form_settings_json,'$.themeId')=form_themes.id
   UNION ALL
   SELECT 1 FROM team_templates t WHERE t.workspace_id=form_themes.workspace_id AND t.retired_at IS NULL
     AND json_extract(t.structure_json,'$.formSettings.themeId')=form_themes.id`
@@ -21,18 +22,24 @@ export class FormThemes {
   }
 
   async list(workspaceId: string): Promise<ThemeEntry[]> {
-    const [themes, uses] = await this.db.batch([
+    const [themes, uses, templates] = await this.db.batch([
       this.db.prepare(`SELECT ${themeColumns} FROM form_themes WHERE workspace_id=? ORDER BY name, id`).bind(workspaceId),
       this.db.prepare(`SELECT DISTINCT json_extract(r.form_settings_json,'$.themeId') AS themeId, f.id, f.title
         FROM flows f JOIN flow_revisions r ON r.flow_id=f.id
         WHERE f.workspace_id=? AND (r.state='draft' OR r.is_current=1) AND json_type(r.form_settings_json,'$.themeId')='text'
         ORDER BY f.title,f.id`).bind(workspaceId),
+      this.db.prepare(`SELECT json_extract(structure_json,'$.formSettings.themeId') AS themeId, name
+        FROM team_templates WHERE workspace_id=? AND retired_at IS NULL
+          AND json_type(structure_json,'$.formSettings.themeId')='text'
+        ORDER BY name,id`).bind(workspaceId),
     ])
     return (themes.results as ThemeRow[]).map(({ appearanceJson, ...row }) => ({
       ...row,
       appearance: JSON.parse(appearanceJson),
       forms: (uses.results as { themeId: string; id: string; title: string }[])
         .filter(use => use.themeId === row.id).map(({ id, title }) => ({ id, title })),
+      templates: (templates.results as { themeId: string; name: string }[])
+        .filter(use => use.themeId === row.id).map(({ name }) => name),
     }))
   }
 
@@ -87,12 +94,13 @@ export class FormThemes {
   }
 
   async draftAsset(workspaceId: string, id: string, slot: ThemeAssetSlot) {
-    return this.assets.read((await this.get(workspaceId, id))[slot])
+    return this.assets.read(workspaceId, (await this.get(workspaceId, id))[slot])
   }
 
   async publishedAsset(revisionId: string, slot: ThemeAssetSlot) {
-    const revision = await this.db.prepare(`SELECT json_extract(r.form_settings_json,'$.themeSnapshot') AS snapshot
-      FROM flow_revisions r JOIN flows f ON f.id=r.flow_id WHERE r.id=? AND r.state='published' AND f.status IN ('open','closed')`).bind(revisionId).first<{ snapshot: string | null }>()
-    return this.assets.read(revision?.snapshot ? (JSON.parse(revision.snapshot) as FormTheme)[slot] : undefined)
+    const revision = await this.db.prepare(`SELECT f.workspace_id AS workspaceId, json_extract(r.form_settings_json,'$.themeSnapshot') AS snapshot
+      FROM flow_revisions r JOIN flows f ON f.id=r.flow_id WHERE r.id=? AND r.state='published' AND f.status IN ('open','closed')`).bind(revisionId).first<{ workspaceId: string; snapshot: string | null }>()
+    if (!revision?.snapshot) throw new NotFoundError('This theme asset is not available.')
+    return this.assets.read(revision.workspaceId, (JSON.parse(revision.snapshot) as FormTheme)[slot], true)
   }
 }

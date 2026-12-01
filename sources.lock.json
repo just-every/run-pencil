@@ -1845,7 +1845,7 @@
       "executable": false
     },
     "scripts/deployment-data-objects.mjs": {
-      "sha256": "9400fdfd9a640b9672c8f9ff35604d3ba1a8b7616a8be346d5d6bbc4d18ff848",
+      "sha256": "fd241acdfeef18e0e4489144908fb783d2078953ce38808b47aaeecf37175f8b",
       "executable": false
     },
     "scripts/deployment-data-page.mjs": {
@@ -1905,7 +1905,7 @@
       "executable": false
     },
     "scripts/deployment-data.check.mjs": {
-      "sha256": "ab71e70dd24bef8c97c3103b407b6f55debe40b297c18fbb9e6a07f6f457d830",
+      "sha256": "a75f07454a62a0ddfe59ebf95f2cb9040a6e944babdc3c685eba5bf489d2f57e",
       "executable": false
     },
     "scripts/deployment-data.mjs": {
@@ -5601,7 +5601,7 @@
       "executable": false
     },
     "src/core/features/brand/theme-assets.ts": {
-      "sha256": "bcaf0d1f20c88615d10ebb1cb16e54502fde926b6078ebbf668878576b9f8594",
+      "sha256": "aa25d07f8b90a3fae3fbcb97b890c408cad80f297b70edeb5eb9928fba0444dd",
       "executable": false
     },
     "src/core/features/brand/theme-contrast.ts": {
@@ -5613,7 +5613,7 @@
       "executable": false
     },
     "src/core/features/brand/themes.ts": {
-      "sha256": "599c840c70e8027609c71f7105086f0ea5e41f53a2341d5458640a845a4df254",
+      "sha256": "70a80d368207900775bd3bb9ffd1fef20fea6f609b596a76b3f255c1c5f2d3aa",
       "executable": false
     },
     "src/core/features/brand/ui/BrandIdentity.tsx": {
@@ -5629,7 +5629,7 @@
       "executable": false
     },
     "src/core/features/brand/ui/ThemePicker.tsx": {
-      "sha256": "03f95624415554527ddcc6273a30f67717908b0f82be68c85d4d22f83cf5ffa1",
+      "sha256": "01d09d77d1bf7974e09c23dcb784a3bf121120f9b7bd8f066d575af723d7a82d",
       "executable": false
     },
     "src/core/features/brand/ui/themes.css": {
@@ -6377,7 +6377,7 @@
       "executable": false
     },
     "src/core/features/importing/fields.ts": {
-      "sha256": "77119bd4ae92669ff7212b08647821e858014c9ae4aa22c0d1428b22cc62acb4",
+      "sha256": "4b7ffe8fe1e1000d96c3039ae2a3747328a1633ee85420a50f54b27183a573a4",
       "executable": false
     },
     "src/core/features/importing/google-fields.ts": {
@@ -8205,7 +8205,7 @@
       "executable": false
     },
     "src/core/shared/formTheme.ts": {
-      "sha256": "995fc213ec92afacaba6f38e602852708ba13bdc7c0ebdbb1456ffd60785f168",
+      "sha256": "b9386e6b7a5812ac13a6bba2473262fd9596d7d3ef651321932ddb9419a8f1a8",
       "executable": false
     },
     "src/core/shared/hiddenFields.ts": {
@@ -9601,7 +9601,7 @@
       "executable": false
     },
     "tests/runtime/form-themes.worker.test.ts": {
-      "sha256": "d312933a5b0097b750163e511d18e859342c2ad8d99180f6393c51b098e15236",
+      "sha256": "50fce04da4d8fd7c0a93f53b4eff6bdd88d9443db40041042c77f948584e74e0",
       "executable": false
     },
     "tests/runtime/foundation-fixture.ts": {
@@ -9861,7 +9861,7 @@
       "executable": false
     },
     "tests/runtime/typeform-definition.worker.test.ts": {
-      "sha256": "5ca2d48b6db5b91dbebeb3d63f9f894f271a9da5922eb06e9b25fb6e6c7d5c17",
+      "sha256": "f907a5a4b4f3bb9d1eff4835e44809ed2ecfad08fec683f3cad77e784175c87e",
       "executable": false
     },
     "tests/runtime/upgrades.worker.test.ts": {

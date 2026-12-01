@@ -31,28 +31,33 @@ export async function checkObject(object) {
   return bytes;
 }
 export function* objectReferences(table, rows) {
-  const names = ['form_settings_json', 'policy_snapshot_json', 'structure_json', 'appearance_json'];
+  const names = ['form_settings_json', 'policy_snapshot_json', 'structure_json'];
   if (table.name?.startsWith('ik_')) names.push('plan_json','record_json','value_json','attachment_json');
-  const columns = names.map(name => table.columns.indexOf(name)).filter(index => index >= 0);
-  if (!columns.length) return;
-  function* visit(value) {
-    if (!value || typeof value !== 'object') return;
-    for (const asset of [value.image, value.font]) {
+  const themeColumn = table.name === 'form_themes' ? 'appearance_json' : table.name === 'flow_revisions' ? 'form_settings_json' : undefined;
+  if (themeColumn === 'appearance_json') names.push(themeColumn);
+  function* themeAssets(value) {
+    for (const asset of [value?.image, value?.font]) {
       if (asset && typeof asset.key === 'string' && asset.key.startsWith('themes/')) yield asset;
     }
+  }
+  function* visit(value) {
+    if (!value || typeof value !== 'object') return;
     const image = value.linkPreview?.image;
     if (image && typeof image.key === 'string' && image.key.startsWith('previews/')) yield image;
     for (const child of Object.values(value)) yield* visit(child);
   }
-  for (const row of rows) for (const index of columns) {
+  const columns = names.map(name => [name, table.columns.indexOf(name)]).filter(([, index]) => index >= 0);
+  for (const row of rows) for (const [name, index] of columns) {
     if (row[index]?.type !== 'text') continue;
-    yield* visit(JSON.parse(row[index].value));
+    const value = JSON.parse(row[index].value);
+    if (name === themeColumn) yield* themeAssets(name === 'appearance_json' ? value : value?.themeSnapshot);
+    if (name !== 'appearance_json') yield* visit(value);
   }
 }
 export function requireObjectReferences(tables, objects) {
   for (const table of tables) for (const reference of objectReferences(table, table.rows)) {
     const object = objects.get(reference.key);
-    if (!object || reference.mime !== object.mime) throw Error('Backup is missing a referenced form image. Preserve the deployment and export with FORM_ASSETS.');
+    if (!object || reference.mime !== object.mime) throw Error('Backup is missing a referenced form asset. Preserve the deployment and export with FORM_ASSETS.');
   }
 }
 export async function* bucketObjects(bucket) {

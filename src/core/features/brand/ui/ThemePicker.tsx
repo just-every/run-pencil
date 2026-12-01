@@ -55,12 +55,13 @@ function ThemeEditor({ current, initial, disabled, onSave, onRemove, onDuplicate
         })}
       </div>
       {current?.forms.length ? <p>Used by {current.forms.map(form => form.title).join(', ')}. Published forms pick up changes when republished.</p> : null}
+      {current?.templates.length ? <p>Used by team templates {current.templates.join(', ')}.</p> : null}
       {error ? <p role="alert">{error}</p> : null}
       <div className="builder-actions">
         <button className="primary-button focus-ring" type="submit">Save theme</button>
         {current ? <>
           <button className="secondary-button focus-ring" type="button" onClick={() => onDuplicate(name !== current.name ? name : `${current.name.slice(0, 95)} copy`)}>Duplicate theme</button>
-          <button className="danger-button focus-ring" type="button" disabled={current.forms.length > 0} onClick={onRemove}>Delete theme</button>
+          <button className="danger-button focus-ring" type="button" disabled={current.forms.length > 0 || current.templates.length > 0} onClick={onRemove}>Delete theme</button>
         </> : null}
       </div>
     </fieldset>

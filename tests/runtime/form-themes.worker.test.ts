@@ -28,10 +28,14 @@ contract('BRAND-002', 'publication validates contrast and freezes each workspace
   await env.DB.prepare("INSERT INTO workspaces(id,name,time_zone,sending_window_start,sending_window_end,created_at,updated_at) VALUES (?,'Foreign workspace','UTC','09:00','17:00',?,?)").bind(workspace, timestamp, timestamp).run()
   await env.DB.prepare('INSERT INTO form_themes(id,workspace_id,name,appearance_json) VALUES (?,?,?,?)').bind(foreign, workspace, 'Foreign theme', JSON.stringify(design)).run()
   expect((await f.call(`${library}/${foreign}`)).status).toBe(404)
+  expect((await f.call(`${library}/${foreign}/image`)).status).toBe(404)
   expect((await f.save({ ...f.settings, themeId: foreign })).status).toBe(404)
   expect((await f.save({ ...f.settings, themeId: id, themeSnapshot: design })).status).toBe(400)
   expect((await f.save({ ...f.settings, themeId: id })).status).toBe(200)
   expect((await f.call(`${library}/${id}`, undefined, { method: 'DELETE' })).status).toBe(400)
+  const draftImage = await f.call(`${library}/${id}/image`)
+  expect(draftImage.status).toBe(200)
+  expect(draftImage.headers.get('Access-Control-Allow-Origin')).toBeNull()
 
   const refused = await f.publish()
   expect(refused.status).toBe(400)
@@ -80,7 +84,7 @@ contract('BRAND-002', 'publication validates contrast and freezes each workspace
   expect(copied.formSettings).toMatchObject({ themeId: id })
   expect(copied.formSettings).not.toHaveProperty('themeSnapshot')
   expect(await (await f.call(library)).json<ThemeEntry[]>()).toEqual([
-    expect.objectContaining({ id, forms: [{ id: copy.id, title: 'Campaign copy' }, { id: f.id, title: 'Customer feedback' }] }),
+    expect.objectContaining({ id, forms: [{ id: copy.id, title: 'Campaign copy' }, { id: f.id, title: 'Customer feedback' }], templates: ['Campaign template'] }),
   ])
 
   expect((await f.publish()).status).toBe(201)
@@ -98,4 +102,14 @@ contract('BRAND-002', 'publication validates contrast and freezes each workspace
   expect((await f.call(`${library}/${spare.id}`, undefined, { method: 'DELETE' })).status).toBe(204)
   const deletion = await env.DB.prepare("SELECT actor_operator_id AS actor FROM audit_entries WHERE kind='theme.deleted' AND subject_id=?").bind(spare.id).first()
   expect(deletion).toEqual({ actor: f.operatorId })
+
+  const { themeId: _choice, ...copySettings } = copied.formSettings!
+  expect((await f.call(`/api/app/flows/${copy.id}/draft/settings`, { expectedVersion: copied.flow.draftVersion, settings: copySettings }, { method: 'PUT' })).status).toBe(200)
+  expect((await f.save(f.settings)).status).toBe(200)
+  expect((await f.call(`${library}/${id}`, undefined, { method: 'DELETE' })).status).toBe(400)
+  expect((await f.publish()).status).toBe(201)
+  expect((await f.call(`${library}/${id}`, undefined, { method: 'DELETE' })).status).toBe(400)
+  expect((await f.call(`/api/app/templates/${template.id}`, undefined, { method: 'DELETE' })).status).toBe(204)
+  expect((await f.call(`${library}/${id}`, undefined, { method: 'DELETE' })).status).toBe(204)
+  expect((await f.call(`/api/public/brand/themes/${live.revision.id}/image`, undefined, { auth: false })).status).toBe(200)
 })

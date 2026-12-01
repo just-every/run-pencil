@@ -89,6 +89,7 @@ export function mapFields(definition: Record<string, any>, scope: string, forbid
   }
   steps.forEach((step, i) => { if (step.kind !== 'completion') step.next = steps[i + 1]?.id ?? null })
   const settings = mapTypeformSettings(definition.settings, report)
-  for (const key of Object.keys(definition)) if (!['id', 'title', 'fields', 'welcome_screens', 'thankyou_screens', 'logic', 'settings'].includes(key)) report.push({ location: `/${key}`, label: key, sourceType: 'form property', state: 'unsupported', change: 'Omitted', reason: ['hidden', 'variables'].includes(key) ? 'Hidden fields, variables and scoring are never imported.' : 'Settings, styling, integrations and other form properties are not reproduced.' })
+  if ('theme' in definition) report.push({ location: '/theme', label: 'Form theme', sourceType: 'form property', state: 'unsupported', change: 'Theme omitted', reason: 'Typeform theme colors, fonts, backgrounds and layouts are not imported. Recreate them in Form design.' })
+  for (const key of Object.keys(definition)) if (!['id', 'title', 'fields', 'welcome_screens', 'thankyou_screens', 'logic', 'settings', 'theme'].includes(key)) report.push({ location: `/${key}`, label: key, sourceType: 'form property', state: 'unsupported', change: 'Omitted', reason: ['hidden', 'variables'].includes(key) ? 'Hidden fields, variables and scoring are never imported.' : 'Settings, styling, integrations and other form properties are not reproduced.' })
   return { title: String(definition.title ?? ''), steps, rules: [], report, ...(settings ? { settings } : {}) }
 }
