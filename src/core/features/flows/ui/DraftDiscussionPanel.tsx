@@ -2,14 +2,19 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../../../app/api'
 import type { DraftDiscussionView } from '../draft-discussion'
 
-export function DraftDiscussionPanel({ flowId, stepId, initiallyOpen }: { flowId: string; stepId: string; initiallyOpen: boolean }) {
+export function DraftDiscussionPanel({ flowId, stepId, initiallyOpen, lastSavedBy }: { flowId: string; stepId: string; initiallyOpen: boolean; lastSavedBy: string | null }) {
   const [open, setOpen] = useState(initiallyOpen)
   useEffect(() => {
     if (initiallyOpen) setOpen(true)
   }, [initiallyOpen])
 
   return <details className="draft-discussion" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary className="focus-ring">Draft comments</summary>
+    <summary className="focus-ring">
+      <span className="draft-discussion-heading">
+        <span>Draft comments</span>
+        <span className="muted builder-saved-by">{lastSavedBy ? `Last saved by ${lastSavedBy}` : 'No editor recorded for this step.'}</span>
+      </span>
+    </summary>
     {open ? <Discussion flowId={flowId} stepId={stepId} /> : null}
   </details>
 }

@@ -6133,7 +6133,7 @@
       "executable": false
     },
     "src/core/features/flows/ui/authoring.css": {
-      "sha256": "4035c59718557a5d803773a9993105be90a510bae2a9e4237791980ebb98506c",
+      "sha256": "5d49f55e6ff0016db5b4aa26c0f891b7f166032b1cafb19954b034295af8d686",
       "executable": false
     },
     "src/core/features/flows/ui/BranchEditor.tsx": {
@@ -6177,7 +6177,7 @@
       "executable": false
     },
     "src/core/features/flows/ui/DraftDiscussionPanel.tsx": {
-      "sha256": "fd1ebd3588134a935acb0caef63d9162796aaa06211357238b0e38ef27976f2a",
+      "sha256": "97fa421a71203b762cab51577856e815d960c21f751289c7f6b833994e05a8c9",
       "executable": false
     },
     "src/core/features/flows/ui/DraftPreview.tsx": {
@@ -6185,7 +6185,7 @@
       "executable": false
     },
     "src/core/features/flows/ui/FlowBuilderPage.tsx": {
-      "sha256": "a9d5012c0537aebdb66cfdb0db00a9b6e4d9259890689837bfdcfd33c10d5878",
+      "sha256": "118203b53ac6da3d4fb5dab1b57dcd970facec3117c1bb7e55f8765e21cdf2a9",
       "executable": false
     },
     "src/core/features/flows/ui/FlowLifecycle.tsx": {
@@ -8749,7 +8749,7 @@
       "executable": false
     },
     "tests/e2e/authoring.spec.ts": {
-      "sha256": "0e900a1d1391f16d27a8fa34ad97c27831a436c520221fa490dda80883c9b5d2",
+      "sha256": "4fe0e0cd24037047c64147cf9637f2c1d30d036e8227b37a4f712bbffc282b19",
       "executable": false
     },
     "tests/e2e/brand-helpers.ts": {
