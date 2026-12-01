@@ -235,3 +235,13 @@
 .builder-status a { color: inherit; text-decoration: underline 1.5px var(--line-bright); text-underline-offset: 4px; }
 .builder-add .action-menu { width: 100%; }
 @media (max-width: 760px) { .builder-add .action-menu { flex: 1 1 100%; } }
+
+.builder-saved-by { margin-block: 4px 12px; font-size: 0.875rem; }
+.draft-discussion { border-top: 1px solid var(--line); padding-block: 12px; }
+.draft-discussion summary { cursor: pointer; font-weight: 600; padding-block: 8px; }
+.draft-discussion-content, .draft-comment-form { display: grid; gap: 12px; min-width: 0; }
+.draft-comment-list { list-style: none; padding: 0; margin: 0; }
+.draft-comment-list li { padding-block: 10px; border-bottom: 1px solid var(--line); }
+.draft-comment-list p { margin: 0; overflow-wrap: anywhere; }
+.draft-comment-body { white-space: pre-wrap; }
+.draft-comment-form > button { justify-self: start; }

@@ -17,7 +17,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | ROLE-001 | Workspace roles | target | missing |  |
 | ROLE-002 | Per-form access and folders | target | missing |  |
 | ROLE-003 | Single sign-on and provisioning | target | missing |  |
-| ROLE-004 | Builder collaboration | target | missing |  |
+| ROLE-004 | Builder collaboration | published | done | `tests/e2e/review-corrections.spec.ts`; `tests/runtime/access-foundation.worker.test.ts` |
 | WS-001 | Workspace time zone | published | done | `tests/e2e/publication-zone.spec.ts`; `tests/runtime/access-foundation.worker.test.ts`; `tests/runtime/analysis-safety.worker.test.ts` |
 | WS-002 | Sending hours | published | done | `tests/runtime/access-foundation.worker.test.ts`; `tests/runtime/distribution.worker.test.ts`; `tests/runtime/feedback-digest.worker.test.ts` |
 | WS-003 | Optional externals are configuration, not degradation | published | done | `tests/e2e/review-corrections.spec.ts`; `tests/runtime/optional-configuration.worker.test.ts` |

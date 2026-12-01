@@ -133,6 +133,15 @@ const archiveCase0 = { name: "complete archive restores R2 bytes and ownership m
 const archiveCase1 = { name: "full current-data roundtrip preserves prefill markers, disabled confirmation history, webhook endpoints without their signing secret, stable revisions, quarantine, receipts, historical actors, auth, effects, exact text and int64", run: () => {
   const f = fixture();
   try {
+    const source = new DatabaseSync(f.source);
+    try {
+      source.prepare("INSERT INTO operators (id,workspace_id,email,display_name,is_setup_operator,created_at,updated_at) VALUES ('teammate','workspace','teammate@example.test','Teammate',0,?,?)").run(stamp, stamp);
+      source.prepare("INSERT INTO flow_revisions (id,flow_id,number,state,title,created_at,updated_at) VALUES ('draft','flow',3,'draft','Revision 3',?,?)").run(stamp, stamp);
+      source.prepare("INSERT INTO flow_steps (id,revision_id,position,kind,question_type,prompt,required,stable_id,last_saved_by_operator_id,created_at,updated_at) VALUES ('draft-question','draft',0,'question','long_text','Question 3',1,'stable-question','operator',?,?)").run(stamp, stamp);
+      source.prepare("INSERT INTO draft_step_threads (id,step_id,resolved_at,resolved_by_operator_id) VALUES ('thread','draft-question',?,'teammate')").run(stamp);
+      source.prepare("INSERT INTO draft_step_comments (id,thread_id,author_id,body,created_at) VALUES ('comment','thread','operator','Private draft review',?)").run(stamp);
+      source.prepare("INSERT INTO draft_mention_notifications (comment_id,operator_id,read_at) VALUES ('comment','teammate',?)").run(stamp);
+    } finally { source.close(); }
     const exported = exportData(f.source, f.archive);
     assert.deepEqual(JSON.parse(readFileSync(f.archive, 'utf8')).payload.tables.find(table => table.name === 'integration_connections').rows, []);
     assert.equal(statSync(f.archive).mode & 0o777, 0o600);
@@ -171,6 +180,12 @@ const archiveCase1 = { name: "full current-data roundtrip preserves prefill mark
     for (const table of ['operator_sessions', 'auth_magic_links', 'oa_tokens', 'oa_sessions']) assert.equal(database.prepare(`SELECT count(*) AS n FROM ${table}`).get().n, 0, table);
     assert.equal(database.prepare('SELECT operator_id FROM oa_external_identities').get().operator_id, 'operator');
     assert.equal(database.prepare('SELECT initialized_at FROM local_fixture_initializations').get().initialized_at, stamp);
+    assert.deepEqual({ ...database.prepare(`
+      SELECT s.last_saved_by_operator_id AS saver, t.resolved_by_operator_id AS resolver, c.author_id AS author,
+        c.body, n.operator_id AS recipient, n.read_at AS readAt
+      FROM draft_mention_notifications n JOIN draft_step_comments c ON c.id = n.comment_id
+      JOIN draft_step_threads t ON t.id = c.thread_id JOIN flow_steps s ON s.id = t.step_id
+    `).get() }, { saver: 'operator', resolver: 'teammate', author: 'operator', body: 'Private draft review', recipient: 'teammate', readAt: stamp });
     assert.equal(database.prepare('SELECT name FROM team_templates').get().name, 'Reusable intake');
     assert.equal(JSON.parse(database.prepare('SELECT structure_json FROM team_templates').get().structure_json).steps[0].nextStepStableId, 'template-end');
     assert.equal(database.prepare('SELECT count FROM revision_view_counters').get().count, 5);

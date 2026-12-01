@@ -127,7 +127,10 @@ const retained = {
   // Upgrade-time public preview defaults travel with their immutable revision.
   revision_link_previews: 'revision_id preview_json',
   flow_revisions: 'form_settings_json id flow_id number state title published_at created_at updated_at is_current admission_closed_at admission_close_reason deadline_at deadline_time_zone target_completed_responses policy_snapshot_json invitation_reserved_count',
-  flow_steps: 'id revision_id position kind question_type prompt helper_text required created_at updated_at stable_id next_step_stable_id question_settings_json',
+  flow_steps: 'id revision_id position kind question_type prompt helper_text required created_at updated_at stable_id next_step_stable_id question_settings_json last_saved_by_operator_id',
+  draft_step_threads: 'id step_id resolved_at resolved_by_operator_id',
+  draft_step_comments: 'id thread_id author_id body created_at',
+  draft_mention_notifications: 'comment_id operator_id read_at',
   flows: 'id workspace_id slug title status draft_version last_activity_at created_at updated_at',
   invitation_launches: 'id workspace_id revision_id command_key policy_json actor_operator_id created_at',
   invitation_participants: 'id launch_id workspace_id revision_id contact_id email_snapshot name_snapshot sms_mobile_snapshot delivery_status response_status completed_at completion_step_id created_at',

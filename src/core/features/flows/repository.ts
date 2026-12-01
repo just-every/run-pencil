@@ -2,15 +2,17 @@ import { admittedResponseSql } from '../payments/admission'
 import { agentAuditDetails, type NativeAgentAttribution } from '../audit'
 import { createFlowStructure, type FlowStructure } from './structure'
 import { readCurrentPublicSnapshot } from './publicSnapshot'
-import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, getTableColumns, inArray, ne, sql } from 'drizzle-orm'
 import type { PencilDatabase } from '../../platform/db/repository'
-import { choiceOptions, flowBranchRules, flowRevisions, flowSteps, flows, workspaces } from '../../platform/db/schema'
+import { choiceOptions, flowBranchRules, flowRevisions, flowSteps, flows, operators, workspaces } from '../../platform/db/schema'
 
 type DraftVersion = { operatorId?: string; flowId: string; revisionId: string; expectedVersion: number; now: string }
 
 export type StoredStep = typeof flowSteps.$inferSelect
 export type StoredChoice = typeof choiceOptions.$inferSelect
 export type StoredBranchRule = Omit<typeof flowBranchRules.$inferSelect, 'conditionJson'> & { conditionJson?: string | null }
+
+const draftSaver = `(SELECT id FROM operators WHERE id = ? AND workspace_id = (SELECT workspace_id FROM flows WHERE id = ?))`
 
 function changedRows(result: D1Result<unknown>) {
   return result.results.length
@@ -59,7 +61,7 @@ export class FlowRepository {
 
   async updateScreen(input: DraftVersion & {changes:Array<{id:string;settings:Record<string,unknown>|null;nextStepId:string|null}>}) {
     const result = await this.auditedDraft(input,[
-      ...input.changes.map(change => this.binding.prepare(`UPDATE flow_steps SET question_settings_json=?,next_step_stable_id=?,updated_at=? WHERE revision_id=? AND stable_id=? AND EXISTS(SELECT 1 FROM flows WHERE id=? AND draft_version=?)`).bind(change.settings?JSON.stringify(change.settings):null,change.nextStepId,input.now,input.revisionId,change.id,input.flowId,input.expectedVersion)),
+      ...input.changes.map(change => this.binding.prepare(`UPDATE flow_steps SET question_settings_json=?,next_step_stable_id=?,updated_at=?,last_saved_by_operator_id=${draftSaver} WHERE revision_id=? AND stable_id=? AND EXISTS(SELECT 1 FROM flows WHERE id=? AND draft_version=?)`).bind(change.settings?JSON.stringify(change.settings):null,change.nextStepId,input.now,input.operatorId ?? null,input.flowId,input.revisionId,change.id,input.flowId,input.expectedVersion)),
       this.binding.prepare('UPDATE flows SET draft_version=draft_version+1,updated_at=?,last_activity_at=? WHERE id=? AND draft_version=? RETURNING id').bind(input.now,input.now,input.flowId,input.expectedVersion),
     ])
     return result.at(-1)!.results.length > 0
@@ -205,7 +207,9 @@ export class FlowRepository {
     const [flowRows, revisionRows, steps, choiceRows, rules] = await this.database.batch([
       this.database.select().from(flows).where(and(eq(flows.id, flowId), eq(flows.workspaceId, workspaceId))),
       this.database.select().from(flowRevisions).where(inArray(flowRevisions.id, ownedDrafts)).orderBy(desc(flowRevisions.number)),
-      this.database.select().from(flowSteps).where(inArray(flowSteps.revisionId, ownedDrafts)).orderBy(flowSteps.position),
+      this.database.select({ ...getTableColumns(flowSteps), lastSavedBy: operators.displayName }).from(flowSteps)
+        .leftJoin(operators, and(eq(operators.id, flowSteps.lastSavedByOperatorId), eq(operators.workspaceId, workspaceId)))
+        .where(inArray(flowSteps.revisionId, ownedDrafts)).orderBy(flowSteps.position),
       this.database.select({ choice: choiceOptions }).from(choiceOptions)
         .innerJoin(flowSteps, eq(flowSteps.id, choiceOptions.stepId))
         .where(inArray(flowSteps.revisionId, ownedDrafts)).orderBy(choiceOptions.position),
@@ -236,10 +240,10 @@ export class FlowRepository {
     const results = await this.auditedDraft(input, [
       this.binding.prepare(`
         UPDATE flow_steps
-        SET question_type = ?, prompt = ?, helper_text = ?, required = ?, next_step_stable_id = ?, question_settings_json = ?, updated_at = ?
+        SET question_type = ?, prompt = ?, helper_text = ?, required = ?, next_step_stable_id = ?, question_settings_json = ?, updated_at = ?, last_saved_by_operator_id = ${draftSaver}
         WHERE revision_id = ? AND stable_id = ?
           AND EXISTS (SELECT 1 FROM flows WHERE id = ? AND draft_version = ?) RETURNING id
-      `).bind(input.questionType, input.prompt, input.helperText, input.required ? 1 : 0, input.nextStepStableId, input.questionSettingsJson, input.now, input.revisionId, input.stepStableId, input.flowId, input.expectedVersion),
+      `).bind(input.questionType, input.prompt, input.helperText, input.required ? 1 : 0, input.nextStepStableId, input.questionSettingsJson, input.now, input.operatorId ?? null, input.flowId, input.revisionId, input.stepStableId, input.flowId, input.expectedVersion),
       deleteMissingChoices,
       this.binding.prepare(`UPDATE choice_options SET position = -position - 1, value = ? || id WHERE step_id IN (SELECT id FROM flow_steps WHERE revision_id = ? AND stable_id = ?) AND ${choiceGuard}`).bind(`editing-${crypto.randomUUID()}-`, input.revisionId, input.stepStableId, input.flowId, input.expectedVersion),
       ...input.choices.map((choice) => this.binding.prepare(`
@@ -267,18 +271,18 @@ export class FlowRepository {
     const statements: D1PreparedStatement[] = [
       this.binding.prepare('UPDATE flow_steps SET position = -position - 1 WHERE revision_id = ? AND position >= ? AND EXISTS (SELECT 1 FROM flows WHERE id = ? AND draft_version = ?)').bind(input.revisionId, input.step.position, input.flowId, input.expectedVersion),
       this.binding.prepare('UPDATE flow_steps SET position = -position WHERE revision_id = ? AND position < 0 AND EXISTS (SELECT 1 FROM flows WHERE id = ? AND draft_version = ?)').bind(input.revisionId, input.flowId, input.expectedVersion),
-      this.binding.prepare('UPDATE flow_steps SET next_step_stable_id = ?, updated_at = ? WHERE revision_id = ? AND stable_id = ? AND EXISTS (SELECT 1 FROM flows WHERE id = ? AND draft_version = ?)').bind(input.step.stableId, input.now, input.revisionId, input.connectPrevious ?? null, input.flowId, input.expectedVersion),
+      this.binding.prepare(`UPDATE flow_steps SET next_step_stable_id = ?, updated_at = ?, last_saved_by_operator_id = ${draftSaver} WHERE revision_id = ? AND stable_id = ? AND EXISTS (SELECT 1 FROM flows WHERE id = ? AND draft_version = ?)`).bind(input.step.stableId, input.now, input.operatorId ?? null, input.flowId, input.revisionId, input.connectPrevious ?? null, input.flowId, input.expectedVersion),
       this.binding.prepare(`
         INSERT INTO flow_steps (
           id, revision_id, position, stable_id, kind, question_type, prompt, helper_text, required,
-          next_step_stable_id, question_settings_json, created_at, updated_at
+          next_step_stable_id, question_settings_json, created_at, updated_at, last_saved_by_operator_id
         )
-        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${draftSaver}
         WHERE EXISTS (SELECT 1 FROM flows WHERE id = ? AND draft_version = ?) RETURNING id
       `).bind(
         input.step.id, input.step.revisionId, input.step.position, input.step.stableId, input.step.kind, input.step.questionType,
         input.step.prompt, input.step.helperText, input.step.required ? 1 : 0, input.step.nextStepStableId,
-        input.step.questionSettingsJson, input.step.createdAt, input.step.updatedAt, input.flowId, input.expectedVersion,
+        input.step.questionSettingsJson, input.step.createdAt, input.step.updatedAt, input.operatorId ?? null, input.flowId, input.flowId, input.expectedVersion,
       ),
       ...input.choices.map((choice) => this.binding.prepare(`
         INSERT INTO choice_options (id, step_id, stable_id, value, label, position, created_at, updated_at)
@@ -357,10 +361,18 @@ export class FlowRepository {
         SELECT ?, ?, ?, 'draft', ?, NULL, 0, NULL, NULL, NULL, NULL, NULL, (SELECT json_object('studio',json_extract(policy_snapshot_json,'$.studio')) FROM flow_revisions WHERE id=? AND json_type(policy_snapshot_json,'$.studio')='object'), ?, ?, ? WHERE ${guarded} RETURNING id
       `).bind(input.newDraft.id, input.newDraft.flowId, input.newDraft.number, input.newDraft.title, input.currentRevisionId, input.newDraft.formSettingsJson ?? '{}', input.newDraft.createdAt, input.newDraft.updatedAt, input.flowId, input.expectedVersion),
       ...input.newSteps.map((step) => this.binding.prepare(`
-        INSERT INTO flow_steps (id, revision_id, position, stable_id, kind, question_type, prompt, helper_text, required, next_step_stable_id, question_settings_json, created_at, updated_at)
-        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+        INSERT INTO flow_steps (id, revision_id, position, stable_id, kind, question_type, prompt, helper_text, required, next_step_stable_id, question_settings_json, created_at, updated_at, last_saved_by_operator_id)
+        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
         WHERE EXISTS (SELECT 1 FROM flow_revisions WHERE id = ?) AND ${guarded}
-      `).bind(step.id, step.revisionId, step.position, step.stableId, step.kind, step.questionType, step.prompt, step.helperText, step.required ? 1 : 0, step.nextStepStableId, step.questionSettingsJson, step.createdAt, step.updatedAt, input.newDraft.id, input.flowId, input.expectedVersion)),
+      `).bind(step.id, step.revisionId, step.position, step.stableId, step.kind, step.questionType, step.prompt, step.helperText, step.required ? 1 : 0, step.nextStepStableId, step.questionSettingsJson, step.createdAt, step.updatedAt, step.lastSavedByOperatorId ?? null, input.newDraft.id, input.flowId, input.expectedVersion)),
+      this.binding.prepare(`
+        UPDATE draft_step_threads SET step_id = (
+          SELECT successor.id FROM flow_steps previous JOIN flow_steps successor
+            ON successor.stable_id = previous.stable_id AND successor.revision_id = ?
+          WHERE previous.id = draft_step_threads.step_id
+        )
+        WHERE step_id IN (SELECT id FROM flow_steps WHERE revision_id = ?) AND ${guarded}
+      `).bind(input.newDraft.id, input.currentRevisionId, input.flowId, input.expectedVersion),
       ...input.newChoices.map((choice) => this.binding.prepare(`
         INSERT INTO choice_options (id, step_id, stable_id, value, label, position, created_at, updated_at)
         SELECT ?, ?, ?, ?, ?, ?, ?, ?

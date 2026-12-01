@@ -218,7 +218,8 @@ export class FlowService {
 
   private builderDraft({ flow, revision, steps, choices, rules }: Awaited<ReturnType<FlowService['requireDraftSnapshot']>>) {
     const generatedStepIds = new Set<string>(revision.policySnapshotJson ? JSON.parse(revision.policySnapshotJson).studio?.generatedStepIds ?? [] : [])
-    return { formSettings: formSettings(revision.formSettingsJson), branchSelection: evaluateFlowPolicies(this.policyConfiguration)['flow.branch-selection.v1'], flow, revision: this.publicRevision(revision), steps: publicSteps(steps).map(step => ({ ...step, generated: generatedStepIds.has(step.id) })), choices: publicChoices(steps, choices), branchRules: publicRules(rules) }
+    const lastSavedBy = new Map(steps.map(step => [step.stableId, step.lastSavedBy]))
+    return { formSettings: formSettings(revision.formSettingsJson), branchSelection: evaluateFlowPolicies(this.policyConfiguration)['flow.branch-selection.v1'], flow, revision: this.publicRevision(revision), steps: publicSteps(steps).map(step => ({ ...step, generated: generatedStepIds.has(step.id), lastSavedBy: lastSavedBy.get(step.id) ?? null })), choices: publicChoices(steps, choices), branchRules: publicRules(rules) }
   }
 
   private async hasUnpublishedChanges(workspaceId: string, flowId: string) {

@@ -150,6 +150,7 @@ export const flowSteps = sqliteTable(
     required: integer('required', { mode: 'boolean' }).notNull(),
     nextStepStableId: text('next_step_stable_id'),
     questionSettingsJson: text('question_settings_json'),
+    lastSavedByOperatorId: text('last_saved_by_operator_id').references(() => operators.id, { onDelete: 'set null' }),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
   },
@@ -157,6 +158,7 @@ export const flowSteps = sqliteTable(
     uniqueIndex('flow_steps_revision_position_unique').on(table.revisionId, table.position),
     uniqueIndex('flow_steps_revision_stable_id_unique').on(table.revisionId, table.stableId),
     index('flow_steps_revision_id').on(table.revisionId),
+    index('flow_steps_last_saved_by').on(table.lastSavedByOperatorId),
   ],
 )
 
