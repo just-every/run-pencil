@@ -6,6 +6,7 @@ import { displayCalendarDate } from '../../shared/dateFormat'
 import { retainedAnswer } from './retainedAnswer'
 import { NotFoundError } from '../../shared/errors'
 import { aggregateRevision } from './aggregate'
+import { screenLayout } from '../../shared/screenLayout'
 import { booleanAnswer } from './answerSummary'
 import { displayContactAnswer } from '../../shared/contactAnswers'
 import { isContactType } from './contactReports'
@@ -158,7 +159,17 @@ export class ReportingRepository {
         WHERE s.revision_id = ? ORDER BY s.position`).bind(revisionId),
       this.binding.prepare(`SELECT s.revision_id AS revisionId, c.stable_id AS id, c.label, s.stable_id AS stepId FROM choice_options c JOIN flow_steps s ON s.id = c.step_id WHERE s.revision_id = ? ORDER BY c.position`).bind(revisionId),
     ])
-    return aggregateRevision(this.binding, { ...revision, filter: { ...filter, revisionId, offset: undefined }, cutoff }, steps.results as ReportStep[], choices.results as ReportChoice[])
+    const reportSteps = steps.results as ReportStep[]
+    if (reportSteps.some(step => step.kind === 'statement')) {
+      const screenMetrics = new Map<string, Pick<ReportStep, 'reached' | 'dropped'>>()
+      for (const { settingsJson, reached, dropped } of reportSteps) {
+        const layout = screenLayout({ questionSettings: JSON.parse(settingsJson ?? '{}') })
+        for (const id of layout?.questionIds ?? []) screenMetrics.set(id, { reached, dropped })
+      }
+      // Inline statements appear as soon as their screen is reached, before any answer is saved.
+      for (const step of reportSteps) if (step.kind === 'statement') Object.assign(step, screenMetrics.get(step.id))
+    }
+    return aggregateRevision(this.binding, { ...revision, filter: { ...filter, revisionId, offset: undefined }, cutoff }, reportSteps, choices.results as ReportChoice[])
   }
 
   async revisionComparison(workspaceId: string, flowId: string, offset = 0) {

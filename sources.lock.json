@@ -825,7 +825,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "4832a01ad48511f80f0b21b29a95702846912afc764b459f45ba16544285d12b",
+      "sha256": "6dffc3593eab5a4e978cbfb9c948e48ff0f9bc3fa4e6898c45712a2666832839",
       "executable": false
     },
     "agent-surface.json": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "c0cad421f520fd7b01b320b614e4e8936fb7c6cf33577d561800cf3f5f53d69c",
+      "sha256": "cd10293b0cf55c01823af3e06f2beb958443a173f467e6a102b5e571c45707b3",
       "executable": false
     },
     "DEMO.md": {
@@ -897,7 +897,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "73a6fefdb074a09d4274d85ba08b5b16123f090d1f1bdbf8b26645aec870a878",
+      "sha256": "b7a576d63c4385233682885e4645efe076e664d0d3f240756594bb5e40328cc4",
       "executable": false
     },
     "docs/contract-changes-20261002.json": {
@@ -7149,7 +7149,7 @@
       "executable": false
     },
     "src/core/features/reporting/repository.ts": {
-      "sha256": "a07c6d4ba3dab0fe32550e26d3644a7874eb5f04854c08feec05073604a66b4c",
+      "sha256": "10971cdfbfb1df7f2c8883597e66be6c8989796564e6b5bc86acd1c7ab56ec27",
       "executable": false
     },
     "src/core/features/reporting/retainedAnswer.ts": {
@@ -7469,7 +7469,7 @@
       "executable": false
     },
     "src/core/features/results/ui/QuestionResults.tsx": {
-      "sha256": "b5069a66fb92c9a3844adf58ffa9b69c85e6500286605b4c78a86ca7e71e00cb",
+      "sha256": "9187b19b5f761b399dc31309a2029e8f11faa77112d03e4fcb5a809c77b74d12",
       "executable": false
     },
     "src/core/features/results/ui/ReportCodeCrossing.tsx": {
@@ -8257,7 +8257,7 @@
       "executable": false
     },
     "src/core/shared/screenLayout.ts": {
-      "sha256": "5704e46c780be7e3ab35efebfaf23be382d67690c3fb37784e17d87cb149482a",
+      "sha256": "779d1e825aee3764ada6373a816c21db3b13981700de171bbf025330cc718f31",
       "executable": false
     },
     "src/core/shared/searchFold.ts": {
@@ -9813,7 +9813,7 @@
       "executable": false
     },
     "tests/runtime/statements.worker.test.ts": {
-      "sha256": "ca23c59056c40a0f786560a109d8260dc1788f49ad4fa0f380c145d5e31c3e08",
+      "sha256": "6ef5c5405abd373aaa2ed1685f8b1a8d4687ac73a9487556521a72db1fd307e0",
       "executable": false
     },
     "tests/runtime/stripe-receiver.global.ts": {

@@ -7,7 +7,7 @@ import { remapPaymentSettings, type PaymentSettings } from './payments'
 export type ScreenLayout = { kind: 'page' | 'group'; title: string; description?: string; randomize?: boolean; questionIds: string[] }
 export type ResponseScreen = { id: string; layout?: ScreenLayout; steps: FlowStep[] }
 
-export function screenLayout(step: FlowStep): ScreenLayout | undefined {
+export function screenLayout(step: Pick<FlowStep, 'questionSettings'>): ScreenLayout | undefined {
   return step.questionSettings?.screen as ScreenLayout | undefined
 }
 export function visibilityCondition(step: Pick<FlowStep, 'questionSettings'>): Condition | undefined {

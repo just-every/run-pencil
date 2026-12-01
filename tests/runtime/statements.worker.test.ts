@@ -3,6 +3,7 @@ import { beforeAll, expect } from 'vitest'
 import { contract } from '../../src/test/contract'
 import type { BuilderDraft, FlowStep } from '../../src/core/app/api'
 import { googleHttp } from './google-import-http'
+import { foundationFixture } from './foundation-fixture'
 
 declare const __PENCIL_CORE_MIGRATIONS__: D1Migration[]
 beforeAll(() => applyD1Migrations(env.DB, __PENCIL_CORE_MIGRATIONS__))
@@ -65,6 +66,25 @@ contract(['FIELD-011', 'FLOW-002', 'FLOW-012'], 'validates statement media and s
   expect(copy.step.id).not.toBe(statement.id)
   expect((await read()).steps[1].nextStepId).toBe(copy.step.id)
   await json(await publish())
+})
+
+contract(['FIELD-011', 'RSLT-002'], 'counts a classic page statement as reached and dropped with the page before any answer is saved', async () => {
+  const f = await foundationFixture('statement-page-drop-off')
+  await f.add({ kind: 'question', questionType: 'yes_no', prompt: 'Ready to start?' })
+  await f.add({ kind: 'question', questionType: 'short_text', prompt: 'Your name' })
+  await f.add({ kind: 'completion', questionType: null, prompt: 'Thank you' })
+  const draft = await f.draft()
+  const [first, last] = draft.steps
+  await f.services.flows.updateScreen({ ...f.flow, stepId: first.id, expectedVersion: draft.flow.draftVersion, layout: { kind: 'page', title: 'Start here', questionIds: [first.id, last.id] } })
+  await f.services.flows.addDraftStep({ ...f.flow, expectedVersion: (await f.draft()).flow.draftVersion, afterStepId: first.id, step: { kind: 'statement', questionType: null, prompt: 'About your name' } })
+  const statement = (await f.draft()).steps[1]
+  await f.publish()
+  const abandoned = await f.start()
+  const report = async () => (await f.services.reporting.questions(f.scope.workspaceId, f.flow.flowId, abandoned.revisionId)).find(step => step.id === statement.id)
+  expect(await report()).toMatchObject({ kind: 'statement', reached: 1, dropped: 0, answered: 0 })
+  await f.services.responses.expireSessions('2100-01-01T00:00:00.000Z', 1000)
+  expect(await env.DB.prepare('SELECT id FROM respondent_sessions WHERE id = ?').bind(abandoned.sessionId).first()).toBeNull()
+  expect(await report()).toMatchObject({ kind: 'statement', reached: 1, dropped: 1, answered: 0 })
 })
 
 contract('FIELD-011', 'retains a Typeform welcome and two later statements in ordered import review and the native draft', async () => {
