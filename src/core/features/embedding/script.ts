@@ -93,7 +93,7 @@ else {
  const trigger=script.getAttribute('data-pencil-trigger') || 'click';
  if (!Number.isSafeInteger(cap)||cap<1||cap>100||!['click','delay','scroll','exit'].includes(trigger)) return;
  const key='pencil:opens:'+install+':'+slug+':'+mode;
- let opened=false, previousFocus;
+ let opened=false, previousFocus, retry;
  const mount=()=>{
   // A host can stay open across a publication. Read the declarations again before mounting a popup.
   const lookup=document.createElement('script');
@@ -106,10 +106,14 @@ else {
    lookup.remove();
    const status=document.createElement('p');
    status.setAttribute('role','status');
-   status.textContent='The form could not open. Reload this page to try again.';
-   shell.append(status);
+   status.textContent='The form could not open.';
+   retry=document.createElement('button');
+   retry.type='button';
+   retry.textContent='Retry opening form';
+   retry.addEventListener('click',()=>{status.remove();retry.remove();retry=undefined;mount();close.focus();},{once:true});
+   shell.append(status,retry);
   };
-  script.after(lookup);
+  shell.append(lookup);
  };
  const open=()=>{
   if(opened)return;
@@ -121,7 +125,7 @@ else {
  };
  const shut=()=>{shell.hidden=true;opened=false;previousFocus?.focus();};
  close.addEventListener('click',shut);
- shell.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();shut();}if(event.key==='Tab'){const controls=[close,frame];if(event.shiftKey&&document.activeElement===close){event.preventDefault();frame.focus();}else if(!event.shiftKey&&document.activeElement===frame){event.preventDefault();close.focus();}}});
+ shell.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();shut();}if(event.key==='Tab'){const last=retry || (frame.isConnected ? frame : close);if(event.shiftKey&&document.activeElement===close){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();close.focus();}}});
  document.body.append(shell,launcher); launcher.addEventListener('click',open);
  const selector=script.getAttribute('data-pencil-target');
  if(selector){let target;try{target=document.querySelector(selector);}catch{return;}target?.addEventListener('click',open);}

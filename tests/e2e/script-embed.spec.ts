@@ -105,9 +105,17 @@ contract(['DIST-021', 'FIELD-001'], 'inline and popup embeds branch and export c
                 { id: 'utm_content', name: 'utm_content', type: 'text', category: 'campaign' }] },
             })
             await call(`${base}/publish`, 'POST', { expectedVersion: (await read()).flow.draftVersion })
+            await visitor.route(`${origin}/embed.js?flow=${slug}`, route => route.abort(), { times: 1 })
           }
           await visitor.evaluate(() => (window as AttributionWindow).pencil.push(['hidden', { utm_campaign: 'first-visit' }]))
           await opener.click()
+          if (campaign === 'first-visit') {
+            await expect(visitor.getByRole('status')).toHaveText('The form could not open.')
+            const retry = visitor.getByRole('button', { name: 'Retry opening form', exact: true })
+            await visitor.keyboard.press('Shift+Tab')
+            await expect(retry).toBeFocused()
+            await retry.press('Enter')
+          }
         }
         const frame = visitor.frameLocator('iframe')
         const answer = frame.getByRole('spinbutton')

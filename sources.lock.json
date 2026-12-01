@@ -6017,7 +6017,7 @@
       "executable": false
     },
     "src/core/features/embedding/script.ts": {
-      "sha256": "6a55662a8beef4622fd497dd341ba03515c7c86a67cd5f0a6d56cd173b7bdddc",
+      "sha256": "766fc14dc6dfcb1186ba48d4fd576077320bac5797235e39e06488ab70f00a8d",
       "executable": false
     },
     "src/core/features/flows/authoring.ts": {
@@ -9049,7 +9049,7 @@
       "executable": false
     },
     "tests/e2e/script-embed.spec.ts": {
-      "sha256": "080e9c2d21c04f8d6a4055d2e6ae73ca556a9ec668f7d2056db313977f9e9d43",
+      "sha256": "27c4a62ef3e6e63929bce632b181bd7b7179d844de6cdd9de2f612a72c53506b",
       "executable": false
     },
     "tests/e2e/session-recovery-http.spec.ts": {
