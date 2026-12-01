@@ -26,6 +26,7 @@
 @import '../features/workspace/ui/settings.css';
 @import '../features/importing/ui/import.css';
 @import '../features/responses/ui/respondent.css';
+@import '../features/brand/ui/themes.css';
 
 @import '../features/submissions/ui/inbox.css';
 @import '../features/audit/ui/audit.css';

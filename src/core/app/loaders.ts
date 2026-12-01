@@ -41,7 +41,7 @@ export const loadPublicFlow = createServerFn({ method: 'GET' })
       if(error instanceof AccessRequiredError)return {state:'restricted' as const,restriction:error.requirement,collectorKey:data.collectorKey}
       const { FlowClosedError, PencilError } = await import('../shared/errors')
       if (error instanceof PencilError && error.code === 'NOT_FOUND') throw notFound()
-      if(error instanceof PencilError && error.code==='COLLECTOR_CLOSED' && flow)return {state:'closed' as const,flow:{title:flow.flow.title,slug:flow.flow.slug,collectionClosed:true}}
+      if(error instanceof PencilError && error.code==='COLLECTOR_CLOSED' && flow)return {state:'closed' as const,flow:{title:flow.flow.title,slug:flow.flow.slug,collectionClosed:true,themeSnapshot:flow.formSettings?.themeSnapshot,revisionId:flow.revision.id}}
       if (error instanceof FlowClosedError) {
         return { state: 'closed' as const, flow: error.flow }
       }

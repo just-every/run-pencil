@@ -23,6 +23,8 @@ import { notificationConfigurationFailure } from '../features/notifications/fail
 import { NotificationDispatcher } from '../features/notifications/dispatcher'
 import { NotificationRepository } from '../features/notifications/repository'
 import { notificationSenderError } from '../features/notifications/compose'
+import { FormThemes } from '../features/brand/themes'
+import { ThemeAssets } from '../features/brand/theme-assets'
 import { BrandRepository } from '../features/brand/repository'
 import { BrandService } from '../features/brand/service'
 import { DistributionDispatcher } from '../features/distribution/dispatcher'
@@ -82,10 +84,11 @@ export function createPencilServices(platform: PencilPlatform) {
   const access = new RestrictedAccess(platform.databaseBinding,platform.configuration.sessionSecret,sender,{from,local:mailProvider==='local-development'})
   const previewAssets = new LinkPreviewAssets(platform.formAssets)
   const brandRepository = new BrandRepository(database)
+  const themes = new FormThemes(platform.databaseBinding, new ThemeAssets(platform.formAssets))
   const flows = new FlowService(flowRepository,responseRepository,extensions.flowPolicies,access,async workspaceId => {
     const row = await brandRepository.get(workspaceId)
     return { background: '#fbfaf6', ...(row?.brandLogoBase64 && row.brandLogoMime ? {image:{base64:row.brandLogoBase64,mime:row.brandLogoMime,alt:row.name}} : {}) }
-  },previewAssets)
+  },previewAssets,themes)
   const brand = new BrandService(brandRepository,slug=>flows.getPublicFlow(slug))
   const payments = new PaymentService(new PaymentRepository(platform.databaseBinding), connections, { appOrigin: platform.configuration.appOrigin, apiOrigin: platform.configuration.paymentApiOrigin, secret: platform.configuration.sessionSecret })
   const responses = new ResponseService(flowRepository, responseRepository, collectors, platform.configuration.sessionSecret, access, new PaymentResponses(flowRepository, responseRepository, payments, platform.configuration.sessionSecret))
@@ -103,6 +106,7 @@ export function createPencilServices(platform: PencilPlatform) {
     traffic: new TrafficService(platform.databaseBinding,flows,responses,collectors,platform.configuration.sessionSecret),
     templates: new TeamTemplates(platform.databaseBinding, flowRepository, previewAssets),
     collectors,
+    themes,
     connections,
     payments,
     webhooks: { endpoints: new ResponseWebhooks(platform.databaseBinding, platform.configuration.sessionSecret, platform.configuration.isLocalDevelopment), deliveries: new ResponseEventDeliveries(platform.databaseBinding), ledger: new IntegrationLedger(platform.databaseBinding), dispatcher: new ResponseEventDispatcher(platform.databaseBinding, platform.configuration.sessionSecret, platform.configuration.isLocalDevelopment) },

@@ -64,6 +64,7 @@ const retained = {
   session_traffic: 'session_id source day',
   response_traffic: 'response_id source day',
   traffic_tracking: 'id started_at',
+  form_themes: 'id workspace_id name appearance_json version',
   team_templates: 'id workspace_id name structure_json created_by created_at retired_at',
   // Explicit saves travel as private session history, with no live capability or delivery address.
   respondent_saves: 'privacy_email_hash response_context_json session_id revision_id token_hash command_key delivery_id delivery_email delivery_state current_step_id answers_json participant_id response_id completion_step_id expires_at created_at updated_at',

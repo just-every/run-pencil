@@ -17,7 +17,7 @@ type Content = Pick<FlowStructure, 'steps' | 'choices' | 'rules'> & {formSetting
 // response, credential, delivery or external-provider identifier is retained.
 function copyContent(source: Content, revisionId: string, now: string): Content {
   const steps = source.steps ?? [], choices = source.choices ?? [], rules = source.rules ?? []
-  const settings = source.formSettings ?? {hiddenFields:[],identityMode:'anonymous' as const}
+  const { themeSnapshot: _snapshot, ...settings } = source.formSettings ?? {hiddenFields:[],identityMode:'anonymous' as const}
   const variables = new Map((settings.calculations ?? []).map(value=>[value.id,ulid()]))
   const fields = new Map(settings.hiddenFields.map(field=>[field.id,ulid()]))
   const ids = new Map([...steps.map(s => [s.stableId, ulid()] as [string,string]),...[...fields].map(([old,id])=>[`hidden:${old}`,`hidden:${id}`] as [string,string]),...[...variables].map(([old,id])=>[`variable:${old}`,`variable:${id}`] as [string,string])])

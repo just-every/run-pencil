@@ -27,6 +27,7 @@ import { typeSettingsValid } from '../../shared/questionTypes'
 import { questionVideoIssues } from '../../shared/questionVideo'
 import { paymentStepSettingsIssue } from '../../shared/payments'
 import { templateStructure, type FlowTemplateId } from './templates'
+import { themePublicationIssues, type FormThemes } from '../brand/themes'
 import { structureContent } from './unpublished'
 import { defaultFlowPolicies, evaluateFlowPolicies, revisionReviewEnabled, revisionBranchSelection, type FlowPolicies } from '../../shared/flowPolicies'
 import { presentFlow } from '../../shared/presentationOrder'
@@ -71,11 +72,12 @@ export class FlowService {
     private readonly access?:RestrictedAccess,
     private readonly previewDefaults?: (workspaceId: string) => Promise<LinkPreviewDefaults>,
     private readonly previewAssets?: LinkPreviewAssetStore,
+    private readonly themes?: FormThemes,
   ) {}
 
   /** One invocation gets its own native repository context; UI calls retain their own actor. */
   asAgent(actor: NativeAgentAttribution) {
-    return new FlowService(this.repository.asAgent(actor), this.responseRepository, this.policyConfiguration, this.access, this.previewDefaults, this.previewAssets)
+    return new FlowService(this.repository.asAgent(actor), this.responseRepository, this.policyConfiguration, this.access, this.previewDefaults, this.previewAssets, this.themes)
   }
 
   async ensureSampleFlow(input: {
@@ -174,6 +176,7 @@ export class FlowService {
     const flowId = ulid()
     const revisionId = ulid()
     let copiedSettings = formSettings(sourceRevision.formSettingsJson)
+    delete copiedSettings.themeSnapshot
     if (copiedSettings.linkPreview?.image) {
       if (!this.previewAssets) throw new ValidationError('Share image storage is not configured.')
       copiedSettings = await this.previewAssets.copyOwned(input.workspaceId, sourceFlow.id, flowId, copiedSettings)
@@ -230,12 +233,24 @@ export class FlowService {
       this.repository.getBranchRules(published.id),
     ])
     const choices = await this.repository.getChoices(steps.map(step => step.id))
-    return draft.revision.formSettingsJson !== published.formSettingsJson || structureContent(draft.steps, draft.choices, draft.rules) !== structureContent(steps, choices, rules)
+    const draftSettings = formSettings(draft.revision.formSettingsJson)
+    const publishedSettings = formSettings(published.formSettingsJson)
+    const publishedTheme = publishedSettings.themeSnapshot
+    delete publishedSettings.themeSnapshot
+    const draftTheme = await this.resolveTheme(workspaceId, draftSettings.themeId)
+    return JSON.stringify(draftTheme) !== JSON.stringify(publishedTheme) ||
+      JSON.stringify(draftSettings) !== JSON.stringify(publishedSettings) || structureContent(draft.steps, draft.choices, draft.rules) !== structureContent(steps, choices, rules)
   }
 
   async getBuilderDraft(workspaceId: string, flowId: string) {
     const draft = this.builderDraft(await this.requireDraftSnapshot(workspaceId, flowId))
     return { ...draft, flow: { ...draft.flow, hasUnpublishedChanges: await this.hasUnpublishedChanges(workspaceId, flowId) } }
+  }
+
+  private resolveTheme(workspaceId: string, themeId: string | undefined) {
+    if (!themeId) return undefined
+    if (!this.themes) throw new ValidationError('Form themes are unavailable.')
+    return this.themes.get(workspaceId, themeId)
   }
 
   async updateFormSettings(input: {operatorId?:string;workspaceId:string;flowId:string;expectedVersion:number;settings:FormSettings}) {
@@ -244,6 +259,7 @@ export class FlowService {
     if (flow.status === 'archived') throw new ValidationError('Duplicate an archived flow before editing.')
     const issue = hiddenSettingsIssue(input.settings)
     if (issue) throw new ValidationError(issue)
+    await this.resolveTheme(input.workspaceId, input.settings.themeId)
     for(const rule of input.settings.answerAlerts??[]) {
       if(!await this.repository.validAlertRecipients(input.workspaceId,rule.recipientIds))throw new ValidationError(`${rule.name}: choose active operators in this workspace.`)
       if(!await this.repository.validAlertChatTargets(input.workspaceId,input.flowId,rule.chatPlatforms??[]))throw new ValidationError(`${rule.name}: choose connected chat targets for this form. Reconnect paused targets first.`)
@@ -471,6 +487,8 @@ export class FlowService {
     issues.push(...prefillPublicationIssues(draft.formSettings.prefill ?? [],draft.steps))
     issues.push(...hiddenPublicationIssues(formSettings(snapshot.revision.formSettingsJson)))
     issues.push(...linkPreviewPublicationIssues(draft.formSettings))
+    const theme = await this.resolveTheme(input.workspaceId, draft.formSettings.themeId)
+    if (theme) issues.push(...themePublicationIssues(theme, draft.steps))
     if (issues.length > 0) throw new ValidationError('This draft cannot be published until every listed issue is resolved.', issues)
     if (input.targetCompletedResponses !== undefined && input.targetCompletedResponses !== null && (!Number.isInteger(input.targetCompletedResponses) || input.targetCompletedResponses <= 0)) throw new ValidationError('A completion target must be a positive whole number.')
     if (input.deadlineAt && Number.isNaN(Date.parse(input.deadlineAt))) throw new ValidationError('A revision deadline must be an ISO timestamp.')
@@ -484,6 +502,7 @@ export class FlowService {
     const published = await this.repository.publishDraft({ operatorId: input.operatorId,
       flowId: input.flowId, revisionId: draft.revision.id, expectedVersion: input.expectedVersion, now, currentRevisionId: draft.revision.id,
       newDraft,
+      formSettingsJson: theme ? JSON.stringify({ ...draft.formSettings, themeSnapshot: theme }) : snapshot.revision.formSettingsJson,
       newSteps: rawSteps.map((step) => ({ ...step, id: newStepIdByOldId.get(step.id)!, revisionId: nextDraftId, createdAt: now, updatedAt: now })),
       newChoices: rawChoices.map((choice) => ({ ...choice, id: ulid(), stepId: newStepIdByOldId.get(choice.stepId)!, createdAt: now, updatedAt: now })),
       newRules: rawRules.map((rule) => ({ ...rule, id: ulid(), revisionId: nextDraftId, createdAt: now, updatedAt: now })),

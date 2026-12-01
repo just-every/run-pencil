@@ -2,11 +2,11 @@ import { z } from 'zod';
 
 export const objectBytesLimit = 262_144;
 const identifier = '[A-Za-z0-9_-]{1,200}';
-const keyPattern = new RegExp(`^previews/(${identifier})/(${identifier})/([a-f0-9]{64})$`);
+const keyPattern = new RegExp(`^(?:previews|themes)/(${identifier})/(${identifier})/([a-f0-9]{64})$`);
 export const archiveObject = z.object({
   bucket: z.literal('FORM_ASSETS'), key: z.string().regex(keyPattern),
-  mime: z.enum(['image/png', 'image/jpeg', 'image/webp']),
-  customMetadata: z.object({ workspaceId: z.string(), flowId: z.string(), mime: z.enum(['image/png', 'image/jpeg', 'image/webp']) }).strict(),
+  mime: z.enum(['image/png', 'image/jpeg', 'image/webp', 'font/woff2']),
+  customMetadata: z.object({ workspaceId: z.string(), flowId: z.string(), mime: z.enum(['image/png', 'image/jpeg', 'image/webp', 'font/woff2']) }).strict(),
   data: z.string().max(Math.ceil(objectBytesLimit / 3) * 4).regex(/^[A-Za-z0-9+/]*={0,2}$/),
 }).strict();
 
@@ -14,7 +14,9 @@ export function objectBytes(object) {
   const parsed = archiveObject.parse(object), match = keyPattern.exec(parsed.key);
   const binary = atob(parsed.data), bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
   if (!bytes.length || bytes.length > objectBytesLimit || btoa(binary) !== parsed.data || match[1] !== parsed.customMetadata.workspaceId || match[2] !== parsed.customMetadata.flowId || parsed.customMetadata.mime !== parsed.mime) throw Error('Invalid archive attachment custody.');
-  const signature = parsed.mime === 'image/png' ? bytes.length >= 8 && [137,80,78,71,13,10,26,10].every((value,index) => bytes[index] === value)
+  if (parsed.mime === 'font/woff2' && !parsed.key.startsWith('themes/')) throw Error('Invalid archive attachment type.');
+  const signature = parsed.mime === 'font/woff2' ? bytes.length >= 49 && String.fromCharCode(...bytes.slice(0,4)) === 'wOF2'
+    : parsed.mime === 'image/png' ? bytes.length >= 8 && [137,80,78,71,13,10,26,10].every((value,index) => bytes[index] === value)
     : parsed.mime === 'image/jpeg' ? bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255
     : bytes.length >= 12 && String.fromCharCode(...bytes.slice(0,4)) === 'RIFF' && String.fromCharCode(...bytes.slice(8,12)) === 'WEBP';
   if (!signature) throw Error('Invalid archive attachment type.');
@@ -29,12 +31,15 @@ export async function checkObject(object) {
   return bytes;
 }
 export function* objectReferences(table, rows) {
-  const names = ['form_settings_json', 'policy_snapshot_json', 'structure_json'];
+  const names = ['form_settings_json', 'policy_snapshot_json', 'structure_json', 'appearance_json'];
   if (table.name?.startsWith('ik_')) names.push('plan_json','record_json','value_json','attachment_json');
   const columns = names.map(name => table.columns.indexOf(name)).filter(index => index >= 0);
   if (!columns.length) return;
   function* visit(value) {
     if (!value || typeof value !== 'object') return;
+    for (const asset of [value.image, value.font]) {
+      if (asset && typeof asset.key === 'string' && asset.key.startsWith('themes/')) yield asset;
+    }
     const image = value.linkPreview?.image;
     if (image && typeof image.key === 'string' && image.key.startsWith('previews/')) yield image;
     for (const child of Object.values(value)) yield* visit(child);
