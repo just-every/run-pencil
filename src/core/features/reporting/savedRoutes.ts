@@ -27,11 +27,13 @@ export function registerSavedReportRoutes(app: Hono<WorkerEnvironment>) {
   })
   app.post('/api/app/flows/:flowId/saved-views', flowParam, validateInput('json', savedViewInput), async context => context.json(await createSavedView(context.get('platform').databaseBinding, context.get('operatorSession'), context.req.param('flowId'), context.req.valid('json')), 201))
   app.get('/api/app/saved-views/:viewId', viewParam, async context => context.json(await savedViewDetail(context.get('platform').databaseBinding, context.get('operatorSession').workspaceId, context.req.param('viewId'))))
-  const downloadFormat = validateInput('query', z.object({ format: z.enum(reportFormats) }))
+  const format = z.enum(reportFormats)
+  const downloadFormat = validateInput('query', z.object({ format }))
+  const currentFormat = validateInput('query', z.object({ format, allRevisions: z.literal('true').optional() }))
   app.get('/api/app/saved-views/:viewId/download', viewParam, downloadFormat, context =>
-    downloadSavedReport(context.get('platform').databaseBinding, context.get('operatorSession').workspaceId, context.req.param('viewId'), context.req.valid('query').format))
-  app.post('/api/app/flows/:flowId/report-download', flowParam, downloadFormat, validateInput('json', savedViewInput), context =>
-    downloadCurrentReport(context.get('platform').databaseBinding, context.get('operatorSession'), context.req.param('flowId'), context.req.valid('json'), context.req.valid('query').format))
+    downloadSavedReport(context.get('platform'), context.get('operatorSession').workspaceId, context.req.param('viewId'), context.req.valid('query').format))
+  app.post('/api/app/flows/:flowId/report-download', flowParam, currentFormat, validateInput('json', savedViewInput), context =>
+    downloadCurrentReport(context.get('platform'), context.get('operatorSession'), context.req.param('flowId'), context.req.valid('json'), context.req.valid('query').format, context.req.valid('query').allRevisions === 'true'))
   app.get('/api/app/saved-views/:viewId/shares', viewParam, async context => context.json(await listReportShares(context.get('platform').databaseBinding, context.get('operatorSession').workspaceId, context.req.param('viewId'))))
   app.post('/api/app/saved-views/:viewId/shares', viewParam, validateInput('json', shareInput), async context => {
     const result = await createReportShare(context.get('platform').databaseBinding, context.get('operatorSession').workspaceId, context.req.param('viewId'), context.req.valid('json'))

@@ -13,7 +13,7 @@ export async function savedViewDetail(db: D1Database, workspaceId: string, id: s
   const view = await loadSavedView(db, workspaceId, id)
   return { view: viewMetadata(view), report: await sharedReport(db, view) }
 }
-export async function prepareSavedView(db: D1Database, actor: ReportActor, flowId: string, definition: SavedViewDefinition): Promise<StoredSavedView> {
+export async function prepareSavedView(db: D1Database, actor: ReportActor, flowId: string, definition: SavedViewDefinition, allRevisions = false): Promise<StoredSavedView> {
   const repository = new ReportingRepository(db)
   if (!await repository.flow(actor.workspaceId, flowId)) throw new NotFoundError('This form is unavailable.')
   const revisions = await repository.revisions(flowId)
@@ -27,6 +27,13 @@ export async function prepareSavedView(db: D1Database, actor: ReportActor, flowI
     if (!sharedDimensionPattern.test(cross.rows) || !sharedDimensionPattern.test(cross.columns) || cross.rows === cross.columns) throw new ValidationError('Choose two different dimensions for each crosstab.')
     // Identifying hidden dimensions are deliberately absent from aggregate reports.
     for (const key of [cross.rows, cross.columns]) if (!dimensions.permitted.includes(key) && !key.startsWith('hidden:')) throw new ValidationError('Choose a structured question or declared context value for a crosstab.')
+  }
+  if (allRevisions) {
+    const comparedRevisions = revisions.filter(revision => revision.id !== definition.revisionId)
+    if (comparedRevisions.length) definition = { ...definition, cohorts: [
+      ...comparedRevisions.map(revision => ({ id: `revision:${revision.id}`, name: `Revision ${revision.number}`, filter: { revisionId: revision.id } })),
+      ...definition.cohorts,
+    ] }
   }
   return { id: ulid(), workspaceId: actor.workspaceId, flowId, revisionId: definition.revisionId, name: definition.name, definition, cutoff: now, threshold: await disclosureThreshold(db, actor.workspaceId), savedBy: { id: actor.operatorId, name: actor.displayName }, createdAt: now }
 }

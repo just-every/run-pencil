@@ -32,6 +32,7 @@ export default defineConfig({
       miniflare: {
         d1Databases: ['DB', 'IMPORT_SECOND'],
         r2Buckets: ['FORM_ASSETS'],
+        assets: { directory: './public', binding: 'ASSETS', run_worker_first: true },
         bindings: {
           // The loopback task receiver from the global setup; tests opt in to task delivery with their own bindings.
           TASK_RECEIVER_ORIGIN: inject('taskReceiverOrigin'),

@@ -23,9 +23,6 @@ importers:
       '@fontsource/dm-serif-display':
         specifier: ^5.3.0
         version: 5.3.0
-      '@fontsource/unifont':
-        specifier: 5.3.0
-        version: 5.3.0
       '@hono/zod-validator':
         specifier: ^0.9.0
         version: 0.9.0(hono@4.13.13)(zod@4.5.4)
@@ -887,9 +884,6 @@ packages:
 
   '@fontsource/dm-serif-display@5.3.0':
     resolution: {integrity: sha512-ecRclUcYeto9fB7ghkB36H4MtUoaUYFjjornWYYeLCMHzaWEDPk2kIWgZOq0mKBNRxclRSieKcFeLonlMYDTKg==}
-
-  '@fontsource/unifont@5.3.0':
-    resolution: {integrity: sha512-7cbWRgAV1JVpa6kgwtOcziEG7YiVOF9NGax6ZRhnmB76U5HHbITPD1t5BgeToxFt4De/WoPfG5wH4pWl6BhpNQ==}
 
   '@hono/zod-validator@0.9.0':
     resolution: {integrity: sha512-n0ZSXmCiHVIp4Y5wlOOyZCeTd/rsawA/qW1cipB8QOYKZ9N8Tk0nZUZCXho9cu374AN4JpDNKioNKBJ/W+LBug==}
@@ -3675,8 +3669,6 @@ snapshots:
   '@fontsource/dm-sans@5.3.0': {}
 
   '@fontsource/dm-serif-display@5.3.0': {}
-
-  '@fontsource/unifont@5.3.0': {}
 
   '@hono/zod-validator@0.9.0(hono@4.13.13)(zod@4.5.4)':
     dependencies:

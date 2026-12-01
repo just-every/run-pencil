@@ -3,7 +3,7 @@ import { reportFormats, type ReportFormat } from '../../reporting/reportFormat'
 import type { SavedViewDefinition } from '../../reporting'
 
 const labels = { pdf: 'PDF', pptx: 'PowerPoint', xlsx: 'Excel' } satisfies Record<ReportFormat, string>
-type DownloadSource = { viewId: string } | { flowId: string; definition: SavedViewDefinition }
+type DownloadSource = { viewId: string } | { flowId: string; definition: SavedViewDefinition; allRevisions: boolean }
 
 export function ReportDownloads({ source, label }: { source: DownloadSource; label: string }) {
   const [busy, setBusy] = useState<ReportFormat>()
@@ -15,7 +15,7 @@ export function ReportDownloads({ source, label }: { source: DownloadSource; lab
       const query = `?format=${format}`
       const response = 'viewId' in source
         ? await fetch(`/api/app/saved-views/${source.viewId}/download${query}`)
-        : await fetch(`/api/app/flows/${source.flowId}/report-download${query}`, {
+        : await fetch(`/api/app/flows/${source.flowId}/report-download${query}${source.allRevisions ? '&allRevisions=true' : ''}`, {
           method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(source.definition),
         })
       const filename = response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1]

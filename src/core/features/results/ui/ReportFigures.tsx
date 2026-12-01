@@ -15,7 +15,8 @@ export function ReportFigures({ report }: { report: SharedReport }) {
     <h2 className="display">{report.name}</h2>
     <p className="report-provenance">Evidence cutoff <time>{report.cutoff}</time> · Disclosure threshold {report.threshold}</p>
     {report.cohorts.map(cohort => <section className="report-cohort" key={cohort.id} aria-label={cohort.name}>
-      <h3>{cohort.name}</h3><p className="report-provenance">Filters · {cohort.filters.join(" / ")}</p><p className="report-response-count">Responses <strong>{cohort.responseCount}</strong></p>
+      <h3>{cohort.name}</h3><p className="report-response-count">Responses <strong>{cohort.responseCount}</strong></p>
+      <p className="report-provenance">Filters · {cohort.filters.join(' / ')}</p>
       {cohort.breakdownWithheld ? <p role="note">{cohort.reason}</p> : <>
         <div className="report-charts">{cohort.questions.filter(question => !report.charts.length || report.charts.includes(question.id)).map(question => <section className="report-question" key={question.id} aria-label={question.prompt}>
           <h4>{question.prompt}</h4><p>{question.answered} answers · {question.unanswered} unanswered</p>

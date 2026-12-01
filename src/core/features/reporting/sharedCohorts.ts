@@ -12,6 +12,7 @@ export async function reportCohorts(db: D1Database, view: StoredSavedView, thres
   for (const cohort of cohorts) if (cohort.responseCount < threshold) cohort.reason = 'This cohort has fewer included responses than the disclosure threshold; no breakdown is published.'
   const comparisons: Array<{ smaller: number; statement: D1PreparedStatement }> = []
   for (let i = 0; i < cohorts.length; i++) for (let j = i + 1; j < cohorts.length; j++) {
+    if (cohorts[i].filter.revisionId !== cohorts[j].filter.revisionId) continue
     const difference = Math.abs(cohorts[i].responseCount - cohorts[j].responseCount)
     if (difference < 1 || difference >= threshold) continue
     comparisons.push({ smaller: cohorts[i].responseCount < cohorts[j].responseCount ? i : j,

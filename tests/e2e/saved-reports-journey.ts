@@ -40,7 +40,7 @@ export async function savedReportsJourney(page: Page, call: ScenarioCall, slug: 
   await saved.getByRole('combobox', { name: 'Row code', exact: true }).selectOption(rowCode.id)
   await saved.getByRole('combobox', { name: 'Column code', exact: true }).selectOption(columnCode.id)
   await saved.getByRole('button', { name: 'Include code crosstab', exact: true }).click()
-  await saved.getByLabel('View name', { exact: true }).fill('Renewal dashboard view')
+  await saved.getByLabel('View name', { exact: true }).fill('Renewal dashboard view 日本語')
   await capture('saved-editor')
   const pending = page.waitForResponse(response => new URL(response.url()).pathname === scenario.path + '/saved-views' && response.request().method() === 'POST')
   await saved.getByRole('button', { name: 'Save current view', exact: true }).click()
@@ -55,6 +55,19 @@ export async function savedReportsJourney(page: Page, call: ScenarioCall, slug: 
   await expect(opened.getByText(/This subset cohort/)).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await capture('saved-view')
+  const currentDownloads = saved.getByRole('group', { name: 'Current results report', exact: true })
+  const savedDownloads = opened.getByRole('group', { name: 'Saved report downloads', exact: true })
+  for (const label of ['PDF', 'PowerPoint', 'Excel']) {
+    await expect(savedDownloads.getByRole('button', { name: `Download ${label}`, exact: true })).toBeEnabled()
+  }
+  await expect(opened.getByText('Filters · Revision 1 / Released responses / Source · Direct link', { exact: true })).toBeVisible()
+  for (const [group, label, extension] of [[currentDownloads, 'Excel', 'xlsx'], [savedDownloads, 'PDF', 'pdf']] as const) {
+    const downloadEvent = page.waitForEvent('download')
+    await group.getByRole('button', { name: `Download ${label}`, exact: true }).click()
+    const download = await downloadEvent
+    expect(download.suggestedFilename()).toMatch(new RegExp(`^pencil-report-[a-z0-9-]+\\.${extension}$`))
+    expect(await download.failure()).toBeNull()
+  }
   const expectedText = await opened.locator('article.saved-report').innerText()
 
   const operators = await call<Array<{ id: string; email: string; displayName: string }>>('/api/app/operators')

@@ -7,7 +7,7 @@ const ink = rgb(0.10, 0.17, 0.15)
 const green = rgb(0.15, 0.44, 0.33)
 const track = rgb(0.89, 0.92, 0.89)
 
-export async function reportPdf(report: SharedReport) {
+export async function reportPdf(report: SharedReport, readUnicodeFont: () => Promise<ArrayBuffer>) {
   const document = await PDFDocument.create()
   document.setTitle(report.name)
   const regular = await document.embedFont(StandardFonts.Helvetica)
@@ -18,10 +18,7 @@ export async function reportPdf(report: SharedReport) {
   let unicode: typeof regular | undefined
   let supported: Set<number> | undefined
   if ([...clean(source)].some(char => !standard.has(char.codePointAt(0)!))) {
-    const [{ default: fontkit }, { default: font }] = await Promise.all([
-      import('@pdf-lib/fontkit'),
-      import('@fontsource/unifont/files/unifont-latin-400-normal.woff2?inline'),
-    ])
+    const [{ default: fontkit }, font] = await Promise.all([import('@pdf-lib/fontkit'), readUnicodeFont()])
     document.registerFontkit(fontkit)
     unicode = await document.embedFont(font, { subset: true })
     supported = new Set(unicode.getCharacterSet())
