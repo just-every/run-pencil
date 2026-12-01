@@ -53,7 +53,8 @@ export function formBrandStyle(config: PublicSeedConfig | undefined, theme: impo
   return {
     '--brand-accent': theme.button, '--brand-accent-text': theme.buttonText,
     '--brand-ink': theme.answer, '--brand-edge': theme.answer,
-    '--canvas': theme.background, '--paper-deep': theme.background, '--card': theme.background,
+    '--canvas': theme.background, '--paper': theme.background, '--paper-deep': theme.background,
+    '--card': theme.background, '--surface': theme.background,
     '--panel-quiet': theme.background, '--ink': theme.answer, '--muted': theme.answer, '--subtle': theme.answer,
     '--theme-question': theme.question, '--theme-question-font': themeFont[theme.questionFont],
     '--theme-answer-font': themeFont[theme.answerFont], '--theme-radius': themeRadius[theme.corners],

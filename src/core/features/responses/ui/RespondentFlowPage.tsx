@@ -43,7 +43,7 @@ function choicesForStep(choices: ChoiceOption[], stepId: string) {
   return choices.filter((choice) => choice.stepId === stepId).sort((left, right) => left.position - right.position)
 }
 
-export function RespondentFlowPage({ config, slug, embedded = false, landing = false, initialFlow, initialEmailAnswer, emailLanding, invitationToken, collectorKey, resume, onKioskComplete, accessToken, verifiedIdentity, restoredAnswers, payment, editToken }: { config: PublicSeedConfig; slug: string; embedded?: boolean; landing?: boolean; initialFlow: PublicFlow; initialEmailAnswer?:{stepId:string;value:number|string}; emailLanding?:boolean; invitationToken?: string; collectorKey?:string; resume?: Extract<SavedResponseState, { state: 'open' }>; onKioskComplete?: () => void; accessToken?:string; verifiedIdentity?:string; restoredAnswers?: Array<{ stepId: string; value: unknown }>; editToken?:string; payment?: { state: PaymentState; notice?: string } }) {
+export function RespondentFlowPage({ config, slug, embedded = false, landing = false, initialFlow, initialEmailAnswer, emailLanding, invitationToken, collectorKey, resume, onKioskComplete, accessToken, verifiedIdentity, restoredAnswers, payment, editToken }: { config: PublicSeedConfig; slug: string; embedded?: boolean; landing?: boolean; initialFlow: PublicFlow; initialEmailAnswer?:{stepId:string;value:number|string}; emailLanding?:boolean; invitationToken?: string; collectorKey?:string; resume?: Extract<SavedResponseState, { state: 'open' }>; onKioskComplete?: (flow: PublicFlow) => void; accessToken?:string; verifiedIdentity?:string; restoredAnswers?: Array<{ stepId: string; value: unknown }>; editToken?:string; payment?: { state: PaymentState; notice?: string } }) {
   const [closedFlow, setClosedFlow] = useState<ClosedFlow>()
   const [unconfirmedClosedFlow, setUnconfirmedClosedFlow] = useState<ClosedFlow>()
   const [closedRestart, setClosedRestart] = useState(false)
@@ -99,7 +99,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
 
   const showFailure = (reason: unknown, fallback: string, recovery?: { finalAttempt?: PendingFinal; restarting?: boolean }) => {
     if (reason instanceof ApiError && ((reason.code === 'FLOW_CLOSED' && reason.closedFlow) || reason.code==='COLLECTOR_CLOSED')) {
-      const closed=reason.closedFlow ?? {title:flow.flow.title,slug:flow.flow.slug,collectionClosed:true}
+      const closed=reason.closedFlow ?? {title:flow.flow.title,slug:flow.flow.slug,collectionClosed:true,themeSnapshot:flow.formSettings?.themeSnapshot,revisionId:flow.revision.id}
       const retainedFinal = pendingFinal ?? recovery?.finalAttempt
       if (retainedFinal || recovery?.restarting) {
         if (retainedFinal) setPendingFinal(retainedFinal)
@@ -191,7 +191,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
     const completionStepId = receipt.completionStepId
     const completion = flow.steps.find((step) => step.id === completionStepId && step.kind === 'completion')
     if (!completion) throw new Error('The completion acknowledgement could not be read. Retry your submission.')
-    if (onKioskComplete) { onKioskComplete(); return }
+    if (onKioskComplete) { onKioskComplete(flow); return }
     setPendingFinal(undefined)
     setUnconfirmedClosedFlow(undefined)
     setReviewing(false)

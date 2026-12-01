@@ -61,6 +61,18 @@ contract('BRAND-002', 'publication validates contrast and freezes each workspace
   expect(publicImage.status).toBe(200)
   expect(publicImage.headers.get('Content-Disposition')).toBe('attachment')
   expect(await publicImage.arrayBuffer()).toEqual(Uint8Array.from(atob(image.base64), c => c.charCodeAt(0)).buffer)
+
+  // A persisted reference must still belong to the row's workspace.
+  const appearance = live.formSettings!.themeSnapshot!
+  const foreignKey = `themes/${workspace}/${foreign}/${appearance.image!.key.split('/').at(-1)}`
+  await env.FORM_ASSETS.put(foreignKey, Uint8Array.from(atob(image.base64), c => c.charCodeAt(0)), {
+    httpMetadata: { contentType: image.mime }, customMetadata: { workspaceId: workspace, flowId: foreign, mime: image.mime },
+  })
+  await env.DB.prepare("UPDATE flow_revisions SET form_settings_json=json_set(form_settings_json,'$.themeSnapshot.image.key',?) WHERE id=?").bind(foreignKey, revision.id).run()
+  expect((await f.call(`/api/public/brand/themes/${revision.id}/image`, undefined, { auth: false })).status).toBe(404)
+  await env.DB.prepare("UPDATE flow_revisions SET form_settings_json=json_set(form_settings_json,'$.themeSnapshot.image.key',?) WHERE id=?").bind(appearance.image!.key, revision.id).run()
+  await env.FORM_ASSETS.delete(foreignKey)
+
   const exported = await f.call('/api/app/backup/export', {})
   expect(exported.status, await exported.clone().text()).toBe(200)
   const archive = await exported.json<BackupArchive>()

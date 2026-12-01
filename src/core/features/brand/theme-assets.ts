@@ -1,8 +1,6 @@
 import { NotFoundError, ValidationError } from '../../shared/errors'
-import { themeAssetMime, type ThemeAsset, type ThemeAssetSlot } from '../../shared/formTheme'
+import { themeAssetKey, type ThemeAsset, type ThemeAssetSlot } from '../../shared/formTheme'
 import { decodeLogo, logoByteLimit, validateLogo } from './logo'
-
-const assetKey = /^themes\/[A-Za-z0-9_-]{1,200}\/[a-f0-9-]{36}\/[a-f0-9]{64}$/
 
 export type ThemeUpload = { mime: ThemeAsset['mime']; base64: string }
 
@@ -32,14 +30,13 @@ export class ThemeAssets {
     const digest = await crypto.subtle.digest('SHA-256', fingerprint)
     const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
     const key = `themes/${workspaceId}/${themeId}/${hash}`
-    if (!assetKey.test(key)) throw new ValidationError('This workspace cannot own the theme upload.')
+    if (!themeAssetKey.test(key)) throw new ValidationError('This workspace cannot own the theme upload.')
     await this.bucket.put(key, bytes, { onlyIf: { etagDoesNotMatch: '*' }, httpMetadata: { contentType: mime }, customMetadata: { workspaceId, flowId: themeId, mime } })
     return { key, mime }
   }
 
   async read(workspaceId: string, asset: ThemeAsset | undefined, published = false) {
-    if (!asset || !assetKey.test(asset.key) || !asset.key.startsWith(`themes/${workspaceId}/`) ||
-        !themeAssetMime.safeParse(asset.mime).success) throw new NotFoundError('This theme asset is not available.')
+    if (!asset || !asset.key.startsWith(`themes/${workspaceId}/`)) throw new NotFoundError('This theme asset is not available.')
     const object = await this.bucket.get(asset.key)
     const [, , themeId] = asset.key.split('/')
     if (!object || object.size < 1 || object.size > logoByteLimit || object.httpMetadata?.contentType !== asset.mime ||

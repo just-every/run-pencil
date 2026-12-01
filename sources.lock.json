@@ -825,7 +825,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "5b8b9c5d14587ada18b42793bfe65984bc38086b4fe4a444f4e80cd3988731c1",
+      "sha256": "765e05b0bbdea3c894255899ac1503a1004f6f88fcf036f6eb11b84ec5c4da06",
       "executable": false
     },
     "agent-surface.json": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "12ffb97160c8fc9e25e8d9ae64e7e03af15c338d1c4d0d572778580d63a11339",
+      "sha256": "52e2642e1343370c8096c1acffacb0330ab6f57e78abf0ec2aa6b9f9fdbceb75",
       "executable": false
     },
     "DEMO.md": {
@@ -897,7 +897,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "ad184b5a5b14af65703f4445dbf433764acb52544f8bb1f1fb4d6ea9826864f5",
+      "sha256": "1300686a83332d6542a5ffdc00f3668c79dafc510f3bad2086e2dbec12a7f278",
       "executable": false
     },
     "docs/contract-changes-20261002.json": {
@@ -5569,7 +5569,7 @@
       "executable": false
     },
     "src/core/features/brand/brand.ts": {
-      "sha256": "5ca7b14fcf971440db5f3c0b7f5aec0e4b71298c265aa48b9843f2c971f3c317",
+      "sha256": "5b90b42f214e1dd6ee0b9bbc0280de4953726c6376433c3acf884f17252971df",
       "executable": false
     },
     "src/core/features/brand/index.ts": {
@@ -5601,7 +5601,7 @@
       "executable": false
     },
     "src/core/features/brand/theme-assets.ts": {
-      "sha256": "aa25d07f8b90a3fae3fbcb97b890c408cad80f297b70edeb5eb9928fba0444dd",
+      "sha256": "9c1980139478e45c4a9707714ba46070acc6a3afa47f6b73d7cbc5ef610202ff",
       "executable": false
     },
     "src/core/features/brand/theme-contrast.ts": {
@@ -5613,7 +5613,7 @@
       "executable": false
     },
     "src/core/features/brand/themes.ts": {
-      "sha256": "70a80d368207900775bd3bb9ffd1fef20fea6f609b596a76b3f255c1c5f2d3aa",
+      "sha256": "ed32ff9d4b315fd74dc893113e3bf680f3a425aca9bc5434f6a0aafb4d3688fa",
       "executable": false
     },
     "src/core/features/brand/ui/BrandIdentity.tsx": {
@@ -5633,7 +5633,7 @@
       "executable": false
     },
     "src/core/features/brand/ui/themes.css": {
-      "sha256": "2d1b3ff92bfdb1d8482f58889b8e73a1bbb4ac3140d7dbc1e335226d4b17df33",
+      "sha256": "a2ab3ce679cf93cae765fd74c9ee080de98c4fb6f6670fe31925e15ad631003b",
       "executable": false
     },
     "src/core/features/brand/ui/ThemeScreen.tsx": {
@@ -7357,7 +7357,7 @@
       "executable": false
     },
     "src/core/features/responses/ui/KioskFlow.tsx": {
-      "sha256": "09b0b670e4d39b715b893da863c522de2a8be1f36d8c8a9d6a0fe1afdbd43fcf",
+      "sha256": "c6ac94d921b239469089bb8e16999d075a5daa3c96d85b0ca13a926b94d35029",
       "executable": false
     },
     "src/core/features/responses/ui/PaymentReturnPage.tsx": {
@@ -7377,7 +7377,7 @@
       "executable": false
     },
     "src/core/features/responses/ui/RespondentFlowPage.tsx": {
-      "sha256": "4dc2ceac9ef75a954516afacacb8092dc5351aed71463879c6b0d9eb1d1b23f5",
+      "sha256": "7b20c0245116917ccacf27777491ce03781e79fe150968da9191c9ff5fa6417d",
       "executable": false
     },
     "src/core/features/responses/ui/RespondentPaymentNotice.tsx": {
@@ -8205,11 +8205,11 @@
       "executable": false
     },
     "src/core/shared/formTheme.ts": {
-      "sha256": "b9386e6b7a5812ac13a6bba2473262fd9596d7d3ef651321932ddb9419a8f1a8",
+      "sha256": "3edd06ebd57a760f8b0bb360587bbe97078e944e0dd0b5ff3957c5619e36c6ab",
       "executable": false
     },
     "src/core/shared/hiddenFields.ts": {
-      "sha256": "6f4b17afdc4cfcaf1651c63b6ea4b7f4ccf0a911037bd1bb9070b012c7cb19fb",
+      "sha256": "22e13bbb01c29e1006e3f41054983e0e3e3519f08ce8e25835fc79b4265b10a1",
       "executable": false
     },
     "src/core/shared/ianaTimeZone.ts": {
@@ -8861,7 +8861,7 @@
       "executable": false
     },
     "tests/e2e/form-themes.spec.ts": {
-      "sha256": "b033fa8221eb75e4d82e0308764b298dea40d971a1fd8060613c0b3f0203f0b9",
+      "sha256": "feb3d00303302f8259d5dd42d618d9869ca3b53844c853fe22f1b3643373d71a",
       "executable": false
     },
     "tests/e2e/google-forms-import.spec.ts": {
@@ -9601,7 +9601,7 @@
       "executable": false
     },
     "tests/runtime/form-themes.worker.test.ts": {
-      "sha256": "50fce04da4d8fd7c0a93f53b4eff6bdd88d9443db40041042c77f948584e74e0",
+      "sha256": "c069650b7d35e8c99948b014a2cc6be80cb9de5bfef445b6ef0314fbf9662153",
       "executable": false
     },
     "tests/runtime/foundation-fixture.ts": {

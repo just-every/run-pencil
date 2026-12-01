@@ -1,5 +1,5 @@
 import { ConflictError, NotFoundError, ValidationError } from '../../shared/errors'
-import type { ThemeDesign, ThemeEntry, FormTheme, ThemeAssetSlot } from '../../shared/formTheme'
+import { readSavedTheme, type ThemeDesign, type ThemeEntry, type FormTheme, type ThemeAssetSlot } from '../../shared/formTheme'
 import type { ThemeAssets, ThemeUpload } from './theme-assets'
 
 type ThemeRow = { id: string; name: string; version: number; appearanceJson: string }
@@ -35,7 +35,7 @@ export class FormThemes {
     ])
     return (themes.results as ThemeRow[]).map(({ appearanceJson, ...row }) => ({
       ...row,
-      appearance: JSON.parse(appearanceJson),
+      appearance: readSavedTheme(JSON.parse(appearanceJson)),
       forms: (uses.results as { themeId: string; id: string; title: string }[])
         .filter(use => use.themeId === row.id).map(({ id, title }) => ({ id, title })),
       templates: (templates.results as { themeId: string; name: string }[])
@@ -45,14 +45,14 @@ export class FormThemes {
 
   async get(workspaceId: string, id: string): Promise<FormTheme> {
     const row = await this.row(workspaceId, id)
-    return JSON.parse(row.appearanceJson)
+    return readSavedTheme(JSON.parse(row.appearanceJson))
   }
 
   async save(workspaceId: string, input: ThemeInput, editing?: { id: string; version: number }) {
     const id = editing?.id ?? crypto.randomUUID()
     const row = editing ? await this.row(workspaceId, id) : undefined
     if (row && row.version !== editing?.version) throw new ConflictError('This theme changed. Reload the theme library and try again.')
-    const previous = row ? JSON.parse(row.appearanceJson) as FormTheme : undefined
+    const previous = row ? readSavedTheme(JSON.parse(row.appearanceJson)) : undefined
     const appearance: FormTheme = { ...input.design }
     for (const slot of ['image', 'font'] as const) {
       const upload = input[slot]
@@ -101,6 +101,6 @@ export class FormThemes {
     const revision = await this.db.prepare(`SELECT f.workspace_id AS workspaceId, json_extract(r.form_settings_json,'$.themeSnapshot') AS snapshot
       FROM flow_revisions r JOIN flows f ON f.id=r.flow_id WHERE r.id=? AND r.state='published' AND f.status IN ('open','closed')`).bind(revisionId).first<{ workspaceId: string; snapshot: string | null }>()
     if (!revision?.snapshot) throw new NotFoundError('This theme asset is not available.')
-    return this.assets.read(revision.workspaceId, (JSON.parse(revision.snapshot) as FormTheme)[slot], true)
+    return this.assets.read(revision.workspaceId, readSavedTheme(JSON.parse(revision.snapshot))[slot], true)
   }
 }

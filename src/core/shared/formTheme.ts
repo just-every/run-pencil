@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ValidationError } from './errors'
 
 export const themeFonts = { serif: 'DM Serif Display', sans: 'DM Sans', custom: 'Uploaded font' } as const
 export const themeScreens = ['welcome', 'question', 'completion'] as const
@@ -8,6 +9,7 @@ export const themeId = z.string().uuid()
 export const themeImageMime = z.enum(['image/png', 'image/jpeg', 'image/webp'])
 export const themeFontMime = z.literal('font/woff2')
 export const themeAssetMime = z.union([themeImageMime, themeFontMime])
+export const themeAssetKey = /^themes\/[A-Za-z0-9_-]{1,200}\/[a-f0-9-]{36}\/[a-f0-9]{64}$/
 const color = z.string().regex(/^#[a-f0-9]{6}$/i).transform(value => value.toLowerCase())
 const font = z.enum(['serif', 'sans', 'custom'])
 const placement = z.enum(themePlacements)
@@ -21,6 +23,17 @@ export const themeDesignSchema = z.object({
   corners: z.enum(['square', 'soft', 'round']),
   layouts: z.object({ welcome: layout, question: layout, completion: layout }).strict(),
 }).strict()
+
+const savedThemeSchema = themeDesignSchema.extend({
+  image: z.object({ key: z.string().regex(themeAssetKey), mime: themeImageMime }).strict().optional(),
+  font: z.object({ key: z.string().regex(themeAssetKey), mime: themeFontMime }).strict().optional(),
+})
+
+export function readSavedTheme(value: unknown): FormTheme {
+  const result = savedThemeSchema.safeParse(value)
+  if (!result.success) throw new ValidationError('The saved form theme is invalid.')
+  return result.data
+}
 
 export type ThemeDesign = z.infer<typeof themeDesignSchema>
 export type ThemeAssetSlot = typeof themeAssetSlots[number]
