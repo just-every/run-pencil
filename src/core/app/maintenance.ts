@@ -42,6 +42,7 @@ export async function runScheduledMaintenance(controller: ScheduledController, e
   await services.notifications.confirmations.run(new Date(controller.scheduledTime).toISOString())
   await services.notifications.actionReminders.run(new Date(controller.scheduledTime).toISOString())
   await services.notifications.digest.run(new Date(controller.scheduledTime).toISOString())
+  await services.notifications.reportSchedules.run(new Date(controller.scheduledTime))
   await services.webhooks.dispatcher.run(new Date(controller.scheduledTime).toISOString())
   await services.sheets.run()
   await services.analysis.tick(new Date(controller.scheduledTime))

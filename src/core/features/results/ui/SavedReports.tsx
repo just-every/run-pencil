@@ -3,6 +3,7 @@ import type { LedgerFilter, QuestionReport } from '../../../app/api'
 import type { SavedView, SavedViewDefinition, SavedViewDetail } from '../../reporting'
 import { savedReportApi } from './savedReportApi'
 import { ReportFigures } from './ReportFigures'
+import { ReportSchedule } from './ReportSchedule'
 import { ReportSharing } from './ReportSharing'
 import { ReportCodeCrossing } from './ReportCodeCrossing'
 import { ReportDashboards } from './ReportDashboards'
@@ -43,7 +44,7 @@ function SavedReportManager({ flowId, revisionId, filter, questions, crossing }:
     <p>{crosses.length} crosstabs included</p>
     {error ? <p role="alert">{error}</p> : null}
     <ul className="report-list" aria-label="Saved views">{views.map(view => <li key={view.id}><button className="quiet-button focus-ring" type="button" onClick={() => void open(view.id)}>{view.name}</button><span className="report-provenance">Saved by {view.savedBy.name} · {view.cutoff}</span></li>)}</ul>
-    {opened ? <section aria-label="Opened saved view"><p className="report-provenance">Saved by {opened.view.savedBy.name} · Threshold recorded at save: {opened.view.threshold}</p><ReportFigures report={opened.report} /><ReportSharing key={opened.view.id} viewId={opened.view.id} /></section> : null}
+    {opened ? <section aria-label="Opened saved view"><p className="report-provenance">Saved by {opened.view.savedBy.name} · Threshold recorded at save: {opened.view.threshold}</p><ReportFigures report={opened.report} /><ReportSharing key={opened.view.id} viewId={opened.view.id} /><ReportSchedule key={`schedule:${opened.view.id}`} viewId={opened.view.id} /></section> : null}
     <ReportDashboards flowId={flowId} views={views} />
   </>
 }

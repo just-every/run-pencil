@@ -1460,6 +1460,10 @@
       "sha256": "e02d300e4934ddcbd25019ad9a8e7ef1c9f1cc71390b149d5c685ee41fe9a7d9",
       "executable": false
     },
+    "migrations/core/0080_saved_report_schedules.sql": {
+      "sha256": "303dc60812fd0d0f2dc3f92e39929beb75017fb8cefbf509f2075769f13743ed",
+      "executable": false
+    },
     "migrations/released-rewrites.json": {
       "sha256": "e958b230b03bb5e3d203d5c2fc8ecf3cc513389bfdfe99d9d4ed4ebc64e84d80",
       "executable": false
@@ -1853,7 +1857,7 @@
       "executable": false
     },
     "scripts/deployment-data-policy.mjs": {
-      "sha256": "d80575918544eaef563cc7508f6ce0130fcc20aa7155eee9c66040c0e7e2e830",
+      "sha256": "bfd9679c37c60d6afe7d652fd24a4c47cb1a2ec4daf12e1fac817f5bba5fbd8c",
       "executable": false
     },
     "scripts/deployment-data-pre-device-proof.mjs": {
@@ -5069,7 +5073,7 @@
       "executable": false
     },
     "src/core/app/maintenance.ts": {
-      "sha256": "aacf20159cbc1f21ae8921e31939ad0c89ab272f0ed2dfa17c9d8e015e5b6234",
+      "sha256": "74a58c9eab0973c1d1bb0e5c48bfe2c80fca8ce106c90261812ec275e9ea45f9",
       "executable": false
     },
     "src/core/app/mountExtensions.client.ts": {
@@ -5109,7 +5113,7 @@
       "executable": false
     },
     "src/core/app/services.ts": {
-      "sha256": "bc10b71c096efd88c8f45020d1ef4f2746b28e18fc510e48ef2e46c71b5ac9e2",
+      "sha256": "b5672f9ed92b5a4221b8fa4fdea1b66b8e4df75ecd8b0cd84ec9a6a219e8f551",
       "executable": false
     },
     "src/core/app/styles/art.css": {
@@ -5521,7 +5525,7 @@
       "executable": false
     },
     "src/core/features/auth/ui/SignInPage.tsx": {
-      "sha256": "0bcfad5eeff44c47219889c20899c5886bb62db7bf980a1b9f6267b5cd56e2d9",
+      "sha256": "2b006cb564b99a724e67a5aa9cae9176ada78c9d778b4b576242655381c6d7d8",
       "executable": false
     },
     "src/core/features/backup/BackupPage.tsx": {
@@ -5817,7 +5821,7 @@
       "executable": false
     },
     "src/core/features/distribution/index.ts": {
-      "sha256": "92c5473607efa4407d107f85862d4ed96e9369d97a4a68d01cae4fc4ef0ea75c",
+      "sha256": "0fa8b966ad96f48e53d35ace69ee67ec32247407d2dd712315168fea61926832",
       "executable": false
     },
     "src/core/features/distribution/launches.ts": {
@@ -6936,6 +6940,14 @@
       "sha256": "a60e7606bbb82df85d42df529f08efc58bd8cc11d6538673e8688455257ee963",
       "executable": false
     },
+    "src/core/features/notifications/report-schedule-dispatcher.ts": {
+      "sha256": "56ee1e8bab094f77e2b02ed59093205083f9b99a59a9cca26c9d9ad63fee1475",
+      "executable": false
+    },
+    "src/core/features/notifications/report-schedule-mail.ts": {
+      "sha256": "471a14717f5fce04961d1ef01f05926a0f7c46b2d925052ce5ec6caa9620f313",
+      "executable": false
+    },
     "src/core/features/notifications/repository.ts": {
       "sha256": "93f3c230a1e04d6ec688374f22e7bd3a5765156ea9b5aa99ea750f9ed3c26635",
       "executable": false
@@ -7113,7 +7125,7 @@
       "executable": false
     },
     "src/core/features/reporting/index.ts": {
-      "sha256": "149100e329fdd9ab22e4e84fb808a5b6b4b2c7dabeee487b1c29acb98097974c",
+      "sha256": "03a970c3fbd3802ba7a55541ebb433274c49c788ed073bddb3468607f38510b1",
       "executable": false
     },
     "src/core/features/reporting/matrixExport.ts": {
@@ -7130,6 +7142,14 @@
     },
     "src/core/features/reporting/questionReport.ts": {
       "sha256": "7822c91bf4660cb3d591af8df4592ff781cb03be6d64420709209e97a5cd60ca",
+      "executable": false
+    },
+    "src/core/features/reporting/reportScheduleQueue.ts": {
+      "sha256": "2454c201156746ca9bf794eee7c97793aded065a049eae41eddbea4ea0d9fd5d",
+      "executable": false
+    },
+    "src/core/features/reporting/reportSchedules.ts": {
+      "sha256": "cbb7e4db19262c929d9de2add4397876bcc355319d798af23b622c36981dbcd4",
       "executable": false
     },
     "src/core/features/reporting/repository.ts": {
@@ -7153,7 +7173,7 @@
       "executable": false
     },
     "src/core/features/reporting/savedModel.ts": {
-      "sha256": "f1b1960e1985636c7e675696a8daa232b105326a3263a1847d8d391dc6f21c91",
+      "sha256": "19e81fe63997d367dcbdf2ef5e8dfbc0c45a81837bcea7f81a1388ceeaff5a27",
       "executable": false
     },
     "src/core/features/reporting/savedRepository.ts": {
@@ -7161,7 +7181,7 @@
       "executable": false
     },
     "src/core/features/reporting/savedRoutes.ts": {
-      "sha256": "5c122f6d48b76ac756e9769686e0133687e22d7a7abc043b86c90a53e3a41f8f",
+      "sha256": "b602793f3a32853846b2a32223cae87e0104bb7902be43ccafcc3c074acdad66",
       "executable": false
     },
     "src/core/features/reporting/savedService.ts": {
@@ -7185,7 +7205,7 @@
       "executable": false
     },
     "src/core/features/reporting/server/index.ts": {
-      "sha256": "bc3af25132e3dc5522e47daa94afe83e2e9c7872d494393756d7045cc124f23f",
+      "sha256": "20e7fad1cc9cceca542a48a918397898866d8001a1da8ed2a4c3226382ce5e8f",
       "executable": false
     },
     "src/core/features/reporting/service.ts": {
@@ -7468,6 +7488,10 @@
       "sha256": "bfb89e29264be3529c61f528ae41c41298f8ab5859c8a2ddd26a1eff84a8a565",
       "executable": false
     },
+    "src/core/features/results/ui/ReportSchedule.tsx": {
+      "sha256": "4c529596be0c24c7e3fe8cbcfb99a719eb1daf63eace5302842a0e22f5c0f277",
+      "executable": false
+    },
     "src/core/features/results/ui/ReportSharing.tsx": {
       "sha256": "81431e0b3a15dd06c1820050b1ce471a5660db3fbc6cb57570dc59737b44f2f8",
       "executable": false
@@ -7505,15 +7529,15 @@
       "executable": false
     },
     "src/core/features/results/ui/savedReportApi.ts": {
-      "sha256": "e1da92015f1296441cff4d24ab90bec1fb1a8ab572d7f07896e3bf9d81cd9dcd",
+      "sha256": "058debfbad3596b7b5a86306ff4a58fcaaa099004ac2d170fd260a342e49a2c0",
       "executable": false
     },
     "src/core/features/results/ui/SavedReports.tsx": {
-      "sha256": "3a2983842c5475a62f81bb239679fd2037531a35c0d4b8250bb4fd42b74baca7",
+      "sha256": "e5228d41dd0a6208f1ec7596b55b0bbf21268a89d653f3515cada50bccf080e4",
       "executable": false
     },
     "src/core/features/results/ui/sharedReportLoader.ts": {
-      "sha256": "1362227d428d2aac1d6b66f041f9fca1140970655a3116d599a64ea63dc8fac8",
+      "sha256": "9158ebf1943ae26d4742a0ab28c060e397d9f8b2ea78544d5e02243e83b83c9d",
       "executable": false
     },
     "src/core/features/results/ui/StepSessionMetrics.tsx": {
@@ -8528,6 +8552,10 @@
       "sha256": "03650a58290b821cf5be0cac4e7be3610bbae1caef1c68b223796668b805715f",
       "executable": false
     },
+    "src/routes/app.saved-views.$viewId.tsx": {
+      "sha256": "19bd18508a881a94b6fcd18fac4168f987188afc4d58d94a783d5cedc19cccb4",
+      "executable": false
+    },
     "src/routes/app.settings.tsx": {
       "sha256": "cd9335eda393d0b92844a28d571121644fb1e12edd1f0a50503bc75270628e28",
       "executable": false
@@ -8581,11 +8609,11 @@
       "executable": false
     },
     "src/routes/signin.tsx": {
-      "sha256": "0a68e79460cb4992620f229f6e22bbb09500421cd9cc543c3016b09b95fd9961",
+      "sha256": "d2945f3584dcf7282ef8e42c799689059024175364d5e54b78a944712ed8e20a",
       "executable": false
     },
     "src/routeTree.gen.ts": {
-      "sha256": "57a447ae28f78f299478d79906cc901952fde31da6ec0a99b8baaf714ed085e4",
+      "sha256": "912aa8914778d528feeb0fe632bf65c528e73dc31f4476ae8f9fae16604aaff1",
       "executable": false
     },
     "src/server.dev.ts": {
@@ -9229,7 +9257,7 @@
       "executable": false
     },
     "tests/helpers/captured-mail.server.ts": {
-      "sha256": "1e28d70b55fa15e4e04989f9e4fff793345e8b03670367cd9f2fb95ffa3e8ae0",
+      "sha256": "9e416a819b7c823ecde9d301237009bf0b783e9d46af99d97c108a3387545ba0",
       "executable": false
     },
     "tests/helpers/compound-order.ts": {
@@ -9726,6 +9754,10 @@
     },
     "tests/runtime/ranked-trend-proof.ts": {
       "sha256": "732bac6b88d4e3c8bbd89cdf35f99441f90398b3cb43c9c9a4303abc660e1ae9",
+      "executable": false
+    },
+    "tests/runtime/report-schedules.worker.test.ts": {
+      "sha256": "c7f170ffe62553ca475940c22f8dd73ba56fd3c16805ce6d1537b41982337c2d",
       "executable": false
     },
     "tests/runtime/reporting-bounded.worker.test.ts": {

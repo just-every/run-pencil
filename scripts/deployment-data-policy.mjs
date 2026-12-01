@@ -171,6 +171,9 @@ const retained = {
   reporting_generations: 'workspace_id generation',
   reporting_changes: 'workspace_id flow_id eligible_at generation',
   // Saved definitions and dashboard order are private product configuration, including identity filters.
+  saved_report_schedules: 'view_id cadence enabled next_due_date revision',
+  saved_report_recipients: 'view_id operator_id',
+  saved_report_deliveries: 'id view_id operator_id due_date status started_at',
   saved_report_views: 'id workspace_id flow_id revision_id name definition_json cutoff threshold saved_by saved_by_name created_at',
   saved_report_dashboards: 'id workspace_id name scope flow_id view_ids_json saved_by saved_by_name created_at updated_at',
   saved_report_shares: 'id workspace_id view_id token_hash password_verifier expires_at revoked_at threshold created_at',
@@ -251,6 +254,8 @@ export const exclusions = {
   confirmation_deliveries: { armed: { type: 'integer', value: '0' } },
   // A restored endpoint has no signing secret, so it queues and sends nothing until the owner rotates a new one.
   response_webhook_endpoints: { sealed_secret: nul },
+  // Restored schedules retain their settings and delivery history, but wait for explicit reactivation.
+  saved_report_schedules: { enabled: { type: 'integer', value: '0' } },
   // Retain reminder history while refusing queued and future replay for restored actions.
   actions: { reminders_enabled: { type: 'integer', value: '0' } },
   form_access_rules: {password_verifier:nul},
