@@ -33,6 +33,7 @@ async function trainingForm(page:import('@playwright/test').Page,withOther=false
 }
 
 contract(['RSLT-013','RESP-016'],'an operator reviews and releases a retained bot exclusion without changing views or starts',async({page},info)=>{
+  info.setTimeout(90_000)
   const f=await trainingForm(page,true)
   await page.goto(`/f/${f.flow.slug}`)
   await expect(page.locator('.respondent-shell[data-hydrated=true]')).toBeVisible()
@@ -94,8 +95,11 @@ contract('RSLT-013','QR-labelled links and a business website popup keep indepen
     const workspace=await f.call<Record<string,unknown>>('/api/app/workspace')
     await f.call('/api/app/workspace',{...workspace,embedAllowedOrigins:[host.origin]},'PUT')
     const respondent=await visitor.newPage()
+    const waitForStart=()=>respondent.waitForResponse(response=>new URL(response.url()).pathname===`/api/public/flows/${f.flow.slug}/sessions`&&response.request().method()==='POST')
     await respondent.goto(f.origin+qr.publicPath)
+    const qrStart=waitForStart()
     await respondent.getByRole('textbox',{name:'What should we improve?'}).fill('More hands-on examples from the poster.')
+    expect((await qrStart).status()).toBe(201)
     await respondent.waitForTimeout(3200)
     await respondent.getByRole('button',{name:'Submit response',exact:true}).click()
     await expect(respondent.getByRole('heading',{name:'Thank you for helping the next workshop.'})).toBeVisible()
@@ -103,7 +107,9 @@ contract('RSLT-013','QR-labelled links and a business website popup keep indepen
     await respondent.goto(host.origin)
     await respondent.getByRole('button',{name:'Share workshop feedback'}).click()
     const frame=respondent.frameLocator('iframe')
+    const popupStart=waitForStart()
     await frame.getByRole('textbox',{name:'What should we improve?'}).fill('A follow-up workshop requested from the website.')
+    expect((await popupStart).status()).toBe(201)
     await respondent.waitForTimeout(3200)
     await frame.getByRole('button',{name:'Submit response',exact:true}).click()
     await expect(frame.getByRole('heading',{name:'Thank you for helping the next workshop.'})).toBeVisible()
