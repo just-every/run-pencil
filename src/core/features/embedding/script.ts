@@ -13,7 +13,8 @@ export function embeddingScript(install: string, host: string, slug: string, fie
 const install=${literal(install)}, host=${literal(host)}, slug=${literal(slug)}, collector=${literal(collectorKey ?? '')};
 const script=document.currentScript;
 if (!script || new URL(script.src).origin !== install || location.origin !== host) return;
-const fieldNames=${literal(fieldNames)};
+let fieldNames=${literal(fieldNames)};
+if(typeof script.pencilReceiveFields==='function') { script.pencilReceiveFields(fieldNames); return; }
 const options=new Set(['forward','ga4','mode','trigger','delay','scroll','cap','label','target']);
 const collectHidden=()=>{
  const hidden=Object.create(null);
@@ -93,10 +94,30 @@ else {
  if (!Number.isSafeInteger(cap)||cap<1||cap>100||!['click','delay','scroll','exit'].includes(trigger)) return;
  const key='pencil:opens:'+install+':'+slug+':'+mode;
  let opened=false, previousFocus;
+ const mount=()=>{
+  // A host can stay open across a publication. Read the declarations again before mounting a popup.
+  const lookup=document.createElement('script');
+  lookup.async=true;
+  lookup.src=script.src;
+  lookup.referrerPolicy='origin';
+  if(script.nonce) lookup.nonce=script.nonce;
+  lookup.pencilReceiveFields=names=>{fieldNames=names;lookup.remove();shell.append(frame);};
+  lookup.onerror=()=>{
+   lookup.remove();
+   const status=document.createElement('p');
+   status.setAttribute('role','status');
+   status.textContent='The form could not open. Reload this page to try again.';
+   shell.append(status);
+  };
+  script.after(lookup);
+ };
  const open=()=>{
   if(opened)return;
   let count;try{count=Number(localStorage.getItem(key)||'0');if(!Number.isSafeInteger(count)||count<0||count>=cap)return;localStorage.setItem(key,String(count+1));}catch{return;}
-  opened=true;previousFocus=document.activeElement;shell.hidden=false;shell.append(close,frame);close.focus();
+  opened=true;previousFocus=document.activeElement;shell.hidden=false;
+  if(!close.isConnected) {shell.append(close);mount();}
+  else if(frame.isConnected) shell.append(close,frame);
+  close.focus();
  };
  const shut=()=>{shell.hidden=true;opened=false;previousFocus?.focus();};
  close.addEventListener('click',shut);

@@ -38,7 +38,7 @@ contract(['DIST-021', 'FIELD-001'], 'inline and popup embeds branch and export c
     { kind: 'question', questionType: 'number', prompt: 'How many people visited?', required: true },
     ...['General feedback received', ...scenarios.map(scenario => scenario.heading)].map(prompt => ({ kind: 'completion', questionType: null, prompt })),
   ]) await call(`${base}/draft/steps`, 'POST', { expectedVersion: (await read()).flow.draftVersion, step })
-  const campaignFields = ['utm_campaign', 'utm_source', 'utm_medium', 'utm_unlisted'].map(name => ({ id: name, name, type: 'text', category: 'campaign' }))
+  const campaignFields = ['utm_campaign', 'utm_source', 'utm_medium', 'utm_unlisted', 'utm_retired'].map(name => ({ id: name, name, type: 'text', category: 'campaign' }))
   const clickFields = ['gclid', 'fbclid', 'ga_client_id'].map(name => ({ id: name, name, type: 'text', category: 'click_id' }))
   const formSettings = { identityMode: 'anonymous', hiddenFields: [...campaignFields, ...clickFields] }
   await call(`${base}/draft/settings`, 'PUT', { expectedVersion: (await read()).flow.draftVersion, settings: formSettings })
@@ -65,6 +65,7 @@ contract(['DIST-021', 'FIELD-001'], 'inline and popup embeds branch and export c
       const fixed = campaign === 'fixed' ? ` data-pencil-utm_campaign="fixed" data-pencil-utm_medium="${'x'.repeat(1001)}"` : ''
       const queuedMedium = campaign === 'fixed' ? ", utm_medium: 'email'" : ''
       const forwarded = ['utm_campaign', 'gclid', 'fbclid', 'secret']
+      if (campaign === 'first-visit') forwarded.push('utm_retired', 'utm_content')
       if (campaign === 'fixed') forwarded.push('utm_campaign', ...Array.from({ length: 16 }, (_, index) => `unused_${index}`), 'utm_unlisted')
       const hold = mode === 'inline' ? `window.holdInitialization = true;
         addEventListener('message', event => {
@@ -81,7 +82,7 @@ contract(['DIST-021', 'FIELD-001'], 'inline and popup embeds branch and export c
       const visitor = await visitorContext.newPage()
       try {
         await call('/api/app/workspace', 'PUT', { ...workspace, embedAllowedOrigins: [host.origin] })
-        const url = `${host.origin}/landing?utm_campaign=spring&gclid=G1&fbclid=F1&secret=${privateParameter}&utm_unlisted=unlisted-value`
+        const url = `${host.origin}/landing?utm_campaign=spring&gclid=G1&fbclid=F1&secret=${privateParameter}&utm_unlisted=unlisted-value&utm_retired=retired-value&utm_content=new-promotion`
         const requests: { url: string; referer?: string; body: string | null }[] = []
         visitor.on('request', request => {
           if (new URL(request.url()).origin === origin) requests.push({ url: request.url(), referer: request.headers().referer, body: request.postData() })
@@ -97,6 +98,14 @@ contract(['DIST-021', 'FIELD-001'], 'inline and popup embeds branch and export c
         if (mode === 'popup') {
           const opener = visitor.getByRole('button', { name: 'Open form', exact: true })
           await expect(opener).toBeVisible()
+          if (campaign === 'first-visit') {
+            await call(`${base}/draft/settings`, 'PUT', {
+              expectedVersion: (await read()).flow.draftVersion,
+              settings: { ...formSettings, hiddenFields: [...formSettings.hiddenFields.filter(field => field.name !== 'utm_retired'),
+                { id: 'utm_content', name: 'utm_content', type: 'text', category: 'campaign' }] },
+            })
+            await call(`${base}/publish`, 'POST', { expectedVersion: (await read()).flow.draftVersion })
+          }
           await visitor.evaluate(() => (window as AttributionWindow).pencil.push(['hidden', { utm_campaign: 'first-visit' }]))
           await opener.click()
         }
@@ -123,6 +132,7 @@ contract(['DIST-021', 'FIELD-001'], 'inline and popup embeds branch and export c
           hidden: {
             utm_campaign: campaign, utm_source: 'newsletter', gclid: 'G1', fbclid: 'F1', ga_client_id: '123456789.1700000000',
             ...(campaign === 'fixed' ? { utm_medium: '' } : {}),
+            ...(campaign === 'first-visit' ? { utm_content: 'new-promotion' } : {}),
           },
         })
         await answer.fill('3')
@@ -136,9 +146,9 @@ contract(['DIST-021', 'FIELD-001'], 'inline and popup embeds branch and export c
         expect(requests.some(request => new URL(request.url).pathname === `/embed/${slug}`)).toBe(true)
         expect(requests.some(request => request.body?.includes(`"utm_campaign":"${campaign}"`))).toBe(true)
         for (const request of requests) {
-          expect(request.url).not.toMatch(/utm_campaign|utm_source|gclid|fbclid|ga_client_id/)
+          expect(request.url).not.toMatch(/utm_campaign|utm_source|utm_content|utm_retired|gclid|fbclid|ga_client_id/)
           expect(request.referer ?? '').not.toContain('utm_campaign')
-          expect(JSON.stringify(request)).not.toMatch(/secret|undeclared-campaign|unlisted-value/)
+          expect(JSON.stringify(request)).not.toMatch(/secret|undeclared-campaign|unlisted-value|retired-value/)
         }
         await visitor.screenshot({ path: info.outputPath(`${mode}-campaign-${campaign}.png`), fullPage: true })
       } finally { await visitor.close(); await host.close() }
@@ -173,6 +183,7 @@ contract(['DIST-021', 'FIELD-001'], 'inline and popup embeds branch and export c
     const storedFields = (campaign: string) => [
       { id: 'utm_campaign', name: 'utm_campaign', type: 'text', value: campaign },
       { id: 'utm_source', name: 'utm_source', type: 'text', value: 'newsletter' },
+      ...(campaign === 'first-visit' ? [{ id: 'utm_content', name: 'utm_content', type: 'text', value: 'new-promotion' }] : []),
     ]
     const expectedFields = [...scenarios.map(({ campaign }) => storedFields(campaign)), storedFields('spring').slice(0, 1)]
     const ledger = await call<Ledger>(`${base}/ledger`)
@@ -188,7 +199,7 @@ contract(['DIST-021', 'FIELD-001'], 'inline and popup embeds branch and export c
     const [header, ...rows] = parsed.rows
     expect(rows).toHaveLength(expectedFields.length)
     expect(rows.map(row => JSON.parse(row[header.indexOf('hidden_fields_json')]))).toEqual(expect.arrayContaining(expectedFields))
-    expect(csv).not.toMatch(/secret|undeclared-campaign|unlisted-value/)
+    expect(csv).not.toMatch(/secret|undeclared-campaign|unlisted-value|retired-value/)
   } finally {
     await visitorContext.close()
     await call('/api/app/workspace', 'PUT', workspace)
