@@ -2,6 +2,7 @@ import { applyD1Migrations, env, type D1Migration } from 'cloudflare:test'
 import { beforeAll, expect } from 'vitest'
 import { contract } from '../../src/test/contract'
 import type { BuilderDraft, PublicFlow } from '../../src/core/app/api'
+import { decodeLogo } from '../../src/core/features/brand/logo'
 import { previewFixture, previewImage } from './link-preview-fixture'
 
 declare const __PENCIL_CORE_MIGRATIONS__: D1Migration[]
@@ -19,8 +20,11 @@ contract('A11Y-002', 'reports both accessibility blockers by stable step ID and 
     step: { kind: 'question', questionType: 'short_text', prompt: 'Any other feedback?', nextStepId: completion.id },
   })).status).toBe(201)
   const accentStep = (await f.read()).steps.find(step => step.prompt === 'Any other feedback?')!
-  expect((await f.save({ ...f.settings, linkPreview: { image: previewImage } })).status).toBe(200)
-  const image = (await f.read()).formSettings!.linkPreview!.image!
+  const upload = new Blob([Uint8Array.from(decodeLogo(previewImage.base64))], { type: previewImage.mime })
+  expect((await f.call(f.base + '/question-image', upload, { auth: false, method: 'PUT' })).status).toBe(401)
+  const uploaded = await f.call(f.base + '/question-image', upload, { method: 'PUT' })
+  expect(uploaded.status).toBe(201)
+  const image = { ...await uploaded.json() as { key: string; mime: string }, alt: previewImage.alt }
   const saveStep = async (step: BuilderDraft['steps'][number], questionSettings: Record<string, unknown>, nextStepId = step.nextStepId) =>
     f.call(f.base + '/draft', {
       expectedVersion: (await f.read()).flow.draftVersion, stepId: step.id, prompt: step.prompt,
@@ -65,4 +69,21 @@ contract('A11Y-002', 'reports both accessibility blockers by stable step ID and 
   expect(publishedImage.status).toBe(200)
   expect(publishedImage.headers.get('content-type')).toBe('image/png')
   expect(publishedImage.headers.get('content-disposition')).toBe('attachment')
+  expect(new Uint8Array(await publishedImage.arrayBuffer())).toEqual(decodeLogo(previewImage.base64))
+
+  const password = 'Synthetic respondent password'
+  const restricted = await f.call(f.base + '/access', {
+    expectedVersion: (await f.read()).flow.draftVersion, rule: { mode: 'password', password },
+  }, { method: 'PUT' })
+  expect(restricted.status).toBe(200)
+  const publishedRestricted = await f.publish()
+  expect(publishedRestricted.status).toBe(201)
+  const { revision } = await publishedRestricted.json() as { revision: { id: string } }
+  expect((await f.call(imagePath(revision.id), undefined, { auth: false })).status).toBe(403)
+  const unlocked = await f.call(`/api/public/flows/${f.slug}/access`, { revisionId: revision.id, password }, { auth: false })
+  expect(unlocked.status).toBe(200)
+  const { accessToken } = await unlocked.json() as { accessToken: string }
+  const authorized = await f.call(imagePath(revision.id), undefined, { auth: false, headers: { 'x-pencil-access': accessToken } })
+  expect(authorized.status).toBe(200)
+  expect(new Uint8Array(await authorized.arrayBuffer())).toEqual(decodeLogo(previewImage.base64))
 })

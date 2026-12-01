@@ -31,19 +31,25 @@ export async function checkObject(object) {
 export function* objectReferences(table, rows) {
   const names = ['form_settings_json', 'policy_snapshot_json', 'structure_json', 'question_settings_json'];
   if (table.name?.startsWith('ik_')) names.push('plan_json','record_json','value_json','attachment_json');
-  const columns = names.map(name => table.columns.indexOf(name)).filter(index => index >= 0);
-  if (!columns.length) return;
+  const columns = names.map(name => [name, table.columns.indexOf(name)]).filter(([, index]) => index >= 0);
+  function* imageReference(image) {
+    if (image && typeof image.key === 'string' && image.key.startsWith('previews/')) yield image;
+  }
   function* visit(value) {
     if (!value || typeof value !== 'object') return;
-    for (const image of [value.linkPreview?.image, value.image]) {
-      if (image && typeof image.key === 'string' && image.key.startsWith('previews/')) yield image;
-    }
-    if (typeof value.questionSettingsJson === 'string') yield* visit(JSON.parse(value.questionSettingsJson));
+    yield* imageReference(value.linkPreview?.image);
     for (const child of Object.values(value)) yield* visit(child);
   }
-  for (const row of rows) for (const index of columns) {
+  for (const row of rows) for (const [name, index] of columns) {
     if (row[index]?.type !== 'text') continue;
-    yield* visit(JSON.parse(row[index].value));
+    const value = JSON.parse(row[index].value);
+    if (name === 'question_settings_json') yield* imageReference(value?.image);
+    else yield* visit(value);
+    if (name === 'structure_json' && table.name === 'team_templates' && Array.isArray(value?.steps)) {
+      for (const step of value.steps) {
+        if (typeof step.questionSettingsJson === 'string') yield* imageReference(JSON.parse(step.questionSettingsJson)?.image);
+      }
+    }
   }
 }
 export function requireObjectReferences(tables, objects) {

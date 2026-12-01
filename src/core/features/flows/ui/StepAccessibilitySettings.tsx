@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api } from '../../../app/api'
-import { logoByteLimit } from '../../brand/logo'
+import { logoByteLimit } from '../../brand'
 import { hexColor, questionImage, questionImageAltLimit } from '../../../shared/stepAccessibility'
 
 type Props = {

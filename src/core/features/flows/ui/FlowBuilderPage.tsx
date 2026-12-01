@@ -140,7 +140,14 @@ export function FlowBuilderPage() {
   const branchDirty = !!selected && JSON.stringify(rules.map((rule, position) => ({ ...rule, position }))) !== JSON.stringify(stepRules(draft!, selected.id))
   const dirty = stepDirty || branchDirty || settingsDirty || calculationDirty || redirectDirty || shareDirty || chatDirty || alertsDirty
   useProtectUnsavedChanges(dirty || !!deadline || !!target)
-  const accessibilityIssues = useMemo(() => draft ? stepAccessibilityIssues(draft.steps, draft.choices) : [], [draft])
+  const accessibilityIssues = useMemo(() => {
+    if (!draft) return []
+    if (!selected || !stepDirty) return stepAccessibilityIssues(draft.steps, draft.choices)
+    const questionSettings = settingsText ? JSON.parse(settingsText) as Record<string, unknown> : {}
+    const steps = draft.steps.map(step => step.id === selected.id ? { ...step, questionType, questionSettings } : step)
+    const visibleChoices = [...draft.choices.filter(choice => choice.stepId !== selected.id), ...choices.map(() => ({ stepId: selected.id }))]
+    return stepAccessibilityIssues(steps, visibleChoices)
+  }, [draft, selected, stepDirty, settingsText, questionType, choices])
   useLayoutEffect(() => {
     if (!accessibilityTarget || selected?.id !== accessibilityTarget.stepId || sharing) return
     const target = document.getElementById(`accessibility-${accessibilityTarget.field}`)
@@ -298,17 +305,21 @@ export function FlowBuilderPage() {
       {notice && (notice.tone !== 'success' || !dirty) ? <p className="status-note" data-tone={notice.tone} role={notice.tone === 'error' ? 'alert' : 'status'}>{notice.message}</p> : null}
       {draft.flow.status !== 'archived' ? <section className="quiet-panel accessibility-checklist" aria-labelledby="accessibility-checklist-title" tabIndex={-1} ref={accessibilityChecklist}>
         <h2 id="accessibility-checklist-title">Accessibility checklist</h2>
-        {accessibilityIssues.length ? <ul>{accessibilityIssues.map(issue => <li key={`${issue.stepId}-${issue.field}`}>
-          <a className="focus-ring" href={`#accessibility-${issue.field}`} aria-describedby={`issue-${issue.stepId}-${issue.field}`} aria-disabled={saving || dirty || undefined} onClick={event => {
-            event.preventDefault()
-            if (saving || dirty) return
-            setNotice(undefined)
-            setSharing(false)
-            setSelectedId(issue.stepId)
-            setAccessibilityTarget(issue)
-          }}>{issue.blocking ? 'Fix' : 'Review'} {draft.steps.find(step => step.id === issue.stepId)?.prompt}</a>
-          <span id={`issue-${issue.stepId}-${issue.field}`}> — {issue.reason}</span>
-        </li>)}</ul> : <p>No issues found by the draft checks.</p>}
+        {accessibilityIssues.length ? <ul>{accessibilityIssues.map(issue => {
+          const blocked = saving || (dirty && (sharing || selectedId !== issue.stepId))
+          const step = draft.steps.find(step => step.id === issue.stepId)!
+          return <li key={`${issue.stepId}-${issue.field}`}>
+            <a className="focus-ring" href={`#accessibility-${issue.field}`} aria-describedby={`issue-${issue.stepId}-${issue.field}`} aria-disabled={blocked || undefined} onClick={event => {
+              event.preventDefault()
+              if (blocked) return
+              setNotice(undefined)
+              setSharing(false)
+              setSelectedId(issue.stepId)
+              setAccessibilityTarget(issue)
+            }}>{issue.blocking ? 'Fix' : 'Review'} {step.prompt || stepLabel(step)} (step {step.position + 1})</a>
+            <span id={`issue-${issue.stepId}-${issue.field}`}> — {issue.reason}</span>
+          </li>
+        })}</ul> : <p>No issues found by the draft checks.</p>}
       </section> : null}
       {sharing && draft.flow.status !== 'archived' ? <><FlowSharePanel key={`share-${draftRead}`} draft={draft} disabled={saving || stepDirty || branchDirty || settingsDirty || calculationDirty || redirectDirty || chatDirty || alertsDirty} onDirtyChange={setShareDirty} onSave={async settings => { setSaving(true); try { const result = await api.saveFormSettings(flowId, settings, draft.flow.draftVersion); if (result.kind === 'conflict') throw new Error('Another operator saved first. Reload before saving the link preview.'); await load(); setNotice({ tone: 'success', message: 'Link preview saved to the draft. Publish to apply it.' }) } finally { setSaving(false) } }} /><details className="retention-settings"><summary className="focus-ring">Retention and legal hold</summary><RetentionPanel key={`retention-${draft.flow.id}`} flowId={flowId} /></details><AccessSettings key={`access-${draft.flow.id}`} draft={draft} disabled={saving||stepDirty||branchDirty||settingsDirty||calculationDirty||redirectDirty||shareDirty||chatDirty||alertsDirty} onSaved={load}/>{['open', 'closed'].includes(draft.flow.status) ? <>{timeZone ? <details className="named-collectors-disclosure"><summary>Manage named collectors</summary><CollectorsPanel flowId={draft.flow.id} timeZone={timeZone} /></details> : null}<DistributionPanel flowId={draft.flow.id} /></> : null}</> : null}
       {dirty ? <p className="status-note" role="status">{chatDirty ? 'Unsaved chat changes.' : alertsDirty ? 'Unsaved alert changes.' : shareDirty ? 'Unsaved link-preview changes.' : calculationDirty ? 'Unsaved calculation changes.' : settingsDirty ? 'Unsaved hidden-field changes.' : stepDirty ? 'Unsaved step changes.' : 'Unsaved answer-path changes.'} Save or discard before switching steps, changing structure, previewing or publishing. <button className="quiet-button" disabled={saving} type="button" onClick={() => { setPanelDiscard(value=>value+1); void load() }}>Discard changes</button></p> : null}

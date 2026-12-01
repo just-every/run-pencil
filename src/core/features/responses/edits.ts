@@ -23,7 +23,7 @@ export async function confirmationEditLink(db:D1Database,responseId:string,deadl
 export class ResponseEdits {
  private flows:FlowRepository
  constructor(private db:D1Database){this.flows=new FlowRepository(createDatabase(db),db)}
- private async context(slug:string,token:string) {
+ private async authorize(slug:string,token:string) {
   const tokenHash=await hash(token)
   const link=await this.db.prepare(`SELECT l.response_id AS responseId,l.version,l.expires_at AS expiresAt,l.used_claim AS usedClaim,r.revision_id AS revisionId,r.response_context_json AS contextJson,r.updated_at AS updatedAt,r.completed_at AS completedAt
    FROM response_edit_links l JOIN responses r ON r.id=l.response_id JOIN flows f ON f.id=r.flow_id JOIN flow_revisions v ON v.id=r.revision_id
@@ -34,6 +34,15 @@ export class ResponseEdits {
   if(!revision)throw new NotFoundError('This response is unavailable.')
   const settings=formSettings(revision.formSettingsJson)
   if(!settings.responseEdits?.enabled || settings.responseEdits.deadline<=new Date().toISOString())throw new NotFoundError('The editing deadline has passed.')
+  return {tokenHash,link,revision,settings}
+ }
+ async authorizesQuestionImage(slug: string, revisionId: string, token: string) {
+  if (!/^[a-f0-9]{64}$/.test(token)) return false
+  try { return (await this.authorize(slug, token)).revision.id === revisionId }
+  catch (error) { if (error instanceof NotFoundError) return false; throw error }
+ }
+ private async context(slug:string,token:string) {
+  const {tokenHash,link,revision,settings}=await this.authorize(slug,token)
   const graph=await this.flows.getRevisionGraph(link.revisionId)
   const answers=(await this.db.prepare('SELECT step_id AS stepId,value_json AS valueJson FROM response_answers WHERE response_id=? ORDER BY step_id').bind(link.responseId).all<{stepId:string;valueJson:string}>()).results
   return {tokenHash,link,revision,settings,graph,answers}

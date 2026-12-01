@@ -174,7 +174,11 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   const progressPosition = questionScreens.slice(0, questionScreens.findIndex(entry => entry.id === screen?.id)).reduce((total, entry) => total + units(entry), 0)
   const progress = isCompletion ? 100 : progressDone / Math.max(1, progressTotal) * 100
   const configuredTheme = brandStyle(config)
-  const imageSource = { slug, revisionId: flow.revision.id, accessToken, session: resume }
+  const imageSource = {
+    slug, revisionId: flow.revision.id, accessToken,
+    session: flow.formSettings?.access ? resume : undefined,
+    editToken: flow.formSettings?.access ? editToken : undefined,
+  }
 
   const confirmFinal = async (attempt: PendingFinal) => {
     const receipt:Awaited<ReturnType<typeof api.submitResponse>> = editToken ? await (async()=>{const response=await fetch(`/api/public/flows/${encodeURIComponent(slug)}/edit`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:editToken,answers:attempt.input.answers})});const body=await response.json() as Awaited<ReturnType<typeof api.submitResponse>> & {message?:string};if(!response.ok)throw new Error(body.message??'The edit could not be saved.');return body})() : await api.submitResponse(slug, attempt.input)

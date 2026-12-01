@@ -91,7 +91,9 @@ const archiveCase0 = { name: "complete archive restores R2 bytes and ownership m
     proxy=await getPlatformProxy({configPath:config,persist:{path:join(f.directory,'state')},remoteBindings:false});
     await proxy.env.SOURCE.put(key,bytes,{httpMetadata:{contentType:mime},customMetadata});
     const source=new DatabaseSync(f.source);
-    source.prepare('UPDATE flow_revisions SET form_settings_json=? WHERE flow_id=?').run(JSON.stringify({linkPreview:{image:{key,mime,alt:'Synthetic image'}}}),'flow');source.close();
+    source.prepare('UPDATE flow_revisions SET form_settings_json=? WHERE flow_id=?').run(JSON.stringify({linkPreview:{image:{key,mime,alt:'Synthetic image'}}}),'flow');
+    source.prepare("UPDATE flow_steps SET question_settings_json=? WHERE stable_id='stable-question'").run(JSON.stringify({image:{key,mime,alt:'Question image'}}));
+    source.close();
     const exported=await exportWithObjects(f.source,f.archive,proxy.env.SOURCE);
     const target=new DatabaseSync(f.restored);initialize(target);target.close();
     assert.deepEqual(await restoreWithObjects(f.archive,f.restored,proxy.env.TARGET),exported);
@@ -123,6 +125,9 @@ const archiveCase0 = { name: "complete archive restores R2 bytes and ownership m
     const broken=JSON.parse(readFileSync(f.archive,'utf8'));broken.payload.objects[0].data=Buffer.from('damaged').toString('base64');broken.sha256=createHash('sha256').update(JSON.stringify(broken.payload)).digest('hex');
     const invalid=join(f.directory,'invalid.rer');writeFileSync(invalid,JSON.stringify(broken));
     assert.throws(()=>testRestore(['--input',invalid,'--output',join(f.directory,'never.sqlite')]));assert.equal(existsSync(join(f.directory,'never.sqlite')),false);
+    const stepOnly = new DatabaseSync(f.source);
+    stepOnly.prepare('UPDATE flow_revisions SET form_settings_json=?').run('{}');
+    stepOnly.close();
     await proxy.env.SOURCE.delete(key);
     await assert.rejects(exportWithObjects(f.source,join(f.directory,'missing.rer'),proxy.env.SOURCE),{recoveryCode:'ATTACHMENT_REQUIRED'});
     assert.equal(existsSync(join(f.directory,'missing.rer')),false);

@@ -554,14 +554,14 @@ export class FlowService {
     return presentFlow({ ...(identityLink ? {identityLink, hiddenContext:normalizeHidden(settings,fixed!)} : {}), formSettings: formSettings(revision.formSettingsJson), reviewBeforeSubmit: revisionReviewEnabled(revision.policySnapshotJson), branchSelection: revisionBranchSelection(revision.policySnapshotJson), flow: { id: flow.id, slug: flow.slug, title: flow.title }, revision: this.publicRevision(revision), steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules) })
   }
 
-  async publishedQuestionImage(input: { slug: string; revisionId: string; stepId: string; accessToken?: string; authorizedSession: boolean }) {
+  async publishedQuestionImage(input: { slug: string; revisionId: string; stepId: string; accessToken?: string; authorizedRevision: boolean }) {
     const flow = await this.repository.findFlowBySlug(input.slug)
     const revision = flow && await this.repository.findRevisionById(input.revisionId)
     if (!flow || !revision || revision.flowId !== flow.id || revision.state !== 'published' || !['open', 'closed'].includes(flow.status)) {
       throw new NotFoundError('This published question image is not available.')
     }
     const settings = formSettings(revision.formSettingsJson)
-    if (settings.access && !input.authorizedSession) {
+    if (settings.access && !input.authorizedRevision) {
       if (!this.access) throw new ValidationError('Access verification is unavailable.')
       await this.access.require(settings, revision.id, revision.title, flow.slug, input.accessToken)
     }

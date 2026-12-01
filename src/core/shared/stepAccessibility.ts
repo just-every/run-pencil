@@ -1,4 +1,5 @@
 import { contrastRatio } from '../features/brand/brand'
+import { previewImageKey } from './linkPreview'
 
 export const questionImageAltLimit = 300
 export const questionAccentBackground = '#ffffff'
@@ -10,7 +11,7 @@ export type QuestionImage = { key: string; mime: string; alt: string }
 export function questionImage(value: unknown): QuestionImage | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return
   const { key, mime, alt } = value as Partial<QuestionImage>
-  if (Object.keys(value).length !== 3 || typeof key !== 'string' || !/^previews\/[A-Za-z0-9_-]{1,200}\/[A-Za-z0-9_-]{1,200}\/[a-f0-9]{64}$/.test(key)) return
+  if (Object.keys(value).length !== 3 || typeof key !== 'string' || !previewImageKey(key)) return
   if (typeof mime !== 'string' || !['image/png', 'image/jpeg', 'image/webp'].includes(mime)) return
   if (typeof alt !== 'string' || alt.length > questionImageAltLimit) return
   return { key, mime, alt }

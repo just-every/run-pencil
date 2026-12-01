@@ -101,7 +101,7 @@ export class ResponseService {
   }
 
   async hasQuestionImageSession(revisionId: string, sessionId: string, sessionToken: string) {
-    if (!/^[A-Za-z0-9_-]{1,128}$/.test(sessionId) || !/^[a-f0-9]{64}$/.test(sessionToken)) return false
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(sessionId) || !/^(?:i\.[a-f0-9]{64}\.)?[a-f0-9]{64}$/.test(sessionToken)) return false
     const session = await this.repository.findSession(sessionId, revisionId, await this.hash(sessionToken))
     return !!session && Date.parse(session.expiresAt) > Date.now()
   }

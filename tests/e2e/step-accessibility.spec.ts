@@ -7,7 +7,7 @@ import type { BuilderDraft } from '../../src/core/app/api'
 contract('A11Y-002', 'fixes image alt text and low contrast from the checklist, then publishes', async ({ page, browser }, info) => {
   info.setTimeout(90_000)
   await signInEmptyWorkspace(page)
-  const slug = `accessible-checklist-${info.project.name}`
+  const slug = `accessible-checklist-${info.project.name}-${crypto.randomUUID()}`
   const created = await page.request.post('/api/app/flows', { data: { title: 'Accessible checklist', slug } })
   expect(created.status()).toBe(201)
   const { id } = await created.json() as { id: string }

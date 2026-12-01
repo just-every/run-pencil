@@ -1,4 +1,5 @@
-import { logoByteLimit } from '../brand/logo'
+import { ResponseEdits } from '../responses'
+import { logoByteLimit } from '../brand'
 import { ledgerFilterSchema } from '../reporting'
 import { bodyLimit } from 'hono/body-limit'
 import { AccessRequiredError } from '../restricted-access'
@@ -283,7 +284,11 @@ export function registerFlowRoutes(app: Hono<WorkerEnvironment>, services: Reque
       const authorizedSession = sessionId && sessionToken
         ? await services(context).responses.hasQuestionImageSession(params.revisionId, sessionId, sessionToken)
         : false
-      const key = await services(context).flows.publishedQuestionImage({ ...params, authorizedSession, accessToken: context.req.header('x-pencil-access') })
+      const editToken = context.req.header('x-pencil-response-edit')
+      const authorizedEdit = editToken
+        ? await new ResponseEdits(context.get('platform').databaseBinding).authorizesQuestionImage(params.slug, params.revisionId, editToken)
+        : false
+      const key = await services(context).flows.publishedQuestionImage({ ...params, authorizedRevision: authorizedSession || authorizedEdit, accessToken: context.req.header('x-pencil-access') })
       return await services(context).previewAssets.read(key, 'attachment')
     } catch (error) {
       return failure(context, error)
