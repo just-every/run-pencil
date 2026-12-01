@@ -13,7 +13,7 @@ beforeAll(() => applyD1Migrations(env.DB, __PENCIL_CORE_MIGRATIONS__))
 type Statement = { sql: string; params?: unknown[] }
 const query = (batch: Statement[]) => env.DB.batch(batch.map(({ sql, params = [] }) => env.DB.prepare(sql).bind(...params)))
 
-contract(['DATA-001','BASE-DATA-001','BASE-OPS-003','PAY-001'], 'native D1 stages bounded writes and atomically publishes all tables, payment states and Stripe IDs included, with exact constraints and concurrent-writer refusal', async () => {
+contract(['DATA-001','BASE-DATA-001','BASE-OPS-003','PAY-001','PART-001'], 'native D1 stages bounded writes and atomically publishes all tables, payment states and Stripe IDs included, with exact constraints and concurrent-writer refusal', async () => {
   const empty = await archiveFixture(env.DB, __PENCIL_CORE_MIGRATIONS__)
   const stamp = '2026-10-01T00:00:00Z'
   const exact = '😀\u0000"\\\n'.repeat(600)
@@ -23,6 +23,12 @@ contract(['DATA-001','BASE-DATA-001','BASE-OPS-003','PAY-001'], 'native D1 stage
   for(let index=0;index<26;index++)await env.DB.prepare('INSERT INTO flow_steps(id,revision_id,position,kind,question_type,prompt,required,stable_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(`step-${index}`,'revision',index,'question','long_text','Question',1,`step-${index}`,stamp,stamp).run()
   for(let index=0;index<5;index++)await env.DB.prepare('INSERT INTO responses(id,workspace_id,flow_id,revision_id,session_id,session_token_hash,idempotency_key,state,completed_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)').bind(`response-${index}`,'workspace','flow','revision',`session-${index}`,`hash-${index}`,`receipt-${index}`,'released',stamp,stamp,stamp).run()
   for (let index = 0; index < 130; index++) await env.DB.prepare('INSERT INTO response_answers(id,response_id,step_id,value_json,created_at,updated_at) VALUES(?,?,?,?,?,?)').bind(`answer-${index}`,`response-${Math.floor(index/26)}`,`step-${index%26}`,JSON.stringify(exact),stamp,stamp).run()
+  const partialExpiry = '2026-10-31T00:00:00Z'
+  await env.DB.prepare(`UPDATE flow_revisions SET form_settings_json='{"partialResponses":true}' WHERE id='revision'`).run()
+  await env.DB.prepare(`INSERT INTO partial_responses(session_id,revision_id,last_step_id,capture_id,identity_json,created_at,updated_at,expires_at)
+    VALUES('expired-session','revision','step-1','capture','{"verifiedEmail":"example@example.test"}',?,?,?)`).bind(stamp,stamp,partialExpiry).run()
+  await env.DB.prepare(`INSERT INTO partial_response_answers(session_id,step_id,value_json)
+    VALUES('expired-session','step-0',?)`).bind(JSON.stringify(exact)).run()
   // PAY-001: a paid response's state and Stripe IDs travel; its live checkout link and return key do not.
   await env.DB.prepare(`INSERT INTO response_payments(response_id,step_id,completion_step_id,provider,livemode,state,attempt,amount,currency,lines_json,checkout_session_id,checkout_url,checkout_expires_at,payment_intent_id,provider_amount,return_token_hash,state_changed_at,created_at,updated_at)
     VALUES('response-0','step-24','step-25','stripe',0,'paid',2,1250,'usd',?,'cs_test_restore','https://checkout.stripe.com/c/pay/cs_test_restore',?,'pi_test_restore',1250,'restore-return-hash',?,?,?)`).bind(JSON.stringify([{name:'Order',unitAmount:1250,quantity:1}]),stamp,stamp,stamp,stamp).run()
@@ -74,6 +80,9 @@ contract(['DATA-001','BASE-DATA-001','BASE-OPS-003','PAY-001'], 'native D1 stage
   expect({...restored,payload:{...restored.payload,schema:archive.payload.schema}}).toEqual(archive)
   expect(await env.DB.prepare('SELECT state,attempt,amount,checkout_session_id,payment_intent_id,provider_amount,checkout_url,return_token_hash FROM response_payments').first()).toEqual({state:'paid',attempt:2,amount:1250,checkout_session_id:'cs_test_restore',payment_intent_id:'pi_test_restore',provider_amount:1250,checkout_url:null,return_token_hash:null})
   expect(await env.DB.prepare('SELECT id,response_id FROM payment_events').first()).toEqual({id:'evt_test_restore',response_id:'response-0'})
+  expect(await env.DB.prepare(`SELECT p.revision_id,p.last_step_id,p.identity_json,p.expires_at,a.step_id,a.value_json
+    FROM partial_responses p JOIN partial_response_answers a USING(session_id) WHERE p.session_id='expired-session'`).first())
+    .toEqual({revision_id:'revision',last_step_id:'step-1',identity_json:'{"verifiedEmail":"example@example.test"}',expires_at:partialExpiry,step_id:'step-0',value_json:JSON.stringify(exact)})
   expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
   expect((await env.DB.prepare("SELECT name FROM sqlite_schema WHERE name GLOB '_pencil_restore_*'").all()).results).toEqual([])
   await expect(env.DB.prepare('INSERT INTO response_answers SELECT * FROM response_answers LIMIT 1').run()).rejects.toThrow()

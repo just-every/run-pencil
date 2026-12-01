@@ -1,6 +1,7 @@
 import { bodyLimit } from 'hono/body-limit'
 import { multipartLimit, readUploadSubmission } from './attachments/multipart'
 import type { AttachmentInput } from './attachments/validate'
+import { erasePartialResponse, listPartialResponses, readPartialResponse } from './partial-results'
 import { downloadResponseVersions } from './version-download'
 import { recordOperatorAudit } from '../audit'
 import { ResponseEdits } from './edits'
@@ -30,16 +31,23 @@ const sessionCredentials = z.object({
   sessionToken: z.string().min(32).max(200),
 })
 
+const submittedAnswers = z.array(z.object({ stepId: resourceId, value: answerValue })).max(formLimits.questions.perRevision)
+const requestIdentity = {
+  identityLink: z.string().max(40000).optional(),
+  removeIdentity: z.boolean().optional(),
+  hidden: z.record(z.string().max(64), z.union([z.string().max(1000), z.number(), z.boolean()])).refine(value => Object.keys(value).length <= 100).optional(),
+  invitationToken: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  prefillProof: z.string().max(200000).optional(),
+}
+const partialAdvance = z.object({ ...requestIdentity, answers: submittedAnswers }).strict()
+
 const submitResponseSchema = sessionCredentials.extend({
-  identityLink:z.string().max(40000).optional(),removeIdentity:z.boolean().optional(),
-  hidden:z.record(z.string().max(64),z.union([z.string().max(1000),z.number(),z.boolean()])).refine(value=>Object.keys(value).length<=100).optional(),
+  ...requestIdentity,
   // Missing credentials reach the named session refusal; present credentials
   // retain their original format bounds and never bypass service admission.
   sessionToken: z.string().min(32).max(200).optional(),
   idempotencyKey: z.string().min(12).max(200),
-  answers: z.array(z.object({ stepId: resourceId, value: answerValue })).max(formLimits.questions.perRevision),
-  invitationToken: z.string().regex(/^[a-f0-9]{64}$/).optional(),
-  prefillProof:z.string().max(200000).optional(),
+  answers: submittedAnswers,
   honeypot: z.string().max(500).optional(),
   loadTime: z.string().max(84).optional(),
   // PAY-001: never trusted. Pencil recomputes every amount from the published revision; a supplied one is refused.
@@ -95,9 +103,14 @@ export function registerResponseRoutes(app: Hono<WorkerEnvironment>, services: R
     }
   })
 
-  app.post('/api/public/flows/:slug/sessions/advance', zValidator('param', z.object({ slug: flowSlug })), zValidator('json', sessionCredentials.extend({ stepId: resourceId })), async (context) => {
+  app.post('/api/public/flows/:slug/sessions/advance', zValidator('param', z.object({ slug: flowSlug })), zValidator('json', sessionCredentials.extend({ stepId: resourceId, partial: partialAdvance.optional() })), async (context) => {
     try {
-      await services(context).responses.advancePublicSession({ slug: context.req.param('slug'), ...context.req.valid('json') })
+      const input = context.req.valid('json')
+      if (input.partial) {
+        requireSameOriginRequest(context.req.raw)
+        await services(context).responses.enforcePublicRequestRateLimit({ clientAddress: context.req.header('CF-Connecting-IP'), scope: 'request' })
+      }
+      await services(context).responses.advancePublicSession({ slug: context.req.param('slug'), ...input })
       return context.body(null, 204)
     } catch (error) {
       return failure(context, error)
@@ -124,6 +137,33 @@ export function registerResponseRoutes(app: Hono<WorkerEnvironment>, services: R
       if (!data.success) throw new ValidationError('Invalid response metadata.')
       return await submit(context, data.data, uploads)
     } catch (error) { return failure(context,error) }
+  })
+
+  app.get('/api/app/flows/:flowId/partials', zValidator('param', z.object({ flowId: resourceId })),
+    zValidator('query', z.object({ revisionId: resourceId.optional(), before: resourceId.optional() })), async context => {
+      const { revisionId, before } = context.req.valid('query')
+      const { workspaceId } = context.get('operatorSession')
+      context.header('Cache-Control', 'no-store')
+      return context.json(await listPartialResponses(context.get('platform').databaseBinding, workspaceId, context.req.param('flowId'), revisionId, before))
+    })
+  app.get('/api/app/flows/:flowId/partials/:partialId', zValidator('param', z.object({ flowId: resourceId, partialId: resourceId })),
+    zValidator('query', z.object({ download: z.literal('true').optional() })), async context => {
+      const { flowId, partialId } = context.req.valid('param')
+      const { workspaceId } = context.get('operatorSession')
+      const partial = await readPartialResponse(context.get('platform').databaseBinding, workspaceId, flowId, partialId)
+      context.header('Cache-Control', 'no-store')
+      if (context.req.valid('query').download) {
+        await recordOperatorAudit(context, 'export.created', { type: 'flow', id: flowId }, { export: 'partial-response' })
+        context.header('Content-Disposition', 'attachment; filename="pencil-partial-response.json"')
+      }
+      return context.json(partial)
+    })
+  app.delete('/api/app/flows/:flowId/partials/:partialId', zValidator('param', z.object({ flowId: resourceId, partialId: resourceId })), emptyMutationBody, async context => {
+    requireSameOriginRequest(context.req.raw)
+    const { flowId, partialId } = context.req.valid('param')
+    const { workspaceId, operatorId } = context.get('operatorSession')
+    await erasePartialResponse(context.get('platform').databaseBinding, workspaceId, operatorId, flowId, partialId)
+    return context.body(null, 204)
   })
 
   app.get('/api/app/revisions/:revisionId/quarantine', zValidator('param', z.object({ revisionId: resourceId })), async (context) => {

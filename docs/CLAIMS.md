@@ -112,7 +112,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | RESP-007 | Final submission | published | done | `tests/e2e/journey.spec.ts`; `tests/runtime/distribution.worker.test.ts` |
 | RESP-008 | Admission per invitation | published | done | `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/distribution.worker.test.ts` |
 | RESP-009 | Concurrent closure | published | done | `tests/e2e/closed-flow.spec.ts`; `tests/runtime/journey.worker.test.ts` |
-| RESP-010 | No silent partials | published | done | `tests/runtime/foundation.worker.test.ts`; `tests/runtime/journey.worker.test.ts` |
+| RESP-010 | No silent partials | published | done | `tests/runtime/foundation.worker.test.ts`; `tests/runtime/journey.worker.test.ts`; `tests/runtime/partial-responses.worker.test.ts`; `tests/runtime/resuming.worker.test.ts`; `tests/e2e/save-resume.spec.ts`; `tests/e2e/partial-responses.spec.ts` |
 | RESP-011 | Completion | published | done | `tests/e2e/public-flow.spec.ts` |
 | RESP-012 | Submission retry | published | done | `tests/runtime/journey.worker.test.ts` |
 | RESP-013 | Session metrics | published | done | `tests/runtime/distribution.worker.test.ts`; `tests/runtime/journey.worker.test.ts`; `tests/runtime/transition.worker.test.ts` |
@@ -122,9 +122,9 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | RESP-017 | Suspected submissions are quarantined, not lost | published | done | `tests/runtime/journey.worker.test.ts` |
 | RESP-018 | Quarantine review | published | done | `tests/runtime/journey.worker.test.ts` |
 | RESP-019 | Retained flow metrics | published | done | `tests/runtime/journey.worker.test.ts`; `tests/runtime/transition.worker.test.ts` |
+| PART-001 | Consented partial-response capture | published | done | `src/core/features/responses/partial-capture.ts`; `src/core/features/results/ui/PartialResponses.tsx`; `migrations/core/0080_partial_responses.sql`; `tests/runtime/partial-responses.worker.test.ts`; `tests/e2e/partial-responses.spec.ts`; `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/archive-stream.worker.test.ts` |
 | RESP-020 | Respondent confirmation email | target | partial | `tests/runtime/respondent-confirmations.worker.test.ts`; `tests/runtime/notification-restore.worker.test.ts`; `tests/e2e/distribution-foundation.spec.ts`; `scripts/deployment-data.check.mjs` |
 | RESP-021 | Edit after submission | target | done | `tests/runtime/response-webhooks.worker.test.ts`; `tests/runtime/respondent-confirmations.worker.test.ts`; `tests/e2e/save-resume.spec.ts`; `scripts/deployment-data.check.mjs`; `src/core/features/responses/edits.ts`; `migrations/core/0067_response_edits.sql` |
-| PART-001 | Consented partial-response capture | target | missing |  |
 | PART-002 | Save and resume | target | done | `src/core/features/resuming/`; `src/core/features/responses/ui/SaveResponse.tsx`; `src/core/features/responses/ui/ResumeFlowPage.tsx`; `migrations/core/0043_saved_responses.sql`; `tests/runtime/resuming.worker.test.ts`; `tests/e2e/save-resume.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs` |
 | RESP-022 | Response-quality flags | target | partial | `src/core/features/responses/service.ts`; `tests/runtime/journey.worker.test.ts` |
 | RESP-023 | Identified public links | target | partial | `src/core/shared/hiddenFields.ts`; `tests/runtime/hidden-fields.worker.test.ts`; `tests/e2e/hidden-fields.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs` |
@@ -188,10 +188,10 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | DATA-002 | Response erasure | published | done | `tests/e2e/answer-results.spec.ts`; `tests/runtime/analysis-safety.worker.test.ts`; `tests/runtime/feedback-digest.worker.test.ts` |
 | GOV-001 | HIPAA mode | target | missing |  |
 | GOV-002 | Data location | target | missing |  |
-| GOV-003 | Retention schedules | published | done | `src/core/features/retention/`; `migrations/core/0052_retention.sql`; `tests/runtime/retention-schedule.worker.test.ts`; `tests/e2e/retention.spec.ts`; `tests/runtime/calculations.worker.test.ts`; `tests/runtime/file-uploads.worker.test.ts` |
+| GOV-003 | Retention schedules | published | done | `src/core/features/retention/`; `migrations/core/0052_retention.sql`; `tests/runtime/retention-schedule.worker.test.ts`; `tests/e2e/retention.spec.ts`; `tests/runtime/calculations.worker.test.ts`; `tests/runtime/partial-responses.worker.test.ts`; `tests/runtime/file-uploads.worker.test.ts` |
 | GOV-004 | Sensitive fields | target | missing |  |
 | GOV-005 | Audit log viewer | target | partial | `src/core/features/audit/`; `src/core/features/audit/events.ts`; `tests/runtime/audit-viewer.worker.test.ts`; `tests/runtime/submission-approvals.worker.test.ts`; `tests/e2e/response-webhooks.spec.ts` |
-| GOV-006 | Respondent privacy requests | target | done | `tests/runtime/resuming.worker.test.ts`; `tests/e2e/retention.spec.ts`; `tests/runtime/analysis-safety.worker.test.ts`; `tests/runtime/file-uploads.worker.test.ts` |
+| GOV-006 | Respondent privacy requests | target | done | `tests/runtime/resuming.worker.test.ts`; `tests/e2e/retention.spec.ts`; `tests/runtime/analysis-safety.worker.test.ts`; `tests/runtime/file-uploads.worker.test.ts`; `tests/runtime/partial-responses.worker.test.ts` |
 | GOV-007 | Marketing and messaging consent | target | partial | `src/core/shared/marketingConsent.ts`; `tests/runtime/new-question-types.worker.test.ts`; `src/core/features/results/ui/ConsentRecords.tsx`; `src/core/features/flows/ui/MarketingOptInSettings.tsx`; `tests/runtime/foundation.worker.test.ts`; `tests/e2e/closed-flow.spec.ts` |
 | IMPORT-001 | Reviewed definition | published | done | `tests/e2e/form-import.spec.ts`; `tests/e2e/google-forms-import.spec.ts`; `tests/runtime/form-import.worker.test.ts` |
 | IMPORT-002 | Reviewed CSV | published | done | `tests/e2e/form-import.spec.ts`; `tests/e2e/google-forms-import.spec.ts`; `tests/e2e/import-acknowledgement.spec.ts` |

@@ -5,7 +5,7 @@ import { formSettings, hiddenAnswers } from '../../shared/hiddenFields'
 import type { MailSender } from '../../../base/operator-auth/index.mjs'
 import manifest from '../../../../seed.json'
 import type { FlowRepository } from '../flows'
-import type { ResponseRepository, ResponseService } from '../responses'
+import { partialInvitationSessionToken, type ResponseRepository, type ResponseService } from '../responses'
 import { CollectorClosedError, type CollectorService } from '../collectors'
 import { FlowClosedError, PencilError, SessionUnavailableError, ValidationError } from '../../shared/errors'
 import { validateSavedAnswers, resumedPublicFlow } from './answers'
@@ -83,7 +83,10 @@ export class ResumeService {
       return {state:'completed' as const,flow:resumedPublicFlow(flow,revision,graph,!!row.participant_id,row.completion_step_id),completionStepId:row.completion_step_id}
     }
     const savedContext=JSON.parse(row.response_context_json ?? '{}')
-    const sessionToken=await identitySessionToken(await resumedSessionToken(token),savedContext.identityLink)
+    const nonce = await resumedSessionToken(token)
+    const sessionToken = row.participant_id && formSettings(revision.formSettingsJson).partialResponses === true
+      ? await partialInvitationSessionToken(nonce, row.participant_id)
+      : await identitySessionToken(nonce, savedContext.identityLink)
     if (!await this.repository.activate(row,await hashResumeValue(sessionToken),new Date().toISOString())) {
       // A final submission can commit between resolution and activation. Read
       // its receipt rather than offering a fresh response for the completed one.

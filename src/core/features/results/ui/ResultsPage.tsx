@@ -1,3 +1,4 @@
+import { PartialResponses } from './PartialResponses'
 import { SavedReports, type ReportCrossSelection } from './SavedReports'
 import { ResultMetrics } from './ResultMetrics'
 import { DeviceSplit } from './DeviceSplit'
@@ -22,6 +23,7 @@ export function ResultsPage() {
   const { flowId } = useParams({ from: '/app/flows/$flowId/results' })
   const [crossing, setCrossing] = useState<ReportCrossSelection & { flowId: string; revisionId: string }>()
   const [results, setResults] = useState<FlowResults>()
+  const [showPartial, setShowPartial] = useState(false)
   const [comparing, setComparing] = useState(false)
   const [questions, setQuestions] = useState<QuestionReport[]>([])
   const [responseFilter, setResponseFilter] = useState<LedgerFilter>({})
@@ -45,6 +47,7 @@ export function ResultsPage() {
   // The revision list comes with the ledger's first page, read once here and shared with the ledger below it (same request).
   // When the results read failed there is no ledger below it: the same read says whether the flow has no published revision yet.
   const ledgerRevision = selectedRevision === 'all' ? undefined : selectedRevision ?? results?.revision.id
+  const hasPartialView = revisions.some(revision => revision.partialResponses && (!ledgerRevision || revision.id === ledgerRevision))
   const resultsFailed = error !== undefined
   useEffect(() => {
     if (!results && !resultsFailed) return
@@ -74,7 +77,7 @@ export function ResultsPage() {
   }, [flowId, filterKey, refresh, results?.revision.id])
 
   useQuietRefresh(async () => {
-    if (!results || busy || comparing) return
+    if (!results || busy || comparing || showPartial) return
     const all = selectedRevision === 'all'
     const result = await api.results(flowId, all ? undefined : selectedRevision, responseFilter, all)
     const [nextQuestions, nextDevices] = await Promise.all([
@@ -90,17 +93,19 @@ export function ResultsPage() {
         <div className="results-heading__nav"><Link className="quiet-button focus-ring" to="/app"><ArrowLeft aria-hidden="true" size={16} /> All flows</Link><Link className="secondary-button focus-ring" to="/app/flows/$flowId/builder" params={{ flowId }}><PencilLine aria-hidden="true" size={15} /> Builder</Link></div>
         <h1 id="results-title" className="display">{results?.flow.title ?? 'Results'}</h1>
         {unpublished || error?.notFound ? null : <div className="results-heading__tools">
-          <label className="inspector-field">Published revision<select aria-label="Published revision" className="text-input" value={selectedRevision ?? ''} onChange={(event) => setSelectedRevision(event.target.value || undefined)}><option value="">Current published revision</option><option value="all">All published revisions</option>{revisions.map((revision) => <option key={revision.id} value={revision.id}>Revision {revision.number}{revision.isCurrent ? ' · current' : ''}</option>)}</select></label>
+          <label className="inspector-field">Published revision<select aria-label="Published revision" className="text-input" value={selectedRevision ?? ''} onChange={(event) => { setSelectedRevision(event.target.value || undefined); setShowPartial(false) }}><option value="">Current published revision</option><option value="all">All published revisions</option>{revisions.map((revision) => <option key={revision.id} value={revision.id}>Revision {revision.number}{revision.isCurrent ? ' · current' : ''}</option>)}</select></label>
           <Link className="secondary-button focus-ring" to="/app/flows/$flowId/inbox" params={{ flowId }}>Submission inbox</Link>
-          <div className="results-heading__exports" ref={setExportSlot} />
+          {hasPartialView && timeZone ? <button type="button" className="secondary-button focus-ring" aria-expanded={showPartial} onClick={() => { setComparing(false); setShowPartial(current => !current) }}>{showPartial ? 'Back to results' : 'Partial'}</button> : null}
+          {!showPartial ? <div className="results-heading__exports" ref={setExportSlot} /> : null}
         </div>}
-        {revisions.length > 1 ? <button className="quiet-button focus-ring results-compare" type="button" aria-expanded={comparing} aria-controls="revision-comparison" onClick={() => setComparing(true)}>Compare revisions</button> : null}
+        {!showPartial && revisions.length > 1 ? <button className="quiet-button focus-ring results-compare" type="button" aria-expanded={comparing} aria-controls="revision-comparison" onClick={() => setComparing(true)}>Compare revisions</button> : null}
       </header>
       {comparing ? <RevisionComparison key={`${flowId}:${refresh}`} flowId={flowId} onClose={() => setComparing(false)} /> : null}
       {unpublished ? <section className="quiet-panel results-unpublished"><h2 className="display">Not published yet</h2><Link className="primary-button focus-ring" to="/app/flows/$flowId/builder" params={{ flowId }}>Open builder</Link></section> : null}
       {error && !unpublished ? <LoadProblem heading="h2" message={error.message} notFound={error.notFound} retryLabel="Retry results" onRetry={() => setRefresh((value) => value + 1)} /> : null}
       {!results && !error && !unpublished ? <p className="status-note">Loading results…</p> : null}
-      {results && timeZone && !comparing ? <>
+      {showPartial && timeZone && hasPartialView ? <PartialResponses key={`${flowId}:${ledgerRevision ?? 'all'}`} flowId={flowId} revisionId={ledgerRevision} timeZone={timeZone} /> : null}
+      {results && timeZone && !comparing && !showPartial ? <>
       {busy ? <p role="status">Updating the combined results selection…</p> : null}
       {!busy && !error ? <>
       <QuestionResults questions={questions} flowId={flowId} filter={filter} revisions={selectedRevision === 'all' ? revisions : undefined}>

@@ -68,12 +68,13 @@ export class MailDeliveries {
         readNotificationBrand(this.db, delivery.workspaceId),
         repository.getRevisionGraph(delivery.revisionId),
       ])
+      const settings = formSettings(delivery.formSettingsJson)
       const embedded = emailFirstQuestion({
         steps: publicSteps(graph.steps), choices: publicChoices(graph.steps, graph.choices), branchRules: publicRules(graph.rules),
-        formSettings: formSettings(delivery.formSettingsJson), branchSelection: revisionBranchSelection(delivery.policySnapshotJson),
+        formSettings: settings, branchSelection: revisionBranchSelection(delivery.policySnapshotJson),
       })
       const link = new URL(`/i/${delivery.token}`, origin).href, optOut = new URL(`/optout/${delivery.optOutToken}`, origin).href
-      message = participantInvitation(brand, delivery.title, link, optOut, embedded)
+      message = participantInvitation(brand, delivery.title, link, optOut, embedded, settings.partialResponses === true)
     } catch {
       // Claim and record a visible failure below; unreadable branding or published graph must not
       // leave a pending delivery blocking every later recipient in the queue.

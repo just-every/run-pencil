@@ -41,7 +41,7 @@ export const sectionCopy = {
   },
   kind: {
     title: 'Kind to the people you ask.',
-    sentence: 'No cookies, no trackers, no third-party requests. Before the first answer, people are told who will see it. If someone stops halfway, Pencil keeps how far they got, never what they typed.',
+    sentence: 'No cookies, no trackers, no third-party requests. Before the first answer, people are told who will see it. Pencil tracks where people stop. Forms can also save answers from finished steps when you turn on partial responses and tell people up front.',
     plate: 'Sketch of the “Before you share” privacy card shown with the first question: the response is anonymous, the business’s operators can see the answers, details people choose to type identify them, and the feedback service stores the answers.',
     note: 'said before the first answer',
     docs: { label: 'Privacy and security', slug: 'privacy' },

@@ -42,7 +42,13 @@ Imported responses (see [Moving in](moving-in.md)) count in the answers and the 
 
 **Starts by device class** splits starts into mobile, tablet and desktop. Under each question, a line such as **3 distinct sessions reached · 1 expired sessions ended here** shows drop-off: how many sessions got that far and how many stopped there.
 
-Pencil counts that a session started and how far it got. It never keeps what someone typed in a form they abandoned, so those partial answers cannot be read, counted or exported.
+Pencil counts that a session started and how far it got.
+
+## See partial responses
+
+In the builder, open **Publication options** and then **Partial responses**, tick **Keep partial responses**, save the setting and publish. The setting starts off. When it is enabled, the published form tells people before they answer that Pencil saves each finished step.
+
+Choose **Partial** in Results for an opted-in revision. Open a row to see the answers and the last step reached. **Export partial response JSON** downloads the open record. **Delete partial response** permanently removes that copy and stops further partial capture for the session. Partial responses stay out of completion counts, answer summaries, analysis and the usual response exports. Final submission removes the partial record. Otherwise the answers expire 30 days from session start, subject to the form's retention schedule and legal hold.
 
 ## Views and start rate
 

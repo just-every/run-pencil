@@ -255,8 +255,15 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
       const credentials = await ensureSession()
       if (context !== responseContext.current) return
       if (credentials.revisionId !== flow.revision.id) return
+      const partial = !editToken && !restoredAnswers && flow.formSettings?.partialResponses === true && current.kind !== 'welcome'
+        ? {
+          answers: screens.slice(0, index + 1).flatMap(entry => entry.steps).flatMap(step =>
+            step.kind === 'question' && filled(answers[step.id]) ? [{ stepId: step.id, value: answers[step.id] }] : []),
+          hidden, identityLink: initialFlow.identityLink, removeIdentity, invitationToken, prefillProof: initialFlow.prefillProof,
+        } : undefined
       if (nextCandidate!.kind === 'completion') {
         if (flow.reviewBeforeSubmit && !reviewing) {
+          if (partial) await api.advanceSession(slug, { ...credentials, stepId: nextCandidate!.id, partial })
           setSkipped(previous=>new Set([...previous,...(screen?.steps??[current]).filter(step=>step.kind==='question'&&!step.required&&isUnanswered(answers[step.id])).map(step=>step.id)]))
           setReviewing(true)
           return
@@ -274,7 +281,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
         await confirmFinal(attempt)
         return
       }
-      if(!editToken)await api.advanceSession(slug, { ...credentials, stepId: nextCandidate!.id })
+      if(!editToken)await api.advanceSession(slug, { ...credentials, stepId: nextCandidate!.id, partial })
       setSkipped(previous=>new Set([...previous,...(screen?.steps??[current]).filter(step=>step.kind==='question'&&!step.required&&isUnanswered(answers[step.id])).map(step=>step.id)]))
       setIndex((currentIndex) => Math.min(currentIndex + 1, screens.length - 1))
     } catch (reason) {

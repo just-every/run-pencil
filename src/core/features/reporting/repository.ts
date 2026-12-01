@@ -1,15 +1,11 @@
-import { matrixRows } from '../../shared/matrix'
+import { displayAnswer } from './displayAnswer'
 import type { Calculation, CalculationValue } from '../../shared/calculations'
 import { formSettings, hiddenValue, type HiddenField, type ResponseContext } from '../../shared/hiddenFields'
 import { choiceIdsSql, isOtherAnswer } from '../../shared/otherChoices'
-import { displayCalendarDate } from '../../shared/dateFormat'
 import { retainedAnswer } from './retainedAnswer'
 import { NotFoundError } from '../../shared/errors'
 import { aggregateRevision } from './aggregate'
 import { screenLayout } from '../../shared/screenLayout'
-import { booleanAnswer } from './answerSummary'
-import { displayContactAnswer } from '../../shared/contactAnswers'
-import { isContactType } from './contactReports'
 import type { WorkflowFilter } from '../submissions'
 import { responseScope, type ResponseSelection } from './scope'
 import { type ReportStep, type ReportChoice } from './questionReport'
@@ -48,7 +44,7 @@ export class ReportingRepository {
   async revisions(flowId: string) {
     return (await this.binding.prepare("SELECT id, number, is_current AS isCurrent, form_settings_json AS settingsJson FROM flow_revisions WHERE flow_id = ? AND state = 'published' ORDER BY number DESC").bind(flowId).all<{ id: string; number: number; isCurrent: number; settingsJson: string }>()).results.map(({ settingsJson, ...revision }) => {
       const settings = formSettings(settingsJson)
-      return { ...revision, hiddenFields: settings.hiddenFields.map(({ id, name, type }) => ({ id, name, type })), calculations: (settings.calculations ?? []).map(({ id, name, type }) => ({ id, name, type })) }
+      return { ...revision, partialResponses: settings.partialResponses === true, hiddenFields: settings.hiddenFields.map(({ id, name, type }) => ({ id, name, type })), calculations: (settings.calculations ?? []).map(({ id, name, type }) => ({ id, name, type })) }
     })
   }
   async ledger(workspaceId: string, flowId: string, filter: LedgerFilter & { responseId?: string }, cutoff: string, state: ResponseSelection = 'released', limit = 50, continuation?: { total: number; after?: { time: string; id: string } }, signal?: AbortSignal, answerFormat: 'stored' | 'export' = 'stored') {
@@ -118,33 +114,12 @@ export class ReportingRepository {
       if (isOtherAnswer(value)) return value
       return Array.isArray(value) ? value.map(choiceValue) : choiceValue(value)
     }
-    const display = (value: unknown, stepId: string, revisionId: string, questionType: string, settings: Record<string, unknown>) => {
-      if (questionType === 'file_upload') return `${value} ${value === 1 ? 'attachment' : 'attachments'}`
-      if (isContactType(questionType)) return displayContactAnswer(questionType, value)
-      if (questionType === 'date' && typeof value === 'string') return displayCalendarDate(value, settings)
-      const label = (id: unknown) => {
+    const display = (value: unknown, stepId: string, revisionId: string, questionType: string, settings: Record<string, unknown>) =>
+      displayAnswer(value, questionType, settings, id => {
         const label = optionLabels.get(`${revisionId}\0${stepId}\0${String(id)}`)
         if (label === undefined) throw new Error('A retained answer is missing its published choice label')
         return label
-      }
-      if (questionType === 'matrix') {
-        const answers = value as Record<string, string | string[]>
-        return matrixRows(settings).filter(row => Object.hasOwn(answers, row.id)).map(row => {
-          const selected = answers[row.id]
-          return `${row.label}: ${Array.isArray(selected) ? selected.map(label).join(', ') : label(selected)}`
-        }).join('\n')
-      }
-      if (isOtherAnswer(value)) return value.choiceIds.map(id => `${label(id)}${id === settings.otherChoiceId ? `: ${value.otherText}` : ''}`).join('\n')
-      if (['single_choice', 'multiple_choice', 'dropdown', 'priority'].includes(questionType)) return Array.isArray(value) ? value.map((id, index) => `${questionType === 'priority' ? `${index + 1}. ` : ''}${label(id)}`).join('\n') : label(value)
-      if (questionType === 'yes_no') return booleanAnswer(value) ? 'Yes' : 'No'
-      if (questionType === 'thumbs_rating') return booleanAnswer(value) ? 'Thumbs up' : 'Thumbs down'
-      if (questionType === 'consent') {
-        const accepted = booleanAnswer(value)
-        if (!value || typeof value !== 'object' || !('statement' in value) || typeof value.statement !== 'string') throw new Error('Stored consent statement is missing')
-        return `${accepted ? 'Accepted' : 'Declined'}\n${value.statement}`
-      }
-      return typeof value === 'string' ? value : JSON.stringify(value)
-    }
+      })
     // PAY-001: the operator's response view shows each payment; export columns are PAY-002 and PAY-005's.
     const payments = rows.length ? (await this.binding.prepare(`SELECT response_id AS responseId, refunded_amount AS refundedAmount, method_type AS methodType, method_last4 AS methodLast4, subscription_status AS subscriptionStatus, json_extract(checkout_settings_json,'$.mode') AS mode, state, amount, provider_amount AS providerAmount, discount, tax, total, checkout_session_id AS checkoutSessionId, payment_intent_id AS paymentIntentId, state_changed_at AS stateChangedAt, attempt
       FROM response_payments WHERE response_id IN (${rows.map(() => '?').join(',')})`).bind(...rows.map(row => row.id)).all<LedgerPayment & { responseId: string }>()).results : []

@@ -1,5 +1,6 @@
 export { ResponseRepository } from './repository'
 export { ResponseService } from './service'
+export { partialInvitationSessionToken } from './partial-capture'
 export { runtimeAnswerValue } from './answerStorage'
 
 export { responseErasureStatements } from './erasure'

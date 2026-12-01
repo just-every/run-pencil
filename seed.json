@@ -150,6 +150,7 @@
         "RESP-017",
         "RESP-018",
         "RESP-019",
+        "PART-001",
         "A11Y-001"
       ]
     },
@@ -286,8 +287,7 @@
     "Advanced fraud scoring",
     "Broad marketing analytics",
     "Live collaborative editing",
-    "Arbitrary automation builder",
-    "Storing or reporting the answers of an abandoned session"
+    "Arbitrary automation builder"
   ],
   "externals": [
     {

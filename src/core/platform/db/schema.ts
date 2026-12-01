@@ -220,6 +220,7 @@ export const respondentSessions = sqliteTable(
     completedAt: text('completed_at'),
     metricFoldedAt: text('metric_folded_at'),
     completionOutcome: text('completion_outcome', { enum: ['released', 'quarantined'] }),
+    partialCaptureEnded: integer('partial_capture_ended', { mode: 'boolean' }).notNull().default(false),
     expiresAt: text('expires_at').notNull(),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),

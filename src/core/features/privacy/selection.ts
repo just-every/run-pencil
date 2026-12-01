@@ -24,13 +24,20 @@ export async function selectPrivacyData(db: D1Database, workspaceId: string, inp
     WHERE f.workspace_id=? AND s.response_id IS NULL AND (s.participant_id IN(SELECT value FROM json_each(?)) OR s.privacy_email_hash IN(SELECT value FROM json_each(?)) OR ${matchingValue('s.delivery_email')} OR ${matchingJson('s.answers_json')} OR ${matchingJson('s.response_context_json')}
       OR EXISTS(SELECT 1 FROM session_access a WHERE a.session_id=s.session_id AND ${matchingValue('a.email')})) ORDER BY s.session_id`)
     .bind(known, workspaceId, participantIds, hashes).all<PrivacySave>()).results
+  const automatic = (await db.prepare(`${identifierCte}
+    SELECT p.session_id AS sessionId,r.flow_id AS flowId,p.revision_id AS revisionId,p.last_step_id AS currentStepId,
+      p.identity_json AS contextJson,p.created_at AS createdAt,p.expires_at AS expiresAt
+    FROM partial_responses p JOIN flow_revisions r ON r.id=p.revision_id JOIN flows f ON f.id=r.flow_id
+    WHERE f.workspace_id=? AND (p.participant_id IN(SELECT value FROM json_each(?)) OR ${matchingJson('p.identity_json')}
+      OR EXISTS(SELECT 1 FROM partial_response_answers a WHERE a.session_id=p.session_id AND ${matchingJson('a.value_json')}))
+    ORDER BY p.session_id`).bind(known, workspaceId, participantIds).all<Omit<PrivacySave, 'answersJson'>>()).results
   const sessions = (await db.prepare(`${identifierCte} SELECT a.session_id AS id FROM session_access a JOIN respondent_sessions s ON s.id=a.session_id JOIN flow_revisions r ON r.id=s.revision_id JOIN flows f ON f.id=r.flow_id
     WHERE f.workspace_id=? AND ${matchingValue('a.email')}`).bind(known, workspaceId).all<{ id: string }>()).results
   const responseIds = JSON.stringify(responses.map(response => response.id))
   const payments = (await db.prepare(`SELECT response_id AS responseId,provider,state,amount,currency,checkout_session_id AS checkoutSessionId,payment_intent_id AS paymentIntentId,subscription_id AS subscriptionId,refunded_amount AS refundedAmount FROM response_payments WHERE response_id IN(SELECT value FROM json_each(?)) ORDER BY response_id`)
     .bind(responseIds).all<{ responseId: string; provider: string; state: string; amount: number; currency: string; checkoutSessionId: string | null; paymentIntentId: string | null; subscriptionId: string | null; refundedAmount: number }>()).results
   const forms = (await db.prepare(`SELECT DISTINCT f.id,f.title FROM flows f WHERE f.workspace_id=? AND (f.id IN(SELECT value FROM json_each(?)) OR f.id IN(SELECT flow_id FROM flow_revisions WHERE id IN(SELECT value FROM json_each(?)))) ORDER BY f.title,f.id`)
-    .bind(workspaceId, JSON.stringify([...responses, ...partials].map(row => row.flowId)), JSON.stringify(participants.map(row => row.revisionId))).all<{ id: string; title: string }>()).results
-  return { identifier, known, contacts, participants, responses, partials, payments, forms, sessionIds: [...new Set([...partials.map(row => row.sessionId), ...sessions.map(row => row.id)])], counts: { responses: responses.length, partials: partials.length, contacts: contacts.length, paymentReferences: payments.length } }
+    .bind(workspaceId, JSON.stringify([...responses, ...partials, ...automatic].map(row => row.flowId)), JSON.stringify(participants.map(row => row.revisionId))).all<{ id: string; title: string }>()).results
+  return { identifier, known, contacts, participants, responses, partials, automatic, payments, forms, sessionIds: [...new Set([...[...partials, ...automatic].map(row => row.sessionId), ...sessions.map(row => row.id)])], counts: { responses: responses.length, partials: new Set([...partials, ...automatic].map(row => row.sessionId)).size, contacts: contacts.length, paymentReferences: payments.length } }
 }
 export type PrivacySelection = Awaited<ReturnType<typeof selectPrivacyData>>

@@ -23,6 +23,13 @@ export async function privacyBundle(db: D1Database, selected: PrivacySelection, 
     files.push(...attachments.map(file => ({ ...file, responseId: response.id })))
     responses.push({ ...record, context: JSON.parse(contextJson), answers: portableAnswers, versions: versions.map(version => ({ ...version, answers: JSON.parse(version.answers), context: JSON.parse(version.context) })) })
   }
+  const automatic = []
+  for (const { contextJson, ...partial } of selected.automatic) {
+    const rows = (await db.prepare('SELECT step_id AS stepId,value_json AS value FROM partial_response_answers WHERE session_id=? ORDER BY step_id')
+      .bind(partial.sessionId).all<{stepId:string;value:string}>()).results
+    if (rows.length) automatic.push({ ...partial, context: JSON.parse(contextJson ?? '{}'),
+      answers: rows.map(({ stepId, value }) => ({ stepId, value: JSON.parse(value) })), source: 'automatic' })
+  }
   const contactIds = JSON.stringify(selected.contacts.map(row => row.id))
   const consent = (await db.prepare('SELECT contact_id AS contactId,consent,source,created_at AS createdAt FROM contact_consent_events WHERE contact_id IN(SELECT value FROM json_each(?)) ORDER BY created_at,id').bind(contactIds).all()).results
   const smsConsent = (await db.prepare('SELECT contact_id AS contactId,mobile,given,wording,source,created_at AS createdAt FROM sms_consent_events WHERE contact_id IN(SELECT value FROM json_each(?)) ORDER BY created_at,id').bind(contactIds).all()).results
@@ -30,10 +37,10 @@ export async function privacyBundle(db: D1Database, selected: PrivacySelection, 
     format: 'pencil-privacy-request.v1', generatedAt: new Date().toISOString(), identifier: selected.identifier,
     forms: selected.forms, contacts: selected.contacts.map(({ fieldsJson, ...row }) => ({ ...row, fields: JSON.parse(fieldsJson) })), consent, smsConsent,
     invitations: selected.participants, responses,
-    partials: selected.partials.map(({ answersJson, contextJson, ...row }) => ({ ...row, answers: JSON.parse(answersJson), context: JSON.parse(contextJson ?? '{}') })),
+    partials: [...selected.partials.map(({ answersJson, contextJson, ...row }) => ({ ...row, answers: JSON.parse(answersJson), context: JSON.parse(contextJson ?? '{}') })), ...automatic],
     paymentReferences: selected.payments, integrations,
     // These data classes have no collection door yet; this is no claim that a provider removed data.
-    uncollected: ['Signature answers (SIGN-001)', 'Automatic partial capture (PART-001)'],
+    uncollected: ['Signature answers (SIGN-001)'],
   }
   return { bundle, files }
 }

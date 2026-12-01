@@ -24,7 +24,7 @@ It holds no answers, no contact details, no IP address and no browser identifica
 
 **People are told before they share.** The first screen says whether the response is anonymous or identified through an invitation. The **How your answers are used** link under it says who can see individual answers (your team), that personal details they type identify them, and where answers may go.
 
-**Abandoned forms are not captured automatically.** Pencil counts that a session started and how far it got. Choosing **Save and finish later** explicitly keeps private answers for that respondent to resume; operators, completed results and ordinary response exports cannot read those saved answers. Without that choice, abandoned answers are not retained.
+**Automatic partial capture is off by default.** On a form that enables it, the first screen says the team can see answers from finished steps before submission. Pencil keeps those answers for 30 days from session start, subject to retention schedules and legal hold. Choosing **Save and finish later** keeps a separate copy for the respondent to resume privately. [See partial responses](results.md#see-partial-responses)
 
 **Embedding keeps the host page out.** On a page that embeds your form, the form runs in an isolated frame. The host page cannot read answers, response IDs, invitation links or contact details. The script embed tells it only that the form loaded, how tall it is and that someone finished. Only websites on your **Allowed embed hosts** list can embed the form at all.
 
@@ -70,7 +70,7 @@ A response’s age starts at completion. Private saved answers use the earlier o
 
 Turn on **Legal hold** to pause all automatic deletion for the form, including expiry of private saved answers. An expired resume link stays unavailable while its data is held. Releasing hold starts a fresh seven-day notice window before deletion can resume. You can still explicitly erase a response while hold is active.
 
-Sign-in sessions, respondent sessions and rate-limit state expire as before. A private save governed by retention or legal hold keeps its data until the applicable notice and hold conditions permit deletion; this does not extend its resume link’s original validity.
+Sign-in sessions, respondent sessions and rate-limit state expire as before. A captured partial or private save governed by a retention schedule or legal hold keeps its data until the applicable notice and hold conditions permit deletion. A private save’s resume link keeps its original expiry.
 
 You can erase a response, or a recipient and everything they gave, at any time. Erasure also revokes their invitation links. It removes the answers and updates your totals, within five minutes. A count-only erasure audit and anonymised delivery facts remain, with no subject identity or answer values. See [Results, review and exports](results.md#erase-a-response) and [Invitations, reminders and consent](invitations.md#opt-outs-and-consent).
 

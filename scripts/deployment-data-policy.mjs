@@ -53,6 +53,8 @@ const retained = {
   response_search_values: 'id response_id answer_id value',
   response_search_input: 'id response_id answer_id value',
   form_retention: 'flow_id days legal_hold version change_id created_at updated_at',
+  partial_responses: 'session_id revision_id last_step_id capture_id participant_id identity_json created_at updated_at expires_at',
+  partial_response_answers: 'session_id step_id value_json',
   retention_notices: 'flow_id kind item_id policy_version notified_at delete_after',
   form_access_rules: 'id flow_id mode domains_json emails_json public_key created_at',
   access_challenges: 'id rule_id revision_id email code_hash attempts expires_at created_at delivery_state',
@@ -179,7 +181,7 @@ const retained = {
   operators: 'id workspace_id email display_name created_at updated_at is_setup_operator',
   public_rate_limit_windows: 'id scope address_hash window_started_at count expires_at created_at updated_at',
   respondent_session_step_events: 'id session_id revision_id step_stable_id counted_at created_at',
-  respondent_sessions: 'presentation_json id revision_id source device_class furthest_step_id completed_at expires_at created_at updated_at session_token_hash metric_folded_at completion_outcome',
+  respondent_sessions: 'presentation_json id revision_id source device_class furthest_step_id completed_at expires_at created_at updated_at session_token_hash metric_folded_at completion_outcome partial_capture_ended',
   // Anonymous report consistency metadata contains no answers or respondent identities.
   reporting_generations: 'workspace_id generation',
   reporting_changes: 'workspace_id flow_id eligible_at generation',

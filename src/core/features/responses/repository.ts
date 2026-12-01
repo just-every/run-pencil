@@ -1,4 +1,5 @@
 import { commitAttachments } from './attachments/storage'
+import { advanceWithPartial } from './partial-capture'
 import { resultSummary, type LedgerFilter } from '../reporting'
 import { routeSubmissionApprovals } from '../submissions'
 import { responseErasureStatements } from './erasure'
@@ -168,16 +169,20 @@ export class ResponseRepository {
     } catch (error) { throwCollectorAdmissionFailure(error) }
   }
 
-  async advanceSession(input: { sessionId: string; slug: string; sessionTokenHash: string; stepStableId: string; now: string }) {
+  async advanceSession(input: { sessionId: string; slug: string; sessionTokenHash: string; stepStableId: string; now: string }, partial?: Pick<Parameters<typeof advanceWithPartial>[1], 'revisionId' | 'participantId' | 'identityJson' | 'answers'>) {
     // The progress trigger records a distinct visit atomically with this update.
     // Repeated visits still authenticate and persist ordered backtracking, but
     // need no additional binding statements or metric/event writes.
-    const result = await this.binding.prepare(`UPDATE respondent_session_progress SET furthest_step_id = ?, updated_at = ?
+    const progress = (captureId?: string) => this.binding.prepare(`UPDATE respondent_session_progress SET furthest_step_id = ?, updated_at = ?
         WHERE id = ? AND session_token_hash = ? AND completed_at IS NULL AND expires_at > ?
           AND EXISTS (
             SELECT 1 FROM flow_steps q
             WHERE q.revision_id = respondent_session_progress.revision_id AND q.stable_id = ?
-          ) AND flow_slug = ? RETURNING id`).bind(input.stepStableId, input.now, input.sessionId, input.sessionTokenHash, input.now, input.stepStableId, input.slug).all<{ id: string }>()
+           ) AND flow_slug = ?
+          ${captureId ? 'AND EXISTS(SELECT 1 FROM partial_responses WHERE session_id=respondent_session_progress.id AND capture_id=?)' : ''}
+        RETURNING id`).bind(input.stepStableId, input.now, input.sessionId, input.sessionTokenHash, input.now, input.stepStableId, input.slug, ...(captureId ? [captureId] : []))
+    if (partial) return advanceWithPartial(this.binding, { ...input, ...partial }, progress)
+    const result = await progress().all<{ id: string }>()
     // meta.changes includes trigger writes; RETURNING identifies the admitted
     // session regardless of whether this visit inserted telemetry.
     return result.results.length === 1
