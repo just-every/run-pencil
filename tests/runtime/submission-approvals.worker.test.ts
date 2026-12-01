@@ -1,18 +1,22 @@
 import { applyD1Migrations, env, SELF, type D1Migration } from 'cloudflare:test'
-import { beforeAll, expect } from 'vitest'
+import { beforeAll, expect, vi } from 'vitest'
 import { contract } from '../../src/test/contract'
 import { devKeyHeaders } from '../helpers/dev-key.mjs'
 import { developmentInbox } from '../helpers/mail-capture.mjs'
 import { matureLoad } from './load-time-fixture'
+import { RespondentConfirmationDispatcher } from '../../src/core/features/notifications/confirmation-dispatcher'
+import { ResponseEventDispatcher } from '../../src/core/features/webhooks/dispatcher'
+import { baseMailSender } from '../../src/core/platform/mail/base.server'
+import type { WorkerBindings } from '../../src/core/app/environment'
 import type { BuilderDraft } from '../../src/core/app/api'
 import type { ApprovalDecisionInput, ApprovalPlan, ExternalApproval, SubmissionApprovals } from '../../src/core/features/submissions/approvalModel'
 
 declare const __PENCIL_CORE_MIGRATIONS__: D1Migration[]
 let ownerCookie = '', ownerId = '', requestCount = 0
 
-function request(path: string, body?: unknown, cookie = ownerCookie) {
+function request(path: string, body?: unknown, cookie = ownerCookie, method = body === undefined ? 'GET' : 'POST') {
   return SELF.fetch('http://localhost' + path, {
-    method: body === undefined ? 'GET' : 'POST',
+    method,
     headers: { Host: 'localhost', Origin: 'http://localhost', cookie, 'content-type': 'application/json', 'CF-Connecting-IP': `198.18.209.${++requestCount % 250}` },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }), redirect: 'manual',
   })
@@ -44,21 +48,28 @@ contract('WORK-002', 'routes a $6,000 request to two approvers and audits one sc
   for (const step of [
     { kind: 'question', questionType: 'currency', prompt: 'Purchase amount', required: true },
     { kind: 'question', questionType: 'short_text', prompt: 'Private reason', required: true },
+    { kind: 'question', questionType: 'email', prompt: 'Receipt mailbox', required: true },
     { kind: 'completion', questionType: null, prompt: 'Request received' },
   ]) {
     const draft = await call<BuilderDraft>(root + '/draft')
     await call(root + '/draft/steps', { expectedVersion: draft.flow.draftVersion, step })
   }
   const draft = await call<BuilderDraft>(root + '/draft')
-  const [amount, reason] = draft.steps
-  await call(root + '/publish', { expectedVersion: draft.flow.draftVersion })
+  const [amount, reason, email] = draft.steps
+  const confirmation = { enabled: true, includeAnswers: false, answerTypes: [], emailStepId: email.id, subject: 'Purchase received', body: 'Thank you.' }
+  expect((await request(root + '/draft/settings', {
+    expectedVersion: draft.flow.draftVersion, settings: { ...draft.formSettings, confirmation,
+      responseEdits: { enabled: true, deadline: new Date(Date.now() + 86400000).toISOString() } },
+  }, ownerCookie, 'PUT')).ok).toBe(true)
+  await call(root + '/publish', { expectedVersion: (await call<BuilderDraft>(root + '/draft')).flow.draftVersion })
+  const { endpoint } = await call<{ endpoint: { id: string } }>('/api/app/webhooks', { flowId, url: 'http://127.0.0.1:9/approvals' })
 
   const reviewerEmail = `reviewer-${crypto.randomUUID()}@example.test`
   const reviewer = await call<{ id: string }>('/api/app/operators', { email: reviewerEmail, displayName: 'Finance reviewer' })
   const reviewerCookie = await signIn(reviewerEmail)
   const plan = inbox + '/approval-plan'
   expect((await request(plan, undefined, '')).status).toBe(401)
-  expect(await call<ApprovalPlan>(plan)).toMatchObject({ version: 0, steps: [], fields: [{ id: amount.id }, { id: reason.id }] })
+  expect(await call<ApprovalPlan>(plan)).toMatchObject({ version: 0, steps: [], fields: [{ id: amount.id }, { id: reason.id }, { id: email.id }] })
   const stages: ApprovalPlan['steps'] = [
     { stage: 1, reviewer: { kind: 'operator', operatorId: reviewer.id } },
     { stage: 2, reviewer: { kind: 'external', name: 'Jordan at Finance', allowedFields: [amount.id] },
@@ -66,14 +77,15 @@ contract('WORK-002', 'routes a $6,000 request to two approvers and audits one sc
   ]
   expect((await request(plan, { version: 0, steps: [{ stage: 1, reviewer: { kind: 'operator', operatorId: 'foreign-operator' } }] })).status).toBe(409)
   expect((await request(plan, { version: 0, steps: [{ stage: 1, reviewer: { kind: 'external', name: 'Reviewer', allowedFields: ['foreign-field'] } }] })).status).toBe(400)
-  expect(await call<ApprovalPlan>(plan, { version: 0, steps: stages })).toMatchObject({ version: 1, steps: stages })
+  expect(await call<ApprovalPlan>(plan, { version: 0, steps: stages, notifyRespondent: true })).toMatchObject({ version: 1, steps: stages, notifyRespondent: true })
   expect((await request(plan, { version: 0, steps: [] })).status).toBe(409)
 
-  async function submit(value: string, privateReason: string) {
+  const mailbox = 'purchase-review-receipt@example.test'
+  async function submit(value: string, privateReason: string, recipient = mailbox) {
     const session = await call<{ sessionId: string; sessionToken: string; loadTime: string; revisionId: string }>(`/api/public/flows/${slug}/sessions`, { source: 'direct', deviceClass: 'desktop' }, '')
     await matureLoad(session)
     const receipt = await call<{ responseId: string; disposition: string }>(`/api/public/flows/${slug}/responses`, {
-      ...session, idempotencyKey: 'approval-' + session.sessionId, answers: [{ stepId: amount.id, value }, { stepId: reason.id, value: privateReason }],
+      ...session, idempotencyKey: 'approval-' + session.sessionId, answers: [{ stepId: amount.id, value }, { stepId: reason.id, value: privateReason }, { stepId: email.id, value: recipient }],
     }, '')
     expect(receipt.disposition).toBe('released')
     return receipt.responseId
@@ -81,7 +93,8 @@ contract('WORK-002', 'routes a $6,000 request to two approvers and audits one sc
 
   const high = await submit('6000', 'Private renovation detail')
   const low = await submit('5000', 'Private replacement detail')
-  const secondHigh = await submit('9000', 'Another private detail')
+  const editableMailbox = 'purchase-edit-receipt@example.test'
+  const secondHigh = await submit('9000', 'Another private detail', editableMailbox)
   const approvals = (id: string) => `${inbox}/${id}/approvals`
   const inspect = (id: string, cookie?: string) => call<SubmissionApprovals>(approvals(id), undefined, cookie)
   const approve: ApprovalDecisionInput = { decision: 'approved', comment: 'Budget checked.' }
@@ -138,6 +151,63 @@ contract('WORK-002', 'routes a $6,000 request to two approvers and audits one sc
   ]) })
   expect((await call<{ rows: unknown[] }>(auditQuery)).rows).toHaveLength(3)
 
+  const mail: Array<{ personalizations: Array<{ to: Array<{ email: string }> }>; subject: string; content: Array<{ value: string }> }> = []
+  const notices: Array<{ type: string; responseId: string; approval?: { decision: string } }> = []
+  const edge = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const url = new URL(String(input))
+    if (url.hostname === '127.0.0.1' && url.pathname === '/approvals') {
+      notices.push(JSON.parse(String(init?.body)))
+      return new Response(null, { status: 204 })
+    }
+    if (url.hostname === 'api.sendgrid.com') {
+      mail.push(JSON.parse(String(init?.body)))
+      return new Response(null, { status: 202 })
+    }
+    throw new Error('Unexpected outbound request')
+  })
+  try {
+    const secret = (env as unknown as WorkerBindings).SESSION_SECRET!
+    const hooks = new ResponseEventDispatcher(env.DB, secret, true)
+    const sender = baseMailSender({ kind: 'sendgrid', apiKey: 'synthetic-approvals-mail-edge', from: 'receipts@example.test' }, env.DB)
+    const dispatch = new RespondentConfirmationDispatcher(env.DB, sender, 'receipts@example.test')
+    await hooks.run()
+    await dispatch.run()
+    await dispatch.run()
+  } finally { edge.mockRestore() }
+  const delivered = notices.filter(event => event.type === 'approval.decided')
+  expect(delivered).toHaveLength(3)
+  expect(delivered.filter(event => event.responseId === high)).toHaveLength(2)
+  expect(delivered.every(event => event.approval?.decision === 'approved')).toBe(true)
+  expect(JSON.stringify(delivered)).not.toMatch(/Budget checked|Funding confirmed|renovation detail|receipt@example/)
+  const deliveryLog = await call<{ deliveries: Array<{ eventType: string; status: string }> }>(`/api/app/webhooks/deliveries?endpointId=${endpoint.id}`)
+  expect(deliveryLog.deliveries.filter(event => event.eventType === 'approval.decided').map(event => event.status)).toEqual(['confirmed', 'confirmed', 'confirmed'])
+  const outcomes = mail.filter(message => message.subject === 'Submission review outcome')
+  expect(outcomes).toHaveLength(1)
+  expect(outcomes[0].personalizations[0].to).toEqual([{ email: mailbox }])
+  expect(outcomes[0].content[0].value).toContain('Your submission was approved.')
+  expect(JSON.stringify(outcomes)).not.toMatch(/Budget checked|Funding confirmed|renovation detail/)
+
+  const secondLink = await call<{ path: string }>(`${approvals(secondHigh)}/${second.steps[1].id}/link`, {})
+  const secondToken = secondLink.path.split('#')[1]
+  const secondDoor = `/api/approval/${secondHigh}/${second.steps[1].id}`
+  expect((await request(secondDoor + '/open', { token: secondToken }, '')).status).toBe(200)
+  const editableReceipt = mail.find(message => message.personalizations[0].to[0].email === editableMailbox)!
+  const editToken = editableReceipt.content.map(part => /[?&]edit=([a-f0-9]{64})/.exec(part.value)?.[1]).find(Boolean)
+  expect(Boolean(editToken)).toBe(true)
+  await call(`/api/public/flows/${slug}/edit`, {
+    token: editToken, answers: [{ stepId: amount.id, value: '5000' }, { stepId: reason.id, value: 'Revised request' }, { stepId: email.id, value: editableMailbox }],
+  }, '')
+  expect((await request(secondDoor + '/open', { token: secondToken }, '')).status).toBe(404)
+  expect((await request(secondDoor + '/decision', { token: secondToken, ...externalDecision }, '')).status).toBe(404)
+  const revised = await inspect(secondHigh, reviewerCookie)
+  expect(revised).toMatchObject({ status: 'pending',
+    steps: [{ reviewer: 'Finance reviewer', decision: null, state: 'ready' }],
+    priorDecisions: [{ version: 1, reviewer: 'Finance reviewer', ...approve, decidedAt: expect.any(String) }],
+  })
+  expect(revised.steps).toHaveLength(1)
+
+
+
   await call(plan, { version: 1, steps: [
     { stage: 1, reviewer: { kind: 'operator', operatorId: reviewer.id } },
     { stage: 1, reviewer: { kind: 'operator', operatorId: ownerId } },
@@ -155,4 +225,9 @@ contract('WORK-002', 'routes a $6,000 request to two approvers and audits one sc
     expect(await inspect(id)).toMatchObject({ status: decision, steps: [{ ...input }, { decision: 'approved' }, { state: 'closed' }] })
     expect((await request(`${approvals(id)}/${later.id}/link`, {})).status).toBe(409)
   }
+  expect((await request(`/api/app/responses/${secondHigh}`, undefined, ownerCookie, 'DELETE')).status).toBe(204)
+  expect((await request(approvals(secondHigh))).status).toBe(404)
+  expect(await env.DB.prepare('SELECT id FROM submission_approval_steps WHERE response_id=?').bind(secondHigh).first()).toBeNull()
+  expect(await env.DB.prepare('SELECT step_id FROM submission_approval_links WHERE step_id=?').bind(second.steps[1].id).first()).toBeNull()
+  expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
 }, 90_000)

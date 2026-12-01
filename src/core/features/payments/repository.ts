@@ -1,4 +1,4 @@
-import { routeSubmissionApprovals } from '../submissions/approvalRouting'
+import { routeSubmissionApprovals } from '../submissions'
 import type { CheckoutOptions, PaymentLine, PaymentState } from '../../shared/payments'
 import { admittedResponseSql } from './admission/index'
 

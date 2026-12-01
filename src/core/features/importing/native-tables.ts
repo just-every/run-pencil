@@ -10,6 +10,7 @@ export const tables = {
   choice_options: { columns: ['id', 'step_id', 'stable_id', 'value', 'label', 'position', 'created_at', 'updated_at'], scope: 'step_id IN (SELECT s.id FROM flow_steps s JOIN flow_revisions r ON r.id = s.revision_id WHERE r.flow_id = ?)' },
   flow_branch_rules: { columns: ['id', 'revision_id', 'source_step_stable_id', 'predicate_kind', 'expected_value_json', 'condition_json', 'destination_step_stable_id', 'position', 'created_at', 'updated_at'], scope: 'revision_id IN (SELECT id FROM flow_revisions WHERE flow_id = ?)' },
   form_import_revisions: { columns: ['revision_id', 'flow_id', 'source_digest', 'mapping_version'], scope: 'flow_id = ?' },
+  submission_approval_plans: { columns: ['flow_id', 'version', 'steps_json', 'updated_at', 'notify_respondent'], scope: 'flow_id = ?' },
   submission_statuses: { columns: ['id', 'flow_id', 'name', 'created_at'], scope: 'flow_id = ?' },
   submission_workflows: { columns: ['response_id', 'status_id', 'assignee_id', 'version', 'updated_at'], scope: 'response_id = ?' },
   submission_tags: { columns: ['response_id', 'tag'], scope: 'response_id = ?' },
@@ -22,11 +23,11 @@ export const tables = {
   notification_attempts: { columns: ['id', 'delivery_id', 'ordinal', 'event', 'provider', 'provider_code', 'created_at'], scope: 'delivery_id IN (SELECT id FROM notification_deliveries WHERE response_id = ?)' },
 } as const
 export type TableName = keyof typeof tables
-export function tableNames(kind: string): TableName[] { if (kind === 'form') return ['flows', 'flow_revisions', 'flow_steps', 'choice_options', 'flow_branch_rules', 'form_import_revisions', 'notification_preferences', 'submission_statuses']; if (kind === 'response') return ['responses', 'confirmation_deliveries', 'confirmation_attempts', 'response_answers', 'response_outbox', 'notification_deliveries', 'notification_attempts', 'submission_workflows', 'submission_tags', 'submission_notes']; throw new Error('Unknown import target.') }
+export function tableNames(kind: string): TableName[] { if (kind === 'form') return ['flows', 'flow_revisions', 'flow_steps', 'choice_options', 'flow_branch_rules', 'form_import_revisions', 'notification_preferences', 'submission_statuses', 'submission_approval_plans']; if (kind === 'response') return ['responses', 'confirmation_deliveries', 'confirmation_attempts', 'response_answers', 'response_outbox', 'notification_deliveries', 'notification_attempts', 'submission_workflows', 'submission_tags', 'submission_notes']; throw new Error('Unknown import target.') }
 
 /** Newly inventoried empty sidecars were absent from older retained plan bytes.
  * Omit their empty images on reads so native hashes retain that exact meaning. */
-export const optionalNativeTables = new Set<TableName>(['confirmation_deliveries','confirmation_attempts','submission_statuses', 'submission_workflows', 'submission_tags', 'submission_notes'])
+export const optionalNativeTables = new Set<TableName>(['confirmation_deliveries','confirmation_attempts','submission_statuses', 'submission_workflows', 'submission_tags', 'submission_notes', 'submission_approval_plans'])
 
 /** Old retained plans predate the nullable condition column. Preserve their
  * canonical images until an actual tree changes that row. */

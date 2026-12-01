@@ -12,10 +12,13 @@ export const contactErasureCascade = [
   { target:'response_collector.*', action:'delete', reason:'Response deletion cascades collector attribution; no contact values are stored in the collector configuration.' },
   { target:'session_collector.*,invitation_launch_collector.*,collectors.*', action:'retained', reason:'Anonymous session attribution and operator campaign configuration contain no contact values.' },
   { target:'submission_workflows.*,submission_tags.*,submission_notes.*', action:'delete', reason:'Response foreign keys cascade internal workflow, tags and private notes.' },
+  { target:'submission_approval_steps.*,submission_approval_links.*', action:'delete', reason:'Response deletion removes approval decisions, comments and external grants.' },
+  { target:'submission_approval_plans.*', action:'retained', reason:'The per-form workflow contains reviewer and routing configuration.' },
   { target:'submission_statuses.*,submission_write_assertions.*', action:'retained', reason:'Per-form operator configuration and an empty transaction guard contain no contact data.' },
   { target:'responses.*,response_answers.*,response_outbox.*', action:'delete', reason:'Remove identified answers, responses and downstream payloads.' },
   { target:'rer_mail_development_outbox.*,local_mail_outbox.*', action:'delete', reason:'Remove invitation, reminder and response notification copies by delivery key.' },
   { target:'confirmation_deliveries.*,confirmation_attempts.*', action:'delete', reason:'Response cascade removes the receipt mailbox, rendered message and attempts; capture cleanup uses its delivery key.' },
+  { target:'approval_notice_deliveries.*,approval_notice_attempts.*', action:'delete', reason:'Response deletion removes approval outcome mail and the capture trigger removes its local copy.' },
   { target:'response_event_deliveries.*,response_event_attempts.*', action:'delete', reason:'The response-delete trigger removes its queued webhook events and attempts; the deletion notice keeps only the response ID until it is delivered or fails, then nothing.' },
   { target:'notification_deliveries.*,notification_attempts.*', action:'delete', reason:'Existing response trigger and foreign keys remove response-linked notifications and attempts.' },
   { target:'mail_deliveries.status,reason,provider_id', action:'anonymise', reason:'Cancel unsent work and remove free text/provider references; retain delivery facts.' },
@@ -47,7 +50,9 @@ export async function eraseContact(db:D1Database, workspaceId: string, contactId
         UNION
         SELECT d.idempotency_key FROM notification_deliveries d JOIN responses r ON r.id=d.response_id JOIN invitation_participants p ON p.id=r.participant_id WHERE p.contact_id=?1 AND p.workspace_id=?2
         UNION
-        SELECT d.id FROM confirmation_deliveries d JOIN responses r ON r.id=d.response_id JOIN invitation_participants p ON p.id=r.participant_id WHERE p.contact_id=?1 AND p.workspace_id=?2))
+        SELECT d.id FROM confirmation_deliveries d JOIN responses r ON r.id=d.response_id JOIN invitation_participants p ON p.id=r.participant_id WHERE p.contact_id=?1 AND p.workspace_id=?2
+        UNION
+        SELECT d.id FROM approval_notice_deliveries d JOIN responses r ON r.id=d.response_id JOIN invitation_participants p ON p.id=r.participant_id WHERE p.contact_id=?1 AND p.workspace_id=?2))
        +(SELECT count(*) FROM local_mail_outbox WHERE delivery_id IN(SELECT d.idempotency_key FROM mail_deliveries d JOIN invitation_participants p ON p.id=d.participant_id WHERE p.contact_id=?1 AND p.workspace_id=?2))) AS localMessages
     `).bind(contactId,workspaceId).first())!
     const owned = `SELECT r.id FROM responses r JOIN invitation_participants p ON p.id = r.participant_id WHERE p.contact_id = ? AND p.workspace_id = ?`

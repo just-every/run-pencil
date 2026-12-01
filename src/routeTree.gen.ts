@@ -36,6 +36,7 @@ import { Route as AppAnalysisIndexRouteImport } from './routes/app.analysis.inde
 import { Route as AppAnalysisRunIdRouteImport } from './routes/app.analysis.$runId'
 import { Route as AppAnalysisNewRouteImport } from './routes/app.analysis.new'
 import { Route as AppFlowsIndexRouteImport } from './routes/app.flows.index'
+import { Route as ApprovalResponseIdStepIdRouteImport } from './routes/approval.$responseId.$stepId'
 import { Route as AppFlowsFlowIdIndexRouteImport } from './routes/app.flows.$flowId.index'
 import { Route as AppFlowsFlowIdBuilderRouteImport } from './routes/app.flows.$flowId.builder'
 import { Route as AppFlowsFlowIdInboxRouteImport } from './routes/app.flows.$flowId.inbox'
@@ -176,6 +177,12 @@ const AppFlowsIndexRoute = AppFlowsIndexRouteImport.update({
   path: '/flows/',
   getParentRoute: () => AppRoute,
 } as any)
+const ApprovalResponseIdStepIdRoute =
+  ApprovalResponseIdStepIdRouteImport.update({
+    id: '/approval/$responseId/$stepId',
+    path: '/approval/$responseId/$stepId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AppFlowsFlowIdIndexRoute = AppFlowsFlowIdIndexRouteImport.update({
   id: '/flows/$flowId/',
   path: '/flows/$flowId/',
@@ -222,6 +229,7 @@ export interface FileRoutesByFullPath {
   '/app/actions/new': typeof AppActionsNewRoute
   '/app/analysis/$runId': typeof AppAnalysisRunIdRoute
   '/app/analysis/new': typeof AppAnalysisNewRoute
+  '/approval/$responseId/$stepId': typeof ApprovalResponseIdStepIdRoute
   '/app/actions/': typeof AppActionsIndexRoute
   '/app/analysis/': typeof AppAnalysisIndexRoute
   '/app/flows/': typeof AppFlowsIndexRoute
@@ -254,6 +262,7 @@ export interface FileRoutesByTo {
   '/app/actions/new': typeof AppActionsNewRoute
   '/app/analysis/$runId': typeof AppAnalysisRunIdRoute
   '/app/analysis/new': typeof AppAnalysisNewRoute
+  '/approval/$responseId/$stepId': typeof ApprovalResponseIdStepIdRoute
   '/app/actions': typeof AppActionsIndexRoute
   '/app/analysis': typeof AppAnalysisIndexRoute
   '/app/flows': typeof AppFlowsIndexRoute
@@ -288,6 +297,7 @@ export interface FileRoutesById {
   '/app/actions/new': typeof AppActionsNewRoute
   '/app/analysis/$runId': typeof AppAnalysisRunIdRoute
   '/app/analysis/new': typeof AppAnalysisNewRoute
+  '/approval/$responseId/$stepId': typeof ApprovalResponseIdStepIdRoute
   '/app/actions/': typeof AppActionsIndexRoute
   '/app/analysis/': typeof AppAnalysisIndexRoute
   '/app/flows/': typeof AppFlowsIndexRoute
@@ -323,6 +333,7 @@ export interface FileRouteTypes {
     | '/app/actions/new'
     | '/app/analysis/$runId'
     | '/app/analysis/new'
+    | '/approval/$responseId/$stepId'
     | '/app/actions/'
     | '/app/analysis/'
     | '/app/flows/'
@@ -355,6 +366,7 @@ export interface FileRouteTypes {
     | '/app/actions/new'
     | '/app/analysis/$runId'
     | '/app/analysis/new'
+    | '/approval/$responseId/$stepId'
     | '/app/actions'
     | '/app/analysis'
     | '/app/flows'
@@ -388,6 +400,7 @@ export interface FileRouteTypes {
     | '/app/actions/new'
     | '/app/analysis/$runId'
     | '/app/analysis/new'
+    | '/approval/$responseId/$stepId'
     | '/app/actions/'
     | '/app/analysis/'
     | '/app/flows/'
@@ -411,6 +424,7 @@ export interface RootRouteChildren {
   OptoutTokenRoute: typeof OptoutTokenRoute
   ReportsTokenRoute: typeof ReportsTokenRoute
   DocsIndexRoute: typeof DocsIndexRoute
+  ApprovalResponseIdStepIdRoute: typeof ApprovalResponseIdStepIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -604,6 +618,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppFlowsIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/approval/$responseId/$stepId': {
+      id: '/approval/$responseId/$stepId'
+      path: '/approval/$responseId/$stepId'
+      fullPath: '/approval/$responseId/$stepId'
+      preLoaderRoute: typeof ApprovalResponseIdStepIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/app/flows/$flowId/': {
       id: '/app/flows/$flowId/'
       path: '/flows/$flowId'
@@ -693,6 +714,7 @@ const rootRouteChildren: RootRouteChildren = {
   OptoutTokenRoute: OptoutTokenRoute,
   ReportsTokenRoute: ReportsTokenRoute,
   DocsIndexRoute: DocsIndexRoute,
+  ApprovalResponseIdStepIdRoute: ApprovalResponseIdStepIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

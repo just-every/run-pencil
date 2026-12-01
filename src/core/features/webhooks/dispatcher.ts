@@ -82,6 +82,7 @@ export class ResponseEventDispatcher {
     const body = JSON.stringify({
       id: row.eventId, type: row.eventType, apiVersion, occurredAt: row.occurredAt, sentAt: now, attempt: row.attempts - row.replayBase,
       formId: row.formId, revisionId: row.revisionId, responseId: row.responseId, ...(row.eventType === 'payment.changed' ? { payment: { state: row.detail } } : {}),
+      ...(row.eventType === 'approval.decided' ? { approval: { decision: row.detail } } : {}),
     })
     try {
       const response = await demoEffect(async () => fetch(url, {

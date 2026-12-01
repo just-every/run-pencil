@@ -1,5 +1,5 @@
 import { resultSummary, type LedgerFilter } from '../reporting'
-import { routeSubmissionApprovals } from '../submissions/approvalRouting'
+import { routeSubmissionApprovals } from '../submissions'
 import { responseErasureStatements } from './erasure'
 import { ungovernedSaveSql } from '../retention'
 import { ValidationError } from '../../shared/errors'

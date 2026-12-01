@@ -136,7 +136,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | LEDG-005 | Spreadsheet and statistics exports | target | done | `src/core/features/reporting/export.ts`; `src/core/features/reporting/xlsxExport.ts`; `src/core/features/reporting/zip.ts`; `src/core/features/reporting/savDictionary.ts`; `src/core/features/reporting/savWriter.ts`; `src/core/features/reporting/exportInventory.ts`; `tests/runtime/ledger-filters.worker.test.ts`; `tests/runtime/collectors-trends.worker.test.ts`; `tests/runtime/export-reader.global.ts`; `tests/e2e/ledger-filters.spec.ts`; `docs/evidence/ledg005-exports-1440.png`; `docs/evidence/ledg005-exports-390.png` |
 | LEDG-006 | Response search | target | done | `migrations/core/0053_response_search_values.sql`; `src/core/features/reporting/search.ts`; `tests/runtime/ledger-filters.worker.test.ts`; `tests/runtime/ledger-search-upgrade.worker.test.ts`; `tests/runtime/other-choices.worker.test.ts`; `scripts/deployment-data-custody-replay.check.mjs`; `tests/e2e/response-search.spec.ts`; `tests/release/ledger-search.worker.test.ts`; `docs/evidence/ledger-search-2026-10-20.json`; `scripts/run-contract-lane.mjs`; `tests/release/ledger-search.worker.test.ts` |
 | WORK-001 | Submission inbox | target | done | `tests/e2e/response-search.spec.ts`; `tests/e2e/submission-inbox-journey.ts`; `tests/runtime/submissions.worker.test.ts` |
-| WORK-002 | Approval flows | target | missing |  |
+| WORK-002 | Approval flows | target | done | `src/core/features/submissions/`; `tests/runtime/submission-approvals.worker.test.ts`; `tests/e2e/submission-approvals.spec.ts`; `docs/guide/results.md` |
 | WORK-003 | Multi-person forms | target | missing |  |
 | WORK-004 | Workflow reminders and escalation | target | missing |  |
 | WORK-005 | Submission PDFs and generated documents | target | missing |  |
@@ -190,7 +190,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | GOV-002 | Data location | target | missing |  |
 | GOV-003 | Retention schedules | published | done | `src/core/features/retention/`; `migrations/core/0052_retention.sql`; `tests/runtime/retention-schedule.worker.test.ts`; `tests/e2e/retention.spec.ts`; `tests/runtime/calculations.worker.test.ts` |
 | GOV-004 | Sensitive fields | target | missing |  |
-| GOV-005 | Audit log viewer | target | partial | `src/core/features/audit/`; `src/core/features/audit/events.ts`; `tests/runtime/audit-viewer.worker.test.ts`; `tests/e2e/response-webhooks.spec.ts` |
+| GOV-005 | Audit log viewer | target | partial | `src/core/features/audit/`; `src/core/features/audit/events.ts`; `tests/runtime/audit-viewer.worker.test.ts`; `tests/runtime/submission-approvals.worker.test.ts`; `tests/e2e/response-webhooks.spec.ts` |
 | GOV-006 | Respondent privacy requests | target | done | `tests/runtime/resuming.worker.test.ts`; `tests/e2e/retention.spec.ts`; `tests/runtime/analysis-safety.worker.test.ts` |
 | GOV-007 | Marketing and messaging consent | target | partial | `src/core/shared/marketingConsent.ts`; `tests/runtime/new-question-types.worker.test.ts`; `src/core/features/results/ui/ConsentRecords.tsx`; `src/core/features/flows/ui/MarketingOptInSettings.tsx`; `tests/runtime/foundation.worker.test.ts`; `tests/e2e/closed-flow.spec.ts` |
 | IMPORT-001 | Reviewed definition | published | done | `tests/e2e/form-import.spec.ts`; `tests/e2e/google-forms-import.spec.ts`; `tests/runtime/form-import.worker.test.ts` |
@@ -225,7 +225,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | INTEG-007 | Mailchimp and Mango | target | missing |  |
 | INTEG-008 | Notion, Airtable and Cradle | target | missing |  |
 | INTEG-009 | Zapier, Make, n8n and Crank | target | missing |  |
-| INTEG-010 | Signed response webhooks | target | partial | `src/core/features/webhooks/`; `migrations/core/0063_response_event_webhooks.sql`; `tests/runtime/response-webhooks.worker.test.ts`; `tests/e2e/notifications.spec.ts`; `scripts/deployment-data.check.mjs`; `docs/guide/results.md`; `src/core/features/actions/webhook.ts`; `tests/runtime/actions-task.worker.test.ts` |
+| INTEG-010 | Signed response webhooks | target | partial | `src/core/features/webhooks/`; `migrations/core/0063_response_event_webhooks.sql`; `tests/runtime/response-webhooks.worker.test.ts`; `tests/runtime/submission-approvals.worker.test.ts`; `tests/e2e/notifications.spec.ts`; `scripts/deployment-data.check.mjs`; `docs/guide/results.md`; `src/core/features/actions/webhook.ts`; `tests/runtime/actions-task.worker.test.ts` |
 | INTEG-011 | Public REST API | target | partial | `src/core/features/reporting/routes.ts`; `tests/runtime/ledger-filters.worker.test.ts` |
 | INTEG-012 | MCP server for Claude and ChatGPT | target | missing |  |
 | INTEG-013 | Task destinations | target | partial | `src/core/features/actions/todoist.ts`; `src/core/features/actions/webhook.ts`; `tests/runtime/actions-task.worker.test.ts` |
@@ -233,7 +233,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | INTEG-015 | Integration delivery ledger | target | partial | `src/core/features/webhooks/ledger.ts`; `src/core/features/webhooks/deliveries.ts`; `tests/runtime/response-webhooks.worker.test.ts`; `tests/runtime/actions-task.worker.test.ts`; `tests/e2e/response-webhooks.spec.ts`; `src/core/features/actions/deliveries.ts`; `tests/runtime/google-sheets.worker.test.ts` |
 | INTEG-016 | Connection custody | target | partial | `src/core/platform/config/connections.ts`; `tests/e2e/actions.spec.ts`; `tests/e2e/analysis.spec.ts`; `tests/runtime/google-sheets.worker.test.ts` |
 | INTEG-017 | Ad conversion events | target | partial | `src/core/features/embedding/script.ts`; `tests/e2e/script-embed.spec.ts` |
-| MOB-001 | Operator app on a phone | target | partial | `tests/e2e/accessibility-foundation.spec.ts` |
+| MOB-001 | Operator app on a phone | target | partial | `tests/e2e/accessibility-foundation.spec.ts`; `tests/e2e/submission-approvals.spec.ts` |
 | MOB-002 | Offline field collection | target | missing |  |
 | MOB-003 | Native iOS and Android apps | target | missing |  |
 | AGENT-001 | Study designer | push-further | partial | `tests/runtime/feedback-rewrites.worker.test.ts`; `tests/e2e/analysis.spec.ts`; `tests/runtime/studio-scenario.ts`; `tests/e2e/studio-journey.ts` |

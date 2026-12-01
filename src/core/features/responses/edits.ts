@@ -1,4 +1,4 @@
-import { routeSubmissionApprovals } from '../submissions/approvalRouting'
+import { routeSubmissionApprovals } from '../submissions'
 import { formattedAnswer, interpolateAnswerRecall } from '../../shared/answerRecall'
 import { FlowRepository, publicSteps, publicChoices, publicRules } from '../flows'
 import { createDatabase } from '../../platform/db/repository'

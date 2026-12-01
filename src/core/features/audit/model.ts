@@ -51,6 +51,7 @@ export function auditDetails(kind: string, json: string): AuditRow['details'] {
   }
   const statusKeys: Record<string, Record<string, string[]>> = {
     'submission.approval_decided': { decision: ['approved', 'rejected', 'changes_requested'], reviewer: ['operator', 'external'] },
+    'respondent.approval_notice': { status: ['sent', 'pending', 'failed', 'unknown', 'cancelled'] },
     'notification.delivery': { status: ['sent', 'pending', 'failed', 'unknown'] },
     'digest.delivery': { status: ['sent', 'pending', 'failed', 'unknown'] },
     'contact.consent-changed': { consent: ['renewed', 'opted-out'] },

@@ -41,6 +41,8 @@ const retained = {
   form_address_aliases: 'slug flow_id retired_at',
   confirmation_deliveries: 'id response_id recipient message_json status attempts first_attempt_at last_attempt_at available_at provider_id reason created_at updated_at',
   confirmation_attempts: 'id delivery_id ordinal event provider provider_code created_at',
+  approval_notice_deliveries: 'id response_id step_id recipient message_json status attempts first_attempt_at last_attempt_at available_at provider_id reason created_at updated_at',
+  approval_notice_attempts: 'id delivery_id ordinal event provider provider_code created_at',
   // Response webhooks hold identifiers, states and attempt outcomes only; the signing secret never travels (exclusions below).
   response_webhook_endpoints: 'id workspace_id flow_id url secret_version state disabled_reason disabled_at failure_streak failure_streak_started_at created_by_operator_id created_at updated_at',
   response_event_deliveries: 'id endpoint_id event_id event_type workspace_id flow_id revision_id response_id detail occurred_at status attempts first_attempt_at last_attempt_at available_at reason created_at updated_at',
@@ -73,8 +75,8 @@ const retained = {
   submission_tags: 'response_id tag',
   submission_notes: 'id response_id text author_id created_at',
   submission_write_assertions: 'ok',
-  submission_approval_plans: 'flow_id version steps_json updated_at',
-  submission_approval_steps: 'id response_id response_version stage position reviewer_operator_id external_name allowed_fields_json decision comment decided_at',
+  submission_approval_plans: 'flow_id version steps_json updated_at notify_respondent',
+  submission_approval_steps: 'id response_id response_version stage position reviewer_operator_id external_name allowed_fields_json decision comment decided_at notify_respondent',
   submission_approval_links: 'step_id nonce expires_at',
   collectors: 'id flow_id name channel public_key system_source deadline_at deadline_time_zone response_limit closed_at created_at updated_at',
   session_collector: 'session_id collector_id',
@@ -252,6 +254,7 @@ export const exclusions = {
   answer_alert_deliveries: { armed: {type:'integer',value:'0'} },
   google_sheet_links: { armed: {type:'integer',value:'0'} },
   confirmation_deliveries: { armed: { type: 'integer', value: '0' } },
+  approval_notice_deliveries: { armed: { type: 'integer', value: '0' } },
   // A restored endpoint has no signing secret, so it queues and sends nothing until the owner rotates a new one.
   response_webhook_endpoints: { sealed_secret: nul },
   // Retain reminder history while refusing queued and future replay for restored actions.

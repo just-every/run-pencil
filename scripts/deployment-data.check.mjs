@@ -48,6 +48,12 @@ function fixture() {
   }
   for(let number=1;number<=102;number++)insert('response_versions',{response_id:'completed',number,answers_json:JSON.stringify([{stepId:'question',value:`Synthetic answer ${number}`}]),context_json:JSON.stringify({prefill:{'stable-question':`version ${number}`},calculations:{total:number*2}}),created_at:stamp});
   insert('response_edit_links',{hash:'synthetic-pencil-edit-token-hash',response_id:'completed',version:1,expires_at:stamp,created_at:stamp});
+  insert('submission_approval_plans', { flow_id: 'flow', version: 1, steps_json: JSON.stringify([{stage:1,reviewer:{kind:'external',name:'Synthetic reviewer',allowedFields:['stable-question']}}]), updated_at: stamp, notify_respondent: 1 });
+  insert('submission_approval_steps', { id: 'previous-review', response_id: 'completed', response_version: 101, stage: 1, position: 0, external_name: 'Synthetic reviewer', allowed_fields_json: '["stable-question"]', decision: 'approved', comment: 'Previous decision retained.', decided_at: stamp, notify_respondent: 1 });
+  insert('submission_approval_steps', { id: 'pending-review', response_id: 'completed', response_version: 102, stage: 1, position: 0, external_name: 'Synthetic reviewer', allowed_fields_json: '["stable-question"]', notify_respondent: 1 });
+  insert('submission_approval_links', { step_id: 'pending-review', nonce: 'synthetic-approval-link-fixture', expires_at: stamp });
+  insert('approval_notice_deliveries', { id: 'approval-notice:previous-review', response_id: 'completed', step_id: 'previous-review', recipient: 'synthetic-pencil-receipt@example.test', message_json: JSON.stringify({subject:'Review outcome',text:'Approved',html:'<p>Approved</p>'}), status: 'pending', attempts: 1, available_at: stamp, armed: 1, created_at: stamp, updated_at: stamp });
+  insert('approval_notice_attempts', { id: 'synthetic-approval-attempt', delivery_id: 'approval-notice:previous-review', ordinal: 1, event: 'transient', created_at: stamp });
   for(const kind of ['slack','teams'])insert('integration_connections',{kind,sealed:'synthetic-pencil-private-chat-ciphertext',updated_at:stamp});
   insert('answer_alert_evaluations',{response_id:'completed',created_at:stamp});
   insert('answer_alert_deliveries',{id:'synthetic-pencil-alert',response_id:'completed',rule_id:'synthetic-pencil-rule',rule_name:'Synthetic rule',operator_id:'operator',status:'pending',idempotency_key:'synthetic-pencil-alert-key',attempts:1,first_attempt_at:stamp,last_attempt_at:stamp,available_at:stamp,armed:1,created_at:stamp,updated_at:stamp});
@@ -146,6 +152,12 @@ const archiveCase1 = { name: "full current-data roundtrip preserves prefill mark
     assert.deepEqual(JSON.parse(database.prepare("SELECT response_context_json AS context FROM responses WHERE id='completed'").get().context).prefill, {'stable-question':'edited'});
     assert.deepEqual(database.prepare("SELECT number,answers_json,context_json FROM response_versions WHERE response_id='completed' ORDER BY number").all().map(row=>({number:row.number,answers:JSON.parse(row.answers_json),context:JSON.parse(row.context_json)})),Array.from({length:102},(_,index)=>({number:index+1,answers:[{stepId:'question',value:`Synthetic answer ${index+1}`}],context:{prefill:{'stable-question':`version ${index+1}`},calculations:{total:(index+1)*2}}})));
     assert.equal(database.prepare('SELECT count(*) AS n FROM response_edit_links').get().n,0);
+    assert.equal(database.prepare('SELECT notify_respondent FROM submission_approval_plans').get().notify_respondent,1);
+    assert.equal(database.prepare("SELECT comment FROM submission_approval_steps WHERE id='previous-review'").get().comment,'Previous decision retained.');
+    assert.equal(database.prepare('SELECT count(*) AS n FROM submission_approval_links').get().n,0);
+    assert.equal(readFileSync(f.archive,'utf8').includes('synthetic-approval-link-fixture'),false);
+    assert.deepEqual({...database.prepare("SELECT status,armed,attempts FROM approval_notice_deliveries WHERE id='approval-notice:previous-review'").get()},{status:'pending',armed:0,attempts:1});
+    assert.equal(database.prepare("SELECT event FROM approval_notice_attempts WHERE id='synthetic-approval-attempt'").get().event,'transient');
     assert.deepEqual({...database.prepare("SELECT status,armed,attempts FROM answer_alert_deliveries WHERE id='synthetic-pencil-alert'").get()},{status:'pending',armed:0,attempts:1});
     assert.equal(database.prepare("SELECT count(*) AS n FROM answer_alert_evaluations WHERE response_id='completed'").get().n,1);
     assert.equal(database.prepare("SELECT count(*) AS n FROM answer_alert_attempts WHERE delivery_id='synthetic-pencil-alert'").get().n,1);

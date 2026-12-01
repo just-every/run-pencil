@@ -22,18 +22,19 @@ const step = z.object({
 export const approvalPlanInput = z.object({
   version: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER - 1),
   steps: z.array(step).max(16),
+  notifyRespondent: z.boolean().default(false),
 }).strict()
 
 export const approvalDecisions = ['approved', 'rejected', 'changes_requested'] as const
 export const approvalDecisionInput = z.object({ decision: z.enum(approvalDecisions), comment: text(2000) }).strict()
 export const approvalToken = z.string().regex(/^[a-f0-9]{32}\.[a-f0-9]{64}$/)
 
-export type ApprovalPlanInput = z.infer<typeof approvalPlanInput>
+export type ApprovalPlanInput = z.input<typeof approvalPlanInput>
 export type ApprovalStepInput = z.infer<typeof step>
 export type ApprovalDecisionInput = z.infer<typeof approvalDecisionInput>
 export type ApprovalDecision = ApprovalDecisionInput['decision']
 export type ApprovalField = { id: string; prompt: string; questionType: string }
-export type ApprovalPlan = ApprovalPlanInput & { fields: ApprovalField[] }
+export type ApprovalPlan = z.output<typeof approvalPlanInput> & { fields: ApprovalField[] }
 export type ApprovalStep = {
   id: string
   stage: number
@@ -45,9 +46,11 @@ export type ApprovalStep = {
   canDecide: boolean
   canShare: boolean
 }
+export type PriorApproval = { id: string; version: number; reviewer: string; decision: ApprovalDecision; comment: string; decidedAt: string }
 export type SubmissionApprovals = {
   status: 'not_routed' | 'pending' | ApprovalDecision
   steps: ApprovalStep[]
+  priorDecisions: PriorApproval[]
 }
 export type ExternalApproval = { reviewer: string; fields: Array<{ id: string; label: string; answer: string | null }> }
 

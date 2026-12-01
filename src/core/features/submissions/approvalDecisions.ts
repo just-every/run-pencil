@@ -1,7 +1,7 @@
 import { ConflictError, NotFoundError } from '../../shared/errors'
-import { currentApproval, readyApproval } from './approvalAccess'
+import { approvalResponseVersion, currentApproval, readyApproval } from './approvalAccess'
 import { validApprovalGrant } from './approvalLinks'
-import type { ApprovalDecisionInput, ApprovalStep, SubmissionApprovals } from './approvalModel'
+import type { ApprovalDecisionInput, ApprovalStep, PriorApproval, SubmissionApprovals } from './approvalModel'
 import type { ApprovalScope } from './approvalPlan'
 import { releasedSubmission } from './read'
 
@@ -12,15 +12,26 @@ export async function readSubmissionApprovals(db: D1Database, scope: ApprovalSco
         'decision',s.decision,'comment',s.comment,'decidedAt',s.decided_at) ORDER BY s.stage,s.position)
       FROM submission_approval_steps s LEFT JOIN operators o ON o.id=s.reviewer_operator_id AND o.workspace_id=r.workspace_id
       WHERE ${currentApproval}
-    ) AS stepsJson FROM responses r WHERE r.id=? AND r.workspace_id=? AND r.flow_id=? AND ${releasedSubmission}`)
-    .bind(responseId, scope.workspaceId, scope.flowId).first<{ stepsJson: string }>()
+    ) AS stepsJson, (
+      SELECT json_group_array(json_object('id',id,'version',version,'reviewer',reviewer,'decision',decision,'comment',comment,'decidedAt',decidedAt))
+      FROM (
+        SELECT s.id,s.response_version AS version,COALESCE(s.external_name,o.display_name,'Former operator') AS reviewer,
+          s.decision,s.comment,s.decided_at AS decidedAt
+        FROM submission_approval_steps s LEFT JOIN operators o ON o.id=s.reviewer_operator_id AND o.workspace_id=r.workspace_id
+        WHERE s.response_id=r.id AND s.response_version<${approvalResponseVersion} AND s.decision IS NOT NULL
+        ORDER BY s.response_version DESC,s.stage,s.position LIMIT 50
+      )
+    ) AS priorJson FROM responses r WHERE r.id=? AND r.workspace_id=? AND r.flow_id=? AND ${releasedSubmission}`)
+    .bind(responseId, scope.workspaceId, scope.flowId).first<{ stepsJson: string; priorJson: string }>()
   if (!row) throw new NotFoundError('This submission is not in the form.')
   type StoredStep = Pick<ApprovalStep, 'id' | 'stage' | 'reviewer' | 'decision' | 'comment' | 'decidedAt'> & { operatorId: string | null; external: number }
   const steps = JSON.parse(row.stepsJson) as StoredStep[]
-  if (!steps.length) return { status: 'not_routed', steps: [] }
+  const priorDecisions = JSON.parse(row.priorJson) as PriorApproval[]
+  if (!steps.length) return { status: 'not_routed', steps: [], priorDecisions }
   const stopped = steps.find(step => step.decision === 'rejected' || step.decision === 'changes_requested')?.decision
   const currentStage = steps.find(step => !step.decision)?.stage
   return {
+    priorDecisions,
     status: stopped ?? (currentStage === undefined ? 'approved' : 'pending'),
     steps: steps.map(({ operatorId, external, ...step }) => {
       const state = step.decision ? 'decided' : stopped ? 'closed' : step.stage === currentStage ? 'ready' : 'waiting'
