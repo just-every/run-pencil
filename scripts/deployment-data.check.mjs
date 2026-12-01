@@ -148,9 +148,10 @@ const archiveCase1 = { name: "full current-data roundtrip preserves prefill mark
     assert.deepEqual(database.prepare('SELECT id,device_class FROM responses ORDER BY id').all().map(row=>[row.id,row.device_class]), [['completed','mobile'],['suspected','tablet']]);
     assert.deepEqual(JSON.parse(database.prepare("SELECT response_context_json AS context FROM responses WHERE id='completed'").get().context).prefill, {'stable-question':'edited'});
     assert.deepEqual(database.prepare("SELECT number,answers_json,context_json FROM response_versions WHERE response_id='completed' ORDER BY number").all().map(row=>({number:row.number,answers:JSON.parse(row.answers_json),context:JSON.parse(row.context_json)})),Array.from({length:102},(_,index)=>({number:index+1,answers:[{stepId:'question',value:`Synthetic answer ${index+1}`}],context:{prefill:{'stable-question':`version ${index+1}`},calculations:{total:(index+1)*2}}})));
-    assert.deepEqual({ ...database.prepare('SELECT page_path, event_name, sample_percent, cooldown_days FROM targeted_surveys WHERE flow_id=?').get('flow') },
-      { page_path: '/checkout', event_name: 'purchased', sample_percent: 50, cooldown_days: 30 });
-    assert.equal(database.prepare('SELECT cooldown_days FROM survey_workspace_settings WHERE workspace_id=?').get('workspace').cooldown_days, 14);
+    assert.deepEqual({ ...database.prepare('SELECT * FROM targeted_surveys WHERE flow_id=?').get('flow') },
+      { flow_id: 'flow', enabled: 1, page_path: '/checkout', event_name: 'purchased', attributes_json: '{"plan":"pro"}', sample_percent: 50, cooldown_days: 30, version: 1 });
+    assert.deepEqual({ ...database.prepare('SELECT * FROM survey_workspace_settings WHERE workspace_id=?').get('workspace') },
+      { workspace_id: 'workspace', cooldown_days: 14, public_key: null, version: 1 });
     assert.equal(database.prepare('SELECT count(*) AS n FROM survey_impressions').get().n, 0);
     assert.equal(database.prepare('SELECT count(*) AS n FROM response_edit_links').get().n,0);
     assert.deepEqual({...database.prepare("SELECT status,armed,attempts FROM answer_alert_deliveries WHERE id='synthetic-pencil-alert'").get()},{status:'pending',armed:0,attempts:1});
