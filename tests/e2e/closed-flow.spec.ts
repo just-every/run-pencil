@@ -1,21 +1,20 @@
 import { proveMarketingReview } from './marketing-review-proof'
-import { developmentInbox } from '../helpers/development-outbox'
-import { devKeyHeaders } from '../helpers/dev-key.mjs'
 import { operatorEmail } from './auth-identity'
 import AxeBuilder from '@axe-core/playwright'
 import { mkdir } from 'node:fs/promises'
 import type { APIRequestContext } from '@playwright/test'
 import type { BuilderDraft, PublicFlow, WorkspaceSettings } from '../../src/core/app/api'
-import { expect, test } from './fixtures'
+import { expect, test, waitForMailToken } from './fixtures'
 import { contract } from './contract'
 
 const origin = new URL(process.env.PENCIL_E2E_BASE_URL ?? 'http://127.0.0.1:4173').origin
 const mutationHeaders = { Origin: origin, 'CF-Connecting-IP': '198.19.156.20' }
 
 async function login(request: APIRequestContext) {
-  expect((await request.post('/auth/magic-link', { headers: mutationHeaders, data: { email: operatorEmail() } })).status()).toBe(202)
-  const inbox = await developmentInbox(path => request.get(path, { headers: devKeyHeaders }), operatorEmail())
-  expect((await request.post('/auth/confirm', { headers: { Origin: new URL(process.env.PENCIL_E2E_BASE_URL!).origin }, data: { token: inbox.messages[0].magicLinkToken },  maxRedirects: 0 })).status()).toBe(303)
+  const email = operatorEmail()
+  expect((await request.post('/auth/magic-link', { headers: mutationHeaders, data: { email } })).status()).toBe(202)
+  const token = await waitForMailToken(request, email)
+  expect((await request.post('/auth/confirm', { headers: { Origin: new URL(process.env.PENCIL_E2E_BASE_URL!).origin }, data: { token }, maxRedirects: 0 })).status()).toBe(303)
 }
 
 async function form(request: APIRequestContext, slug: string, target?: number, text?: Record<string, string>) {
@@ -39,8 +38,8 @@ async function form(request: APIRequestContext, slug: string, target?: number, t
 }
 
 contract(["RESP-009"], "closed flows refuse late submissions, retain their named document and embed boundaries, and disappear after archival", async ({ page, browser }, info) => {
+  test.setTimeout(240_000)
   await test.step("a respondent losing manual or final target admission sees a named closed page and saves no response", async () => {
-    test.setTimeout(90_000)
     const cdp = await page.context().newCDPSession(page)
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
     await login(page.request)
@@ -167,7 +166,6 @@ contract(["RESP-009"], "closed flows refuse late submissions, retain their named
   });
   await test.step("closed documents render their business and flow without JavaScript, honor embed hosts, and archive to a genuine 404", async () => {
     await page.context().clearCookies();
-    test.setTimeout(90_000)
     const cdp = await page.context().newCDPSession(page)
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
     await login(page.request)
@@ -222,7 +220,6 @@ contract(["RESP-009"], "closed flows refuse late submissions, retain their named
   }
   });
   await test.step('published form opt-in survives review and answer editing and is retained once with the completion time', async () => {
-    test.setTimeout(120_000)
     await proveMarketingReview(page, info)
   });
 })

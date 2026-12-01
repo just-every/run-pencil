@@ -9249,7 +9249,7 @@
       "executable": false
     },
     "tests/e2e/chat-settings-proof.ts": {
-      "sha256": "23f9c17fe600d6e226d4ff3a85b6bbb4c739ad46a959cc510b6c4d19c9faccfe",
+      "sha256": "d4ce07b00ba8371b3abcd912d6d52398b545587663b066d77b1fe180d255e18e",
       "executable": false
     },
     "tests/e2e/client-secrets.spec.ts": {
@@ -9257,7 +9257,7 @@
       "executable": false
     },
     "tests/e2e/closed-flow.spec.ts": {
-      "sha256": "2780f757194e2a0fd986926d6322014a78ccb9d1ccc07529382c1d8cfc00967a",
+      "sha256": "e4b8682c5623224d85cccc85bbaa892ad5b876b166309bb037e94849a8b6d5ad",
       "executable": false
     },
     "tests/e2e/coding.spec.ts": {
@@ -9533,7 +9533,7 @@
       "executable": false
     },
     "tests/e2e/response-webhooks.spec.ts": {
-      "sha256": "6cbc801d1119ac6c4d0378d20d502b71d3a5eedd763ec8b568d95e09b87a7df1",
+      "sha256": "f094dba400a5fa5bfeba062220968ed6a55dc5ba343ada21e685c4f3f3b950ad",
       "executable": false
     },
     "tests/e2e/restricted-access.spec.ts": {

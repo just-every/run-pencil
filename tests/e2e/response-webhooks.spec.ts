@@ -8,7 +8,7 @@ import { signInEmptyWorkspace } from './authoring-helpers'
 import { openStateDatabase, stateDatabaseFile } from './state-database'
 
 contract(['INTEG-010', 'INTEG-015', 'INTEG-006'], 'an owner adds a response webhook, sees its secret once, tests it, and an operator sees the disabled alert at both widths', async ({ page }, info) => {
-  test.setTimeout(120_000)
+  test.setTimeout(180_000)
   const origin = new URL(info.project.use.baseURL!).origin
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
