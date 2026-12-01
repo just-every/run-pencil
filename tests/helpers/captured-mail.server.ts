@@ -29,7 +29,7 @@ export function guardedDevelopmentOutbox(db: D1Database, additionalClaim?: Devel
                 WHERE t.id=? AND t.revoked_at IS NULL AND t.consumed_at IS NULL AND t.expires_at>?
                   AND o.status IN ('active','invited'))
               OR EXISTS (SELECT 1 FROM mail_deliveries d JOIN invitation_participants p ON p.id=d.participant_id
-                JOIN distribution_contacts c ON c.id=p.contact_id WHERE d.idempotency_key=? AND d.status='sending'
+                JOIN distribution_contacts c ON c.id=p.recipient_contact_id WHERE d.idempotency_key=? AND d.status='sending'
                   AND p.email_snapshot IS NOT NULL AND c.opted_out_at IS NULL)
               ${claim ? `OR (${claim.sql})` : ''}) THEN 1 ELSE json_extract('{}', 'The local delivery is no longer eligible.') END AS eligible`)
             .bind(message.deliveryId, Date.now(), message.deliveryId, ...(claim?.bindings ?? [])),
@@ -49,7 +49,7 @@ export function baseMailSender(configuration: any, db: D1Database, claim?: Devel
   return { async send(message: DevelopmentMessage) {
     const prepared = applyUnsubscribeHeaders(structuredClone(message))
     await createMailSender({ provider: 'development', mode: 'development' }).send(message)
-    try { await guardedDevelopmentOutbox(db, claim ?? (message.deliveryId.startsWith('answer-alert:') ? answerAlertCaptureClaim : message.deliveryId.startsWith('confirmation:') ? confirmationCaptureClaim : message.deliveryId.startsWith('access:') ? accessCaptureClaim : message.deliveryId.startsWith('resume:') ? resumeCaptureClaim : message.deliveryId.startsWith('report:') ? reportCaptureClaim : message.headers?.['X-Pencil-Digest-Claim'] ? digestCaptureClaim : notificationCaptureClaim)).put(prepared) } catch (error) { if (error instanceof MailValidationError) throw error; throw new DevelopmentOutboxError() }
+    try { await guardedDevelopmentOutbox(db, claim ?? (message.deliveryId.startsWith('survey-notice:') ? surveyNoticeClaim : message.deliveryId.startsWith('answer-alert:') ? answerAlertCaptureClaim : message.deliveryId.startsWith('confirmation:') ? confirmationCaptureClaim : message.deliveryId.startsWith('access:') ? accessCaptureClaim : message.deliveryId.startsWith('resume:') ? resumeCaptureClaim : message.deliveryId.startsWith('report:') ? reportCaptureClaim : message.headers?.['X-Pencil-Digest-Claim'] ? digestCaptureClaim : notificationCaptureClaim)).put(prepared) } catch (error) { if (error instanceof MailValidationError) throw error; throw new DevelopmentOutboxError() }
     return { provider: 'development', status: 'development', providerMessageId: null } as const
   } }
 }
@@ -69,4 +69,13 @@ function reportCaptureClaim(message: DevelopmentMessage) {
   return { sql: `EXISTS (SELECT 1 FROM saved_report_deliveries d JOIN saved_report_schedules s ON s.view_id=d.view_id
     JOIN saved_report_recipients r ON r.view_id=d.view_id AND r.operator_id=d.operator_id
     WHERE d.id=? AND d.status='sending' AND s.enabled=1)`, bindings: [message.deliveryId] }
+}
+
+function surveyNoticeClaim(message: DevelopmentMessage) {
+  return {
+    sql: `EXISTS(SELECT 1 FROM survey_occurrences o JOIN survey_schedules s ON s.id=o.schedule_id
+      JOIN operators op ON op.id=s.operator_id WHERE o.id=? AND o.state='scheduled'
+      AND o.notice_state='sending' AND s.armed=1 AND s.stopped_at IS NULL AND op.email=?)`,
+    bindings: [message.deliveryId.slice('survey-notice:'.length), message.to[0]],
+  }
 }

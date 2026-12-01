@@ -21,7 +21,7 @@ const encodedFilter = z.string().max(100000).transform((value, context) => {
 export function registerReportingRoutes(app: Hono<WorkerEnvironment>, services: RequestServices) {
   app.get('/api/app/flows/:flowId/devices', zValidator('param', z.object({ flowId: resourceId })), zValidator('query', filter), async context => context.json(await deviceReport(context.get('platform').databaseBinding, context.get('operatorSession').workspaceId, context.req.param('flowId'), context.req.valid('query'))))
   app.get('/api/app/flows/:flowId/trends', zValidator('param', z.object({flowId:resourceId})), zValidator('query', z.object({
-    stepId: resourceId, metric:z.enum(['score','share']), unit:z.enum(['day','week','month','quarter']), minimum:z.coerce.number().int().min(1).max(1000000).default(5),
+    stepId: resourceId, metric:z.enum(['score','share']), unit:z.enum(['day','week','month','quarter','occurrence']), minimum:z.coerce.number().int().min(1).max(1000000).default(5),
     from:z.string().regex(/^\d{4}-\d{2}-\d{2}$/), to:z.string().regex(/^\d{4}-\d{2}-\d{2}$/), shareValue:z.string().max(15000).optional(), collectorId:resourceId.optional(),revisionId:resourceId.optional(),
   })), async context => {
     const {stepId,shareValue:encoded,collectorId,revisionId,...input}=context.req.valid('query')

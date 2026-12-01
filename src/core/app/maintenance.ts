@@ -39,6 +39,7 @@ export async function runScheduledMaintenance(controller: ScheduledController, e
     ON CONFLICT(id) DO UPDATE SET last_started_at=excluded.last_started_at`).bind(new Date(controller.scheduledTime).toISOString()).run()
   const result = await maintainPencil(environment, controller.scheduledTime)
   const services = createPencilServices(await configuredIntegrationPlatform(createScheduledPencilPlatform(environment)))
+  await services.distribution.surveyDispatcher.run(new Date(controller.scheduledTime).toISOString())
   await services.distribution.dispatcher.run(new Date(controller.scheduledTime).toISOString())
   await services.notifications.dispatcher.run(new Date(controller.scheduledTime).toISOString())
   await services.notifications.answerAlerts.run(new Date(controller.scheduledTime).toISOString())

@@ -3,8 +3,9 @@ import type { Hono } from 'hono'
 import { z } from 'zod'
 import { zValidator } from '@hono/zod-validator'
 import { contactSchema, contactLimits, contactTimeZoneMessage } from './contact-model'
+import { surveyScheduleInput } from './recurrence'
 import { segmentSchema } from './segments'
-import { validateInput, resourceId, invalidInput } from '../../shared/validation'
+import { validateInput, resourceId, invalidInput, emptyMutationBody } from '../../shared/validation'
 import type { WorkerEnvironment } from '../../app/environment'
 import type { RequestServices } from '../../app/request-context'
 const validateContact = () => zValidator('json', contactSchema, (result, context) => {
@@ -13,6 +14,20 @@ const validateContact = () => zValidator('json', contactSchema, (result, context
     : invalidInput(context, 'json')
 })
 export function registerDistributionRoutes(app: Hono<WorkerEnvironment>, services: RequestServices) {
+  const flowParams = z.object({ flowId: resourceId })
+  const surveyParams = flowParams.extend({ id: resourceId })
+  app.get('/api/app/flows/:flowId/surveys', validateInput('param', flowParams), async c =>
+    c.json(await services(c).distribution.surveys.list(c.get('operatorSession').workspaceId,c.req.param('flowId'))))
+  app.post('/api/app/flows/:flowId/surveys', validateInput('param', flowParams), validateInput('json', surveyScheduleInput), async c =>
+    c.json(await services(c).distribution.surveys.create({ ...c.get('operatorSession'), flowId:c.req.param('flowId') }, c.req.valid('json')), 201))
+  app.post('/api/app/flows/:flowId/surveys/occurrences/:id/skip', validateInput('param', surveyParams), emptyMutationBody, async c => {
+    await services(c).distribution.surveys.skip({ ...c.get('operatorSession'), flowId:c.req.param('flowId') }, c.req.param('id'))
+    return c.body(null,204)
+  })
+  app.post('/api/app/flows/:flowId/surveys/:id/stop', validateInput('param', surveyParams), emptyMutationBody, async c => {
+    await services(c).distribution.surveys.stop({ ...c.get('operatorSession'), flowId:c.req.param('flowId') }, c.req.param('id'))
+    return c.body(null,204)
+  })
   app.get('/api/app/distribution/contacts',validateInput('query',z.object({q:z.string().max(200).optional(),offset:z.coerce.number().int().min(0).max(contactLimits.total).default(0),limit:z.coerce.number().int().min(1).max(1000).default(250)})), async c => c.json(await services(c).distribution.contacts.list(c.get('operatorSession').workspaceId,c.req.valid('query').q ?? '',c.req.valid('query').offset,c.req.valid('query').limit)))
   app.post('/api/app/distribution/contacts', validateContact(), async c => c.json(await services(c).distribution.contacts.save(c.get('operatorSession').workspaceId, c.req.valid('json'),c.get('operatorSession').operatorId), 201))
   app.put('/api/app/distribution/contacts/:id',validateInput('param',z.object({id:resourceId})),validateContact(),async c=>c.json(await services(c).distribution.contacts.edit(c.get('operatorSession').workspaceId,c.req.param('id'),c.req.valid('json'),c.get('operatorSession').operatorId)))

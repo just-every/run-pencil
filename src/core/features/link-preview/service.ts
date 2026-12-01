@@ -3,6 +3,7 @@ import { decodeLogo } from '../brand'
 import { formSettings } from '../../shared/hiddenFields'
 import { previewText, readPublishedPreview, resolveLinkPreview, type PublishedLinkPreview } from '../../shared/linkPreview'
 import { NotFoundError } from '../../shared/errors'
+import { collectorKey } from '../collectors'
 
 export type DocumentPreview = {
   title: string; description: string; imageUrl: string; imageAlt: string; canonicalUrl: string; indexable: boolean
@@ -12,11 +13,17 @@ type Revision = { id: string; title: string; slug: string; status: string; polic
 /** Reads only deliberately public revision metadata, never response/session/invitation data. */
 export class LinkPreviews {
   constructor(private readonly db: D1Database, private readonly origin: string, private readonly assets: LinkPreviewAssets) {}
-  private async revision(value: string, byId = false) {
+  private async revision(value: string, byId = false, key?: string) {
+    const revision = key === undefined ? 'r.is_current=1' : `r.id=COALESCE(
+      (SELECT o.revision_id FROM collectors c JOIN survey_occurrences o ON o.collector_id=c.id
+        JOIN survey_schedules s ON s.id=o.schedule_id WHERE c.public_key=? AND c.flow_id=f.id
+        AND s.flow_id=f.id AND s.channel='public' AND o.state='launched'),
+      CASE WHEN r.is_current=1 THEN r.id END)`
     return this.db.prepare(`SELECT r.id,r.title,f.slug,f.status,r.policy_snapshot_json AS policy,p.preview_json AS legacy,r.form_settings_json AS settings
       FROM flow_revisions r JOIN flows f ON f.id=r.flow_id
       LEFT JOIN revision_link_previews p ON p.revision_id=r.id
-      WHERE ${byId ? 'r.id=?' : 'f.slug=? AND r.is_current=1'} AND r.state='published' AND f.status IN ('open','closed') LIMIT 1`).bind(value).first<Revision>()
+      WHERE ${byId ? 'r.id=?' : `f.slug=? AND ${revision}`} AND r.state='published' AND f.status IN ('open','closed') LIMIT 1`)
+      .bind(value, ...(key === undefined ? [] : [key])).first<Revision>()
   }
   private async metadata(row: Revision): Promise<PublishedLinkPreview> {
     const snapshot = readPublishedPreview(row.policy, row.legacy)
@@ -26,7 +33,8 @@ export class LinkPreviews {
     return resolveLinkPreview(formSettings(row.settings), row.title, steps.results)
   }
   async document(slug: string, path: string, search: string, requestOrigin = this.origin): Promise<DocumentPreview | undefined> {
-    const row = await this.revision(slug)
+    const key = collectorKey.safeParse(new URLSearchParams(search).get('collector'))
+    const row = await this.revision(slug, false, key.data)
     if (!row) return undefined
     const data = await this.metadata(row), settings = formSettings(row.settings)
     const canonicalPath = `/f/${encodeURIComponent(row.slug)}`

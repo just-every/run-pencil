@@ -2,7 +2,7 @@ import { unpaidResponseSql } from '../payments/admission'
 import { prepareConfirmation, type ConfirmationCandidate } from './confirmation-prepare'
 export const confirmationLive=`r.state='released' AND r.notification_eligible=1 AND r.source IN ('direct','embed','invitation') AND NOT ${unpaidResponseSql('r.id')}
  AND json_extract(v.form_settings_json,'$.confirmation.enabled')=1
- AND (r.participant_id IS NULL OR EXISTS(SELECT 1 FROM invitation_participants p JOIN distribution_contacts c ON c.id=p.contact_id
+ AND (r.participant_id IS NULL OR EXISTS(SELECT 1 FROM invitation_participants p JOIN distribution_contacts c ON c.id=p.recipient_contact_id
   WHERE p.id=r.participant_id AND p.workspace_id=r.workspace_id AND p.revision_id=r.revision_id AND c.workspace_id=r.workspace_id AND c.opted_out_at IS NULL))`
 /** Recheck the selected mailbox; no hidden, verified-public or arbitrary answer fallback. */
 export const confirmationRecipient=`NOT EXISTS(SELECT 1 FROM distribution_contacts c WHERE c.workspace_id=r.workspace_id AND lower(c.email)=lower(d.recipient) AND c.opted_out_at IS NOT NULL)
@@ -11,7 +11,7 @@ export const confirmationRecipient=`NOT EXISTS(SELECT 1 FROM distribution_contac
  SELECT 1 FROM response_answers a JOIN flow_steps s ON s.revision_id=r.revision_id AND s.stable_id=a.step_id
  WHERE a.response_id=r.id AND s.kind='question' AND s.question_type='email' AND a.step_id=json_extract(v.form_settings_json,'$.confirmation.emailStepId')
  AND json_type(a.value_json)='text' AND json_extract(a.value_json,'$')=d.recipient)
- ELSE r.source='invitation' AND EXISTS(SELECT 1 FROM invitation_participants p JOIN distribution_contacts c ON c.id=p.contact_id
+ ELSE r.source='invitation' AND EXISTS(SELECT 1 FROM invitation_participants p JOIN distribution_contacts c ON c.id=p.recipient_contact_id
  WHERE p.id=r.participant_id AND c.opted_out_at IS NULL AND p.email_snapshot=d.recipient) END`
 export async function auditConfirmation(db:D1Database,workspaceId:string,status:string,reason:string|null,now:string) {
  await db.prepare(`INSERT INTO audit_entries(id,workspace_id,kind,actor_operator_id,subject_type,subject_id,details_json,created_at)

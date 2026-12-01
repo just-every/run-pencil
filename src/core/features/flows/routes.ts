@@ -252,8 +252,8 @@ export function registerFlowRoutes(app: Hono<WorkerEnvironment>, services: Reque
   app.get('/api/public/flows/:slug', zValidator('param', z.object({ slug: flowSlug })), zValidator('query',z.object({identity:z.string().max(40000).optional(),collector:z.string().regex(/^[a-f0-9]{32}$/).optional(),source:z.enum(['direct','embed']).default('direct')})), async (context) => {
     context.header('Cache-Control', 'private, no-store')
     try {
-      const flow=await services(context).flows.getPublicFlow(context.req.param('slug'),context.req.header('x-pencil-access'),context.req.valid('query').identity,context.get('platform').configuration.sessionSecret)
-      const {source,collector}=context.req.valid('query')
+      const {source,collector,identity}=context.req.valid('query')
+      const flow=await services(context).flows.getPublicFlow(context.req.param('slug'),context.req.header('x-pencil-access'),identity,context.get('platform').configuration.sessionSecret,collector)
       await services(context).collectors.requireOpen(flow.flow.id,source,collector)
       return context.json(flow)
     } catch (error) {

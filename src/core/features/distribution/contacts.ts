@@ -45,7 +45,7 @@ export class DistributionContacts {
       this.db.prepare('UPDATE distribution_contacts SET opted_out_at = ?, updated_at = ? WHERE id = ? AND workspace_id = ? AND EXISTS (SELECT 1 FROM contact_consent_events WHERE id = ?)')
         .bind(input.renewed ? null : now, now, input.contactId, input.workspaceId, id),
       this.db.prepare(`UPDATE mail_deliveries SET status = 'cancelled', reason = 'Contact opted out.', updated_at = ?
-        WHERE status = 'pending' AND ? = 0 AND participant_id IN (SELECT id FROM invitation_participants WHERE contact_id = ? AND workspace_id = ?)`)
+        WHERE status = 'pending' AND ? = 0 AND participant_id IN (SELECT id FROM invitation_participants WHERE recipient_contact_id = ? AND workspace_id = ?)`)
         .bind(now, input.renewed ? 1 : 0, input.contactId, input.workspaceId),
     ])
     if (!results[0].meta.changes) throw new NotFoundError('This contact is not in your workspace.')
@@ -56,7 +56,7 @@ export class DistributionContacts {
     return receipt
   }
   async optOut(token: string) {
-    const participant = await this.db.prepare('SELECT contact_id AS contactId, workspace_id AS workspaceId FROM invitation_participants WHERE opt_out_token = ? AND contact_id IS NOT NULL').bind(token).first<{ contactId: string; workspaceId: string }>()
+    const participant = await this.db.prepare('SELECT recipient_contact_id AS contactId, workspace_id AS workspaceId FROM invitation_participants WHERE opt_out_token = ? AND recipient_contact_id IS NOT NULL').bind(token).first<{ contactId: string; workspaceId: string }>()
     if (!participant) throw new NotFoundError('This opt-out link is no longer available.')
     await this.consent({ ...participant, actor: 'recipient', source: 'invitation-opt-out', renewed: false })
   }

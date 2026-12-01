@@ -25,8 +25,9 @@ export class CollectorService {
     const query = `?collector=${encodeURIComponent(row.publicKey)}`
     const directPath = `/f/${encodeURIComponent(slug)}${query}`
     const embedPath = `/embed/${encodeURIComponent(slug)}${query}`
-    const publicPath = row.systemSource === null || row.systemSource === 'direct' || row.systemSource === 'embed' ? directPath : null
-    return { ...collectorState(row, now), publicPath, embedPath: row.systemSource === null || row.systemSource === 'embed' ? embedPath : null }
+    const { hasPublicLink, ...collector } = row
+    const publicPath = hasPublicLink !== 0 && (row.systemSource === null || row.systemSource === 'direct' || row.systemSource === 'embed') ? directPath : null
+    return { ...collectorState(collector, now), publicPath, embedPath: publicPath && (row.systemSource === null || row.systemSource === 'embed') ? embedPath : null }
   }
   async list(workspaceId: string, flowId: string) {
     const flow = await this.flow(workspaceId, flowId)

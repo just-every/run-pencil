@@ -32,7 +32,7 @@ function answerValid(type: string): string {
   throw new ValidationError('This question does not support a trend metric.')
 }
 
-export function trendAggregation(db: D1Database, input: { workspaceId: string; flowId: string; filter: LedgerFilter; cutoff: string; stableStepId: string; type: string; metric: 'score' | 'share'; shareValue?: string | number | boolean; periods: TrendPeriod[] }) {
+export function trendAggregation(db: D1Database, input: { workspaceId: string; flowId: string; filter: LedgerFilter; cutoff: string; stableStepId: string; type: string; metric: 'score' | 'share'; shareValue?: string | number | boolean; periods: TrendPeriod[]; unit?: string }) {
   const scope = responseScope(input.workspaceId,input.flowId,input.filter,input.cutoff)
   const binding = input.shareValue === undefined ? null : input.shareValue
   const match = input.type === 'priority' ? `json_extract(a.value_json,'$[0]')=json_extract(?,'$')` : ['single_choice','dropdown','multiple_choice'].includes(input.type) ? `EXISTS (SELECT 1 FROM json_each(${choiceIdsSql('a.value_json')}) j WHERE j.type='text' AND j.value=json_extract(?,'$'))`
@@ -41,9 +41,15 @@ export function trendAggregation(db: D1Database, input: { workspaceId: string; f
   const numerator = input.metric === 'share' ? 'SUM(matched)' : input.type === 'nps' ? 'SUM(answer>=9)-SUM(answer<=6)' : input.type === 'csat' ? 'SUM(answer>=4)' : input.type === 'thumbs_rating' ? 'SUM(answer=1)' : 'NULL'
   const mean = input.type === 'number' ? 'CASE WHEN MAX(scale)=0 THEN 0 ELSE SUM(1.0*answer/scale)/COUNT(*)*MAX(scale) END' : 'AVG(answer)'
   const metric = input.metric === 'score' && numeric ? mean : `(${numerator})*100.0/COUNT(*)`
-  return db.prepare(`WITH periods AS (SELECT CAST(key AS INTEGER) AS period,json_extract(value,'$.startAt') AS startAt,json_extract(value,'$.endAt') AS endAt FROM json_each(?)),
+  const occurrence = input.unit === 'occurrence'
+  const columns = occurrence ? "json_extract(value,'$.occurrence.collectorId') AS collectorId,json_extract(value,'$.occurrence.revisionId') AS revisionId"
+    : "json_extract(value,'$.endAt') AS endAt"
+  const join = occurrence ? `JOIN response_collector rc ON rc.collector_id=p.collectorId
+    JOIN responses r ON r.id=rc.response_id AND r.revision_id=p.revisionId AND r.completed_at>=p.startAt`
+    : 'JOIN responses r ON r.completed_at>=p.startAt AND r.completed_at<p.endAt'
+  return db.prepare(`WITH periods AS (SELECT CAST(key AS INTEGER) AS period,json_extract(value,'$.startAt') AS startAt,${columns} FROM json_each(?)),
     evidence AS MATERIALIZED (SELECT p.period,${value} AS answer,CASE WHEN (${answerValid(input.type)}) THEN 0 ELSE 1 END AS invalid,${match} AS matched
-      FROM periods p JOIN responses r ON r.completed_at>=p.startAt AND r.completed_at<p.endAt
+      FROM periods p ${join}
       JOIN flow_revisions v ON v.id=r.revision_id AND v.flow_id=r.flow_id AND v.state='published' AND v.published_at<=?
       JOIN flow_steps s ON s.revision_id=v.id AND s.stable_id=? AND s.kind='question'
       JOIN response_answers a ON a.response_id=r.id AND a.step_id=s.stable_id
@@ -51,7 +57,7 @@ export function trendAggregation(db: D1Database, input: { workspaceId: string; f
     scales AS (SELECT period,MAX(abs(answer)) AS scale FROM evidence GROUP BY period)
     SELECT e.period,COUNT(*) AS denominator,SUM(invalid) AS invalid,${numerator} AS numerator,${metric} AS value
       FROM evidence e JOIN scales t ON t.period=e.period GROUP BY e.period ORDER BY e.period`)
-    .bind(JSON.stringify(input.periods.map(({startAt,endAt}) => ({startAt,endAt}))),JSON.stringify(binding),input.cutoff,input.stableStepId,...scope.bindings,input.type)
+    .bind(JSON.stringify(input.periods.map(({startAt,endAt,occurrence}) => ({startAt,endAt,occurrence}))),JSON.stringify(binding),input.cutoff,input.stableStepId,...scope.bindings,input.type)
 }
 
 export const scoreTrendTypes = ['nps','csat','ces','rating','number','emoji_rating','thumbs_rating'] as const

@@ -35,11 +35,16 @@ const snapshotFields = {
   ))`.mapWith(value => JSON.parse(value) as Array<typeof flowBranchRules.$inferSelect>),
 }
 
-export async function readCurrentPublicSnapshot(database: PencilDatabase, slug: string) {
+export async function readPublicSnapshot(database: PencilDatabase, slug: string, collectorKey?: string) {
   // A single SQL statement reads live publication, closure, target and graph
   // authority together. Ordered JSON subqueries avoid a Cartesian join of the
   // three collections, with no payload or admission cache across requests.
+  const revision = collectorKey === undefined ? eq(flowRevisions.isCurrent, true) : sql`${flowRevisions.id}=COALESCE(
+    (SELECT o.revision_id FROM collectors c JOIN survey_occurrences o ON o.collector_id=c.id
+      JOIN survey_schedules s ON s.id=o.schedule_id WHERE c.public_key=${collectorKey} AND c.flow_id=${flows.id}
+      AND s.flow_id=${flows.id} AND s.channel='public' AND o.state='launched'),
+    CASE WHEN ${flowRevisions.isCurrent} THEN ${flowRevisions.id} END)`
   return database.select(snapshotFields).from(flows)
-    .leftJoin(flowRevisions, and(eq(flowRevisions.flowId, flows.id), eq(flowRevisions.state, 'published'), eq(flowRevisions.isCurrent, true)))
+    .leftJoin(flowRevisions, and(eq(flowRevisions.flowId, flows.id), eq(flowRevisions.state, 'published'), revision))
     .where(eq(flows.slug, slug)).limit(1).get()
 }
