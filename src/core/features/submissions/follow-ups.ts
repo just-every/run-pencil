@@ -1,12 +1,17 @@
 import { ConflictError, NotFoundError } from '../../shared/errors'
 import type { FollowUpDetail, FollowUpOutcome, FollowUpRule } from './follow-up-model'
 
-export async function saveFollowUpRule(db: D1Database, workspaceId: string, flowId: string, rule: FollowUpRule | null) {
-  const saved = await db.prepare(`UPDATE flows SET follow_up_metric=?, follow_up_threshold=?, follow_up_hours=?, follow_up_assignee=?
+export async function saveFollowUpRule(db: D1Database, workspaceId: string, flowId: string, operatorId: string, rule: FollowUpRule | null) {
+  const [saved] = await db.batch([
+    db.prepare(`UPDATE flows SET follow_up_metric=?, follow_up_threshold=?, follow_up_hours=?, follow_up_assignee=?
     WHERE workspace_id=? AND id=? AND (? IS NULL OR EXISTS(SELECT 1 FROM operators WHERE id=? AND workspace_id=?))
     RETURNING id`).bind(rule?.metric ?? null, rule?.threshold ?? null, rule?.deadlineHours ?? null, rule?.assigneeId ?? null,
-      workspaceId, flowId, rule?.assigneeId ?? null, rule?.assigneeId ?? null, workspaceId).first()
-  if (!saved) throw new NotFoundError('The form or assignee is unavailable in this workspace.')
+      workspaceId, flowId, rule?.assigneeId ?? null, rule?.assigneeId ?? null, workspaceId),
+    db.prepare(`INSERT INTO audit_entries(id,workspace_id,kind,actor_operator_id,subject_type,subject_id,details_json,created_at)
+      SELECT ?,?,'submission.follow_up_rule_changed',?,'flow',?,'{}',? WHERE changes()=1`)
+      .bind(crypto.randomUUID(), workspaceId, operatorId, flowId, new Date().toISOString()),
+  ])
+  if (!saved.results.length) throw new NotFoundError('The form or assignee is unavailable in this workspace.')
 }
 
 // Read the current purpose-bound answer, including respondent edits, and live suppression.
@@ -43,10 +48,15 @@ export async function readFollowUp(db: D1Database, workspaceId: string, flowId: 
 
 export async function recordFollowUp(db: D1Database, workspaceId: string, flowId: string, responseId: string, operatorId: string, input: FollowUpOutcome) {
   const now = new Date().toISOString()
-  const row = await db.prepare(`UPDATE submission_workflows SET outcome=?, closed_at=?, contacted_at=?, version=version+1, updated_at=?
+  const [result] = await db.batch([
+    db.prepare(`UPDATE submission_workflows SET outcome=?, closed_at=?, contacted_at=?, version=version+1, updated_at=?
     WHERE response_id=? AND assignee_id=? AND version=? AND due_at IS NOT NULL AND closed_at IS NULL
       AND EXISTS(SELECT 1 ${contactScope} WHERE r.id=submission_workflows.response_id AND r.workspace_id=? AND r.flow_id=?
         AND r.state='released' AND (?=0 OR (${permission})='permitted')) RETURNING response_id`)
-    .bind(input.outcome, now, input.contacted ? now : null, now, responseId, operatorId, input.version, workspaceId, flowId, Number(input.contacted)).first()
-  if (!row) throw new ConflictError('Check the assignment, contact permission and latest outcome before recording this follow-up.')
+    .bind(input.outcome, now, input.contacted ? now : null, now, responseId, operatorId, input.version, workspaceId, flowId, Number(input.contacted)),
+    db.prepare(`INSERT INTO audit_entries(id,workspace_id,kind,actor_operator_id,subject_type,subject_id,details_json,created_at)
+      SELECT ?,?,'submission.follow_up_closed',?,'response',?,'{}',? WHERE changes()=1`)
+      .bind(crypto.randomUUID(), workspaceId, operatorId, responseId, now),
+  ])
+  if (!result.results.length) throw new ConflictError('Check the assignment, contact permission and latest outcome before recording this follow-up.')
 }

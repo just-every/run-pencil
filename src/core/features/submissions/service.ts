@@ -10,7 +10,7 @@ export class SubmissionService {
   options(workspaceId: string, flowId: string) { return submissionOptions(this.db, workspaceId, flowId) }
   read(workspaceId: string, flowId: string, responseIds: string[]) { return readSubmissions(this.db, workspaceId, flowId, submissionReadSchema.parse({ responseIds }).responseIds) }
   detail(workspaceId: string, flowId: string, responseId: string, notesOffset: number, operatorId: string) { return submissionDetail(this.db, workspaceId, flowId, responseId, notesOffset, operatorId) }
-  saveRule(workspaceId: string, flowId: string, rule: FollowUpRule | null) { return saveFollowUpRule(this.db, workspaceId, flowId, rule) }
+  saveRule(workspaceId: string, flowId: string, operatorId: string, rule: FollowUpRule | null) { return saveFollowUpRule(this.db, workspaceId, flowId, operatorId, rule) }
   recordOutcome(workspaceId: string, flowId: string, responseId: string, operatorId: string, input: FollowUpOutcome) {
     return recordFollowUp(this.db, workspaceId, flowId, responseId, operatorId, input)
   }

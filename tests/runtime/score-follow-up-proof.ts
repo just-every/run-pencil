@@ -29,7 +29,13 @@ export async function scoreFollowUpProof(call: Call, request: Request) {
   const setRule = (data: typeof rule | null) => call(inbox + '/follow-up-rule', { rule: data })
   expect((await request(inbox + '/follow-up-rule', { rule }, 'POST', false)).status).toBe(401)
   expect((await request(inbox + '/follow-up-rule', { rule: { ...rule, metric: 'csat', threshold: 6 } })).status).toBe(400)
-  expect((await request(inbox + '/follow-up-rule', { rule: { ...rule, assigneeId: 'outside-workspace' } })).status).toBe(404)
+  const foreign = crypto.randomUUID(), now = new Date().toISOString()
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO workspaces(id,name,time_zone,created_at,updated_at) VALUES(?,'Other business','UTC',?,?)").bind(foreign, now, now),
+    env.DB.prepare("INSERT INTO operators(id,workspace_id,email,display_name,created_at,updated_at) VALUES(?,?,?,'Other reviewer',?,?)")
+      .bind(foreign, foreign, foreign + '@example.test', now, now),
+  ])
+  expect((await request(inbox + '/follow-up-rule', { rule: { ...rule, assigneeId: foreign } })).status).toBe(404)
   await setRule(rule)
   expect((await call<SubmissionOptions>(inbox + '/options')).followUpRule).toEqual(rule)
 
@@ -90,8 +96,23 @@ export async function scoreFollowUpProof(call: Call, request: Request) {
   await call('/api/app/responses/' + held.id + '/release', {})
   expect((await detail(held.id)).followUp).toMatchObject({ metric: 'ces', score: 3, permission: 'anonymous' })
   expect((await detail(anonymous.id)).followUp?.dueAt).toBe(anonDetail.followUp!.dueAt)
+  const reviewer = await call<{id:string}>('/api/app/operators', { email: 'reviewer-' + email, displayName: 'Follow-up reviewer' })
+  await setRule({ ...rule, assigneeId: reviewer.id })
+  const lateRecipient = await invite('late-' + email)
+  const late = await submit([1, 4, 6], true, lateRecipient.token)
+  const assigned = await detail(late.id)
+  expect(assigned).toMatchObject({ submission: { assignee: { id: reviewer.id } }, followUp: { isAssignee: false } })
+  const wrongActor = outcome(late.id, assigned.submission.version, true)
+  expect((await request(wrongActor.path, wrongActor.data)).status).toBe(409)
+  await call(inbox + '/bulk', { responses: [{ id: late.id, version: assigned.submission.version }], changes: { assigneeId: assignee.id } })
+  // Move only this fixture's deadline into the past instead of waiting a real day.
+  await env.DB.prepare("UPDATE submission_workflows SET due_at='2001-01-01T00:00:00.000Z' WHERE response_id=?").bind(late.id).run()
+  const overdue = outcome(late.id, (await detail(late.id)).submission.version, true)
+  await call(overdue.path, overdue.data)
+  expect((await detail(late.id)).followUp).toMatchObject({ contactedAt: expect.any(String), outcome: overdue.data.outcome })
+  expect(await results()).toEqual({ qualifying: 5, onTime: 1, rate: 0.2 })
   await setRule(null)
   expect((await detail((await submit([0, 1, 1], true)).id)).followUp).toBeNull()
   await call('/api/app/responses/' + identified.id, undefined, 'DELETE')
-  expect(await results()).toEqual({ qualifying: 3, onTime: 0, rate: 0 })
+  expect(await results()).toEqual({ qualifying: 4, onTime: 0, rate: 0 })
 }

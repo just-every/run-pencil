@@ -436,7 +436,7 @@ Target. The recurring customer-experience programs SurveyMonkey and Typeform buy
 
 **PROG-003 — Score tracking.** Program dashboards show the score over time (RSLT-007) with promoter/passive/detractor or satisfied shares, margin of error at 95% confidence, response rate, and breakdowns by account, plan, agent, channel or any hidden field, with ANLY-005 suppression. *Acceptance:* a Worker test seeds a quarter of responses and asserts weekly NPS, its margin of error and the per-agent CSAT table against hand-computed values. *Status: missing.*
 
-**PROG-004 — Closed-loop follow-up.** A detractor, low CSAT or high-effort response opens a follow-up item with an owner, a due time and the respondent's permission state; the owner records the outreach and outcome, and the item can be sent as a ticket to HappyToHelp or Zendesk or as a task on the account in Orbit or HubSpot. Program reports show the share of detractors followed up within the target time. Anonymous responses open follow-up items with no contact route. *Acceptance:* a Worker test submits an identified detractor and asserts a follow-up item, a ticket created at the help-desk receiver fixture with the confirmed fields only, and a closed item counted in the follow-up rate. *Status: missing.*
+**PROG-004 — Closed-loop follow-up.** A detractor, low CSAT or high-effort response opens a follow-up item with an owner, a due time and the respondent's permission state; the owner records the outreach and outcome, and the item can be sent as a ticket to HappyToHelp or Zendesk or as a task on the account in Orbit or HubSpot. Program reports show the share of detractors followed up within the target time. Anonymous responses open follow-up items with no contact route. *Acceptance:* a Worker test submits an identified detractor and asserts a follow-up item, a ticket created at the help-desk receiver fixture with the confirmed fields only, and a closed item counted in the follow-up rate. *Status: partial — Per-form NPS, CSAT and CES rules open an assigned submission at release with a fixed deadline. The assignee sees the current email follow-up permission and can record outreach or close an item without contact. Results shows the share of qualifying responses contacted by their deadline for the selected cohort. External ticket and CRM task delivery remains open.*
 
 ### Integrations
 
@@ -792,8 +792,8 @@ These totals are computed from the current Status rows; done targets remain dist
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 117 | 3 | 0 | 120 |
-| Target and push further | 25 | 58 | 49 | 132 |
-| All | 142 | 61 | 49 | 252 |
+| Target and push further | 25 | 59 | 48 | 132 |
+| All | 142 | 62 | 48 | 252 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -1006,7 +1006,7 @@ These totals are computed from the current Status rows; done targets remain dist
 | `PROG-001` | Program setup | target | partial | `src/core/features/flows/templates.ts`, `tests/runtime/new-question-types.worker.test.ts` | Programs do not. |
 | `PROG-002` | Transactional triggers | target | missing |  | No code yet. |
 | `PROG-003` | Score tracking | target | missing |  | No code yet. |
-| `PROG-004` | Closed-loop follow-up | target | missing |  | No code yet. |
+| `PROG-004` | Closed-loop follow-up | target | partial | `tests/runtime/submissions.worker.test.ts` — “released low scores open one assigned follow-up per response and Results counts permitted outreach by its deadline”, `tests/e2e/score-follow-ups.spec.ts` — “an operator sets a score rule, reviews anonymous feedback and reads its on-time rate” | Sending confirmed fields to a help-desk ticket or CRM account task and its receiver-fixture proof remain open. |
 | `INTEG-001` | Google Sheets | target | done | `tests/runtime/google-sheets.worker.test.ts` — “Google OAuth seals owner tokens and Sheets backfills, appends stable columns, replays failed rows without duplicates and clears an erased response”; `src/core/features/google-sheets/`, `migrations/core/0066_google_sheets.sql`; local Google card, worksheet picker, respondent disclosure and ledger browser proof at 1440/390 with CPU throttle 4 and accessibility checks is retained in the lane evidence directory outside this repository | DONE PROPOSAL — UNCOUNTED until landing and ct judgement. Real Google consent and Sheets API are NOT RUN; non-claim. RESP-021 DONE proposal awaits ct judgement. Ruled limits/defaults (ct 24 Oct 19:47Z): one form per reserved worksheet, one fixed destination per form, at most 1,000 worksheet rows, 499 question columns, 100 selectable worksheets and a 2 MiB provider response; restored links stay disarmed until explicitly reattached; cells use RAW canonical values/JSON and erasure blanks the row. |
 | `INTEG-002` | Microsoft Excel | target | missing |  | No code yet. |
 | `INTEG-003` | HubSpot | target | missing |  | No code yet. |

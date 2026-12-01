@@ -16,7 +16,7 @@ export function registerSubmissionRoutes(app: Hono<WorkerEnvironment>, service: 
   app.post('/api/app/flows/:flowId/submissions/bulk', flow, validateInput('json', submissionBulkSchema), async c => { const s = scope(c); return c.json(await service(c).bulk(s.workspaceId, s.flowId, s.operatorId, c.req.valid('json'))) })
   app.post('/api/app/flows/:flowId/submissions/follow-up-rule', flow, validateInput('json', z.object({ rule: followUpRuleSchema.nullable() }).strict()), async c => {
     const s = scope(c)
-    await service(c).saveRule(s.workspaceId, s.flowId, c.req.valid('json').rule)
+    await service(c).saveRule(s.workspaceId, s.flowId, s.operatorId, c.req.valid('json').rule)
     return c.json({ saved: true })
   })
   app.post('/api/app/flows/:flowId/submissions/:responseId/outcome', validateInput('param', z.object({ flowId: resourceId, responseId: resourceId })), validateInput('json', followUpOutcomeSchema), async c => {

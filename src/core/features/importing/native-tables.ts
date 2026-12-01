@@ -31,7 +31,18 @@ export const optionalNativeTables = new Set<TableName>(['confirmation_deliveries
 /** Old retained plans predate the nullable condition column. Preserve their
  * canonical images until an actual tree changes that row. */
 export function nativeSnapshotRows(name: TableName, rows: NativeRow[]) {
-  return rows.map(row => { const next = {...row}; if (name === 'flows' && next.follow_up_metric == null) { for (const key of ['follow_up_metric', 'follow_up_threshold', 'follow_up_hours', 'follow_up_assignee']) delete next[key] }
-    if (name === 'submission_workflows' && next.follow_up_metric == null) { for (const key of ['follow_up_metric', 'follow_up_score', 'due_at', 'contacted_at', 'closed_at', 'outcome']) delete next[key] }
-    if (name === 'flow_branch_rules' && next.condition_json === null) delete next.condition_json; if (name === 'flow_revisions' && next.form_settings_json === '{}') delete next.form_settings_json; if (name === 'responses' && next.response_context_json === '{}') delete next.response_context_json; return next })
+  return rows.map(row => {
+    const next = { ...row }
+    // Existing archives predate score rules and follow-ups. Their absent fields mean NULL.
+    if (name === 'flows' && next.follow_up_metric == null) {
+      for (const key of ['follow_up_metric', 'follow_up_threshold', 'follow_up_hours', 'follow_up_assignee']) delete next[key]
+    }
+    if (name === 'submission_workflows' && next.follow_up_metric == null) {
+      for (const key of ['follow_up_metric', 'follow_up_score', 'due_at', 'contacted_at', 'closed_at', 'outcome']) delete next[key]
+    }
+    if (name === 'flow_branch_rules' && next.condition_json === null) delete next.condition_json
+    if (name === 'flow_revisions' && next.form_settings_json === '{}') delete next.form_settings_json
+    if (name === 'responses' && next.response_context_json === '{}') delete next.response_context_json
+    return next
+  })
 }

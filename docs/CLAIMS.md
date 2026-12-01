@@ -215,7 +215,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | PROG-001 | Program setup | target | partial | `src/core/features/flows/templates.ts`; `tests/runtime/new-question-types.worker.test.ts` |
 | PROG-002 | Transactional triggers | target | missing |  |
 | PROG-003 | Score tracking | target | missing |  |
-| PROG-004 | Closed-loop follow-up | target | missing |  |
+| PROG-004 | Closed-loop follow-up | target | partial | `tests/runtime/submissions.worker.test.ts`; `tests/e2e/score-follow-ups.spec.ts` |
 | INTEG-001 | Google Sheets | target | done | `tests/runtime/google-sheets.worker.test.ts`; `src/core/features/google-sheets/`; `migrations/core/0066_google_sheets.sql` |
 | INTEG-002 | Microsoft Excel | target | missing |  |
 | INTEG-003 | HubSpot | target | missing |  |
