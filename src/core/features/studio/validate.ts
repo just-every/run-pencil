@@ -26,7 +26,7 @@ export function validateStudio(raw:unknown,input:StudioInput,revisionId:string,n
     if ((step.questionType === 'consent') !== (step.consentStatement !== null)) throw new ValidationError('Consent needs its statement; other questions must not carry one.')
     const settings=step.questionType==='consent'?{statement:step.consentStatement}:step.questionType==='rating'?step.scale:step.questionType==='multiple_choice'?{minSelections:0,maxSelections:step.choices.length}:null
     for(const [index,label] of step.choices.entries())choices.push({id:ulid(),stableId:ulid(),stepId:rowIds.get(step.key)!,value:String(index),label,position:index,imageJson:null,createdAt:now,updatedAt:now})
-    return {id:rowIds.get(step.key)!,stableId:stable.get(step.key)!,revisionId,position,kind:step.kind,questionType:step.questionType,prompt:step.prompt,helperText:null,required:step.required,nextStepStableId:step.next?stable.get(step.next)!:null,questionSettingsJson:settings?JSON.stringify(settings):null,createdAt:now,updatedAt:now}
+    return {id:rowIds.get(step.key)!,stableId:stable.get(step.key)!,revisionId,position,kind:step.kind,questionType:step.questionType,prompt:step.prompt,helperText:null,required:step.required,nextStepStableId:step.next?stable.get(step.next)!:null,questionSettingsJson:settings?JSON.stringify(settings):null,lastSavedByOperatorId:null,createdAt:now,updatedAt:now}
   })
   if(steps[0].kind!=='question'||steps.at(-1)?.kind!=='completion'||steps.filter(step=>step.kind==='completion').length!==1)throw new ValidationError('A generated form needs questions followed by one completion.')
   const rules:StoredBranchRule[]=output.branches.map((branch,position)=>{

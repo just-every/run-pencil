@@ -1,3 +1,5 @@
+import type { DraftDiscussionView } from '../features/flows/draft-discussion'
+import type { DraftMention } from '../features/notifications/draft-mentions'
 import type { Condition, ConditionTrace } from '../shared/conditions'
 import type { QuestionType } from '../shared/questionKinds'
 import type { QuestionImageAsset, QuestionImageReference } from '../shared/questionImages'
@@ -71,7 +73,7 @@ export type DashboardFlow = {
 }
 
 export type BuilderDraft = Omit<PublicFlow, 'steps'> & {
-  steps: Array<FlowStep & { generated: boolean }>
+  steps: Array<FlowStep & { generated: boolean; lastSavedBy: string | null }>
   flow: PublicFlow['flow'] & { status: DashboardFlow['status']; draftVersion: number }
 }
 
@@ -136,7 +138,20 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return body
 }
 
+function draftDiscussionPath(flowId: string, stepId: string) {
+  return `/api/app/flows/${encodeURIComponent(flowId)}/draft/steps/${encodeURIComponent(stepId)}/discussion`
+}
+
 export const api = {
+  draftDiscussion: (flowId: string, stepId: string, signal?: AbortSignal) =>
+    request<DraftDiscussionView>(draftDiscussionPath(flowId, stepId), { signal, cache: 'no-store' }),
+  postDraftComment: (flowId: string, stepId: string, input: { body: string; mentionedOperatorId: string | null }) =>
+    request<{ id: string }>(draftDiscussionPath(flowId, stepId), { method: 'POST', body: JSON.stringify(input) }),
+  resolveDraftDiscussion: (flowId: string, stepId: string) =>
+    request<void>(`${draftDiscussionPath(flowId, stepId)}/resolve`, { method: 'POST' }),
+  draftMentions: () => request<DraftMention[]>('/api/app/draft-mentions', { cache: 'no-store' }),
+  acknowledgeDraftMention: (id: string) =>
+    request<void>(`/api/app/draft-mentions/${encodeURIComponent(id)}/read`, { method: 'POST' }),
   dashboard: (status?: DashboardFlow['status']) => request<DashboardFlow[]>(`/api/app/dashboard${status ? `?status=${encodeURIComponent(status)}` : ''}`),
   traffic: (flowId:string,revisionId:string,from?:string,to?:string) => request<TrafficReport>(`/api/app/flows/${encodeURIComponent(flowId)}/traffic?${new URLSearchParams({revisionId,...(from?{from}:{}),...(to?{to}:{})})}`),
   teamTemplates: () => request<TeamTemplate[]>('/api/app/templates'),
@@ -145,7 +160,7 @@ export const api = {
   createFromTeamTemplate: (id:string,input:{title:string;slug:string}) => request<{id:string;title:string;slug:string}>(`/api/app/templates/${encodeURIComponent(id)}/flows`,{method:'POST',body:JSON.stringify(input)}),
   createFlow: (input: { title: string; slug: string }) => request<{ id: string; slug: string; title: string }>('/api/app/flows', { method: 'POST', body: JSON.stringify(input) }),
   duplicateFlow: (flowId: string, input: { title: string; slug: string }) => request<{ id: string; slug: string; title: string }>(`/api/app/flows/${encodeURIComponent(flowId)}/duplicate`, { method: 'POST', body: JSON.stringify(input) }),
-  builder: (flowId: string) => request<BuilderDraft>(`/api/app/flows/${encodeURIComponent(flowId)}/draft`),
+  builder: (flowId: string) => request<BuilderDraft>(`/api/app/flows/${encodeURIComponent(flowId)}/draft`, { cache: 'no-store' }),
   uploadQuestionImage: (flowId: string, file: File) =>
     request<QuestionImageAsset>(`/api/app/flows/${encodeURIComponent(flowId)}/question-images`, {
       method: 'POST', headers: { 'Content-Type': file.type }, body: file,

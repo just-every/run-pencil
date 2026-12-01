@@ -1,3 +1,4 @@
+import { DraftMentionInbox } from '../../notifications/ui'
 import { Tooltip } from '../../../shared/ui/Tooltip'
 import { OwnerEditorShell } from '../../../../editor/owner-editor'
 import { useEffect, useState } from 'react'
@@ -44,7 +45,10 @@ export function OperatorShellPage({ config, editorEnabled }: { config: PublicSee
         <Link activeOptions={{ exact: true }} to="/app/audit">Audit log</Link>
         <Link activeOptions={{ exact: true }} to="/app/settings">Settings</Link>
       </nav>
-      <button className="secondary-button operator-signout focus-ring" disabled={signingOut} onClick={() => void signOut()} type="button">{signingOut ? 'Signing out…' : 'Sign out'}</button>
+      <div className="operator-header-actions">
+        <DraftMentionInbox />
+        <button className="secondary-button operator-signout focus-ring" disabled={signingOut} onClick={() => void signOut()} type="button">{signingOut ? 'Signing out…' : 'Sign out'}</button>
+      </div>
     </header>
     {error ? <p className="status-note" data-tone="error" role="alert">{error}</p> : null}
     <WebhookAlerts />

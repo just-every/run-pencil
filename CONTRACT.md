@@ -75,6 +75,7 @@ The status table at the end lists every clause with its status and evidence path
 - **FLOW-002 — Ordered steps.** A draft contains an ordered list of steps: at most one welcome screen, which is optional and can only be first; one or more questions; optional FIELD-011 statement steps; and one or more named completion screens. Operators can add, edit, duplicate, reorder, and delete them.
 - **FLOW-003 — Question types.** A question is short text, long text, email, single choice, multiple choice, rating, priority, dropdown, yes/no, NPS, number, date, or consent; it has a prompt, optional why-we-ask text, required flag, and applicable editable type-specific options within the limits in `seed.json`. The builder canvas uses the same respondent controls.
 - **FLOW-004 — Saved edits.** A field-valid builder write includes the draft version it read and may leave the graph incomplete until publication. One Save per step acknowledges a single version-checked transaction containing its content, choices and answer paths. Invalid writes change none of those fields. A current-version edit is persisted before the builder shows it as saved; a stale edit is rejected with the latest version and cannot overwrite another operator's edit. Leaving or reloading after the saved indicator cannot lose the accepted edit.
+- **ROLE-004 — Builder collaboration.** Operators with edit access can comment on a draft step, mention another operator in the workspace, resolve the discussion, and see who last saved the step. A mention appears in the recipient's in-app inbox and links to the step. Comments and resolution follow the step into the next draft when published. A comment or resolution leaves the draft version unchanged. A stale step save is refused under FLOW-004, and the builder shows the latest saved step and editor. *Acceptance:* two signed-in operators comment on one step, follow a mention, resolve the thread, and observe a stale save refused with the latest question and editor shown. Worker requests prove workspace and recipient isolation and preserve the resolved discussion across publication.
 - **FLOW-005 — Branching.** A single-choice or dropdown answer can match equality against a stable choice ID; yes/no and consent answers can match boolean equality; rating, priority, NPS, number and calendar-date answers can match equality or ordered comparison; and a multiple-choice answer can match any or all selected stable choice IDs. Priority equality compares the complete ordering and ordered comparisons use a choice's rank. Preview shows the ordered rule evaluations and chosen next step used by the published runtime, using the same predicates. *Policy: `flow.branch-selection.v1`; default: first matching rule in displayed order, then the required default path.*
 - **FLOW-006 — Publish validation.** Publishing runs every FLOW-012 through FLOW-014 validation and is rejected with all offending stable step IDs and reasons; rejection creates no revision and leaves the draft editable. This clause inherits PAY-001: publishing refuses misplaced PAY-001 payment steps by step ID.
 - **FLOW-007 — Preview isolation.** Preview runs the current draft with test answers, identifies itself as preview, sends no invitations or external effects, and never creates a response or changes result counts.
@@ -227,8 +228,6 @@ The status table at the end lists every clause with its status and evidence path
 **ROLE-002 — Per-form access and folders.** Forms live in folders; an Admin can restrict a folder or form to named operators, and an operator sees, searches, exports and receives notifications only for forms they can access. Access to respondent identity (identified participants, typed email and phone answers, uploads, signatures, payment details) is a separate grant; without it the ledger, exports and integrations show those values masked. This clause inherits LEDG-006: ledger search matches identity values (identified names and emails, typed email and phone answers) only for operators with the identity grant. For grants without form-response access, this clause inherits RSLT-009's aggregate-only disclosure rule, before it ships. *Acceptance:* a Worker test restricts a form to one Editor and proves a second Editor gets 404 from its page, results, export and API, and an operator without the identity grant receives masked values in the ledger and CSV. The acceptance also proves: search by an identified email and a typed phone answer returns the response only for an operator with the identity grant. For grants without form-response access, it inherits the RSLT-009 aggregate-only fixture: the same figures are refused or complemented identically. A Viewer gets the aggregate-only form and is refused the ledger and export. *Status: missing.*
 
 **ROLE-003 — Single sign-on and provisioning.** Owners can require SAML 2.0 or OpenID Connect sign-in through the business identity provider (Okta, Microsoft Entra ID, Google Workspace, JumpCloud or the sibling Auth), map IdP groups to ROLE-001 roles, and accept SCIM 2.0 provisioning so a deprovisioned user loses every session within one minute. Magic-link sign-in remains the break-glass path for Owners only when SSO is enforced. *Acceptance:* a Worker test signs in through a test OIDC provider and a signed SAML assertion, maps a group to Analyst, then a SCIM `active:false` PATCH revokes the session and the next request is refused. *Status: missing.*
-
-**ROLE-004 — Builder collaboration.** Operators with edit access can leave comments on a draft step, mention another operator (who receives an in-app notification), resolve the thread, and see who last saved each step. Concurrent edits stay safe under FLOW-004's version check. *Acceptance:* a browser journey has two operators comment and resolve on one step; a stale save by the second is refused with the latest version shown. *Status: missing.*
 
 ### Target: form design themes
 
@@ -793,9 +792,9 @@ These totals are computed from the current Status rows; done targets remain dist
 
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Published | 118 | 3 | 0 | 121 |
-| Target and push further | 29 | 60 | 42 | 131 |
-| All | 147 | 63 | 42 | 252 |
+| Published | 119 | 3 | 0 | 122 |
+| Target and push further | 29 | 60 | 41 | 130 |
+| All | 148 | 63 | 41 | 252 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -810,7 +809,7 @@ These totals are computed from the current Status rows; done targets remain dist
 | `ROLE-001` | Workspace roles | target | missing |  | No code yet. |
 | `ROLE-002` | Per-form access and folders | target | missing |  | No code yet. |
 | `ROLE-003` | Single sign-on and provisioning | target | missing |  | No code yet. |
-| `ROLE-004` | Builder collaboration | target | missing |  | No code yet. |
+| `ROLE-004` | Builder collaboration | published | done | `tests/e2e/review-corrections.spec.ts`, `tests/runtime/access-foundation.worker.test.ts` |  |
 | `WS-001` | Workspace time zone | published | done | `tests/e2e/publication-zone.spec.ts`, `tests/runtime/access-foundation.worker.test.ts`, `tests/runtime/analysis-safety.worker.test.ts` |  |
 | `WS-002` | Sending hours | published | done | `tests/runtime/access-foundation.worker.test.ts`, `tests/runtime/distribution.worker.test.ts`, `tests/runtime/feedback-digest.worker.test.ts` |  |
 | `WS-003` | Optional externals are configuration, not degradation | published | done | `tests/e2e/review-corrections.spec.ts`, `tests/runtime/mail-off.worker.test.ts` |  |

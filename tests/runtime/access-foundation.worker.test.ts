@@ -1,7 +1,8 @@
 import { devKeyHeaders } from '../helpers/dev-key.mjs'
 import { developmentInbox } from '../helpers/development-outbox'
 import { applyD1Migrations, env, SELF, type D1Migration } from 'cloudflare:test'
-import { beforeAll, expect } from 'vitest'
+import { beforeAll, expect, vi } from 'vitest'
+import { FlowRepository } from '../../src/core/features/flows/repository'
 import { contract } from '../../src/test/contract'
 import { foundationFixture } from './foundation-fixture'
 declare const __PENCIL_CORE_MIGRATIONS__: D1Migration[]
@@ -26,6 +27,7 @@ contract(["BASE-INPUT-001", "BASE-ACCESS-004", "OPER-001"], "private mutations r
         ['POST','/api/app/flows'],['POST',`${flow}/duplicate`],['PUT',`${flow}/draft`],['POST',`${flow}/draft/steps`],
         ['POST',`${flow}/draft/steps/nonexistent/duplicate`],['DELETE',`${flow}/draft/steps/nonexistent`],['PUT',`${flow}/draft/order`],
         ['PUT',`${flow}/draft/branches`],['POST',`${flow}/draft/preview`],['POST',`${flow}/publish`],['POST',`${flow}/close`],['POST',`${flow}/reopen`],['POST',`${flow}/archive`],
+        ['POST',`\${flow}/draft/steps/nonexistent/discussion`],['POST',`\${flow}/draft/steps/nonexistent/discussion/resolve`],['POST','/api/app/draft-mentions/nonexistent/read'],
         ['POST','/api/app/responses/nonexistent/release'],['DELETE','/api/app/responses/nonexistent/quarantine'],['DELETE','/api/app/responses/nonexistent'],
         ['POST','/api/app/distribution/contacts'],['POST','/api/app/distribution/contacts/nonexistent/erase'],['POST','/api/app/distribution/contacts/nonexistent/consent'],
         ['POST',`${flow}/distribution`],['POST','/api/app/distribution/deliveries/nonexistent/retry'],
@@ -114,3 +116,136 @@ contract(['WS-001', 'WS-002', 'BASE-PUBLIC-002'], 'workspace settings persist th
     expect((await update(original)).status).toBe(200)
   }
 })
+
+contract(['ROLE-004', 'BASE-ACCESS-004'], 'draft discussions and mentions enforce workspace and recipient scope through publication', async () => {
+  const f = await foundationFixture('discussion-custody')
+  await f.add({ kind: 'question', questionType: 'short_text', prompt: 'Question' })
+  await f.add({ kind: 'completion', questionType: null, prompt: 'Done' })
+  const draft = await f.draft()
+  const owner = await login('owner@aurora-coffee.test')
+  const invite = await request('/api/app/operators', 'POST', owner, JSON.stringify({ email: 'discussion-peer@example.test', displayName: 'Discussion peer' }))
+  expect(invite.status).toBe(201)
+  const { id: peerId } = await invite.json() as { id: string }
+  const peer = await login('discussion-peer@example.test')
+
+  const now = new Date().toISOString()
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO workspaces (id,name,time_zone,created_at,updated_at) VALUES ('discussion-foreign','Foreign','UTC',?,?)").bind(now, now),
+    env.DB.prepare("INSERT INTO operators (id,workspace_id,email,display_name,is_setup_operator,created_at,updated_at) VALUES ('foreign-editor','discussion-foreign','foreign@example.test','Foreign editor',0,?,?)").bind(now, now),
+  ])
+  const foreign = await f.services.flows.createDraftFlow({ workspaceId: 'discussion-foreign', title: 'Private form', slug: 'private-discussion', template: 'feedback' })
+  const foreignDraft = await f.services.flows.getBuilderDraft('discussion-foreign', foreign.id)
+  const path = (flowId: string, stepId: string) => `/api/app/flows/${flowId}/draft/steps/${stepId}/discussion`
+  const step = draft.steps[0]
+  const discussion = path(f.flow.flowId, step.id)
+  const foreignDiscussion = path(foreign.id, foreignDraft.steps[0].id)
+  const mentions = '/api/app/draft-mentions'
+  const body = 'Private draft comment'
+  const post = (url: string, mentionedOperatorId: string | null) => request(url, 'POST', owner, JSON.stringify({ body, mentionedOperatorId }))
+  expect((await request(discussion)).status).toBe(401)
+  expect((await request(mentions)).status).toBe(401)
+  expect((await request(foreignDiscussion, 'GET', owner)).status).toBe(404)
+  expect((await post(foreignDiscussion, peerId)).status).toBe(404)
+  expect((await request(`${foreignDiscussion}/resolve`, 'POST', owner, '{}')).status).toBe(404)
+  expect((await post(discussion, 'foreign-editor')).status).toBe(400)
+  const nullByte = await request(discussion, 'POST', owner, JSON.stringify({ body: '\u0000invalid comment', mentionedOperatorId: peerId }))
+  expect(nullByte.status).toBe(400)
+  expect(await nullByte.json()).toMatchObject({ error: 'VALIDATION_ERROR' })
+  const empty = await (await request(discussion, 'GET', owner)).json()
+  expect(empty).toMatchObject({ thread: null, comments: [], operators: expect.arrayContaining([expect.objectContaining({ id: peerId })]) })
+  expect(empty).toMatchObject({ operators: expect.not.arrayContaining([expect.objectContaining({ id: 'foreign-editor' })]) })
+
+  const created = await post(discussion, peerId)
+  expect(created.status).toBe(201)
+  const { id } = await created.json() as { id: string }
+  const readPath = `${mentions}/${id}/read`
+  expect(await (await request(mentions, 'GET', owner)).json()).toEqual([])
+  expect((await request(readPath, 'POST', owner, '{}')).status).toBe(404)
+  const inbox = await request(mentions, 'GET', peer)
+  expect(inbox.headers.get('Cache-Control')).toBe('private, no-store')
+  expect(await inbox.json()).toMatchObject([{ id, stepId: step.id, readAt: null }])
+  expect((await request(readPath, 'POST', peer, '{}')).status).toBe(204)
+  expect((await request(`${discussion}/resolve`, 'POST', peer, '{}')).status).toBe(204)
+  expect((await post(discussion, peerId)).status).toBe(409)
+  expect((await f.draft()).flow.draftVersion).toBe(draft.flow.draftVersion)
+
+  const save = await request(`/api/app/flows/${f.flow.flowId}/draft`, 'PUT', peer, JSON.stringify({
+    stepId: step.id, prompt: 'Updated question', required: false, expectedVersion: draft.flow.draftVersion,
+  }))
+  expect(save.status).toBe(200)
+  expect(await save.json()).toMatchObject({ kind: 'updated' })
+  expect(await f.publish()).toMatchObject({ kind: 'published' })
+  expect((await f.draft()).steps[0]).toMatchObject({ prompt: 'Updated question', lastSavedBy: 'Discussion peer' })
+  const published = await request(`/api/public/flows/${draft.flow.slug}`)
+  expect(published.status).toBe(200)
+  const publicBody = await published.json() as { steps: Array<Record<string, unknown>> }
+  expect(JSON.stringify(publicBody)).not.toContain(body)
+  expect(publicBody.steps[0]).not.toHaveProperty('lastSavedBy')
+  const nextDraftDiscussion = await request(discussion, 'GET', peer)
+  expect(nextDraftDiscussion.status).toBe(200)
+  expect(await nextDraftDiscussion.json()).toMatchObject({
+    thread: { resolvedBy: 'Discussion peer' }, editable: false, comments: [{ body }],
+  })
+  expect(await (await request(mentions, 'GET', peer)).json()).toMatchObject([{ id, readAt: expect.any(String) }])
+  const version = (await f.draft()).flow.draftVersion
+  const removed = await request(`/api/app/flows/${f.flow.flowId}/draft/steps/${step.id}`, 'DELETE', peer, JSON.stringify({ expectedVersion: version }))
+  expect(removed.status).toBe(200)
+  expect(await removed.json()).toMatchObject({ kind: 'deleted' })
+  expect((await request(discussion, 'GET', peer)).status).toBe(404)
+  expect(await (await request(mentions, 'GET', peer)).json()).toEqual([])
+
+  // Attribution erasure can run while the import kit guards the form graph.
+  const fence = 'synthetic-attribution-fence'
+  await env.DB.prepare('INSERT INTO form_import_native_publication_fences (stage_id, target_id) VALUES (?, ?)').bind(fence, f.flow.flowId).run()
+  try {
+    const publishedStep = () => env.DB.prepare(`
+      SELECT s.id, s.prompt, s.last_saved_by_operator_id AS saver
+      FROM flow_steps s JOIN flow_revisions r ON r.id = s.revision_id
+      WHERE r.flow_id = ? AND r.state = 'published' AND s.stable_id = ?
+    `).bind(f.flow.flowId, step.id).first<{ id: string; prompt: string; saver: string | null }>()
+    const before = await publishedStep()
+    expect(before).toMatchObject({ prompt: 'Updated question', saver: peerId })
+    expect((await request(`/api/app/operators/${peerId}`, 'DELETE', owner, '{}')).status).toBe(204)
+    expect(await publishedStep()).toEqual({ ...before, saver: null })
+    await expect(env.DB.prepare("UPDATE flow_steps SET prompt = 'Fenced change' WHERE id = ?").bind(before!.id).run())
+      .rejects.toThrow('IMPORT_NATIVE_PUBLICATION_CHANGED')
+  } finally {
+    await env.DB.prepare('DELETE FROM form_import_native_publication_fences WHERE stage_id = ?').bind(fence).run()
+  }
+}, 60_000)
+
+contract('ROLE-004', 'publication preserves the draft when a saved-by operator is removed after its snapshot', async () => {
+  const f = await foundationFixture('discussion-publish-erasure')
+  await f.add({ kind: 'question', questionType: 'short_text', prompt: 'Question' })
+  await f.add({ kind: 'completion', questionType: null, prompt: 'Done' })
+  const owner = await login('owner@aurora-coffee.test')
+  const editorEmail = 'discussion-publish-editor@example.test'
+  const invited = await request('/api/app/operators', 'POST', owner, JSON.stringify({ email: editorEmail, displayName: 'Publishing test editor' }))
+  expect(invited.status).toBe(201)
+  const { id: editorId } = await invited.json() as { id: string }
+  const editor = await login(editorEmail)
+  const flow = `/api/app/flows/${f.flow.flowId}`
+  const draft = await f.draft()
+  const step = draft.steps.find(item => item.kind === 'question')!
+  const prompt = 'Question saved before the editor left'
+  const saved = await request(`${flow}/draft`, 'PUT', editor, JSON.stringify({
+    stepId: step.id, prompt, required: step.required, expectedVersion: draft.flow.draftVersion,
+  }))
+  expect(await saved.json()).toMatchObject({ kind: 'updated' })
+  expect((await f.draft()).steps.find(item => item.id === step.id)).toMatchObject({ prompt, lastSavedBy: 'Publishing test editor' })
+
+  const publishDraft = FlowRepository.prototype.publishDraft
+  const publication = vi.spyOn(FlowRepository.prototype, 'publishDraft').mockImplementationOnce(async function (this: FlowRepository, input) {
+    expect((await request(`/api/app/operators/${editorId}`, 'DELETE', owner, '{}')).status).toBe(204)
+    return publishDraft.call(this, input)
+  })
+  try {
+    const response = await request(`${flow}/publish`, 'POST', owner, JSON.stringify({ expectedVersion: draft.flow.draftVersion + 1 }))
+    expect(response.status).toBe(201)
+    expect(await response.json()).toMatchObject({ kind: 'published' })
+    expect(publication).toHaveBeenCalledOnce()
+    expect((await f.draft()).steps.find(item => item.id === step.id)).toMatchObject({ prompt, lastSavedBy: null })
+  } finally {
+    publication.mockRestore()
+  }
+}, 60_000)

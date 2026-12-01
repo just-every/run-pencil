@@ -1,3 +1,5 @@
+import { DraftDiscussion } from '../features/flows/draft-discussion'
+import { DraftMentions } from '../features/notifications/draft-mentions'
 import { AnswerAlerts } from '../features/notifications/answer-alerts'
 import { ChatIntegrations } from '../features/chat-integrations'
 import { GoogleOAuth,GoogleSheets } from '../features/google-sheets'
@@ -60,6 +62,7 @@ export function createPencilServices(platform: PencilPlatform) {
   const { database } = platform
   const extensions = mountServerExtensions()
   const workspaceRepository = new WorkspaceRepository(database)
+  const draftMentions = new DraftMentions(platform.databaseBinding)
   const flowRepository = new FlowRepository(database, platform.databaseBinding)
   const responseRepository = new ResponseRepository(database, platform.databaseBinding, eraseResponseAndImportCustody)
   const authRepository = new AuthRepository(database, platform.databaseBatch)
@@ -115,7 +118,9 @@ export function createPencilServices(platform: PencilPlatform) {
     connections,
     payments,
     webhooks: { endpoints: new ResponseWebhooks(platform.databaseBinding, platform.configuration.sessionSecret, platform.configuration.isLocalDevelopment), deliveries: new ResponseEventDeliveries(platform.databaseBinding), ledger: new IntegrationLedger(platform.databaseBinding), dispatcher: new ResponseEventDispatcher(platform.databaseBinding, platform.configuration.sessionSecret, platform.configuration.isLocalDevelopment) },
+    draftDiscussion: new DraftDiscussion(platform.databaseBinding, draftMentions),
     notifications: {
+      draftMentions,
       answerAlerts: new AnswerAlerts(platform.databaseBinding,sender,platform.configuration.appOrigin,from,senderFailure,mailProvider),
       confirmations: new RespondentConfirmationDispatcher(platform.databaseBinding,sender,from,senderFailure,platform.configuration.appOrigin),
       actionReminders: new ActionReminderDispatcher(platform.databaseBinding,sender,platform.configuration.appOrigin,from,senderFailure,mailProvider),

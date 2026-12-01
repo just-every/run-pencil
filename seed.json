@@ -67,12 +67,13 @@
     },
     {
       "id": "flow-builder",
-      "description": "Building, branching, validating, publishing, and revising adaptive flows with stable structure IDs.",
+      "description": "Building, discussing, branching, validating, publishing, and revising adaptive flows with stable structure IDs.",
       "clauses": [
         "FLOW-001",
         "FLOW-002",
         "FLOW-003",
         "FLOW-004",
+        "ROLE-004",
         "FLOW-005",
         "FLOW-006",
         "FLOW-007",

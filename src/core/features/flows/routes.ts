@@ -59,13 +59,44 @@ function failure(context: Context<WorkerEnvironment>, error: unknown) {
   if(error instanceof AccessRequiredError)return context.json({error:error.code,message:error.message,restriction:error.requirement},403)
   if (error instanceof PencilError) {
     if (error instanceof FlowClosedError) return context.json({ error: error.code, message: error.message, closedFlow: error.flow }, 409)
-    const status = error instanceof RateLimitError ? 429 : error.code === 'NOT_FOUND' ? 404 : 400
+    const status = error instanceof RateLimitError ? 429 : error.code === 'NOT_FOUND' ? 404 : error.code === 'CONFLICT' ? 409 : 400
     return context.json({ error: error.code, message: error.message, ...(error instanceof Error && 'details' in error && error.details ? { details: error.details } : {}) }, status)
   }
   throw error
 }
 
+const discussionPath = '/api/app/flows/:flowId/draft/steps/:stepId/discussion'
+const discussionParams = zValidator('param', z.object({ flowId: resourceId, stepId: resourceId }))
+
 export function registerFlowRoutes(app: Hono<WorkerEnvironment>, services: RequestServices) {
+  app.get(discussionPath, discussionParams, async context => {
+    context.header('Cache-Control', 'private, no-store')
+    try {
+      return context.json(await services(context).draftDiscussion.read({ ...context.get('operatorSession'), ...context.req.valid('param') }))
+    } catch (error) { return failure(context, error) }
+  })
+
+  app.post(discussionPath, discussionParams, bodyLimit({
+    maxSize: 20 * 1024,
+    onError: context => context.json({ error: 'VALIDATION_ERROR', message: 'The comment exceeds the upload limit.' }, 413),
+  }), zValidator('json', z.object({
+    body: z.string().trim().min(1).max(2000).refine(value => !value.includes('\u0000')),
+    mentionedOperatorId: resourceId.nullable(),
+  }).strict()), async context => {
+    try {
+      const { body, mentionedOperatorId } = context.req.valid('json')
+      const scope = { ...context.get('operatorSession'), ...context.req.valid('param') }
+      return context.json(await services(context).draftDiscussion.post(scope, body, mentionedOperatorId), 201)
+    } catch (error) { return failure(context, error) }
+  })
+
+  app.post(`${discussionPath}/resolve`, discussionParams, emptyMutationBody, async context => {
+    try {
+      await services(context).draftDiscussion.resolve({ ...context.get('operatorSession'), ...context.req.valid('param') })
+      return context.body(null, 204)
+    } catch (error) { return failure(context, error) }
+  })
+
   app.post('/api/app/flows/:flowId/identity-links', zValidator('param', z.object({flowId:resourceId})), zValidator('json',z.object({revisionId:resourceId,values:z.record(z.string().max(64),z.union([z.string().max(1000),z.number(),z.boolean()])).refine(value=>Object.keys(value).length<=20)}).strict()), async context => {
     try {
       requireSameOriginRequest(context.req.raw)
@@ -111,6 +142,7 @@ export function registerFlowRoutes(app: Hono<WorkerEnvironment>, services: Reque
   })
 
   app.get('/api/app/flows/:flowId/draft', zValidator('param', z.object({ flowId: resourceId })), async (context) => {
+    context.header('Cache-Control', 'private, no-store')
     try {
       return context.json(await services(context).flows.getBuilderDraft(context.get('operatorSession').workspaceId, context.req.param('flowId')))
     } catch (error) {

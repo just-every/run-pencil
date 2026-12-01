@@ -3,7 +3,7 @@ import type { Browser, BrowserContext, Page, TestInfo } from '@playwright/test'
 import type { BuilderDraft } from '../../src/core/app/api'
 import { expect, openMailLink } from './fixtures'
 
-/** Two invited operators exercise the builder's real stale step-save door. */
+/** Two invited operators discuss a draft question and exercise the same step's version guard. */
 export async function proveBuilderConcurrency(browser: Browser, inviter: Page, info: TestInfo, output: string) {
   const origin = new URL(inviter.url()).origin
   const key = `synthetic-pencil-${randomUUID()}`
@@ -77,6 +77,43 @@ export async function proveBuilderConcurrency(browser: Browser, inviter: Page, i
     const otherInitial = await load(second)
     expect(otherInitial).toEqual(initial)
     const step = initial.steps.find(step => step.kind === 'question')!
+    const discussion = (page: Page) => page.getByRole('region', { name: 'Draft comments' })
+    const mentionInbox = (page: Page) => page.getByRole('region', { name: 'Draft mentions' })
+    const firstComment = 'Can you review the wording of this question?'
+    const reply = 'Reviewed. The new wording is clearer.'
+    await first.getByText('Draft comments', { exact: true }).click()
+    await discussion(first).getByLabel('Comment', { exact: true }).fill(firstComment)
+    await discussion(first).getByLabel('Mention an operator').selectOption(operatorIds[1])
+    await discussion(first).getByRole('button', { name: 'Post comment' }).click()
+    await expect(discussion(first).getByText(firstComment)).toBeVisible()
+    await expect(discussion(first).getByText('@Concurrent operator 2')).toBeVisible()
+    await first.getByRole('button', { name: 'Mentions', exact: true }).click()
+    await expect(mentionInbox(first).getByText('No draft mentions yet.')).toBeVisible()
+    await first.getByRole('button', { name: 'Mentions', exact: true }).click()
+
+    // The notification opens the mentioned question even when another step is selected.
+    const another = initial.steps.find(item => item.id !== step.id)!
+    await second.getByRole('complementary', { name: 'Flow steps' }).locator('.step-button', { hasText: another.prompt }).click()
+    await expect(prompt(second)).toHaveValue(another.prompt)
+    await second.getByRole('button', { name: /^Mentions/ }).click()
+    const inbox = mentionInbox(second)
+    await expect(inbox.getByText('Concurrent operator 1', { exact: true })).toBeVisible()
+    await expect(second.getByRole('button', { name: 'Mentions (unread)' })).toBeVisible()
+    await inbox.getByRole('button', { name: 'Mark as read' }).click()
+    await expect(inbox.getByText('Read', { exact: true })).toBeVisible()
+    await inbox.getByRole('link', { name: 'Concurrent step edits' }).click()
+    await expect(prompt(second)).toHaveValue(step.prompt)
+    await expect(discussion(second).getByText(firstComment)).toBeVisible()
+    await discussion(second).getByLabel('Comment', { exact: true }).fill(reply)
+    await discussion(second).getByRole('button', { name: 'Post comment' }).click()
+    await expect(discussion(second).getByText(reply)).toBeVisible()
+    await discussion(second).getByRole('button', { name: 'Resolve thread' }).click()
+    await expect(discussion(second).getByText('Resolved by Concurrent operator 2')).toBeVisible()
+    await expect(discussion(second).getByRole('button', { name: 'Post comment' })).toHaveCount(0)
+    await discussion(first).getByRole('button', { name: 'Refresh comments' }).click()
+    await expect(discussion(first).getByText(reply)).toBeVisible()
+    await expect(discussion(first).getByText('Resolved by Concurrent operator 2')).toBeVisible()
+
     const winning = 'First operator saved this step'
     const losing = 'Second operator stale step must never be stored'
     await prompt(first).fill(winning)
@@ -96,13 +133,14 @@ export async function proveBuilderConcurrency(browser: Browser, inviter: Page, i
     expect(savedResponse.status()).toBe(200)
     const saved = await savedResponse.json() as BuilderDraft
     expect(saved.flow.draftVersion).toBe(initial.flow.draftVersion + 1)
-    expect(saved.steps.find(item => item.id === step.id)?.prompt).toBe(winning)
+    expect(saved.steps.find(item => item.id === step.id)).toMatchObject({ prompt: winning, lastSavedBy: 'Concurrent operator 1' })
     // The second editor still holds the old version and its own unsaved text.
     await expect(prompt(second)).toHaveValue(losing)
     expect(await submit(second, losing)).toEqual({ kind: 'conflict', latestVersion: saved.flow.draftVersion })
     const conflict = second.getByRole('alert')
     await expect(conflict).toHaveText('Another operator saved first. The latest draft has been reloaded.')
     await expect(prompt(second)).toHaveValue(winning)
+    await expect(editor(second).getByText('Last saved by Concurrent operator 1')).toBeVisible()
     const canvas = second.getByLabel('Draft question canvas')
     await expect(canvas.getByText(winning, { exact: true })).toBeVisible()
     await expect(second.getByText(losing, { exact: true })).toHaveCount(0)
@@ -112,7 +150,12 @@ export async function proveBuilderConcurrency(browser: Browser, inviter: Page, i
     expect(afterConflict.status()).toBe(200)
     expect(await afterConflict.json()).toEqual(saved)
     await second.reload()
+    await expect(discussion(second).getByText('Resolved by Concurrent operator 2')).toBeVisible()
+    await second.getByRole('button', { name: 'Mentions', exact: true }).click()
+    await expect(mentionInbox(second).getByText('Read', { exact: true })).toBeVisible()
+    await second.getByRole('button', { name: 'Mentions', exact: true }).click()
     await expect(prompt(second)).toHaveValue(winning)
+    await expect(editor(second).getByText('Last saved by Concurrent operator 1')).toBeVisible()
     await expect(canvas.getByText(winning, { exact: true })).toBeVisible()
     await expect(second.getByText(losing, { exact: true })).toHaveCount(0)
     for (const page of pages) {

@@ -124,6 +124,7 @@
   .builder-canvas .answer-stack { max-height: 40svh; overflow-y: auto; }
 }
 @media (max-width: 620px) {
+  .operator-content:has(.flow-authoring) { padding-bottom: 48px; }
   .builder-header { display: grid; gap: 14px; margin-bottom: 18px; }
   .builder-header h1 { margin-top: 10px; font-size: 38px; }
   .builder-header .builder-actions { gap: 8px; }
@@ -237,3 +238,14 @@
 .builder-status a { color: inherit; text-decoration: underline 1.5px var(--line-bright); text-underline-offset: 4px; }
 .builder-add .action-menu { width: 100%; }
 @media (max-width: 760px) { .builder-add .action-menu { flex: 1 1 100%; } }
+
+.builder-inspector .draft-discussion { margin-top: 0; }
+.builder-inspector .draft-discussion > summary { cursor: pointer; font-weight: 600; min-height: 28px; padding-block: 4px; }
+.draft-discussion-heading { display: inline-flex; vertical-align: middle; align-items: baseline; flex-wrap: wrap; column-gap: 12px; max-width: calc(100% - 16px); }
+.builder-saved-by { font-weight: 400; overflow-wrap: anywhere; }
+.draft-discussion-content, .draft-comment-form { display: grid; gap: 12px; min-width: 0; }
+.draft-comment-list { list-style: none; padding: 0; margin: 0; }
+.draft-comment-list li { padding-block: 10px; border-bottom: 1px solid var(--line); }
+.draft-comment-list p { margin: 0; overflow-wrap: anywhere; }
+.draft-comment-body { white-space: pre-wrap; }
+.draft-comment-form > button { justify-self: start; }

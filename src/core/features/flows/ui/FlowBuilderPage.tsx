@@ -2,6 +2,7 @@ import { defaultUploadSettings } from '../../../shared/fileUploads'
 import { StatementContent } from '../../../shared/ui/StatementContent'
 import { StatementSettings } from './StatementSettings'
 import { screenLayout } from '../../../shared/screenLayout'
+import { DraftDiscussionPanel } from './DraftDiscussionPanel'
 import { MatrixSettings } from './MatrixSettings'
 import { ChatFormSettings } from '../../chat-integrations/ui'
 import { ResponseEditSettings } from './ResponseEditSettings'
@@ -63,7 +64,7 @@ function stepLabel(step: FlowStep) {
   return step.questionType ? questionTypeLabels[step.questionType] : 'Question'
 }
 
-export function FlowBuilderPage({ initialSharing = false }: { initialSharing?: boolean }) {
+export function FlowBuilderPage({ initialSharing = false, requestedStep }: { initialSharing?: boolean; requestedStep?: string }) {
   const router = useRouter()
   const { flowId } = useParams({ from: '/app/flows/$flowId/builder' })
   const [draft, setDraft] = useState<AuthoringDraft>()
@@ -77,7 +78,7 @@ export function FlowBuilderPage({ initialSharing = false }: { initialSharing?: b
   const [calculationDirty,setCalculationDirty]=useState(false)
   const [settingsDirty,setSettingsDirty]=useState(false)
   const [draftRead, setDraftRead] = useState(0)
-  const [selectedId, setSelectedId] = useState<string>()
+  const [selectedId, setSelectedId] = useState(requestedStep)
   const phone = usePhoneWidth()
   const [prompt, setPrompt] = useState('')
   const promptField = useRef<HTMLTextAreaElement>(null)
@@ -124,6 +125,18 @@ export function FlowBuilderPage({ initialSharing = false }: { initialSharing?: b
 
   const loadTimeZone = () => { setTimeZoneError(undefined); return api.workspace().then((workspace) => setTimeZone(workspace.timeZone)).catch((reason: unknown) => setTimeZoneError(reason instanceof Error ? reason.message : 'Workspace time zone could not load.')) }
   useEffect(() => { mounted.current = true; setTimeZone(undefined); void load(); void loadTimeZone(); return () => { mounted.current = false; loadVersion.current++ } }, [flowId])
+  useEffect(() => {
+    if (requestedStep) {
+      setSharing(false)
+      setSelectedId(requestedStep)
+    }
+  }, [requestedStep])
+  const selectStep = (stepId: string) => {
+    setSelectedId(stepId)
+    if (requestedStep && requestedStep !== stepId) {
+      void router.navigate({ to: '/app/flows/$flowId/builder', params: { flowId }, search: {}, replace: true })
+    }
+  }
   const selected = useMemo(() => draft?.steps.find((step) => step.id === selectedId), [draft, selectedId])
 
   useLayoutEffect(() => {
@@ -164,7 +177,7 @@ export function FlowBuilderPage({ initialSharing = false }: { initialSharing?: b
       await load()
       router.clearCache({ filter: match => match.routeId === '/app/' })
       if (!mounted.current) return
-      if (result.kind === 'created' && result.step) setSelectedId(result.step.id)
+      if (result.kind === 'created' && result.step) selectStep(result.step.id)
     } catch (reason) {
       setNotice({ tone: 'error', message: reason instanceof ApiError && reason.details?.length ? `${reason.message} ${reason.details.map((issue) => `${draft.steps.find((step) => step.id === issue.stepId)?.prompt ?? 'Flow'}: ${issue.reason}`).join(' ')}` : reason instanceof Error ? reason.message : 'The draft operation could not be saved.' })
     } finally {
@@ -315,7 +328,7 @@ export function FlowBuilderPage({ initialSharing = false }: { initialSharing?: b
           </div>
           <div className="step-list">
             {draft.steps.map((step, index) => (
-              <button className="step-button focus-ring" data-selected={step.id === selected?.id} key={step.id} disabled={saving || (dirty && step.id !== selectedId)} onClick={() => setSelectedId(step.id)} type="button">
+              <button className="step-button focus-ring" data-selected={step.id === selected?.id} key={step.id} disabled={saving || (dirty && step.id !== selectedId)} onClick={() => selectStep(step.id)} type="button">
                 <span className="step-index">{index + 1}</span>
                 <span><strong className="step-prompt">{step.prompt}</strong><small className="step-type">{stepLabel(step)}{step.generated ? <> · <span>Generated</span></> : null}</small></span>
               </button>
@@ -418,15 +431,14 @@ export function FlowBuilderPage({ initialSharing = false }: { initialSharing?: b
               <Tooltip label="Move up"><button className="secondary-button focus-ring" disabled={saving || dirty || selectedIndex <= 0} onClick={() => move(-1)} aria-label="Move up" type="button"><ArrowUp aria-hidden="true" size={15} /></button></Tooltip>
               <Tooltip label="Move down"><button className="secondary-button focus-ring" disabled={saving || dirty || selectedIndex === draft.steps.length - 1} onClick={() => move(1)} aria-label="Move down" type="button"><ArrowDown aria-hidden="true" size={15} /></button></Tooltip>
               <button className="secondary-button focus-ring" disabled={saving || dirty} onClick={() => reloadAfterMutation(() => api.duplicateDraftStep(flowId, selected.id, draft.flow.draftVersion))} type="button"><Copy aria-hidden="true" size={15} /> Duplicate</button>
-              <button className="secondary-button focus-ring" disabled={saving || dirty} onClick={() => { if (window.confirm(`Delete “${selected.prompt || stepLabel(selected)}”? Any branching rules that lead to this step will also be removed. Published responses stay unchanged.`)) void reloadAfterMutation(() => api.deleteDraftStep(flowId, selected.id, draft.flow.draftVersion)) }} type="button"><Trash2 aria-hidden="true" size={15} /> Delete</button>
+              <button className="secondary-button focus-ring" disabled={saving || dirty} onClick={() => { if (window.confirm(`Delete “${selected.prompt || stepLabel(selected)}”? Any draft comments and branching rules that lead to this step will also be removed. Published responses stay unchanged.`)) void reloadAfterMutation(() => api.deleteDraftStep(flowId, selected.id, draft.flow.draftVersion)) }} type="button"><Trash2 aria-hidden="true" size={15} /> Delete</button>
               {selected.kind === 'question' && !supportsAnswerPaths(questionType) && rules.length === 0 ? <Tooltip label="Answer paths"><button className="secondary-button focus-ring builder-path-toggle" type="button" aria-label="Answer paths" aria-expanded={showAnswerPaths} disabled={saving} onClick={() => setShowAnswerPaths(value => !value)}><GitBranch aria-hidden="true" size={15}/></button></Tooltip> : null}
             </div>
             {supportsAnswerPaths(questionType) || rules.length > 0 || showAnswerPaths ? <BranchEditor disabled={saving} draft={{ ...draft, choices: [...draft.choices.filter(choice => choice.stepId !== selected.id), ...choices.map((choice, position) => ({ ...choice, image: choice.image ?? undefined, id: choice.id ?? choice.newId!, stepId: selected.id, position }))] }} step={{ ...selected, questionType }} rules={rules} onChange={setRules} /> : null}
             <div className="builder-save">
               <button className="primary-button focus-ring" disabled={saving||chatDirty||alertsDirty} onClick={save} type="button"><Save aria-hidden="true" size={16} /> {saving ? 'Saving…' : 'Save'}</button>
             </div>
-
-
+            <DraftDiscussionPanel key={`discussion-${selected.id}`} flowId={flowId} stepId={selected.id} initiallyOpen={requestedStep === selected.id} lastSavedBy={selected.lastSavedBy} />
           </> : <p className="status-note">Select or add a step to edit it.</p>}
         </aside>
       </div>
