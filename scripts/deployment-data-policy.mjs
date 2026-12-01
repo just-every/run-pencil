@@ -72,6 +72,8 @@ const retained = {
   submission_workflows: 'response_id status_id assignee_id version updated_at',
   submission_tags: 'response_id tag',
   submission_notes: 'id response_id text author_id created_at',
+  submission_work_items: 'id response_id sequence kind assignee_id escalation_id deadline_at state armed created_at updated_at',
+  submission_work_mail: 'id work_id kind due_at available_at status attempts first_attempt_at last_attempt_at reason',
   submission_write_assertions: 'ok',
   collectors: 'id flow_id name channel public_key system_source deadline_at deadline_time_zone response_limit closed_at created_at updated_at',
   session_collector: 'session_id collector_id',
@@ -253,6 +255,7 @@ export const exclusions = {
   response_webhook_endpoints: { sealed_secret: nul },
   // Retain reminder history while refusing queued and future replay for restored actions.
   actions: { reminders_enabled: { type: 'integer', value: '0' } },
+  submission_work_items: { armed: { type: 'integer', value: '0' } },
   form_access_rules: {password_verifier:nul},
   respondent_saves: { token_hash: nul, delivery_email: nul },
   digest_deliveries: { replay_enabled: { type: 'integer', value: '0' }, retry_authorized: { type: 'integer', value: '0' } },

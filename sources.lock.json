@@ -1460,6 +1460,10 @@
       "sha256": "e02d300e4934ddcbd25019ad9a8e7ef1c9f1cc71390b149d5c685ee41fe9a7d9",
       "executable": false
     },
+    "migrations/core/0080_submission_work_items.sql": {
+      "sha256": "c2de3d6fec7f4b7d0c333111a4b22a75c44cb3d2c0ee84ac2ad705ee199c5b9e",
+      "executable": false
+    },
     "migrations/released-rewrites.json": {
       "sha256": "e958b230b03bb5e3d203d5c2fc8ecf3cc513389bfdfe99d9d4ed4ebc64e84d80",
       "executable": false
@@ -1853,7 +1857,7 @@
       "executable": false
     },
     "scripts/deployment-data-policy.mjs": {
-      "sha256": "d80575918544eaef563cc7508f6ce0130fcc20aa7155eee9c66040c0e7e2e830",
+      "sha256": "8d21ac6f0a48b70a28098765b5dabb762ad566b2ee49cb75d2dbcb68c73f2b38",
       "executable": false
     },
     "scripts/deployment-data-pre-device-proof.mjs": {
@@ -5421,7 +5425,7 @@
       "executable": false
     },
     "src/core/features/audit/model.ts": {
-      "sha256": "c7a0ee375fc24f7b017107bcafcfe07d01b6d6bf34c5a6866be09cca24b7d9eb",
+      "sha256": "2db4a2ad8cd69df32e371ba7fb0a06ab677967f04af20ed5a24b9a9aa25487a0",
       "executable": false
     },
     "src/core/features/audit/reader-query.ts": {
@@ -5813,7 +5817,7 @@
       "executable": false
     },
     "src/core/features/distribution/erasure.ts": {
-      "sha256": "15ef9bb9b1ba21a4baa6e7bfc5d9b3851b90c6b4bc8c1b1e42fe379b35ca92f6",
+      "sha256": "182cbd1fb57cc0b0f936a91699349f8c038d157ad22b30a0929d73a7577858b0",
       "executable": false
     },
     "src/core/features/distribution/index.ts": {
@@ -7805,11 +7809,11 @@
       "executable": false
     },
     "src/core/features/submissions/routes.ts": {
-      "sha256": "72d0b3f74dad24c493467d604f3791ff2c1497fce9b7fa96051ad5a1c88ade45",
+      "sha256": "02bc2275fbb0a53e412ed0a4041948e24aaf1fcc2b1a79180eddc75f0065117c",
       "executable": false
     },
     "src/core/features/submissions/service.ts": {
-      "sha256": "9b2f92433159c658a0305eeac71f2d67fae1cbb8967d18f7a143ef88a9ab6dc1",
+      "sha256": "d7ae37ed3f8cc19f6ac71b496e8b1ab9ba969fe51732fc95f65ec60281cbe6c5",
       "executable": false
     },
     "src/core/features/submissions/ui/BulkChanges.tsx": {
@@ -7838,6 +7842,14 @@
     },
     "src/core/features/submissions/ui/WorkflowFilters.tsx": {
       "sha256": "ec88e261d9b07217eb9bd522e23db23fbb3aa8e6faec69f03112a41dcdeea1f3",
+      "executable": false
+    },
+    "src/core/features/submissions/work-model.ts": {
+      "sha256": "574099ff348bf4856f01b78ae8e54acd43839efba21a7f45ade03f57149a137c",
+      "executable": false
+    },
+    "src/core/features/submissions/work.ts": {
+      "sha256": "c2cdc68a424f47c97c297ff71404a40cdf91b6a3b084d9b247296a68448a8dd8",
       "executable": false
     },
     "src/core/features/submissions/write.ts": {
@@ -9786,6 +9798,10 @@
     },
     "tests/runtime/studio-scenario.ts": {
       "sha256": "1751f3359cd41dc591dbc488550107eba50caeb151eddef9f948bc1a03513c4c",
+      "executable": false
+    },
+    "tests/runtime/submission-work.worker.test.ts": {
+      "sha256": "2bb10d61a90eef0ce23661cd6ccfc5b057ab488e34746b7a021ddd6c617689a0",
       "executable": false
     },
     "tests/runtime/submissions.worker.test.ts": {

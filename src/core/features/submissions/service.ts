@@ -2,12 +2,17 @@ import { ulid } from 'ulid'
 import { submissionBatch, bulkSubmissions } from './write'
 import { readSubmissions, submissionDetail, submissionOptions } from './read'
 import { submissionBulkSchema, submissionReadSchema, submissionStatusSchema, type SubmissionBulkInput, type SubmissionStatus } from './model'
+import { finishSubmissionWork, readSubmissionWork, scheduleSubmissionWork, type WorkScope } from './work'
+import type { FinishWork, ScheduleWork } from './work-model'
 
 export class SubmissionService {
   constructor(private readonly db: D1Database) {}
   options(workspaceId: string, flowId: string) { return submissionOptions(this.db, workspaceId, flowId) }
   read(workspaceId: string, flowId: string, responseIds: string[]) { return readSubmissions(this.db, workspaceId, flowId, submissionReadSchema.parse({ responseIds }).responseIds) }
   detail(workspaceId: string, flowId: string, responseId: string, notesOffset = 0) { return submissionDetail(this.db, workspaceId, flowId, responseId, notesOffset) }
+  work(scope: WorkScope) { return readSubmissionWork(this.db, scope) }
+  scheduleWork(scope: WorkScope, input: ScheduleWork) { return scheduleSubmissionWork(this.db, scope, input) }
+  finishWork(scope: WorkScope, workId: string, input: FinishWork) { return finishSubmissionWork(this.db, scope, workId, input) }
   async createStatus(workspaceId: string, flowId: string, operatorId: string, name: string): Promise<{ status: SubmissionStatus }> {
     name = submissionStatusSchema.parse({ name }).name
     const id = ulid(), now = new Date().toISOString()
