@@ -75,6 +75,7 @@ export type BuilderDraft = Omit<PublicFlow, 'steps'> & {
 
 export type TrafficReport = {rows:Array<import('../features/traffic').TrafficRow>;totals:{views:number;starts:number;submissions:number};startedAt:string|null;timeZone:string}
 export type FlowResults = {
+  followUp: { qualifying: number; onTime: number; rate: number | null }
   flow: { id: string; title: string; slug: string; status: DashboardFlow['status'] }
   revision: PublicFlow['revision']
   starts: number

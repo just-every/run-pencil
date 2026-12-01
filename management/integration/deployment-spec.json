@@ -496,6 +496,12 @@
       "name": "0079_agent_door_legacy_principals.sql",
       "sha256": "e02d300e4934ddcbd25019ad9a8e7ef1c9f1cc71390b149d5c685ee41fe9a7d9",
       "sql": "-- Before 0.2.104, Business credentials saved consent but no principal source.\n-- Local credentials never carry consent. Restore only that missing provenance\n-- on held Business calls so the existing execution-time stop guard applies.\n-- Do not infer a Business from today's pairing or rewrite historical audits.\nUPDATE agent_door_approvals\nSET saved=json_set(saved,'$.principal.source','business')\nWHERE state='pending'\n  AND json_type(saved,'$.principal')='object'\n  AND json_extract(saved,'$.principal.source') IS NULL\n  AND json_type(saved,'$.principal.consent')='text'\n  AND length(trim(json_extract(saved,'$.principal.consent')))>0;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0080_score_follow_ups.sql",
+      "sha256": "06d899dd443661fc6d9421a2ddfc3f1fef2775d3f4fe809c5ef43f96a6262599",
+      "sql": "-- The active rule belongs to the form. Existing work keeps the deadline and score at release.\nALTER TABLE flows ADD COLUMN follow_up_metric TEXT CHECK(follow_up_metric IN ('nps','csat','ces'));\nALTER TABLE flows ADD COLUMN follow_up_threshold INTEGER;\nALTER TABLE flows ADD COLUMN follow_up_hours INTEGER CHECK(follow_up_hours BETWEEN 1 AND 8760);\nALTER TABLE flows ADD COLUMN follow_up_assignee TEXT REFERENCES operators(id) ON DELETE SET NULL;\n\nALTER TABLE submission_workflows ADD COLUMN follow_up_metric TEXT CHECK(follow_up_metric IN ('nps','csat','ces'));\nALTER TABLE submission_workflows ADD COLUMN follow_up_score INTEGER;\nALTER TABLE submission_workflows ADD COLUMN due_at TEXT;\nALTER TABLE submission_workflows ADD COLUMN contacted_at TEXT;\nALTER TABLE submission_workflows ADD COLUMN closed_at TEXT;\nALTER TABLE submission_workflows ADD COLUMN outcome TEXT;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

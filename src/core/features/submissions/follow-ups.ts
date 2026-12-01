@@ -1,0 +1,52 @@
+import { ConflictError, NotFoundError } from '../../shared/errors'
+import type { FollowUpDetail, FollowUpOutcome, FollowUpRule } from './follow-up-model'
+
+export async function saveFollowUpRule(db: D1Database, workspaceId: string, flowId: string, rule: FollowUpRule | null) {
+  const saved = await db.prepare(`UPDATE flows SET follow_up_metric=?, follow_up_threshold=?, follow_up_hours=?, follow_up_assignee=?
+    WHERE workspace_id=? AND id=? AND (? IS NULL OR EXISTS(SELECT 1 FROM operators WHERE id=? AND workspace_id=?))
+    RETURNING id`).bind(rule?.metric ?? null, rule?.threshold ?? null, rule?.deadlineHours ?? null, rule?.assigneeId ?? null,
+      workspaceId, flowId, rule?.assigneeId ?? null, rule?.assigneeId ?? null, workspaceId).first()
+  if (!saved) throw new NotFoundError('The form or assignee is unavailable in this workspace.')
+}
+
+// Read the current purpose-bound answer, including respondent edits, and live suppression.
+// Identity and addresses come only from the invitation or a verified email.
+const contactScope = `FROM responses r
+  LEFT JOIN invitation_participants p ON p.id=r.participant_id AND p.workspace_id=r.workspace_id AND p.revision_id=r.revision_id
+  LEFT JOIN distribution_contacts c ON c.id=p.contact_id AND c.workspace_id=r.workspace_id
+  LEFT JOIN distribution_contacts verified ON verified.workspace_id=r.workspace_id
+    AND verified.email=json_extract(r.response_context_json,'$.verifiedEmail')`
+const email = `CASE WHEN r.participant_id IS NOT NULL THEN
+  CASE WHEN c.email=p.email_snapshot COLLATE NOCASE AND p.delivery_status!='bounced' THEN p.email_snapshot END
+  ELSE json_extract(r.response_context_json,'$.verifiedEmail') END`
+const consent = `SELECT MIN(CASE WHEN json_extract(a.value_json,'$.accepted')=1 THEN 1 ELSE 0 END)
+  FROM response_answers a JOIN flow_steps s ON s.revision_id=r.revision_id AND s.stable_id=a.step_id
+  WHERE a.response_id=r.id AND s.question_type='consent' AND json_extract(s.question_settings_json,'$.purpose')='feedback_follow_up'`
+const permission = `CASE
+  WHEN r.participant_id IS NULL AND COALESCE(json_extract(r.response_context_json,'$.identityMode'),'anonymous')='anonymous' THEN 'anonymous'
+  WHEN c.opted_out_at IS NOT NULL OR verified.opted_out_at IS NOT NULL THEN 'opted-out'
+  WHEN COALESCE((${consent}),0)!=1 THEN 'not-granted'
+  WHEN (${email}) IS NULL THEN 'no-address'
+  ELSE 'permitted' END`
+
+export async function readFollowUp(db: D1Database, workspaceId: string, flowId: string, responseId: string, operatorId: string): Promise<FollowUpDetail | null> {
+  const row = await db.prepare(`SELECT metric,score,dueAt,contactedAt,closedAt,outcome,isAssignee,permission,
+      CASE WHEN permission='permitted' THEN address END AS contactEmail
+    FROM (SELECT w.follow_up_metric AS metric,w.follow_up_score AS score,w.due_at AS dueAt,
+      w.contacted_at AS contactedAt,w.closed_at AS closedAt,w.outcome,w.assignee_id IS ? AS isAssignee,
+      ${permission} AS permission,${email} AS address ${contactScope}
+      JOIN submission_workflows w ON w.response_id=r.id
+      WHERE r.workspace_id=? AND r.flow_id=? AND r.id=? AND r.state='released' AND w.due_at IS NOT NULL)`)
+    .bind(operatorId, workspaceId, flowId, responseId).first<Omit<FollowUpDetail, 'isAssignee'> & {isAssignee: number}>()
+  return row && { ...row, isAssignee: Boolean(row.isAssignee) }
+}
+
+export async function recordFollowUp(db: D1Database, workspaceId: string, flowId: string, responseId: string, operatorId: string, input: FollowUpOutcome) {
+  const now = new Date().toISOString()
+  const row = await db.prepare(`UPDATE submission_workflows SET outcome=?, closed_at=?, contacted_at=?, version=version+1, updated_at=?
+    WHERE response_id=? AND assignee_id=? AND version=? AND due_at IS NOT NULL AND closed_at IS NULL
+      AND EXISTS(SELECT 1 ${contactScope} WHERE r.id=submission_workflows.response_id AND r.workspace_id=? AND r.flow_id=?
+        AND r.state='released' AND (?=0 OR (${permission})='permitted')) RETURNING response_id`)
+    .bind(input.outcome, now, input.contacted ? now : null, now, responseId, operatorId, input.version, workspaceId, flowId, Number(input.contacted)).first()
+  if (!row) throw new ConflictError('Check the assignment, contact permission and latest outcome before recording this follow-up.')
+}
