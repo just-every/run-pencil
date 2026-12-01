@@ -63,6 +63,16 @@ Narrow the list with these filters. They combine with **Published revision** and
 - **Submitted from** and **Submitted through**, as dates in your workspace time zone.
 - **Structured question** with **Answer contains / equals**, to find everyone who gave a particular answer.
 
+## Route submissions for approval
+
+After publishing a form, open **Results → Submission inbox → Approval workflow**. Add each reviewer, select a stage, then save. Reviewers with the same stage number can decide in parallel. Later stages open after every required reviewer in the earlier stages approves. Use **Route to this reviewer** to match a question answer. For example, choose a USD amount question, **Greater than**, and `5000` for a second review on larger requests.
+
+Open a submission in the inbox to see who can act. An assigned workspace operator can approve, reject or request changes with a comment. For a named external reviewer, choose the questions they may see and create a review link when their stage opens. Send the link to that reviewer. It expires after seven days, records one decision, and becomes invalid if replaced. Rejection or a request for changes stops the current review. When response editing is enabled, a submitted edit starts a new review and keeps earlier decisions in the submission history.
+
+If a workspace operator leaves, assign a replacement on any outstanding review and update the workflow for future submissions. When republishing a form with changed questions, check the workflow for unavailable routing or sharing fields. A condition on a question missing from a submission's revision does not match.
+
+If the form sends response confirmations, you can enable a final outcome email in the workflow. It goes to the delivered confirmation's eligible mailbox and includes only the outcome. Connected response webhooks receive an `approval.decided` event for each recorded step.
+
 ## Export responses
 
 Choose **Export JSON** or **Export CSV** to download the responses that match your current filters. Pencil fixes a cutoff time when you start, so the file holds exactly the matching responses committed by then. When it finishes it tells you how many were exported and how many quarantined responses were left out.
@@ -134,14 +144,14 @@ Response exports omit automated bot-check and minimum-time exclusions by default
 
 ## Send response events to your own system
 
-The installation owner can register HTTPS endpoints in **Settings → Response webhooks**, for one form or for every form in the workspace. Pencil sends a signed message when a response is created (a quarantined response only when you release it), when a response is edited or erased, when a respondent saves a partial response to resume later, and when a payment on a response changes state. Approval decision events wait for an approval step.
+The installation owner can register HTTPS endpoints in **Settings → Response webhooks**, for one form or for every form in the workspace. Pencil sends a signed message when a response is created (a quarantined response only when you release it), when a response is edited or erased, when a respondent saves a partial response to resume later, when a payment changes state, and when a reviewer records an approval decision.
 
-**Messages carry identifiers only.** The body names the event type and ID, the form, the revision and the response, plus the payment state for payment events. It never carries answers, names, email addresses or other contact details. A receiver that needs the answers reads them through Pencil's signed-in results or the authenticated export.
+The body names the event type and ID, the form, the revision and the response. Payment events add `payment.state`, and approval events add `approval.decision` (`approved`, `rejected` or `changes_requested`). It never carries answers, approval comments, names, email addresses or other contact details. A receiver that needs the answers reads them through Pencil's signed-in results or the authenticated export.
 
 Each delivery is one `POST` with a JSON body and these headers:
 
 - `Pencil-Event-Id`: the event ID, the same on every retry and replay. Keep the IDs you already handled and ignore repeats.
-- `Pencil-Event-Type`: `response.created`, `response.updated`, `response.deleted`, `response.partial_saved` or `payment.changed` (`webhook.test` for the **Send test event** button).
+- `Pencil-Event-Type`: `response.created`, `response.updated`, `response.deleted`, `response.partial_saved`, `payment.changed` or `approval.decided` (`webhook.test` for the **Send test event** button).
 - `Pencil-Timestamp`: when this attempt was sent, in Unix seconds. The same moment is in the body as `sentAt`. Reject an attempt older than five minutes.
 - `Pencil-Signature`: `sha256=` followed by the hexadecimal HMAC-SHA256 of the exact request body bytes, keyed by the endpoint's signing secret (its UTF-8 bytes). Compute it over the raw body before parsing it, and compare in constant time.
 

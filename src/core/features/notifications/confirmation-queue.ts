@@ -13,9 +13,9 @@ export const confirmationRecipient=`NOT EXISTS(SELECT 1 FROM distribution_contac
  AND json_type(a.value_json)='text' AND json_extract(a.value_json,'$')=d.recipient)
  ELSE r.source='invitation' AND EXISTS(SELECT 1 FROM invitation_participants p JOIN distribution_contacts c ON c.id=p.recipient_contact_id
  WHERE p.id=r.participant_id AND c.opted_out_at IS NULL AND p.email_snapshot=d.recipient) END`
-export async function auditConfirmation(db:D1Database,workspaceId:string,status:string,reason:string|null,now:string) {
+export async function auditConfirmation(db:D1Database,workspaceId:string,status:string,reason:string|null,now:string,kind='respondent.confirmation') {
  await db.prepare(`INSERT INTO audit_entries(id,workspace_id,kind,actor_operator_id,subject_type,subject_id,details_json,created_at)
- VALUES(?,?,'respondent.confirmation',NULL,'confirmation',NULL,?,?)`).bind(crypto.randomUUID(),workspaceId,JSON.stringify({status,reason}),now).run()
+ VALUES(?,?,?,NULL,'confirmation',NULL,?,?)`).bind(crypto.randomUUID(),workspaceId,kind,JSON.stringify({status,reason}),now).run()
 }
 export async function materializeConfirmations(db:D1Database,now:string,origin='http://localhost') {
  const rows=await db.prepare(`SELECT r.id,r.workspace_id AS workspaceId,r.revision_id AS revisionId,r.response_context_json AS contextJson,

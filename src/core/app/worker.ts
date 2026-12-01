@@ -9,6 +9,7 @@ import { registerPaymentConnectionRoutes, registerPaymentRoutes } from '../featu
 import { registerRetentionRoutes } from '../features/retention/routes'
 import { registerResumeRoutes } from '../features/resuming'
 import { registerAuditRoutes } from '../features/audit'
+import { registerApprovalRoutes } from '../features/submissions/approvalRoutes'
 import { registerSubmissionRoutes } from '../features/submissions/routes'
 import { SubmissionService } from '../features/submissions/service'
 import { registerAccessRoutes } from '../features/restricted-access/routes'
@@ -155,6 +156,7 @@ export function createWorkerApp(services?: PencilServices, platform?: PencilPlat
   registerResponseRoutes(app, context => context.get('services'))
   registerResumeRoutes(app, context => context.get('services'))
   registerAuditRoutes(app)
+  registerApprovalRoutes(app)
   registerSubmissionRoutes(app, context => new SubmissionService(context.get('platform').databaseBinding))
   registerCodingRoutes(app)
   registerSavedReportRoutes(app)

@@ -1,5 +1,6 @@
 import { commitAttachments } from './attachments/storage'
 import { resultSummary, type LedgerFilter } from '../reporting'
+import { routeSubmissionApprovals } from '../submissions'
 import { responseErasureStatements } from './erasure'
 import { ungovernedSaveSql } from '../retention'
 import { ValidationError } from '../../shared/errors'
@@ -245,6 +246,7 @@ export class ResponseRepository {
         .bind(answer.id, id, answer.stepId, answer.valueJson, answer.createdAt, answer.updatedAt, auditId)),
     ]
     if (!input.payment) statements.push(
+      routeSubmissionApprovals(this.binding, id, 1, { sql: replaced, params: [auditId] }),
       this.binding.prepare(`UPDATE invitation_participants SET response_status = 'completed', completed_at = ?, completion_step_id = ? WHERE id = (SELECT participant_id FROM responses WHERE id = ?) AND ${replaced}`).bind(input.now, input.completionStepId, id, auditId),
       this.binding.prepare(`UPDATE mail_deliveries SET status = 'cancelled', reason = 'Response completed.', updated_at = ? WHERE kind = 'reminder' AND status = 'pending' AND participant_id = (SELECT participant_id FROM responses WHERE id = ?) AND ${replaced}`).bind(input.now, id, auditId),
       this.binding.prepare(`UPDATE flow_revisions SET admission_closed_at = COALESCE(admission_closed_at, ?), admission_close_reason = COALESCE(admission_close_reason, 'target'), updated_at = ?
@@ -324,6 +326,7 @@ export class ResponseRepository {
         INSERT INTO response_answers (id, response_id, step_id, value_json, created_at, updated_at)
         SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM responses WHERE id = ?)
       `).bind(answer.id, answer.responseId, answer.stepId, answer.valueJson, answer.createdAt, answer.updatedAt, response.id)),
+      routeSubmissionApprovals(this.binding, response.id, 1),
       this.binding.prepare(`
         INSERT INTO response_outbox (id, workspace_id, response_id, kind, idempotency_key, payload_json, status, available_at, dispatched_at, failure_reason, created_at, updated_at, notification_eligible)
         SELECT ?, r.workspace_id, r.id, 'response.completed', ?,
@@ -393,6 +396,7 @@ export class ResponseRepository {
         WHERE id = ? AND workspace_id = ? AND state = 'quarantined'`).bind(auditId, input.operatorId, input.now, input.responseId, input.workspaceId),
       this.binding.prepare(`UPDATE responses SET state = 'released', quarantine_reason = NULL, released_at = ?, released_by_operator_id = (SELECT id FROM operators WHERE id = ? AND workspace_id = responses.workspace_id), updated_at = ?
         WHERE id = ? AND workspace_id = ? AND state = 'quarantined' AND EXISTS (SELECT 1 FROM audit_entries WHERE id = ?) RETURNING id`).bind(input.now, input.operatorId, input.now, input.responseId, input.workspaceId, auditId),
+      routeSubmissionApprovals(this.binding, input.responseId, 1, { sql: 'EXISTS(SELECT 1 FROM audit_entries WHERE id=?)', params: [auditId] }),
       this.binding.prepare(`UPDATE revision_metric_counters SET completions = completions + 1,
         total_completion_milliseconds = total_completion_milliseconds + COALESCE((SELECT completion_milliseconds FROM responses WHERE id = ?), 0), updated_at = ?
         WHERE revision_id = (SELECT revision_id FROM responses WHERE id = ?) AND EXISTS (SELECT 1 FROM audit_entries WHERE id = ?)`).bind(input.responseId, input.now, input.responseId, auditId),

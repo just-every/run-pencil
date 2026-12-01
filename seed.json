@@ -169,6 +169,13 @@
       ]
     },
     {
+      "id": "submission-approvals",
+      "description": "Answer-based sequential and parallel approvals with audited decisions and field-limited, single-use external review links.",
+      "clauses": [
+        "WORK-002"
+      ]
+    },
+    {
       "id": "results",
       "description": "AI-free response summaries, drop-off, stated denominators, device split, cross-revision results, and aggregate PDF, PowerPoint and Excel reports.",
       "clauses": [
@@ -297,7 +304,8 @@
         "participant email and display name",
         "business and flow name",
         "opaque invitation or opt-out link",
-        "invitation, reminder, notification, or digest copy"
+        "invitation, reminder, notification, or digest copy",
+        "final submission approval outcome to the eligible delivered confirmation mailbox"
       ],
       "adapters": [
         "mail.sender.v1"
@@ -330,6 +338,17 @@
       "adapters": [
         "task.destination.v1"
       ]
+    },
+    {
+      "id": "response-webhooks",
+      "required": false,
+      "why": "A configured response webhook sends signed lifecycle events to the workspace's selected endpoint.",
+      "data": [
+        "event, form, revision and response identifiers",
+        "event type, timestamps and delivery attempt",
+        "payment state or approval decision when applicable"
+      ],
+      "adapters": []
     },
     {
       "id": "typeform",
@@ -495,6 +514,8 @@
       "/i/",
       "/optout/",
       "/reports/",
+      "/approval/",
+      "/api/approval/",
       "/embed.js"
     ],
     "notes": "`/` matches only the literal root document, never as a prefix over the whole deployment: a matcher must compare `/` for exact equality, not `path.startsWith('/')`, which would trivially admit every route. Every other entry ending in `/` is a true prefix \u2014 `/f/` for direct flow links, `/embed/` for the embed script, `/auth/` for the sign-in flow, `/assets/` for static files, `/api/public/` for unauthenticated public API reads \u2014 and covers everything under it. Every other entry is one exact, sessionless document. Everything else, including the rest of `/app` and `/api/`, requires an operator or respondent session. Start owns generated /_serverFn/ transport; each private handler independently validates the native operator session. `/` is the default Pencil product page (or the explicitly selected respondent landing); `/pencil` redirects to `/` and `/docs` is the documentation home, all exact sessionless documents; `/docs/` is the prefix for documentation pages under it, so `/docs` is deliberately declared both exact and as the stem of that prefix. An explicitly selected respondent landing at `/` keeps its existing behavior."

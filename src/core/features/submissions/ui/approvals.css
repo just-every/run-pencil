@@ -1,0 +1,28 @@
+.approval-settings > form,
+.approval-panel { margin-block: 1rem; }
+.approval-form, .approval-step, .approval-fields, .approval-field-choices, .approval-history {
+  display: grid;
+  gap: .8rem;
+  min-inline-size: 0;
+}
+.approval-step, .approval-field-choices {
+  border: 1px solid currentColor;
+  border-radius: .5rem;
+  padding: .85rem;
+}
+.approval-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+.approval-history { list-style: none; padding: 0; margin-block: .85rem; }
+.approval-history > * { padding: .75rem 0; border-block-start: 1px solid currentColor; }
+.approval-history p { margin-block: 0 .4rem; }
+.approval-history dd { margin: .25rem 0 0; }
+.approval-history dd, .approval-comment { white-space: pre-wrap; overflow-wrap: anywhere; }
+.external-approval { width: min(100% - 2rem, 38rem); margin-inline: auto; padding-block: 2rem; }
+.external-approval > h1 { margin-block: 0 1rem; }
+.approval-settings summary,
+.approval-form button, .approval-form input:not([type="checkbox"]), .approval-form select,
+.approval-field-choices label, .approval-notice-option,
+.approval-panel > .detail-top button {
+  min-block-size: 44px;
+}
+.approval-settings summary { align-content: center; }
+.approval-field-choices label, .approval-notice-option { align-content: center; overflow-wrap: anywhere; }
