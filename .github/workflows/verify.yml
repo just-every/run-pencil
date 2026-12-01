@@ -89,6 +89,7 @@ jobs:
           node-version: 22.20.0
       - run: npm install --global pnpm@10.12.4
       - run: pnpm install --frozen-lockfile
+      - run: node scripts/check-test-budget.mjs
       # These profiles are different products: production, captured-mail browser,
       # captured-mail admission, and the static run site. Build each exactly once.
       - run: pnpm build:delivery

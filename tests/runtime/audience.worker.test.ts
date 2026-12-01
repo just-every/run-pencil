@@ -48,59 +48,66 @@ contract(['AUD-001','BASE-INPUT-001','BASE-INPUT-003'], 'audience CSV public pre
 
 
 },60000)
-contract(['AUD-002','AUD-004','AUD-005'],'saved segments launch a frozen evaluated audience and concurrent command replay creates no extra participants, jobs or attempts',async()=>{
-  const f=await fixture('audience-segments')
-  const a=await f.services.distribution.contacts.save(f.scope.workspaceId,{name:'A',email:'a@audience.test',fields:{team:'blue'}})
-  const b=await f.services.distribution.contacts.save(f.scope.workspaceId,{name:'B',email:'b@audience.test',fields:{team:'blue'}})
-  await f.services.distribution.contacts.consent({...f.scope,contactId:b.id,actor:f.operatorId,source:'Operator request',renewed:false})
-  const response=await f.call(segments,'POST',{name:'Blue',rules:[{field:'custom',key:'team',operator:'is',value:'blue'}]});expect(response.status).toBe(201)
-  const segment=await response.json() as {id:string;matchCount:number};expect(segment.matchCount).toBe(2)
-  for(const field of ['name','custom','emailDomain']) expect((await f.call(segments,'POST',{name:'Forbidden',rules:[{field,key:'email',operator:'is',value:'a@audience.test'}]})).status).toBe(400)
-  const path=`/api/app/flows/${f.flow.flowId}/distribution`,body={segmentId:segment.id,commandKey:'segment-launch-command'}
-  const replies=await Promise.all([f.call(path,'POST',body),f.call(path,'POST',body)])
-  for(const reply of replies) expect(reply.status).toBe(201)
-  const launch=await replies[0].json() as {id:string;counts:unknown};expect(launch.counts).toMatchObject({invited:1,optedOut:1,pending:0})
-  const saved=await env.DB.prepare('SELECT policy_json FROM invitation_launches WHERE id=?').bind(launch.id).first()
-  const before=(await env.DB.prepare('SELECT * FROM invitation_participants WHERE launch_id=?').bind(launch.id).all()).results
-  const attempts=(await env.DB.prepare('SELECT * FROM mail_delivery_attempts ORDER BY id').all()).results
-  await f.call(`${segments}/${segment.id}`,'PUT',{name:'Green',rules:[{field:'custom',key:'team',operator:'is',value:'green'}]})
-  await f.call(`${contacts}/${a.id}`,'PUT',{name:'Edited',email:'edited@audience.test',fields:{team:'green'}})
-  expect((await f.call(path,'POST',body)).status).toBe(201)
-  expect(await env.DB.prepare('SELECT policy_json FROM invitation_launches WHERE id=?').bind(launch.id).first()).toEqual(saved)
-  expect((await env.DB.prepare('SELECT * FROM invitation_participants WHERE launch_id=?').bind(launch.id).all()).results).toEqual(before)
-  expect((await env.DB.prepare('SELECT * FROM mail_delivery_attempts ORDER BY id').all()).results).toEqual(attempts)
-  const narrowed=new InvitationLaunches(env.DB,{...distributionPolicies,'flow.audience-eligibility.v1':{excludePreviouslyInvitedToFlow:true}},new CollectorService(new CollectorRepository(env.DB)))
-  await f.publish()
-  const result=await narrowed.launch({...f.flow,operatorId:f.operatorId,contactIds:[a.id,b.id],commandKey:'narrowed-launch-command'})
-  expect(result.counts).toMatchObject({invited:0,policyExcluded:1,optedOut:1})
-  expect((await f.call(`${segments}/${segment.id}`,'DELETE')).status).toBe(204)
-},60000)
-contract('AUD-006','contact editing and explicit CSV updates keep snapshot addresses; invitation and reminder sends recheck deletion and opt-out',async()=>{
-  const f=await fixture('audience-send-time')
-  await f.services.workspace.updateSettings({...f.scope,timeZone:'UTC',sendingWindowStart:'00:00',sendingWindowEnd:'23:59',reminderDelayHours:0})
-  const contact=await f.services.distribution.contacts.save(f.scope.workspaceId,{name:'Original',email:'snapshot@send.test'})
-  const launch=await f.services.distribution.launches.launch({...f.flow,operatorId:f.operatorId,contactIds:[contact.id],commandKey:'snapshot-send-command'})
-  await f.call(`${contacts}/${contact.id}`,'PUT',{name:'Edited',email:'edited@send.test'})
-  await f.call(contacts+'/import','POST',{csv:'name,email,team\nImported,EDITED@send.test,green',commit:true,updateMatches:true})
-  const p=await env.DB.prepare('SELECT id FROM invitation_participants WHERE launch_id=?').bind(launch.id).first<{id:string}>()
-  const invitation=await env.DB.prepare("SELECT id FROM mail_deliveries WHERE participant_id=? AND kind='invitation'").bind(p!.id).first<{id:string}>()
-  expect(await f.services.distribution.deliveries.prepare(invitation!.id,'http://localhost')).toMatchObject({to:'snapshot@send.test'})
-  await f.services.distribution.deliveries.record(invitation!.id,1,{kind:'sent',providerId:'synthetic'})
-  const reminder=await env.DB.prepare("SELECT id FROM mail_deliveries WHERE participant_id=? AND kind='reminder'").bind(p!.id).first<{id:string}>()
-  expect(await f.services.distribution.deliveries.prepare(reminder!.id,'http://localhost','2099-01-01T12:00:00.000Z')).toMatchObject({to:'snapshot@send.test'})
-  for(const kind of ['invitation','reminder']) for(const action of ['opt-out','erase']) {
-    const c=await f.services.distribution.contacts.save(f.scope.workspaceId,{name:kind,email:`${kind}-${action}@send.test`})
-    const l=await f.services.distribution.launches.launch({...f.flow,operatorId:f.operatorId,contactIds:[c.id],commandKey:`send-guard-${kind}-${action}`})
-    const participant=await env.DB.prepare('SELECT id FROM invitation_participants WHERE launch_id=?').bind(l.id).first<{id:string}>()
-    if(kind==='reminder') {
-      const d=await env.DB.prepare("SELECT id FROM mail_deliveries WHERE participant_id=? AND kind='invitation'").bind(participant!.id).first<{id:string}>()
-      await f.services.distribution.deliveries.prepare(d!.id,'http://localhost');await f.services.distribution.deliveries.record(d!.id,1,{kind:'sent',providerId:'synthetic'})
-    }
-    if(action==='erase') expect((await f.call(`${contacts}/${c.id}/erase`,'POST',{confirm:true})).status).toBe(200)
-    else expect((await f.call(`${contacts}/${c.id}/consent`,'POST',{renewed:false,source:'Operator recorded withdrawal'})).status).toBe(204)
-    const d=await env.DB.prepare('SELECT id FROM mail_deliveries WHERE participant_id=? AND kind=?').bind(participant!.id,kind).first<{id:string}>()
-    const attempts=(await env.DB.prepare('SELECT * FROM mail_delivery_attempts WHERE delivery_id=?').bind(d!.id).all()).results
-    expect(await f.services.distribution.deliveries.prepare(d!.id,'http://localhost','2099-01-01T12:00:00.000Z')).toBeNull()
-    expect((await env.DB.prepare('SELECT * FROM mail_delivery_attempts WHERE delivery_id=?').bind(d!.id).all()).results).toEqual(attempts)
+contract(["AUD-002", "AUD-004", "AUD-005", "AUD-006"], "audience launch freezes its recipients and rechecks consent before delivery", async () => {
+  const cases = [
+    ["saved segments launch a frozen evaluated audience and concurrent command replay creates no extra participants, jobs or attempts", async()=>{
+      const f=await fixture('audience-segments')
+      const a=await f.services.distribution.contacts.save(f.scope.workspaceId,{name:'A',email:'a@audience.test',fields:{team:'blue'}})
+      const b=await f.services.distribution.contacts.save(f.scope.workspaceId,{name:'B',email:'b@audience.test',fields:{team:'blue'}})
+      await f.services.distribution.contacts.consent({...f.scope,contactId:b.id,actor:f.operatorId,source:'Operator request',renewed:false})
+      const response=await f.call(segments,'POST',{name:'Blue',rules:[{field:'custom',key:'team',operator:'is',value:'blue'}]});expect(response.status).toBe(201)
+      const segment=await response.json() as {id:string;matchCount:number};expect(segment.matchCount).toBe(2)
+      for(const field of ['name','custom','emailDomain']) expect((await f.call(segments,'POST',{name:'Forbidden',rules:[{field,key:'email',operator:'is',value:'a@audience.test'}]})).status).toBe(400)
+      const path=`/api/app/flows/${f.flow.flowId}/distribution`,body={segmentId:segment.id,commandKey:'segment-launch-command'}
+      const replies=await Promise.all([f.call(path,'POST',body),f.call(path,'POST',body)])
+      for(const reply of replies) expect(reply.status).toBe(201)
+      const launch=await replies[0].json() as {id:string;counts:unknown};expect(launch.counts).toMatchObject({invited:1,optedOut:1,pending:0})
+      const saved=await env.DB.prepare('SELECT policy_json FROM invitation_launches WHERE id=?').bind(launch.id).first()
+      const before=(await env.DB.prepare('SELECT * FROM invitation_participants WHERE launch_id=?').bind(launch.id).all()).results
+      const attempts=(await env.DB.prepare('SELECT * FROM mail_delivery_attempts ORDER BY id').all()).results
+      await f.call(`${segments}/${segment.id}`,'PUT',{name:'Green',rules:[{field:'custom',key:'team',operator:'is',value:'green'}]})
+      await f.call(`${contacts}/${a.id}`,'PUT',{name:'Edited',email:'edited@audience.test',fields:{team:'green'}})
+      expect((await f.call(path,'POST',body)).status).toBe(201)
+      expect(await env.DB.prepare('SELECT policy_json FROM invitation_launches WHERE id=?').bind(launch.id).first()).toEqual(saved)
+      expect((await env.DB.prepare('SELECT * FROM invitation_participants WHERE launch_id=?').bind(launch.id).all()).results).toEqual(before)
+      expect((await env.DB.prepare('SELECT * FROM mail_delivery_attempts ORDER BY id').all()).results).toEqual(attempts)
+      const narrowed=new InvitationLaunches(env.DB,{...distributionPolicies,'flow.audience-eligibility.v1':{excludePreviouslyInvitedToFlow:true}},new CollectorService(new CollectorRepository(env.DB)))
+      await f.publish()
+      const result=await narrowed.launch({...f.flow,operatorId:f.operatorId,contactIds:[a.id,b.id],commandKey:'narrowed-launch-command'})
+      expect(result.counts).toMatchObject({invited:0,policyExcluded:1,optedOut:1})
+      expect((await f.call(`${segments}/${segment.id}`,'DELETE')).status).toBe(204)
+    }],
+    ["contact editing and explicit CSV updates keep snapshot addresses; invitation and reminder sends recheck deletion and opt-out", async()=>{
+      const f=await fixture('audience-send-time')
+      await f.services.workspace.updateSettings({...f.scope,timeZone:'UTC',sendingWindowStart:'00:00',sendingWindowEnd:'23:59',reminderDelayHours:0})
+      const contact=await f.services.distribution.contacts.save(f.scope.workspaceId,{name:'Original',email:'snapshot@send.test'})
+      const launch=await f.services.distribution.launches.launch({...f.flow,operatorId:f.operatorId,contactIds:[contact.id],commandKey:'snapshot-send-command'})
+      await f.call(`${contacts}/${contact.id}`,'PUT',{name:'Edited',email:'edited@send.test'})
+      await f.call(contacts+'/import','POST',{csv:'name,email,team\nImported,EDITED@send.test,green',commit:true,updateMatches:true})
+      const p=await env.DB.prepare('SELECT id FROM invitation_participants WHERE launch_id=?').bind(launch.id).first<{id:string}>()
+      const invitation=await env.DB.prepare("SELECT id FROM mail_deliveries WHERE participant_id=? AND kind='invitation'").bind(p!.id).first<{id:string}>()
+      expect(await f.services.distribution.deliveries.prepare(invitation!.id,'http://localhost')).toMatchObject({to:'snapshot@send.test'})
+      await f.services.distribution.deliveries.record(invitation!.id,1,{kind:'sent',providerId:'synthetic'})
+      const reminder=await env.DB.prepare("SELECT id FROM mail_deliveries WHERE participant_id=? AND kind='reminder'").bind(p!.id).first<{id:string}>()
+      expect(await f.services.distribution.deliveries.prepare(reminder!.id,'http://localhost','2099-01-01T12:00:00.000Z')).toMatchObject({to:'snapshot@send.test'})
+      for(const kind of ['invitation','reminder']) for(const action of ['opt-out','erase']) {
+        const c=await f.services.distribution.contacts.save(f.scope.workspaceId,{name:kind,email:`${kind}-${action}@send.test`})
+        const l=await f.services.distribution.launches.launch({...f.flow,operatorId:f.operatorId,contactIds:[c.id],commandKey:`send-guard-${kind}-${action}`})
+        const participant=await env.DB.prepare('SELECT id FROM invitation_participants WHERE launch_id=?').bind(l.id).first<{id:string}>()
+        if(kind==='reminder') {
+          const d=await env.DB.prepare("SELECT id FROM mail_deliveries WHERE participant_id=? AND kind='invitation'").bind(participant!.id).first<{id:string}>()
+          await f.services.distribution.deliveries.prepare(d!.id,'http://localhost');await f.services.distribution.deliveries.record(d!.id,1,{kind:'sent',providerId:'synthetic'})
+        }
+        if(action==='erase') expect((await f.call(`${contacts}/${c.id}/erase`,'POST',{confirm:true})).status).toBe(200)
+        else expect((await f.call(`${contacts}/${c.id}/consent`,'POST',{renewed:false,source:'Operator recorded withdrawal'})).status).toBe(204)
+        const d=await env.DB.prepare('SELECT id FROM mail_deliveries WHERE participant_id=? AND kind=?').bind(participant!.id,kind).first<{id:string}>()
+        const attempts=(await env.DB.prepare('SELECT * FROM mail_delivery_attempts WHERE delivery_id=?').bind(d!.id).all()).results
+        expect(await f.services.distribution.deliveries.prepare(d!.id,'http://localhost','2099-01-01T12:00:00.000Z')).toBeNull()
+        expect((await env.DB.prepare('SELECT * FROM mail_delivery_attempts WHERE delivery_id=?').bind(d!.id).all()).results).toEqual(attempts)
+      }
+    }],
+  ] as const
+  for (const [name, run] of cases) {
+    try { await run() } catch (cause) { throw new Error(name, { cause }) }
   }
-},60000)
+}, 60000)
