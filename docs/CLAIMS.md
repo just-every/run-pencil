@@ -13,7 +13,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | SHELL-001 | Operator shell | published | done | `tests/e2e/accessibility-foundation.spec.ts`; `tests/e2e/rendering-migration.spec.ts`; `tests/runtime/private-auth-freshness.worker.test.ts` |
 | OPER-001 | Equal operators | published | done | `tests/runtime/access-foundation.worker.test.ts` |
 | OPER-002 | Management | published | done | `tests/runtime/auth.worker.test.ts`; `tests/runtime/first-owner.worker.test.ts` |
-| OPER-003 | Sign-in depends on mail | published | done | `tests/managed-mail.test.ts`; `tests/runtime/base-auth.worker.test.ts`; `tests/runtime/mail-off.worker.test.ts` |
+| OPER-003 | Hosted sign-in configuration | published | done | `tests/managed-mail.test.ts`; `tests/runtime/base-auth.worker.test.ts`; `tests/runtime/mail-off.worker.test.ts` |
 | ROLE-001 | Workspace roles | target | missing |  |
 | ROLE-002 | Per-form access and folders | target | missing |  |
 | ROLE-003 | Single sign-on and provisioning | target | missing |  |

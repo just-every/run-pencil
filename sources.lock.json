@@ -825,7 +825,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "78df95e0fc4b5dee3031c3c55d84a82fa471b1b94389fb5d04f82d9406b6121f",
+      "sha256": "5f919ac0112639f1ec3060c8b04ffe5d460251ee41f511b8334b0139a5ac7f67",
       "executable": false
     },
     "agent-surface.json": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8c74d35277b8ab7edda3181be8d79a3640b93d3071f31010dcf7433cb29f9657",
+      "sha256": "830a331bbd348727df1779f1e43b6b95140aebb2a198d3a41b4074696258f6f9",
       "executable": false
     },
     "DEMO.md": {
@@ -897,7 +897,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "f6c12f6a1cd9f78fb96cfea006af8759b25fcb613410d3ae77a1bdf21d0fb4ab",
+      "sha256": "b8311b35f109bce20bf71978052c6c3563638d886100bcc96d6c774a3523535b",
       "executable": false
     },
     "docs/contract-changes-20261002.json": {
@@ -1581,7 +1581,7 @@
       "executable": false
     },
     "scripts/contract-docs.mjs": {
-      "sha256": "00a187c3eba9a46a30246633164f768d94364fe9fa15be9faaeae7548ce0e062",
+      "sha256": "e64807faa1407ebd5684b3d3841c85ec0c3675561c113649f36ca907429d27f7",
       "executable": false
     },
     "scripts/contract-evidence.mjs": {
@@ -8989,7 +8989,7 @@
       "executable": false
     },
     "tests/e2e/reporting-counts.spec.ts": {
-      "sha256": "f5c5684fc8bdfc422be6f46ac81279a8091c57808c7ad353137678304b608748",
+      "sha256": "c390b93301ab7d27f742678642a7b1775a472a5ad106179cc4df7588b3ab6849",
       "executable": false
     },
     "tests/e2e/request-notifications.spec.ts": {
@@ -8997,7 +8997,7 @@
       "executable": false
     },
     "tests/e2e/respondent-accessibility.spec.ts": {
-      "sha256": "8094aaff201b4500821a093ef3a57c7e93b99ba5d367c317408b3246a832f452",
+      "sha256": "ac956c0b6cfa731faae14e8d8de8483b2b312cfa5880837553cb80e9be0ee2aa",
       "executable": false
     },
     "tests/e2e/response-search.spec.ts": {
@@ -9593,7 +9593,7 @@
       "executable": false
     },
     "tests/runtime/journey.worker.test.ts": {
-      "sha256": "c380ed31398e370e8e2e3d213464ecc399afb11507228b0b332bc0f93036a307",
+      "sha256": "7419a5ab282abee4803de451acb84c797d178718c7a924b0a941da11cb68f724",
       "executable": false
     },
     "tests/runtime/ledger-filters.worker.test.ts": {
@@ -9625,7 +9625,7 @@
       "executable": false
     },
     "tests/runtime/mail-off.worker.test.ts": {
-      "sha256": "1a7636cc8ab34f418fd5d4fcc407c39480876ef80475ab6cad76c94dfae86b1f",
+      "sha256": "c239fb80a29984daa20856b13e000e56e10328f884078f83aa873003c8bb273b",
       "executable": false
     },
     "tests/runtime/matrix-scenario.ts": {

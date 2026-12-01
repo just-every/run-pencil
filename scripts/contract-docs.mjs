@@ -1,5 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
+import { relative } from 'node:path'
 import { parseContract } from '../src/base/seed-contract.mjs'
+import { contractRegistry } from './contract-registry.mjs'
 
 // The held Base pin predates contract-docs. Adopt touched legacy entries while
 // retaining every other recorded journey and the existing contract format.
@@ -17,6 +19,8 @@ const contract = source.replace(/^\| (Published|Target and push further|All) \|.
 })
 const model = parseContract(contract), lines = contract.split('\n')
 let acceptance = await read('ACCEPTANCE.md')
+const root = process.cwd()
+const registry = await contractRegistry(root)
 for (const id of ids) {
   const clause = model.clauses.find(row => row.id === id)
   if (!clause) throw Error('Unknown clause: ' + id)
@@ -32,7 +36,12 @@ for (const id of ids) {
   }
   const boundary = entries[index].search(/ (?:Evidence|Gap): /)
   let journey = (boundary < 0 ? entries[index] : entries[index].slice(0, boundary))
-    .replace(/ — (?:done|partial|missing)\./, ` — ${clause.status}.`)
+    .replace(/^- \S+ — .*? — (?:done|partial|missing)\./, `- ${id} — ${clause.title} — ${clause.status}.`)
+  if (registry.get(id)?.covered.length) {
+    const paths = [...new Set(registry.get(id).covered.map(test => relative(root, test.file)))].sort()
+    journey = journey.replace(/Tagged tests: `[^`]+`(?:, `[^`]+`)*/g,
+      'Tagged tests: ' + paths.map(path => '`' + path + '`').join(', '))
+  }
   const explicit = /\*Acceptance:\* ([\s\S]*?) \*Status: ([\s\S]*?)\*\s*$/.exec(clause.text)
   if (explicit) journey = `- ${id} — ${clause.title} — ${clause.status}. Acceptance: ${explicit[1]} Today: ${explicit[2].replace(/^(?:done|partial|missing)\s*(?:—\s*)?/, '')}`
   const row = cells(lines[clause.row - 1])

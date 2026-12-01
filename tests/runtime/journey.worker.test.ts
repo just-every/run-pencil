@@ -546,7 +546,8 @@ contract(["RESP-012", "RESP-014", "RESP-015"], "submission retries preserve the 
 }, 60000)
 
 contract(['FLOW-021','RSLT-005'], 'compares only matching stable questions and each published revision owns its labels, denominators and erased/quarantined evidence', async () => {
-  const f = await fixture('report-revision-comparison')
+  const slug = 'report-revision-comparison'
+  const f = await fixture(slug)
   const old = await f.start()
   const oldText = 'Private first-revision answer'
   await f.submit(old, [{ stepId: f.route.id, value: f.more.id }, { stepId: f.detail.id, value: oldText }])
@@ -598,4 +599,7 @@ contract(['FLOW-021','RSLT-005'], 'compares only matching stable questions and e
   const services = createPencilServices(createPencilPlatform('http://localhost', env))
   await expect(services.reporting.compareRevisions('foreign-workspace', f.flow.id)).rejects.toThrow('not available in your workspace')
   expect((await req('/api/app/flows/missing-comparison-flow/questions/compare')).status).toBe(404)
+  await ok(`${f.path}/archive`, {})
+  expect(await compare()).toEqual(afterErasure)
+  expect((await req(`/f/${slug}`)).status).toBe(404)
 }, 60000)

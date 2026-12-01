@@ -12,11 +12,22 @@ const setup = 'synthetic-mail-off-setup-token-at-least-32-characters'
 const bindings = { ...env, APP_ORIGIN: origin, SESSION_SECRET: 'synthetic-mail-off-session-secret-at-least-32-characters',
   SETUP_TOKEN: setup, SEED_ADMIN_EMAIL: 'owner@example.test', MAIL_PROVIDER: 'none', MAIL_API_KEY: undefined, MAIL_FROM: undefined,
   PENCIL_LOCAL_DEVELOPMENT: 'false', SEED_SAMPLE_DATA: 'false' } as unknown as WorkerBindings
-const call = (path: string, body?: unknown) => worker.fetch(new Request(origin + path, { method: body === undefined ? 'GET' : 'POST',
+const call = (path: string, body?: unknown, configuration = bindings) => worker.fetch(new Request(origin + path, { method: body === undefined ? 'GET' : 'POST',
   headers: { Host: 'pencil.example.test', Origin: origin, 'CF-Connecting-IP': '192.0.2.77', 'Content-Type': 'application/json' },
-  ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), bindings, {} as ExecutionContext)
+  ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), configuration, {} as ExecutionContext)
 
-contract(['WS-003', 'OPER-003'], 'with mail off a Pencil deployment is ready without a sender, sends nothing, and its owner signs in with the link rer signin mints', async () => {
+contract(['WS-003', 'OPER-003'], 'hosted startup reports missing configuration and an explicitly mail-off owner can still sign in', async () => {
+  const configured = { ...bindings, MAIL_PROVIDER: 'resend', MAIL_API_KEY: 'synthetic-mail-key', MAIL_FROM: 'no-reply@example.test' }
+  const workspaces = async () => (await env.DB.prepare('SELECT * FROM workspaces').all()).results
+  const before = await workspaces()
+  for (const missing of ['APP_ORIGIN', 'SEED_ADMIN_EMAIL', 'MAIL_PROVIDER', 'MAIL_API_KEY', 'MAIL_FROM', 'SESSION_SECRET'] as const) {
+    const health = await call('/health', undefined, { ...configured, [missing]: undefined })
+    expect(health.status, missing).toBe(503)
+    expect(await health.json()).toEqual({ status: 'not-ready', message: `Invalid deployment configuration: ${missing} is required.` })
+    expect(await workspaces()).toEqual(before)
+  }
+  expect((await call('/health', undefined, configured)).status).toBe(200)
+
   const fetcher = vi.spyOn(globalThis, 'fetch')
   try {
     expect((await call('/health')).status).toBe(200)
