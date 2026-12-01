@@ -6281,7 +6281,7 @@
       "executable": false
     },
     "src/core/features/flows/ui/authoring.css": {
-      "sha256": "f2e34bd739a4f5fa428a5491b99266abef23ca624397a812a64244d3fcb52b05",
+      "sha256": "6407554559d46e83e351499300fba957d1d6e4b7ff7d95112d14dbbbdd0c7958",
       "executable": false
     },
     "src/core/features/flows/ui/BranchEditor.tsx": {
@@ -6341,7 +6341,7 @@
       "executable": false
     },
     "src/core/features/flows/ui/FlowBuilderPage.tsx": {
-      "sha256": "b8fad78b4e5d2794a879dbbb03c5042ea4d216a3bd7c8a98ce06f3abef2c3b05",
+      "sha256": "50614768190f9e8d4dfacb33510da7862795cf4eaa6e168b38a95ffe044453b9",
       "executable": false
     },
     "src/core/features/flows/ui/FlowLifecycle.tsx": {

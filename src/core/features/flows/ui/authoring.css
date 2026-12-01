@@ -187,8 +187,9 @@
   .publication-options { padding: 10px 16px; }
   .publication-options > p { margin-block: 8px; }
   .publication-options > .ledger-filters { gap: 8px; margin-top: 8px; }
-  .publication-options .revision-value-settings > details:not([open]) { padding: 8px 10px; }
-  .publication-options .team-template-save { margin-block: 8px; padding: 10px; }
+  .publication-options .revision-value-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block: 8px; }
+  .publication-options .revision-value-settings > details:not([open]) { margin: 0; padding: 0 8px; }
+  .publication-options .revision-value-settings > details:not([open]) > summary { min-height: 44px; padding: 4px 0; line-height: 20px; }
   .draft-preview, .flow-share-panel { padding: 14px; }
   /* Share stays within three phone screens too: the builder's 12px gap after each card, and each copy button on its field's label line as a full 44px tap target. */
   .flow-share-panel { margin-bottom: 12px; }
