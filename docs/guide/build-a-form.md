@@ -96,6 +96,12 @@ For choice types, use **Choice** to add options and **Remove** to take one away.
 
 Behind each label sits an **Answer value** that Pencil makes from the label. CSV and JSON exports use this value from the published revision the respondent answered, with the label alongside it. Multiple-choice and priority answers export a list of these values; priority keeps the respondent’s order. Rename a label later and the value stays the same, so your exports stay consistent. If you need to change it, open **Advanced** on that choice.
 
+### Question and choice images
+
+Open **Question image** on a question to upload a PNG, JPEG or WebP up to 256 KiB. To illustrate a labeled single- or multiple-choice option, open **Advanced** on that choice and upload its image there. Describe the information each image conveys in its **alt text** field. Pencil requires alt text before it can publish.
+
+Choose **Save**, then **Preview draft** to check the wording and images together. Pencil serves the images from your installation. On a standalone question, **Video** accepts a public YouTube or Vimeo link. The video provider connects when the respondent chooses **Play video**.
+
 ## Calculations
 
 Open **Publication options**, then **Calculations** in the builder and choose **Add numeric calculation** for a total or **Add text calculation** for a text value. Give it a name, then build its **Expression** from literal values, question answers, hidden fields or other calculated variables. Choose **Add**, **Subtract**, **Multiply**, **Divide**, **Round** or **Date difference** for numbers, or **Conditional** to choose between two values using answer conditions. For example, multiply a quantity answer by a literal price, or return different text for different choices. Choose **Save calculations** when finished.

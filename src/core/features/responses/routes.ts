@@ -56,6 +56,7 @@ function failure(context: Context<WorkerEnvironment>, error: unknown) {
 export function registerResponseRoutes(app: Hono<WorkerEnvironment>, services: RequestServices) {
   const editToken=z.string().regex(/^[a-f0-9]{64}$/)
   app.get('/api/public/flows/:slug/edit',zValidator('param',z.object({slug:flowSlug})),zValidator('query',z.object({token:editToken})),async context=>{
+    context.header('Cache-Control', 'private, no-store')
     try{return context.json(await new ResponseEdits(context.get('platform').databaseBinding).read(context.req.param('slug'),context.req.valid('query').token,context.get('platform').configuration.sessionSecret))}catch(error){return failure(context,error)}
   })
   app.post('/api/public/flows/:slug/edit',zValidator('param',z.object({slug:flowSlug})),zValidator('json',z.object({token:editToken,answers:z.array(z.object({stepId:resourceId,value:answerValue})).max(formLimits.questions.perRevision)}).strict()),async context=>{

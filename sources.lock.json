@@ -1049,7 +1049,7 @@
       "executable": false
     },
     "docs/guide/build-a-form.md": {
-      "sha256": "f02f72e6dead34752d231786ec46f1f5d490e6a520895bcc53548a127203fb33",
+      "sha256": "87c3f9483ea8ac6d3397fb8e14fed5b3bd33e6e83770f2de73d0dd2a9f06e2cd",
       "executable": false
     },
     "docs/guide/getting-started.md": {
@@ -6101,7 +6101,7 @@
       "executable": false
     },
     "src/core/features/flows/routes.ts": {
-      "sha256": "15c442e77070ce2df332784725b2ac3648f87183eacb431c44768c4a1643cf45",
+      "sha256": "7c2e2a7b5a4fb04dda9b4c9cc23c4d735b85067ba39f93b31f0e74fe70ca1780",
       "executable": false
     },
     "src/core/features/flows/screen-authoring.ts": {
@@ -7321,7 +7321,7 @@
       "executable": false
     },
     "src/core/features/responses/routes.ts": {
-      "sha256": "2917076e7789891330f5c57d3d5438bc1e20dbe1d0143ec0b67dc0b954601671",
+      "sha256": "07ae9e836b4901204645cc84ebdc4a442ccd1623a76b30f821af19c00828a6bf",
       "executable": false
     },
     "src/core/features/responses/service.ts": {
@@ -7417,7 +7417,7 @@
       "executable": false
     },
     "src/core/features/restricted-access/routes.ts": {
-      "sha256": "cc1811999b333b227a5f797c72b7cddbe8288b500aa7965df4cd693b98865beb",
+      "sha256": "db66b11e9deb6fa9addd2daa61fdd7f8e224fd6460fb3560c55741efa47a0009",
       "executable": false
     },
     "src/core/features/restricted-access/service.ts": {
@@ -9013,7 +9013,7 @@
       "executable": false
     },
     "tests/e2e/question-images.spec.ts": {
-      "sha256": "cefd1df641a2b9215bb651467a2aacaa2a27fe831c865a6f7ed55cc9be374aa3",
+      "sha256": "d162363ea475437c6dcdbc498cfd399c7642d8e80fc19417f9b99f96ab4d2ed2",
       "executable": false
     },
     "tests/e2e/question-progress.spec.ts": {
@@ -9757,7 +9757,7 @@
       "executable": false
     },
     "tests/runtime/question-images.worker.test.ts": {
-      "sha256": "ee4d81db7713e668a6ae94624fabdff7726eb13eb26f1926805b986a9df41330",
+      "sha256": "9a92da58947873975e1b737759598cc8c1b26494da41f7654677329093264e7f",
       "executable": false
     },
     "tests/runtime/question-video-proof.ts": {

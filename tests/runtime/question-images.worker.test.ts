@@ -74,7 +74,9 @@ contract(['FIELD-005', 'BASE-DATA-001'], 'question media obeys workspace and res
   expect(grant.status, await grant.clone().text()).toBe(200)
   const { accessToken } = await grant.json() as { accessToken: string }
   const opened = () => f.call(publicPath, undefined, { auth: false, headers: { 'X-Pencil-Access': accessToken } })
-  const flow = await (await opened()).json() as PublicFlow
+  const graph = await opened()
+  expect(graph.headers.get('cache-control')).toBe('private, no-store')
+  const flow = await graph.json() as PublicFlow
   expect(Object.keys(flow.questionImageUrls!).sort()).toEqual([asset.key, questionImage.key].sort())
   const url = new URL(flow.questionImageUrls![asset.key], 'http://localhost')
   const response = await f.call(url.pathname + url.search, undefined, { auth: false })

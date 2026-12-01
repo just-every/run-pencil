@@ -1,6 +1,7 @@
 import type { Locator } from '@playwright/test'
 import { ulid } from 'ulid'
 import type { BuilderDraft } from '../../src/core/app/api'
+import type { QuestionImageAsset } from '../../src/core/shared/questionImages'
 import { addStep, signInEmptyWorkspace } from './authoring-helpers'
 import { browserLogo } from './brand-helpers'
 import { contract } from './contract'
@@ -128,6 +129,83 @@ contract('FIELD-005', 'publishes labeled image choices after alt text is supplie
     const ledger = await (await page.request.get(`${api}/ledger`)).json()
     expect(ledger.responses).toHaveLength(1)
     expect(ledger.responses[0].answers).toEqual([expect.objectContaining({ stepId: choice.stepId, value: choice.id })])
+  } finally {
+    await respondent.close()
+  }
+})
+
+contract('FIELD-005', 'renders a grouped question with image options and records multiple keyboard selections', async ({ page, browser }, info) => {
+  info.setTimeout(60_000)
+  await signInEmptyWorkspace(page)
+  const origin = new URL(page.url()).origin
+  const slug = `group-images-${ulid().toLowerCase()}`
+  const call = async <T,>(path: string, method = 'GET', data?: unknown): Promise<T> => {
+    const response = await page.request.fetch(path, { method, data })
+    expect(response.ok(), await response.text()).toBe(true)
+    return response.json()
+  }
+  const { id } = await call<{ id: string }>('/api/app/flows', 'POST', { title: 'Choose design details', slug })
+  const base = `/api/app/flows/${id}`
+  const read = () => call<BuilderDraft>(base + '/draft')
+  const upload = await page.request.post(base + '/question-images', {
+    data: await browserLogo(page), headers: { 'Content-Type': 'image/png' },
+  })
+  expect(upload.status(), await upload.text()).toBe(201)
+  const asset = await upload.json() as QuestionImageAsset
+  const image = { ...asset, alt: 'A sketch of the full design' }
+  const choiceImage = { ...asset, alt: 'Fine diagonal lines' }
+  const steps = [
+    { kind: 'question', questionType: 'short_text', prompt: 'Anything else?' },
+    { kind: 'question', questionType: 'multiple_choice', prompt: 'Which details should we use?', required: true,
+      questionSettings: { image }, choices: [{ label: 'Stripes', value: 'stripes', image: choiceImage }, { label: 'Dots', value: 'dots' }] },
+    { kind: 'completion', questionType: null, prompt: 'Design details recorded.' },
+  ]
+  for (const step of steps) await call(base + '/draft/steps', 'POST', { step, expectedVersion: (await read()).flow.draftVersion })
+  const draft = await read()
+  const [first, question] = draft.steps
+  const [stripes, dots] = draft.choices.filter(choice => choice.stepId === question.id)
+  const groupTitle = 'Design details'
+  await call(base + '/draft/screen', 'PUT', {
+    stepId: first.id, expectedVersion: draft.flow.draftVersion,
+    layout: { kind: 'group', title: groupTitle, questionIds: [first.id, question.id] },
+  })
+  await page.goto(`/app/flows/${id}/builder`)
+  await page.getByRole('button', { name: 'Preview draft', exact: true }).click()
+  const preview = page.getByRole('region', { name: 'Draft preview', exact: true })
+  await expect(preview.getByRole('heading', { name: groupTitle, exact: true })).toBeVisible()
+  await expectLoadedImage(preview, image.alt, origin)
+  await expectLoadedImage(preview, choiceImage.alt, origin)
+  await preview.getByRole('button', { name: 'Close preview' }).click()
+  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(page.getByText('Published. New visitors see this version.', { exact: true })).toBeVisible()
+
+  const respondent = await browser.newPage({ baseURL: origin, viewport: page.viewportSize()! })
+  try {
+    const viewed = respondent.waitForResponse(response => new URL(response.url()).pathname === `/api/public/flows/${slug}/views`)
+    await respondent.goto(`/f/${slug}`)
+    expect((await viewed).ok()).toBe(true)
+    const viewedAt = Date.now()
+    const form = respondent.locator('.respondent-shell[data-hydrated=true]')
+    await expect(form.getByRole('heading', { name: groupTitle, exact: true })).toBeVisible()
+    await expectLoadedImage(form, image.alt, origin)
+    await expectLoadedImage(form, choiceImage.alt, origin)
+    const options = form.getByRole('listbox', { name: question.prompt, exact: true })
+    const stripeOption = options.getByRole('option', { name: `${choiceImage.alt} Stripes`, exact: true })
+    const dotOption = options.getByRole('option', { name: 'Dots', exact: true })
+    await stripeOption.press('Space')
+    await expect(stripeOption).toHaveAttribute('aria-selected', 'true')
+    await stripeOption.press('ArrowDown')
+    await expect(dotOption).toBeFocused()
+    await expect(dotOption).toHaveAttribute('aria-selected', 'false')
+    await respondent.keyboard.press('Space')
+    await expect(dotOption).toHaveAttribute('aria-selected', 'true')
+    const remaining = 3200 - (Date.now() - viewedAt)
+    if (remaining > 0) await respondent.waitForTimeout(remaining)
+    await form.getByRole('button', { name: 'Submit response', exact: true }).press('Enter')
+    await expect(form.getByRole('heading', { name: 'Design details recorded.' })).toBeVisible()
+    const ledger = await call<{ responses: Array<{ answers: unknown[] }> }>(base + '/ledger')
+    expect(ledger.responses).toHaveLength(1)
+    expect(ledger.responses[0].answers).toContainEqual(expect.objectContaining({ stepId: question.id, value: [stripes.id, dots.id] }))
   } finally {
     await respondent.close()
   }
