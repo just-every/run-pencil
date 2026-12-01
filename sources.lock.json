@@ -8945,7 +8945,7 @@
       "executable": false
     },
     "tests/e2e/multilingual-forms.spec.ts": {
-      "sha256": "b96a4e22ee03560d568a2072ccf8c6d86d424d382bd9024beb90b001cc8ed4ab",
+      "sha256": "faf48322df028da81db528ee084e8ef25cc21da8ed506bdd9f991844d1dc6ce3",
       "executable": false
     },
     "tests/e2e/new-question-types.spec.ts": {

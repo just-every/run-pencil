@@ -95,11 +95,11 @@ contract('LANG-001', 'an editor publishes English and Spanish together and resul
     { locale: 'en-US', welcome: steps[0].prompt, start: 'Begin', progress: 'Continue', submit: 'Send feedback',
       choice: 'Phone', reference: steps[2].prompt, min: 'Enter at least 3 characters.', mask: 'Use this format: ###-####',
       callback: steps[3].prompt, custom: steps[3].questionSettings!.validationMessage!,
-      scale: ['0 out of 6, Difficult', '3 out of 6, Neutral', '6 out of 6, Easy'], date: 'Date format', parts: ['Month', 'Day', 'Year'], yes: 'Yes', consent: 'I agree to the privacy notice.', complete: 'Follow-up permission: Yes' },
+      scale: ['0 out of 6, Difficult', '3 out of 6, Neutral', '6 out of 6, Easy'], date: 'Date format', parts: ['Month', 'Day', 'Year'], yes: 'Yes', consentPrompt: steps[7].prompt, consent: 'I agree to the privacy notice.', complete: 'Follow-up permission: Yes' },
     { locale: 'es-US', welcome: translations['1. Prompt'], start: 'Comenzar', progress: 'Continuar', submit: 'Enviar comentarios',
       choice: 'Teléfono', reference: translations['3. Prompt'], min: 'Escribe al menos 3 caracteres.', mask: 'Usa este formato: ###-####',
       callback: translations['4. Prompt'], custom: translations['4. Validation message'],
-      scale: ['0 de 6, Difícil', '3 de 6, Neutral', '6 de 6, Fácil'], date: 'Formato de fecha', parts: ['Mes', 'Día', 'Año'], yes: 'Sí', consent: translations['8. Consent statement'], complete: 'Permiso para contactarte: Sí' },
+      scale: ['0 de 6, Difícil', '3 de 6, Neutral', '6 de 6, Fácil'], date: 'Formato de fecha', parts: ['Mes', 'Día', 'Año'], yes: 'Sí', consentPrompt: translations['8. Prompt'], consent: translations['8. Consent statement'], complete: 'Permiso para contactarte: Sí' },
   ]
   for (const labels of journeys) {
     const respondent = await browser.newContext({ baseURL, locale: labels.locale, viewport: info.project.use.viewport, isMobile: info.project.use.isMobile, hasTouch: info.project.use.hasTouch })
@@ -144,11 +144,14 @@ contract('LANG-001', 'an editor publishes English and Spanish together and resul
       await next.click()
       await form.getByRole('radio', { name: labels.yes, exact: true }).check()
       await next.click()
-      const consent = form.getByRole('checkbox', { name: labels.consent, exact: true })
+      const consent = form.getByRole('checkbox', { name: labels.consentPrompt, exact: true })
+      await expect(consent).toHaveAccessibleDescription(labels.consent)
       await consent.check()
       if (labels.locale === 'es-US') {
         await language.selectOption('en-US')
-        await expect(form.getByRole('checkbox', { name: 'I agree to the privacy notice.', exact: true })).not.toBeChecked()
+        const englishConsent = form.getByRole('checkbox', { name: steps[7].prompt, exact: true })
+        await expect(englishConsent).toHaveAccessibleDescription(journeys[0].consent)
+        await expect(englishConsent).not.toBeChecked()
         await language.selectOption('es-US')
         await expect(consent).not.toBeChecked()
         await consent.check()
