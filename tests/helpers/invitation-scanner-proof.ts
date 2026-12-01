@@ -65,7 +65,7 @@ export async function proveNonNpsInvitationScanners(
     const before = await snapshot()
     expect(before.participant).toMatchObject({ response_status: 'not-started' })
     for (const rows of [before.sessions, before.responses, before.answers, before.views, before.starts]) expect(rows).toEqual([])
-    for (const link of new Set([...textLinks, ...htmlLinks])) {
+    await Promise.all([...new Set([...textLinks, ...htmlLinks])].map(async link => {
       expect(new URL(link).origin).toBe(origin)
       expect(new URL(link).pathname).toBe(`/i/${token}`)
       for (const method of ['GET', 'HEAD', 'GET', 'HEAD']) {
@@ -78,6 +78,6 @@ export async function proveNonNpsInvitationScanners(
         else expect(body).toContain(fixture.prompt)
         expect(await snapshot()).toEqual(before)
       }
-    }
+    }))
   }
 }

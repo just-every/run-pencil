@@ -54,6 +54,8 @@ export default defineConfig({
   test: {
     // Native D1 journeys run serially on shared and cold CI workers.
     testTimeout: 30_000,
+    // Each file applies the full D1 migration ledger before its first journey.
+    hookTimeout: 30_000,
     include: ['tests/runtime/**/*.worker.test.ts'],
     globalSetup: ['tests/runtime/task-receiver.global.ts', 'tests/runtime/ai-receiver.global.ts', 'tests/runtime/export-reader.global.ts', 'tests/runtime/stripe-receiver.global.ts'],
     fileParallelism: false,

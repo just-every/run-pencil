@@ -20,9 +20,21 @@ contract(['DATA-001','BASE-DATA-001','BASE-OPS-003','PAY-001','PART-001'], 'nati
   await env.DB.prepare('INSERT INTO workspaces(id,name,time_zone,created_at,updated_at,brand_logo_base64) VALUES(?,?,?,?,?,?)').bind('workspace','Restore','UTC',stamp,stamp,'a'.repeat(349_524)).run()
   await env.DB.prepare('INSERT INTO flows(id,workspace_id,slug,title,status,draft_version,last_activity_at,created_at,updated_at) VALUES(?,?,?,?,?,1,?,?,?)').bind('flow','workspace','recovery','Recovery','closed',stamp,stamp,stamp).run()
   await env.DB.prepare('INSERT INTO flow_revisions(id,flow_id,number,state,title,created_at,updated_at) VALUES(?,?,1,?,?,?,?)').bind('revision','flow','published','Recovery',stamp,stamp).run()
-  for(let index=0;index<26;index++)await env.DB.prepare('INSERT INTO flow_steps(id,revision_id,position,kind,question_type,prompt,required,stable_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(`step-${index}`,'revision',index,'question','long_text','Question',1,`step-${index}`,stamp,stamp).run()
-  for(let index=0;index<5;index++)await env.DB.prepare('INSERT INTO responses(id,workspace_id,flow_id,revision_id,session_id,session_token_hash,idempotency_key,state,completed_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)').bind(`response-${index}`,'workspace','flow','revision',`session-${index}`,`hash-${index}`,`receipt-${index}`,'released',stamp,stamp,stamp).run()
-  for (let index = 0; index < 130; index++) await env.DB.prepare('INSERT INTO response_answers(id,response_id,step_id,value_json,created_at,updated_at) VALUES(?,?,?,?,?,?)').bind(`answer-${index}`,`response-${Math.floor(index/26)}`,`step-${index%26}`,JSON.stringify(exact),stamp,stamp).run()
+  const insertStep = env.DB.prepare('INSERT INTO flow_steps(id,revision_id,position,kind,question_type,prompt,required,stable_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
+  const insertResponse = env.DB.prepare('INSERT INTO responses(id,workspace_id,flow_id,revision_id,session_id,session_token_hash,idempotency_key,state,completed_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
+  const insertAnswer = env.DB.prepare('INSERT INTO response_answers(id,response_id,step_id,value_json,created_at,updated_at) VALUES(?,?,?,?,?,?)')
+  const exactJson = JSON.stringify(exact)
+  await env.DB.batch(Array.from({ length: 26 }, (_, index) => insertStep.bind(
+    `step-${index}`, 'revision', index, 'question', 'long_text', 'Question', 1, `step-${index}`, stamp, stamp,
+  )))
+  for (let response = 0; response < 5; response++) {
+    await env.DB.batch([
+      insertResponse.bind(`response-${response}`, 'workspace', 'flow', 'revision', `session-${response}`, `hash-${response}`, `receipt-${response}`, 'released', stamp, stamp, stamp),
+      ...Array.from({ length: 26 }, (_, step) => insertAnswer.bind(
+        `answer-${response * 26 + step}`, `response-${response}`, `step-${step}`, exactJson, stamp, stamp,
+      )),
+    ])
+  }
   const partialExpiry = '2026-10-31T00:00:00Z'
   await env.DB.prepare(`UPDATE flow_revisions SET form_settings_json='{"partialResponses":true}' WHERE id='revision'`).run()
   await env.DB.prepare(`INSERT INTO partial_responses(session_id,revision_id,last_step_id,capture_id,identity_json,created_at,updated_at,expires_at)
@@ -37,7 +49,8 @@ contract(['DATA-001','BASE-DATA-001','BASE-OPS-003','PAY-001','PART-001'], 'nati
   expect(JSON.stringify(archive.payload.tables.filter(table=>table.name==='response_payments'))).not.toMatch(/checkout\.stripe\.com|restore-return-hash/)
   const allSchema = (await env.DB.prepare("SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT GLOB 'sqlite_*' AND name!='_cf_METADATA' ORDER BY type,name").all()).results
   const tables = [archive.payload.d1Migrations,...archive.payload.tables]
-  const foreignKeys = Object.fromEntries(await Promise.all(tables.map(async table => [table.name,(await env.DB.prepare(`PRAGMA foreign_key_list(${quote(table.name)})`).all()).results])))
+  const keyRows = await env.DB.batch(tables.map(table => env.DB.prepare(`PRAGMA foreign_key_list(${quote(table.name)})`)))
+  const foreignKeys = Object.fromEntries(tables.map((table, index) => [table.name, keyRows[index].results]))
   await restoreFixture(env.DB, empty)
   const store = { ...archive, sha256:'a'.repeat(64), *rows(index:number) { yield* archive.payload.tables[index].rows } }
   const plan = stagingPlan(store, {schema:allSchema,foreignKeys})

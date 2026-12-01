@@ -5,6 +5,8 @@ import { signInEmptyWorkspace } from './authoring-helpers'
 import { surveyMonkeyDetails,surveyMonkeyResponses } from '../fixtures/form-import/surveymonkey'
 import { readReviewStream } from '../../src/core/features/importing/review-stream'
 contract('IMPORT-005','SurveyMonkey file-pair upload reviews every supported field and names the omitted elements',async({page},info)=>{
+ // The CPU-throttled journey also waits separately for native import and undo.
+ info.setTimeout(180_000)
  const cdp=await page.context().newCDPSession(page)
  await cdp.send('Emulation.setCPUThrottlingRate',{rate:4})
  await signInEmptyWorkspace(page)

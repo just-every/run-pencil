@@ -5,6 +5,7 @@ import type { BuilderDraft } from '../src/core/app/api'
 import { emittedWorker } from './helpers/emitted-worker.mjs'
 import { proveNonNpsInvitationScanners } from './helpers/invitation-scanner-proof'
 
+// Four published forms and all emitted message links share one runner deadline.
 contract('DIST-014','emitted invitation answer links are inert for repeated GET and HEAD scanners, pinned to their revision and cannot reopen completed or closed responses',async()=>{
   const origin='https://forms.example.test',relay='https://run.example.test/api/managed-mail/send'
   const bindings={APP_ORIGIN:origin,SEED_ADMIN_EMAIL:'synthetic-pencil-owner@example.test',SESSION_SECRET:'synthetic-pencil-scanner-session-at-least-32-characters',SETUP_TOKEN:'synthetic-pencil-scanner-setup-at-least-32-characters',MAIL_PROVIDER:'rer',MAIL_FROM:'Studio <apps@relay.example.test>',MAIL_RELAY_URL:relay,MAIL_API_KEY:'synthetic-pencil-mail-edge',PENCIL_LOCAL_DEVELOPMENT:'false',SEED_SAMPLE_DATA:'false'}
@@ -46,10 +47,13 @@ contract('DIST-014','emitted invitation answer links are inert for repeated GET 
     const empty=await snapshot()
     expect(empty).toEqual({response_status:'not-started',sessions:0,responses:0,answers:0,view_rows:0,start_rows:0})
     const scan=(link:string,method:string,index:number)=>runtime.dispatchFetch(link,{method,redirect:'manual',headers:{Host:'forms.example.test','User-Agent':['Synthetic link scanner','Synthetic security preview','Synthetic unknown agent'][index%3],'CF-Connecting-IP':'192.0.2.244'}})
-    for(const [index,link] of links.entries())for(const method of ['GET','HEAD','GET']){
-      const result=await scan(link,method,index);expect(result.status).toBe(200)
-      if(method==='HEAD')expect(await result.text()).toBe('')
-    }
+    await Promise.all(links.map(async (link, index) => {
+      for (const method of ['GET', 'HEAD', 'GET']) {
+        const result = await scan(link, method, index)
+        expect(result.status).toBe(200)
+        if (method === 'HEAD') expect(await result.text()).toBe('')
+      }
+    }))
     for(const value of ['unknown','-1','11','9&__pencil_first=10'])expect((await scan(`${origin}/i/${token}?__pencil_first=${value}`,'GET',0)).status).toBe(200)
     expect(await snapshot()).toEqual(empty)
     // A later publication does not change the invitation's immutable revision.
@@ -65,4 +69,4 @@ contract('DIST-014','emitted invitation answer links are inert for repeated GET 
     expect((await scan(links[9],'GET',2)).status).toBe(200)
     expect(await snapshot()).toEqual(completed)
   } finally {await runtime.dispose()}
-},30_000)
+},90_000)

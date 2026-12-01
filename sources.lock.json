@@ -9617,7 +9617,7 @@
       "executable": false
     },
     "tests/e2e/surveymonkey-import.spec.ts": {
-      "sha256": "af23c0533bcf12ee75c1bb357c250cc30271763cbdefc5cf8927427163e6820a",
+      "sha256": "86093cbd0991342d27a8f936420595159cf8f634421b14d0e73c7d6657a63a27",
       "executable": false
     },
     "tests/e2e/targeted-surveys.spec.ts": {
@@ -9797,7 +9797,7 @@
       "executable": false
     },
     "tests/helpers/invitation-scanner-proof.ts": {
-      "sha256": "a59ad4365bc58472f252ec8bb647f72407a840490500c02980c939884b89de3b",
+      "sha256": "3e891d83117dc50f926acf40c6176b7dfe9783f210ded5e3b76b903c08ff6fd3",
       "executable": false
     },
     "tests/helpers/legacy-auth-repository.ts": {
@@ -9865,7 +9865,7 @@
       "executable": false
     },
     "tests/invitation-links.test.ts": {
-      "sha256": "93edbc8276763aa6c6dd3c1a99b52a8dc7eef77bb4b0aab646452a9d56b9aa64",
+      "sha256": "d29ae06209eba92e96aea4f70b406c5c7e070b11c7cd40cee98d444206a2587e",
       "executable": false
     },
     "tests/ledger-filter-scenario.ts": {
@@ -9993,7 +9993,7 @@
       "executable": false
     },
     "tests/runtime/archive-stream.worker.test.ts": {
-      "sha256": "fb075f314ddcffa7d8e46c08bd1e0dc950d2cf0cf6e44f12a38ee93c1d345822",
+      "sha256": "e0c89bff159295a4a527078179ec9e7c5aed0a135a48cdb1a46751bee4bec088",
       "executable": false
     },
     "tests/runtime/audience-fixture.ts": {
@@ -10449,7 +10449,7 @@
       "executable": false
     },
     "vitest.worker.config.ts": {
-      "sha256": "cefdcc8ea42774f9e761cba63b7d50118fba318f07ffef5a65ee603a15b7e929",
+      "sha256": "2c59af6eee3eea96e47c6355832cdf20e13ee5fc6fa133551a18a958d39c4319",
       "executable": false
     },
     "wrangler.jsonc": {
