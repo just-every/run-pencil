@@ -108,7 +108,7 @@
     },
     {
       "id": "distribution",
-      "description": "Public links, embeds, invitations, reminders, opt-out, and durable mail delivery with retry and adapter isolation.",
+      "description": "Public links, embeds, invitations, reminders, recurring surveys, opt-out, and durable mail delivery with retry and adapter isolation.",
       "clauses": [
         "DIST-001",
         "DIST-002",
@@ -121,6 +121,7 @@
         "DIST-009",
         "DIST-010",
         "DIST-012",
+        "DIST-016",
         "DIST-019"
       ]
     },

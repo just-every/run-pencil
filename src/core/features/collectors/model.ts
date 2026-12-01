@@ -18,6 +18,7 @@ export type CollectorInput = z.infer<typeof collectorInput>
 export type CollectorRow = {
   id: string; flowId: string; name: string; channel: CollectorChannel | 'imported' | 'unknown';
   publicKey: string; systemSource: CollectorSource | null;
+  hasPublicLink?: number;
   deadlineAt: string | null; deadlineTimeZone: string | null; responseLimit: number | null;
   closedAt: string | null; createdAt: string; updatedAt: string; retained: number; released: number;
 }

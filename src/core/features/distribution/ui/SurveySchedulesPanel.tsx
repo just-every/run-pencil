@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from '@tanstack/react-router'
 import type { SurveyScheduleInput } from '../recurrence'
 import type { SurveySchedules } from '../surveySchedules'
+import { QrKioskControls } from '../../collectors'
 import { shortDateTime } from '../../../shared/ui/shortDate'
 import { audienceRequest, segmentsPath, type Segment } from './audienceApi'
 
@@ -83,11 +84,14 @@ export function SurveySchedulesPanel({ flowId }: { flowId: string }) {
         <strong>{runLabels[run.state]}</strong> · {shortDateTime(run.dueAt,schedule.zone)} · {noticeLabels[run.noticeState]}
         {run.revisionNumber !== null && <> · Revision {run.revisionNumber}</>}
         {run.reason && <p>{run.reason}</p>}
-        {run.publicPath && <p><a className="quiet-button focus-ring" href={run.publicPath}>Open run link</a>{' '}
+        {run.noticeReason && <p>{run.noticeReason}</p>}
+        {run.publicPath && run.collectorId && <><p><a className="quiet-button focus-ring" href={run.publicPath}>Open run link</a>{' '}
           <button className="quiet-button focus-ring" type="button" onClick={() => {
             void navigator.clipboard.writeText(new URL(run.publicPath!,location.origin).href)
               .then(() => setStatus('Survey link copied.')).catch(() => setError('Copy failed. Open the run link to copy its address.'))
-          }}>Copy run link</button></p>}
+          }}>Copy run link</button></p>
+          <QrKioskControls flowId={flowId} collectorId={run.collectorId} publicPath={run.publicPath} label={`${schedule.name} · ${shortDateTime(run.dueAt,schedule.zone)}`} />
+        </>}
         {run.state === 'scheduled' && !schedule.stoppedAt && !!schedule.armed && <button className="quiet-button focus-ring"
           type="button" disabled={busy} onClick={() => void mutate(`${root}/occurrences/${run.occurrenceId}/skip`,{},'Occurrence skipped.')}>Skip occurrence</button>}
       </li>)}</ul>

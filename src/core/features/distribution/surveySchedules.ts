@@ -16,8 +16,11 @@ const scheduleFields = `s.id,s.name,s.zone,s.cadence,s.first_local AS firstLocal
   s.stopped_at AS stoppedAt,s.armed`
 const occurrenceFields = `o.id AS occurrenceId,o.due_at AS dueAt,o.state,o.revision_id AS revisionId,o.collector_id AS collectorId`
 export const scheduledSurveyRows = `SELECT ${scheduleFields},${occurrenceFields},s.operator_id AS operatorId,
-  f.workspace_id AS workspaceId,f.id AS flowId,f.title AS flowTitle FROM survey_occurrences o
-  JOIN survey_schedules s ON s.id=o.schedule_id JOIN flows f ON f.id=s.flow_id`
+  f.workspace_id AS workspaceId,f.id AS flowId,f.title AS flowTitle,
+  o.notice_attempts AS noticeAttempts,o.notice_first_attempt_at AS firstAttempt,
+  w.time_zone AS timeZone,w.sending_window_start AS sendingWindowStart,w.sending_window_end AS sendingWindowEnd
+  FROM survey_occurrences o JOIN survey_schedules s ON s.id=o.schedule_id
+  JOIN flows f ON f.id=s.flow_id JOIN workspaces w ON w.id=f.workspace_id`
 const advanceNoticeMs = 24 * 60 * 60_000
 
 export class SurveySchedules {
@@ -36,7 +39,8 @@ export class SurveySchedules {
       this.db.prepare(`SELECT ${scheduleFields} FROM survey_schedules s WHERE s.flow_id=?
         ORDER BY (s.armed=1 AND s.stopped_at IS NULL) DESC,s.created_at DESC,s.id DESC LIMIT 100`).bind(flowId),
       this.db.prepare(`SELECT ${occurrenceFields},o.schedule_id AS scheduleId,o.launched_at AS launchedAt,o.notice_state AS noticeState,
-        o.reason,v.number AS revisionNumber,CASE WHEN s.channel='public' AND o.state='launched' THEN c.public_key END AS publicKey
+        o.reason,o.notice_reason AS noticeReason,v.number AS revisionNumber,
+        CASE WHEN s.channel='public' AND o.state='launched' THEN c.public_key END AS publicKey
         FROM survey_occurrences o JOIN survey_schedules s ON s.id=o.schedule_id
         LEFT JOIN collectors c ON c.id=o.collector_id LEFT JOIN flow_revisions v ON v.id=o.revision_id
         WHERE s.flow_id=? ORDER BY (o.state IN ('scheduled','launching')) DESC,o.due_at DESC,o.id LIMIT 200`).bind(flowId),
@@ -45,7 +49,8 @@ export class SurveySchedules {
       zone: flow.zone,
       schedules: schedules.results as Schedule[],
       occurrences: (occurrences.results as Array<Pick<SurveyOccurrence,'occurrenceId'|'dueAt'|'state'|'revisionId'|'collectorId'> & {
-        scheduleId: string; launchedAt: string | null; noticeState: string; reason: string | null; revisionNumber: number | null; publicKey: string | null
+        scheduleId: string; launchedAt: string | null; noticeState: string; reason: string | null;
+        noticeReason: string | null; revisionNumber: number | null; publicKey: string | null
       }>).map(({ publicKey, ...row }) => ({
         ...row, publicPath: publicKey ? `/f/${encodeURIComponent(flow.slug)}?collector=${publicKey}` : null,
       })),
@@ -58,6 +63,8 @@ export class SurveySchedules {
     const earliest = civilOpening(input.firstLocal.slice(0, 10), input.firstLocal.slice(11), flow.zone)
     if (earliest <= now) throw new ValidationError('Choose a start time in the future in the workspace time zone.')
     const dueAt = nextSurveyOccurrence({ ...input, zone: flow.zone }, now)
+    if (Date.parse(dueAt) <= Date.parse(now) + 60_000)
+      throw new ValidationError('Choose a first occurrence more than one minute away so Pencil can send advance notice.')
     const id = ulid(), segment = input.channel === 'email' ? input.segmentId : null
     const occurrenceId = ulid()
     const [saved] = await this.db.batch([
@@ -116,7 +123,9 @@ export class SurveySchedules {
         AND s.armed=1 AND (?<>'skipped' OR s.stopped_at IS NULL)`)
         .bind(transitionId,row.workspaceId,`survey.${state}`,operatorId,row.workspaceId,now,row.occurrenceId,from,state),
       this.db.prepare(`UPDATE survey_occurrences SET state=?,reason=?,notice_state=CASE WHEN notice_state='pending'
-        THEN 'cancelled' ELSE notice_state END WHERE id=? AND ${changed}`).bind(state,reason,row.occurrenceId,transitionId),
+        THEN CASE WHEN ?='skipped' THEN 'cancelled' ELSE 'failed' END ELSE notice_state END,
+        notice_reason=CASE WHEN notice_state='pending' AND ?<>'skipped' THEN 'The occurrence reached its start before a notice could be sent.'
+        ELSE notice_reason END WHERE id=? AND ${changed}`).bind(state,reason,state,state,row.occurrenceId,transitionId),
       this.insertOccurrence(row.id, nextId, dueAt, changed, transitionId),
     ])
     return !!transition.meta.changes

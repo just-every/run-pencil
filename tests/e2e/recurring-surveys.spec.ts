@@ -39,4 +39,31 @@ contract('DIST-016', 'Share schedules and skips a recurring public survey and Re
   await trends.getByLabel('Period',{exact:true}).selectOption('occurrence')
   await trends.getByRole('button',{name:'Show trends'}).click()
   await expect(trends.getByText('No survey runs in this date range.')).toBeVisible()
+
+  const firstLocal = new Date(Date.now() + 3 * 60_000).toISOString().slice(0,16)
+  const upcoming = await post<{dueAt:string}>(root + '/surveys', {
+    name:'Publish proof', cadence:'weekly', channel:'public', firstLocal,
+  })
+  const scheduledTime = Date.parse(upcoming.dueAt)
+  // The local Workers runtime dispatches the same scheduled handler with the requested clock.
+  expect((await page.request.get(`/cdn-cgi/local/scheduled?time=${scheduledTime}`)).status()).toBe(200)
+
+  const draft = await (await page.request.get(root + '/draft')).json()
+  const updated = await page.request.put(root + '/draft', {
+    headers:{Origin:new URL(page.url()).origin},
+    data:{stepId:draft.steps[0].id, prompt:'Would you recommend our new service?', required:true, expectedVersion:draft.flow.draftVersion},
+  })
+  expect(updated.status()).toBe(200)
+  await post(root + '/publish', {expectedVersion:await version()})
+  await page.goto(`/app/flows/${flow.id}/builder?panel=share`)
+  const launched = page.getByRole('region',{name:'Publish proof'})
+  await expect(launched.getByText('Launched',{exact:true})).toBeVisible()
+  await launched.getByText(/^QR and kiosk · Publish proof/).click()
+  const download = page.waitForEvent('download')
+  await launched.getByRole('link',{name:/QR \(SVG\)/}).click()
+  expect((await download).suggestedFilename()).toMatch(/\.svg$/)
+  await launched.getByRole('link',{name:'Open run link'}).click()
+  await expect(page.getByText('Would you recommend us?',{exact:true})).toBeVisible()
+  await page.goto('/f/' + slug)
+  await expect(page.getByText('Would you recommend our new service?',{exact:true})).toBeVisible()
 })

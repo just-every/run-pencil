@@ -4,6 +4,8 @@ import worker from '../../src/core/app/worker'
 import type { WorkerBindings } from '../../src/core/app/environment'
 import type { BuilderDraft } from '../../src/core/app/api'
 import { SurveySchedules } from '../../src/core/features/distribution/surveySchedules'
+import { sendSurveyNotices } from '../../src/core/features/distribution/surveyNotices'
+import type { MailSender } from '../../src/base/operator-auth/index.mjs'
 import type { TrendReport } from '../../src/core/features/reporting'
 import { contract } from '../../src/test/contract'
 import { analysisHttp } from './analysis-fixture'
@@ -116,6 +118,7 @@ contract(['DIST-016','RSLT-007','BASE-OPS-003'], 'monthly segment surveys pin th
     const state = await surveys(f)
     const run = state.occurrences.find(row => row.dueAt === at)!
     expect(run).toMatchObject({state:'launched',revisionId:expectedRevision,publicPath:null})
+    expect((await f.call(flowPath(f)+`/collectors/${run.collectorId}/qr`)).status).toBe(400)
     const delivery = await env.DB.prepare(`SELECT d.idempotency_key AS key,d.attempts,d.status FROM mail_deliveries d
       JOIN invitation_participants p ON p.id=d.participant_id JOIN invitation_launch_collector lc ON lc.launch_id=p.launch_id
       WHERE lc.collector_id=? AND p.recipient_contact_id=? AND d.kind='invitation'`).bind(run.collectorId,contact.id).all<{key:string;attempts:number;status:string}>()
@@ -185,6 +188,17 @@ contract('DIST-016', 'weekly and cron runs publish fresh links whose views and r
   const first = (await surveys(f)).occurrences.find(row=>row.occurrenceId===plan.occurrenceId)!
   expect(first).toMatchObject({state:'launched',revisionId:f.revisionId})
   expect(first.publicPath).toMatch(/^\/f\/[^?]+\?collector=[a-f0-9]{32}$/)
+  const qr = flowPath(f) + `/collectors/${first.collectorId}/qr`
+  const svg = await f.call(qr+'?format=svg')
+  expect(svg.status).toBe(200)
+  expect(await svg.text()).toContain(first.publicPath)
+  const png = await f.call(qr+'?format=png')
+  expect(png.status).toBe(200)
+  expect(png.headers.get('Content-Type')).toBe('image/png')
+  const contact = await call<{id:string}>(f,'/api/app/distribution/contacts',{name:'Manual invitation',email:'manual@example.test',fields:{}})
+  expect((await f.call(flowPath(f)+'/distribution',{
+    contactIds:[contact.id],collectorId:first.collectorId,commandKey:'manual-invitation-from-run',
+  })).status).toBe(400)
   clock(cron.dueAt); await tick()
   const revision2 = await publish(f)
   const next = (await surveys(f)).occurrences.find(row=>row.scheduleId===plan.id && row.state==='scheduled')!
@@ -198,6 +212,9 @@ contract('DIST-016', 'weekly and cron runs publish fresh links whose views and r
   for (const [run,score] of [[first,10],[second,4]] as const) {
     const query = new URL(run.publicPath!,'http://localhost').search
     const collectorKey = new URLSearchParams(query).get('collector')!
+    const preview = await f.services.previews.document(f.slug, `/f/${f.slug}`, query)
+    expect(preview).toMatchObject({indexable:false})
+    expect(preview?.imageUrl).toContain(`/${run.revisionId}/image`)
     expect((await call<{revision:{id:string}}>(f,publicPath(f)+query)).revision.id).toBe(run.revisionId)
     await call(f,publicPath(f)+'/views',{revisionId:run.revisionId,source:'direct',collectorKey})
     await respond(f,score,{collectorKey},run.revisionId!)
@@ -206,3 +223,29 @@ contract('DIST-016', 'weekly and cron runs publish fresh links whose views and r
   const series = await trends(f,'2028-03-11','2028-03-19')
   expect(series.periods.filter(point=>point.occurrence?.name===base.name).map(point=>[point.denominator,point.value])).toEqual([[1,100],[1,-100]])
 }, 60_000)
+
+contract('DIST-016', 'advance notices wait for workspace sending hours and retry a confirmed rate limit once', async () => {
+  vi.useFakeTimers({toFake:['Date']})
+  clock('2028-04-01T12:00:00.000Z')
+  const f = await fixture('survey-notice-retry','America/New_York')
+  const plan = await call<Created>(f,surveyPath(f),{
+    name:'Morning survey',channel:'public',cadence:'weekly',firstLocal:'2028-04-03T08:00',
+  })
+  const send = vi.fn<MailSender['send']>()
+    .mockResolvedValueOnce({provider:'sendgrid',status:'rate_limited',providerMessageId:null,code:'RATE_LIMITED'})
+    .mockResolvedValueOnce({provider:'sendgrid',status:'accepted',providerMessageId:null})
+  const run = (now: string) => sendSurveyNotices(env.DB,{sender:{send},from:'sender@example.test',origin:'http://localhost'},now)
+  const due = '2028-04-02T12:00:00.000Z'
+  const opens = '2028-04-02T13:00:00.000Z'
+  const retry = '2028-04-02T13:01:00.000Z'
+  await run(due)
+  expect(send).not.toHaveBeenCalled()
+  await Promise.all([run(opens),run(opens)])
+  expect(send).toHaveBeenCalledTimes(1)
+  await run(opens)
+  expect(send).toHaveBeenCalledTimes(1)
+  await Promise.all([run(retry),run(retry)])
+  expect(send).toHaveBeenCalledTimes(2)
+  expect(send.mock.calls.map(([message]) => message.deliveryId)).toEqual(Array(2).fill('survey-notice:'+plan.occurrenceId))
+  expect((await surveys(f)).occurrences.find(row=>row.occurrenceId===plan.occurrenceId)?.noticeState).toBe('sent')
+})

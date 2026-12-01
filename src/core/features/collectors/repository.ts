@@ -12,6 +12,9 @@ const selection = `SELECT c.id,c.flow_id AS flowId,c.name,c.channel,c.public_key
   AND (r.source!='imported' OR EXISTS(SELECT 1 FROM form_import_targets t WHERE t.target_id=r.id AND t.kind='response'
     AND t.workspace_id=r.workspace_id AND t.committed_at<=?))) AS released
  FROM collectors c JOIN flows f ON f.id=c.flow_id`
+const hasPublicLink = `(c.id NOT GLOB 'survey:*' OR EXISTS(SELECT 1 FROM survey_occurrences o
+  JOIN survey_schedules s ON s.id=o.schedule_id WHERE o.collector_id=c.id AND o.state='launched'
+  AND s.channel='public' AND s.flow_id=c.flow_id))`
 type MutationIdentity = { workspaceId: string; flowId: string; operatorId: string; id: string; now: string }
 export class CollectorRepository {
   constructor(private readonly db: D1Database) {}
@@ -29,13 +32,14 @@ export class CollectorRepository {
   }
   async get(workspaceId: string, flowId: string, id: string) {
     const cutoff = new Date().toISOString()
-    return this.db.prepare(`${selection} WHERE f.workspace_id=? AND f.id=? AND c.id=?`).bind(cutoff, cutoff, cutoff, workspaceId, flowId, id).first<CollectorRow>()
+    return this.db.prepare(`SELECT collector.*, ${hasPublicLink} AS hasPublicLink
+      FROM (${selection} WHERE f.workspace_id=? AND f.id=? AND c.id=?) collector
+      JOIN collectors c ON c.id=collector.id`).bind(cutoff, cutoff, cutoff, workspaceId, flowId, id).first<CollectorRow>()
   }
   async publicKey(flowId: string, key: string) {
     const cutoff = new Date().toISOString()
-    return this.db.prepare(`${selection} WHERE f.id=? AND c.public_key=? AND (c.id NOT GLOB 'survey:*'
-      OR EXISTS(SELECT 1 FROM survey_occurrences o JOIN survey_schedules s ON s.id=o.schedule_id
-        WHERE o.collector_id=c.id AND o.state='launched' AND s.channel='public'))`).bind(cutoff, cutoff, cutoff, flowId, key).first<CollectorRow>()
+    return this.db.prepare(`${selection} WHERE f.id=? AND c.public_key=? AND ${hasPublicLink}`)
+      .bind(cutoff, cutoff, cutoff, flowId, key).first<CollectorRow>()
   }
   async publicDefault(flowId: string, id: string) {
     const cutoff = new Date().toISOString()

@@ -52,9 +52,9 @@ The panel always opens the **current published** form. Draft changes are not inc
 
 In **Share**, open **Recurring surveys**. Pick a first run in the workspace time zone and repeat weekly, monthly, quarterly or with a five-field numeric cron expression. A schedule keeps the time zone chosen when it was created. Monthly and quarterly repeats use the last day when the original day is absent from that month.
 
-Choose **Email a saved segment** to evaluate the segment at each launch and queue an invitation for each eligible contact. Choose **Fresh public link for each run** to copy the link from the run history after launch. Each link and invitation stays on the form revision that was live at launch.
+Choose **Email a saved segment** to evaluate the segment at each launch and queue an invitation for each eligible contact. Choose **Fresh public link for each run** to copy the link or download its QR code from the run history after launch. Each link and invitation stays on the form revision that was live at launch.
 
-Pencil emails the operator who created the schedule up to 24 hours before each run. In the schedule history, choose **Skip occurrence** to keep the next run on the calendar without sending invitations for the skipped one. **Stop schedule** ends the repeats. If the Worker was offline, it processes the pending occurrence when it returns and resumes the calendar from there.
+Pencil emails the schedule creator up to 24 hours before each run, within the workspace’s sending hours. Choose a first run more than one minute away. If no sending window remains before a run, Share shows the notice failure and the run still proceeds. In the schedule history, choose **Skip occurrence** to keep the next run on the calendar without sending invitations for the skipped one. **Stop schedule** ends the repeats. If the Worker was offline, it processes the pending occurrence when it returns and resumes the calendar from there.
 
 In **Results**, choose **Survey run** for the period in **Trends over time**. Each launched occurrence has its own period, including responses that come in later through that run's link.
 

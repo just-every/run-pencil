@@ -34,6 +34,8 @@ export class InvitationLaunches {
     const occurrence = input.occurrence
     if (occurrence ? input.commandKey !== surveyLaunchPrefix + occurrence.id : input.commandKey.startsWith(surveyLaunchPrefix))
       throw new ValidationError('This command key is reserved for scheduled surveys.')
+    if (!occurrence && input.collectorId?.startsWith('survey:'))
+      throw new ValidationError('Survey run collectors are reserved for scheduled surveys.')
     if(input.collectorId!==undefined&&!collectorIdSchema.safeParse(input.collectorId).success) throw new ValidationError('Choose a valid collector.')
     let row = await this.db.prepare('SELECT id, revision_id AS revisionId,command_key AS commandKey,resume_enabled AS resumeEnabled,(SELECT collector_id FROM invitation_launch_collector WHERE launch_id=invitation_launches.id) AS collectorId FROM invitation_launches WHERE workspace_id = ? AND command_key = ?').bind(input.workspaceId, input.commandKey).first<LaunchRow>()
     if (!row) {

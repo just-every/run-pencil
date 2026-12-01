@@ -75,7 +75,7 @@ const retained = {
   submission_write_assertions: 'ok',
   collectors: 'id flow_id name channel public_key system_source deadline_at deadline_time_zone response_limit closed_at created_at updated_at',
   survey_schedules: 'id flow_id operator_id name zone cadence first_local cron channel segment_id created_at stopped_at',
-  survey_occurrences: 'id schedule_id due_at notice_at state notice_state notice_claimed_at launched_at revision_id collector_id reason',
+  survey_occurrences: 'id schedule_id due_at notice_at state notice_state notice_claimed_at launched_at revision_id collector_id reason notice_attempts notice_first_attempt_at notice_reason',
   session_collector: 'session_id collector_id',
   response_collector: 'response_id collector_id',
   invitation_launch_collector: 'launch_id collector_id',
