@@ -1,4 +1,5 @@
 import { attachmentDigest } from '../../../shared/upload-content.mjs'
+import { uploadLimits } from '../../../shared/fileUploads'
 import type { ValidatedAttachment } from './validate'
 
 type AttachmentScope = { workspaceId: string; flowId: string; responseId: string }
@@ -32,20 +33,30 @@ export function commitAttachments(db: D1Database, responseId: string, files: Sta
   ])
 }
 
-export async function cleanupAttachments(db: D1Database, bucket: R2Bucket, scope: { now: string } | { workspaceId: string; responseId: string | null; staged?: boolean }) {
-  const scheduled = 'now' in scope
-  const where = scheduled ? '(erased=1 OR ready_at<=?)' : 'workspace_id=? AND (? IS NULL OR response_id=?) AND erased=?'
-  const parameters = scheduled ? [scope.now] : [scope.workspaceId, scope.responseId, scope.responseId, scope.staged ? 0 : 1]
+const cleanupBatchSize = 100
+
+async function sweep(db: D1Database, bucket: R2Bucket, where: string, parameters: (string | number | null)[], batches: number) {
   let deleted = 0
-  do {
-    const { results } = await db.prepare(`SELECT object_key FROM response_attachment_cleanup WHERE ${where} ORDER BY ready_at LIMIT 100`)
-      .bind(...parameters).all<{object_key: string}>()
+  for (let index = 0; index < batches; index++) {
+    const { results } = await db.prepare(`SELECT object_key FROM response_attachment_cleanup WHERE ${where} ORDER BY ready_at LIMIT ?`)
+      .bind(...parameters, cleanupBatchSize).all<{object_key: string}>()
     const keys = results.map(row => row.object_key)
     if (!keys.length) break
     await bucket.delete(keys)
     await db.prepare('DELETE FROM response_attachment_cleanup WHERE object_key IN (SELECT value FROM json_each(?))').bind(JSON.stringify(keys)).run()
     deleted += keys.length
-    if (keys.length < 100) break
-  } while (!scheduled)
+    if (keys.length < cleanupBatchSize) break
+  }
   return deleted
+}
+
+export async function cleanupAttachments(db: D1Database, bucket: R2Bucket, scope: { now: string; erasedResponses: number } | { workspaceId: string; responseId: string | null; staged?: boolean }) {
+  if ('now' in scope) {
+    // Keep up with a full retention batch before sweeping uploads from failed submissions.
+    const erasureBatches = Math.max(1, Math.ceil(scope.erasedResponses * uploadLimits.filesPerResponse / cleanupBatchSize))
+    const erased = await sweep(db, bucket, 'erased=1', [], erasureBatches)
+    return erased + await sweep(db, bucket, 'erased=0 AND ready_at<=?', [scope.now], 1)
+  }
+  return sweep(db, bucket, 'workspace_id=? AND (? IS NULL OR response_id=?) AND erased=?',
+    [scope.workspaceId, scope.responseId, scope.responseId, scope.staged ? 0 : 1], Infinity)
 }

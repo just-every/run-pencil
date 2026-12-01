@@ -75,6 +75,10 @@ export function matchesObjectReference(reference, object) {
 
 export function requireObjectReferences(tables, objects) {
   const uploads = new Set();
+  const flows = tables.find(table => table.name === 'flows');
+  const flowIdColumn = flows?.columns.indexOf('id') ?? -1;
+  const flowOwnerColumn = flows?.columns.indexOf('workspace_id') ?? -1;
+  const flowOwners = new Map((flows?.rows ?? []).map(row => [row[flowIdColumn]?.value, row[flowOwnerColumn]?.value]));
   const responses = tables.find(table => table.name === 'responses');
   const columns = ['id', 'workspace_id', 'flow_id'].map(name => responses?.columns.indexOf(name) ?? -1);
   const owners = new Map((responses?.rows ?? []).map(row => {
@@ -86,7 +90,7 @@ export function requireObjectReferences(tables, objects) {
     if (!matchesObjectReference(reference, object)) throw Error('Backup is missing a referenced attachment. Preserve the deployment and export with FORM_ASSETS.');
     if (reference.size !== undefined) {
       const owner = owners.get(reference.responseId);
-      if (!owner || !uploadKeyMatchesResponse(reference.key, { ...reference, ...owner })) throw Error('Invalid response attachment ownership.');
+      if (!owner || flowOwners.get(owner.flowId) !== owner.workspaceId || !uploadKeyMatchesResponse(reference.key, { ...reference, ...owner })) throw Error('Invalid response attachment ownership.');
       uploads.add(reference.key);
     }
   }

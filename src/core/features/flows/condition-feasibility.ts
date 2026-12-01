@@ -59,6 +59,8 @@ function localAnswerExists(question: ConditionQuestion, requirements: LeafRequir
     return some([{ choiceIds: [String(settings.otherChoiceId)], otherText: 'x'.repeat(Math.max(1, Number(validation.minLength ?? 0))) }])
   }
   if (step.questionType === 'yes_no' || step.questionType === 'consent') return some([true, false])
+  // Upload conditions only ask whether a file is present. One file witnesses every present value.
+  if (step.questionType === 'file_upload') return some([1])
   if ((scoreQuestionTypes as readonly string[]).includes(step.questionType ?? '')) return some(scoreOptions(step.questionType!).map(option => option.value))
   if (step.questionType === 'nps') return some(Array.from({ length: 11 }, (_, index) => index))
   if (step.questionType === 'rating') return some(Array.from({ length: Number(settings.max) - Number(settings.min) + 1 }, (_, index) => Number(settings.min) + index))

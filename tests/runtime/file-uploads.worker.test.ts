@@ -1,8 +1,9 @@
 import { applyD1Migrations, createScheduledController, env, type D1Migration } from 'cloudflare:test'
-import { beforeAll, expect, vi } from 'vitest'
+import { beforeAll, expect, test, vi } from 'vitest'
 import { contract } from '../../src/test/contract'
 import type { BuilderDraft } from '../../src/core/app/api'
 import { digest, type BackupArchive } from '../../src/core/features/backup/model'
+import { cleanupAttachments } from '../../src/core/features/responses'
 import worker from '../../src/core/app/worker'
 import { googleHttp } from './google-import-http'
 import { executableHeader, sampleJpeg, samplePdf } from '../file-upload-fixtures'
@@ -21,15 +22,22 @@ contract(['FILE-001', 'DATA-001', 'DATA-002', 'GOV-003', 'GOV-006'], 'attachment
   const draft = async () => await (await owner.call(form + '/draft')).json() as BuilderDraft
   const add = async (step: unknown) => owner.call(form + '/draft/steps', { expectedVersion: (await draft()).flow.draftVersion, step })
   expect((await add({ kind: 'question', questionType: 'email', prompt: 'Email for this request' })).status).toBe(201)
-  const question = { kind: 'question', questionType: 'file_upload', prompt: 'Attach documents', required: true }
+  const question = { kind: 'question', questionType: 'file_upload', prompt: 'Attach documents', required: false }
   const upload = { maxFiles: 2, maxBytes: 1024, mimeTypes: ['application/pdf', 'image/jpeg'] }
   expect((await add({ ...question, questionSettings: { upload: { ...upload, mimeTypes: ['application/octet-stream'] } } })).status).toBe(400)
   expect((await add({ ...question, questionSettings: { upload } })).status).toBe(201)
-  expect((await add({ kind: 'completion', questionType: null, prompt: 'Received' })).status).toBe(201)
+  expect((await add({ kind: 'completion', questionType: null, prompt: 'Received without files' })).status).toBe(201)
+  expect((await add({ kind: 'completion', questionType: null, prompt: 'Received with files' })).status).toBe(201)
   const current = await draft()
-  const [emailStep, uploadStep] = current.steps
+  const [emailStep, uploadStep, withoutFiles, withFiles] = current.steps
   const stepId = uploadStep.id
-  expect((await owner.call(form + '/publish', { expectedVersion: current.flow.draftVersion })).status).toBe(201)
+  const branch = await owner.call(form + '/draft/branches', { expectedVersion: current.flow.draftVersion, rules: [{
+    sourceStepId: stepId, predicateKind: 'equals', expectedValue: null, destinationStepId: withFiles.id, position: 0,
+    condition: { kind: 'test', stepId, operator: 'is_answered' },
+  }] }, { method: 'PUT' })
+  expect(branch.status).toBe(200)
+  const published = await owner.call(form + '/publish', { expectedVersion: (await draft()).flow.draftVersion })
+  expect(published.status, await published.clone().text()).toBe(201)
 
   const start = async () => {
     const response = await owner.call(publicForm + '/sessions', { deviceClass: 'desktop' }, { auth: false })
@@ -62,7 +70,8 @@ contract(['FILE-001', 'DATA-001', 'DATA-002', 'GOV-003', 'GOV-006'], 'attachment
     expect(await savedKeys()).toEqual([])
     const accepted = await submit([pdf, jpeg])
     expect(accepted.status, await accepted.clone().text()).toBe(201)
-    const { responseId } = await accepted.json() as { responseId: string }
+    const { responseId, completionStepId } = await accepted.json() as { responseId: string; completionStepId: string }
+    expect(completionStepId).toBe(withFiles.id)
     expect(await (await submit([pdf, jpeg])).json()).toMatchObject({ idempotent: true, responseId })
     const keys = await savedKeys()
     expect(keys).toHaveLength(2)
@@ -125,6 +134,32 @@ contract(['FILE-001', 'DATA-001', 'DATA-002', 'GOV-003', 'GOV-006'], 'attachment
     for (const key of keys) expect(await env.FORM_ASSETS.head(key)).toBeNull()
     expect(await savedKeys()).toEqual([])
 
+    const blank = await start()
+    vi.setSystemTime(Date.now() + 4000)
+    const skipped = await owner.call(publicForm + '/responses', { ...blank, answers: [] }, { auth: false })
+    expect(skipped.status).toBe(201)
+    expect(await skipped.json()).toMatchObject({ completionStepId: withoutFiles.id })
+    expect(await savedKeys()).toEqual([])
+
+    metadata = await start()
+    const quarantined = await submit([jpeg])
+    expect(quarantined.status).toBe(201)
+    const isolated = await quarantined.json() as { responseId: string; disposition: string }
+    expect(isolated.disposition).toBe('quarantined')
+    const quarantinedSubmission = `${form}/submissions/${isolated.responseId}`
+    expect((await owner.call(quarantinedSubmission)).status).toBe(404)
+    expect(await savedKeys()).toHaveLength(1)
+    expect((await owner.call('/api/app/responses/' + isolated.responseId + '/release', {})).status).toBe(204)
+    const releasedFiles = await (await owner.call(quarantinedSubmission)).json() as typeof detail
+    expect(releasedFiles.attachments.map(file => file.name)).toEqual([jpeg.name])
+    const releasedLink = `${quarantinedSubmission}/attachments/${releasedFiles.attachments[0].id}/link`
+    const privacyLink = (await owner.call(releasedLink)).headers.get('location')!
+    expect((await owner.call(privacyLink)).status).toBe(200)
+    const privacyErasure = await owner.call('/api/app/privacy/erase', { identifier, confirm: true })
+    expect(privacyErasure.status).toBe(200)
+    expect((await owner.call(privacyLink)).status).toBe(404)
+    expect(await savedKeys()).toEqual([])
+
     metadata = await start()
     vi.setSystemTime(Date.now() + 4000)
     const retained = await submit([pdf])
@@ -153,4 +188,30 @@ contract(['FILE-001', 'DATA-001', 'DATA-002', 'GOV-003', 'GOV-006'], 'attachment
     await tick(due)
     expect(await env.FORM_ASSETS.head(retainedKey)).toBeNull()
   } finally { vi.useRealTimers() }
+})
+
+test('scheduled cleanup keeps up with completed erasures before sweeping expired staging rows', async () => {
+  const workspaceId = crypto.randomUUID()
+  const prefix = `uploads/${workspaceId}/`
+  const erased = Array.from({ length: 105 }, (_, index) => prefix + index)
+  const stale = prefix + 'expired'
+  const fresh = prefix + 'still-staging'
+  const now = new Date().toISOString()
+
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO response_attachment_cleanup(object_key,workspace_id,response_id,ready_at,erased)
+      SELECT value,?,'erased-response',?,1 FROM json_each(?)`).bind(workspaceId, now, JSON.stringify(erased)),
+    env.DB.prepare(`INSERT INTO response_attachment_cleanup VALUES
+      (?,?,'expired-response','2020-01-01T00:00:00.000Z',0),(?,?,'active-response','2099-01-01T00:00:00.000Z',0)`)
+      .bind(stale, workspaceId, fresh, workspaceId),
+  ])
+  for (const key of [...erased, stale, fresh]) await env.FORM_ASSETS.put(key, 'Synthetic attachment')
+  try {
+    expect(await cleanupAttachments(env.DB, env.FORM_ASSETS, { now, erasedResponses: 6 })).toBe(106)
+    expect((await env.FORM_ASSETS.list({ prefix })).objects.map(object => object.key)).toEqual([fresh])
+    expect((await env.DB.prepare('SELECT object_key FROM response_attachment_cleanup WHERE workspace_id=?')
+      .bind(workspaceId).all()).results).toEqual([{ object_key: fresh }])
+  } finally {
+    await env.FORM_ASSETS.delete([...erased, stale, fresh])
+  }
 })

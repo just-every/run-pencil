@@ -17,7 +17,8 @@ function signedContent({ workspaceId, flowId, responseId, attachmentId, sessionI
 }
 async function attachment(db: D1Database, scope: DownloadScope) {
   const item = await db.prepare(`SELECT a.object_key AS key,a.name,a.mime,a.size_bytes AS size FROM response_attachments a
-    JOIN responses r ON r.id=a.response_id WHERE a.id=? AND r.id=? AND r.workspace_id=? AND r.flow_id=? AND ${releasedSubmission}`)
+    JOIN responses r ON r.id=a.response_id JOIN flows f ON f.id=r.flow_id AND f.workspace_id=r.workspace_id
+    WHERE a.id=? AND r.id=? AND r.workspace_id=? AND r.flow_id=? AND ${releasedSubmission}`)
     .bind(scope.attachmentId, scope.responseId, scope.workspaceId, scope.flowId).first<{ key: string; name: string; mime: string; size: number }>()
   if (!item) throw new NotFoundError('This attachment is no longer available.')
   return item

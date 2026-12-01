@@ -133,10 +133,11 @@ export function populateStore(database, store) {
     }
   }
   if (store.payload.tables.some(table => table.name === 'response_attachments')) {
-    for (const { key, ...owner } of database.prepare(`SELECT a.object_key AS key,a.id,a.response_id AS responseId,
+    for (const { key, flowOwner, ...owner } of database.prepare(`SELECT a.object_key AS key,a.id,a.response_id AS responseId,
+      f.workspace_id AS flowOwner,
       r.workspace_id AS workspaceId,r.flow_id AS flowId FROM response_attachments a
-      LEFT JOIN responses r ON r.id=a.response_id`).iterate()) {
-      if (!uploadKeyMatchesResponse(key, owner)) throw failure('CONTENT_MISMATCH', 'Invalid response attachment ownership.');
+      LEFT JOIN responses r ON r.id=a.response_id LEFT JOIN flows f ON f.id=r.flow_id`).iterate()) {
+      if (flowOwner !== owner.workspaceId || !uploadKeyMatchesResponse(key, owner)) throw failure('CONTENT_MISMATCH', 'Invalid response attachment ownership.');
     }
   }
   for (const trigger of triggers) database.exec(trigger.sql);
@@ -186,12 +187,15 @@ export function storeUploadKeys(store) {
 }
 
 export function requireStoreObjects(store) {
-  const uploads = new Set(storeUploadKeys(store));
+  let uploads = 0;
+  const lookup = store.db.prepare('SELECT value FROM objects WHERE key=?');
   for (const [index,table] of store.payload.tables.entries()) for (const reference of objectReferences(table, store.rows(index))) {
-    const found = store.db.prepare('SELECT value FROM objects WHERE key=?').get(reference.key);
+    const found = lookup.get(reference.key);
     if (!found || !matchesObjectReference(reference, JSON.parse(found.value))) throw failure('ATTACHMENT_REQUIRED', 'Backup is missing a referenced attachment. Export with FORM_ASSETS before removing the deployment.');
+    if (reference.size !== undefined) uploads++;
   }
-  for (const { key } of store.db.prepare("SELECT key FROM objects WHERE key GLOB 'uploads/*'").iterate()) {
-    if (!uploads.has(key)) throw failure('CONTENT_MISMATCH', 'Backup contains an unreferenced response attachment.');
+  // Every reference exists and SQLite enforces unique attachment keys during population.
+  if (store.db.prepare("SELECT count(*) AS n FROM objects WHERE key GLOB 'uploads/*'").get().n !== uploads) {
+    throw failure('CONTENT_MISMATCH', 'Backup contains an unreferenced or duplicate response attachment.');
   }
 }

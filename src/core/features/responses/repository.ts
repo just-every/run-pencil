@@ -213,7 +213,6 @@ export class ResponseRepository {
     contextJson: string
     answers: Array<typeof responseAnswers.$inferInsert>
     payment?: PaymentAttempt
-    attachments?: Parameters<typeof commitAttachments>[2]
     completionStepId: string
     rebind?: { sessionId: string; sessionTokenHash: string; idempotencyKey: string; reachedStepIds: string[] }
     now: string

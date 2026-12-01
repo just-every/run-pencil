@@ -87,7 +87,8 @@ const archiveCase0 = { name: "complete archive restores R2 bytes and ownership m
   writeFileSync(config,JSON.stringify({name:'synthetic-pencil-archive',compatibility_date:'2026-09-08',r2_buckets:[{binding:'SOURCE',bucket_name:'synthetic-pencil-source'},{binding:'TARGET',bucket_name:'synthetic-pencil-target'}]}));
   const mime='image/png', data='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jU1sAAAAASUVORK5CYII=', bytes=Buffer.from(data,'base64');
   const hash=createHash('sha256').update(mime+'\0').update(bytes).digest('hex'),key=`previews/workspace/flow/${hash}`,customMetadata={workspaceId:'workspace',flowId:'flow',mime};
-  const pdfMime = 'application/pdf', pdf = Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n');
+  const pdfMime = 'application/pdf';
+  const pdf = Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n' + '% archive fixture\n'.repeat(16_000) + '%%EOF\n');
   const attachmentId = '8229d80d-e092-4b8c-a37d-fd719efc9895';
   const pdfHash = createHash('sha256').update(pdfMime + '\0').update(pdf).digest('hex');
   const pdfKey = `uploads/workspace/flow/completed/${attachmentId}/${pdfHash}`;
@@ -101,7 +102,7 @@ const archiveCase0 = { name: "complete archive restores R2 bytes and ownership m
     const source=new DatabaseSync(f.source);
     source.prepare(`INSERT INTO flow_steps (id,revision_id,position,kind,question_type,prompt,required,stable_id,created_at,updated_at,question_settings_json)
       VALUES ('pdf-question','old-revision',2,'question','file_upload','Document',0,'pdf-question',?,?,?)`)
-      .run(stamp,stamp,JSON.stringify({upload:{maxFiles:1,maxBytes:1024,mimeTypes:[pdfMime]}}));
+      .run(stamp,stamp,JSON.stringify({upload:{maxFiles:1,maxBytes:512*1024,mimeTypes:[pdfMime]}}));
     source.prepare("INSERT INTO response_answers (id,response_id,step_id,value_json,created_at,updated_at) VALUES ('pdf-answer','completed','pdf-question','1',?,?)").run(stamp,stamp);
     source.prepare("INSERT INTO response_attachments (id,response_id,step_id,object_key,name,mime,size_bytes) VALUES (?,'completed','pdf-question',?,'document.pdf',?,?)").run(attachmentId,pdfKey,pdfMime,pdf.length);
     source.prepare('UPDATE flow_revisions SET form_settings_json=? WHERE flow_id=?').run(JSON.stringify({linkPreview:{image:{key,mime,alt:'Synthetic image'}}}),'flow');source.close();
