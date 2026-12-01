@@ -93,6 +93,7 @@ contract('FIELD-009', 'records a ten-second video with explicit device access, r
       const range = await page.request.get(signed, { headers: { Range: 'bytes=0-31' } })
       expect(range.status()).toBe(206)
       expect(range.headers()['content-type']).toBe(`${mode}/webm`)
+      expect(range.headers()['content-disposition']).toMatch(/^attachment;/)
       expect(range.headers()['x-content-type-options']).toBe('nosniff')
       expect((await range.body()).length).toBe(32)
       const player = page.getByLabel(`Play submitted ${mode}`)

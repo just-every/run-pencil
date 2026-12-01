@@ -85,7 +85,7 @@ export function registerSubmissionAttachmentRoutes(app: Hono<WorkerEnvironment>)
     const headers = new Headers({
       'Content-Type': item.mime,
       'Content-Length': String(range?.length ?? item.size),
-      'Content-Disposition': `${playable ? 'inline' : 'attachment'}; filename="${fallback}"; filename*=UTF-8''${filename}`,
+      'Content-Disposition': `attachment; filename="${fallback}"; filename*=UTF-8''${filename}`,
       'Content-Security-Policy': "sandbox; default-src 'none'",
     })
     setPrivateHeaders(headers)

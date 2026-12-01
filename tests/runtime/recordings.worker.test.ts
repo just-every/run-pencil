@@ -5,6 +5,7 @@ import type { BuilderDraft, LedgerResponse } from '../../src/core/app/api'
 import { runScheduledMaintenance } from '../../src/core/app/maintenance'
 import type { BackupArchive } from '../../src/core/features/backup/model'
 import { IntegrationConnections } from '../../src/core/platform/config/connections'
+import { sealValue } from '../../src/core/platform/config/sealing'
 import { createPencilPlatform } from '../../src/core/platform/runtime'
 import { ai, aiBindings, answer, theme } from './analysis-fixture'
 import { googleHttp } from './google-import-http'
@@ -55,9 +56,9 @@ contract(['FIELD-009'], 'validates recording custody and sends only opted-in rel
     }
     return owner.call(publicForm + '/responses/upload', body, { auth: false })
   }
-  const tick = (bindings: Partial<typeof aiBindings> = aiBindings) => runScheduledMaintenance(
+  const tick = () => runScheduledMaintenance(
     createScheduledController({ scheduledTime: Date.now(), cron: '* * * * *' }),
-    { ...env, ...bindings, APP_ORIGIN: 'http://localhost' },
+    { ...env, APP_ORIGIN: 'http://localhost' },
   )
 
   const transcript = 'The queue at lunch was far too long.'
@@ -84,25 +85,30 @@ contract(['FIELD-009'], 'validates recording custody and sends only opted-in rel
 
     const submission = form + '/submissions/' + submitted[0]
     const detail = async () => await (await owner.call(submission)).json<{ attachments: Array<{ id: string; stepId: string; transcription: string }> }>()
-    const [clip] = (await detail()).attachments
+    const clip = (await detail()).attachments.find(file => file.stepId === recording.id)!
     const link = submission + '/attachments/' + clip.id + '/link'
     const foreign = await googleHttp()
     expect((await foreign.call(link)).status).toBe(404)
 
-    await tick({})
+    await tick()
     expect((await ai.requests()).length).toBe(0)
     const connections = new IntegrationConnections(createPencilPlatform('http://localhost', env))
     const connection = { provider: 'compatible' as const, model: aiBindings.AI_MODEL, baseUrl: aiBindings.AI_BASE_URL, apiKey: aiBindings.AI_API_KEY }
     await connections.saveAnalysis(connection, foreign.workspace)
-    await tick({})
+    await tick()
     expect((await ai.requests()).length).toBe(0)
     expect((await detail()).attachments.find(file => file.id === clip.id)?.transcription).toBe('queued')
 
+    const legacy = await sealValue(env.SESSION_SECRET, 'analysis', connection)
+    await env.DB.prepare("UPDATE integration_connections SET sealed=? WHERE kind='analysis'").bind(legacy).run()
+    await tick()
+    expect(await ai.requests()).toHaveLength(0)
+
     await connections.saveAnalysis(connection, owner.workspace)
     await ai.script(...submitted.map(() => ({ status: 200, body: { text: transcript } })))
-    await tick({})
-    await tick({})
-    await tick({})
+    await tick()
+    await tick()
+    await tick()
     const requests = await ai.requests()
     expect(requests.map(request => request.path)).toEqual(submitted.map(() => '/v1/audio/transcriptions'))
     for (const request of requests) {

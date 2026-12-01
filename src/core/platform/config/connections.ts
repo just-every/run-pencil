@@ -134,10 +134,10 @@ export class IntegrationConnections {
       ...(analysis.inputRate !== undefined && analysis.outputRate !== undefined ? { AI_INPUT_USD_PER_MILLION_TOKENS: String(analysis.inputRate), AI_OUTPUT_USD_PER_MILLION_TOKENS: String(analysis.outputRate) } : {}),
     } as Parameters<typeof readAiProvider>[0], this.platform.configuration.isLocalDevelopment) : this.platform.ai
     if (analysis && ai.state === 'on') {
-      // Older saved connections recorded their owner workspace only in the audit log.
+      // A legacy connection has no sealed workspace. Use it only when the installation has one workspace.
       const workspaceId = analysis.workspaceId ?? (await this.platform.databaseBinding.prepare(
-        "SELECT workspace_id AS workspaceId FROM audit_entries WHERE kind='connection.saved' AND json_extract(details_json,'$.connection')='analysis' ORDER BY created_at DESC,id DESC LIMIT 1",
-      ).first<{ workspaceId: string }>())?.workspaceId ?? null
+        'SELECT CASE WHEN COUNT(*)=1 THEN MIN(id) END AS workspaceId FROM workspaces',
+      ).first<{ workspaceId: string | null }>())?.workspaceId ?? null
       ai = { ...ai, recordingWorkspaceId: workspaceId }
     }
     const message = 'Saved connection cannot be unlocked. Remove it and reconnect, or restore the installation session secret.'

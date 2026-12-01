@@ -36,7 +36,7 @@ A one-question-at-a-time flow needs server-side continuity across screens: which
 
 ## 7 — `BASE-INPUT-003` assumes uploads are respondent-facing — **Friction**
 
-The clause is written for products where a visitor uploads a file: size and type limits, R2 storage, download disposition, "readable only by an authorised session or through a delivery channel the product contract names". Pencil has no respondent upload at all — file-upload questions are an explicit non-goal — and its only uploads are operator-side CSV contact import and deployment import. The clause still applies, but its "delivery channel" half is dead text here, and a seed reading it as a requirement could conclude it must offer respondent uploads.
+Pencil originally accepted operator-side imports only. FILE-001 and FIELD-009 now accept files and recordings on completed responses. Pencil enforces its manifest limits, stores uploads privately in R2 and serves them with their declared types and a download disposition through session-bound signed links. The inbox uses those same links to play recordings.
 
 ## 8 — `BASE-DATA-003` has no rule for derived artifacts that cite erased records — **Friction**
 
