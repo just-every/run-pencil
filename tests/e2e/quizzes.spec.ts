@@ -17,10 +17,14 @@ contract('LOGIC-004', 'authors, previews and submits a graded quiz and reads its
   const { id } = await call<{ id: string }>('/api/app/flows', { title: 'Colour quiz', slug })
   const base = `/api/app/flows/${id}`
   const read = () => call<BuilderDraft>(`${base}/draft`)
+  await call(`${base}/draft/steps`, { expectedVersion: (await read()).flow.draftVersion,
+    step: { kind: 'question', questionType: 'single_choice', required: true, prompt: 'Which colour is the sky?', choices: [{ value: 'blue', label: 'Blue' }, { value: 'green', label: 'Green' }] },
+  })
+  const [question] = (await read()).steps
+  const passPrompt = `You passed the quiz with {{${question.id}}}`
   for (const step of [
-    { kind: 'question', questionType: 'single_choice', required: true, prompt: 'Which colour is the sky?', choices: [{ value: 'blue', label: 'Blue' }, { value: 'green', label: 'Green' }] },
     { kind: 'completion', questionType: null, prompt: 'Here is your result' },
-    { kind: 'completion', questionType: null, prompt: 'You passed the quiz' },
+    { kind: 'completion', questionType: null, prompt: passPrompt },
   ]) await call(`${base}/draft/steps`, { expectedVersion: (await read()).flow.draftVersion, step })
 
   await page.goto(`/app/flows/${id}/builder`)
@@ -36,7 +40,7 @@ contract('LOGIC-004', 'authors, previews and submits a graded quiz and reads its
   await blue.getByLabel('Points', { exact: true }).fill('2')
   await page.getByLabel('Feedback for correct answers', { exact: true }).fill('Blue is correct.')
   await page.getByRole('button', { name: 'Add outcome rule', exact: true }).click()
-  await page.getByLabel('Completion screen', { exact: true }).selectOption({ label: 'You passed the quiz' })
+  await page.getByLabel('Completion screen', { exact: true }).selectOption({ label: passPrompt })
   await page.getByRole('button', { name: 'Save quiz settings', exact: true }).click()
   await expect(page.getByText('Quiz settings saved. Publish to apply them.', { exact: true })).toBeVisible()
 
@@ -44,7 +48,7 @@ contract('LOGIC-004', 'authors, previews and submits a graded quiz and reads its
   const preview = page.getByRole('region', { name: 'Draft preview', exact: true })
   await preview.getByRole('radio', { name: 'Blue', exact: true }).check()
   await preview.getByRole('button', { name: 'Continue preview', exact: true }).click()
-  await expect(preview.getByRole('heading', { name: 'You passed the quiz', exact: true })).toBeVisible()
+  await expect(preview.getByRole('heading', { name: 'You passed the quiz with Blue', exact: true })).toBeVisible()
   await expect(preview.getByRole('region', { name: 'Quiz result', exact: true })).toContainText('Blue is correct.')
   await preview.getByRole('button', { name: 'Close preview', exact: true }).click()
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
@@ -57,7 +61,7 @@ contract('LOGIC-004', 'authors, previews and submits a graded quiz and reads its
   const at = Number(loadTime.split('.')[1])
   await expect.poll(() => Date.now() - at).toBeGreaterThanOrEqual(manifest.limits.abuse.minimumSecondsFromFormLoadToSubmit * 1000)
   await page.getByRole('button', { name: 'Submit response', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'You passed the quiz', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'You passed the quiz with Blue', exact: true })).toBeVisible()
   const result = page.getByRole('region', { name: 'Quiz result', exact: true })
   await expect(result).toContainText('2 points')
   await expect(result).toContainText('Blue is correct.')

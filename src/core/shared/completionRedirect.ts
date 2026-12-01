@@ -24,7 +24,7 @@ export function completionRedirectIssues(flow: Pick<PublicFlow,'steps'|'choices'
     if (url.protocol !== 'https:' || url.username || url.password || !(settings?.redirectOrigins ?? []).includes(url.origin)) return issue('Completion redirect origin must be an approved HTTPS origin, without credentials.')
     // Reject template syntax: only explicitly declared query mappings can send answers.
     if (/[{}]|\*\|/.test(redirect.url)) return issue('Use declared redirect parameters instead of recall tokens in the URL.')
-    const operands = new Set([...earlierRecallQuestions(flow,step.id).map(item => item.id), ...(settings?.hiddenFields ?? []).map(field => `hidden:${field.id}`), ...(settings?.calculations ?? []).map(variable => `variable:${variable.id}`)])
+    const operands = new Set([...earlierRecallQuestions({ ...flow, formSettings: settings },step.id).map(item => item.id), ...(settings?.hiddenFields ?? []).map(field => `hidden:${field.id}`), ...(settings?.calculations ?? []).map(variable => `variable:${variable.id}`)])
     const invalid = redirect.parameters.find(item => !operands.has(item.operand))
     return invalid ? issue(`Redirect parameter ${invalid.name} references a missing or off-path operand ${invalid.operand}.`) : []
   })

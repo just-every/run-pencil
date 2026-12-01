@@ -8061,7 +8061,7 @@
       "executable": false
     },
     "src/core/shared/answerRecall.ts": {
-      "sha256": "1a49d3f272e087f01d07c9beb6a57ccb037bd1f5cdd68d2b0e5af25754a60642",
+      "sha256": "045ef52d09718e1518d0d8188c56a80c67e233d9456785eb97b157a85f1ae2c2",
       "executable": false
     },
     "src/core/shared/answers.ts": {
@@ -8109,7 +8109,7 @@
       "executable": false
     },
     "src/core/shared/completionRedirect.ts": {
-      "sha256": "9a71907fe9d352ce242fa3a42f7fb8ee47a0292a502c9a096fb0489ed3c710ba",
+      "sha256": "4333a5bd2b99b408ddb727243ee76b5917e0423f4324f53198db77af80287c5f",
       "executable": false
     },
     "src/core/shared/conditions.ts": {
@@ -9013,7 +9013,7 @@
       "executable": false
     },
     "tests/e2e/quizzes.spec.ts": {
-      "sha256": "f3210d252dde7e3f34fae9027fa747c6f738eef5303060800b27be0ea5f8c094",
+      "sha256": "ec15889edb7994828c400eee8f109e0a6eefebb93f82d044e8249293335783d3",
       "executable": false
     },
     "tests/e2e/randomized-order.spec.ts": {
