@@ -6,6 +6,7 @@ import { displayCalendarDate } from '../../shared/dateFormat'
 import { retainedAnswer } from './retainedAnswer'
 import { NotFoundError } from '../../shared/errors'
 import { aggregateRevision } from './aggregate'
+import { screenLayout } from '../../shared/screenLayout'
 import { booleanAnswer } from './answerSummary'
 import { displayContactAnswer } from '../../shared/contactAnswers'
 import { isContactType } from './contactReports'
@@ -153,13 +154,23 @@ export class ReportingRepository {
     const revision = await this.binding.prepare(`SELECT f.workspace_id AS workspaceId,f.id AS flowId FROM flow_revisions v JOIN flows f ON f.id=v.flow_id WHERE v.id=? AND v.state='published'`).bind(revisionId).first<{workspaceId:string;flowId:string}>()
     if (!revision) throw new NotFoundError('This published revision is unavailable.')
     const [steps, choices] = await this.binding.batch([
-      this.binding.prepare(`SELECT s.revision_id AS revisionId, s.stable_id AS id, s.prompt, s.question_type AS questionType, s.question_settings_json AS settingsJson, s.position,
+      this.binding.prepare(`SELECT s.revision_id AS revisionId, s.stable_id AS id, s.kind, s.prompt, s.question_type AS questionType, s.question_settings_json AS settingsJson, s.position,
         COALESCE(m.reached,0) AS reached, COALESCE(m.dropped,0) AS dropped FROM flow_steps s
         LEFT JOIN revision_step_metric_counters m ON m.revision_id = s.revision_id AND m.step_stable_id = s.stable_id
         WHERE s.revision_id = ? ORDER BY s.position`).bind(revisionId),
       this.binding.prepare(`SELECT s.revision_id AS revisionId, c.stable_id AS id, c.label, s.stable_id AS stepId FROM choice_options c JOIN flow_steps s ON s.id = c.step_id WHERE s.revision_id = ? ORDER BY c.position`).bind(revisionId),
     ])
-    return aggregateRevision(this.binding, { ...revision, filter: { ...filter, revisionId, offset: undefined }, cutoff }, steps.results as ReportStep[], choices.results as ReportChoice[])
+    const reportSteps = steps.results as ReportStep[]
+    if (reportSteps.some(step => step.kind === 'statement')) {
+      const screenMetrics = new Map<string, Pick<ReportStep, 'reached' | 'dropped'>>()
+      for (const { settingsJson, reached, dropped } of reportSteps) {
+        const layout = screenLayout({ questionSettings: JSON.parse(settingsJson ?? '{}') })
+        for (const id of layout?.questionIds ?? []) screenMetrics.set(id, { reached, dropped })
+      }
+      // Inline statements appear as soon as their screen is reached, before any answer is saved.
+      for (const step of reportSteps) if (step.kind === 'statement') Object.assign(step, screenMetrics.get(step.id))
+    }
+    return aggregateRevision(this.binding, { ...revision, filter: { ...filter, revisionId, offset: undefined }, cutoff }, reportSteps, choices.results as ReportChoice[])
   }
 
   async revisionComparison(workspaceId: string, flowId: string, offset = 0) {

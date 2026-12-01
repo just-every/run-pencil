@@ -11,8 +11,7 @@ import { inlineCode } from './inline-code.ts';
 import type { AnchorCheck, LinkContext } from './links.ts';
 import { createSlugger } from './slug.ts';
 
-// One Markdown file to static HTML with react-markdown 6 and remark-gfm 1, build-time dev dependencies that never ship in
-// the app. Raw HTML stays disabled (it renders as text), and the output carries classes only: no style or event attributes.
+// One Markdown file to static HTML with react-markdown 6 and remark-gfm 1. Raw HTML stays disabled (it renders as text), and the output carries classes only: no style or event attributes.
 
 export type RenderedPage = {
   title: string;

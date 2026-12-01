@@ -13,8 +13,7 @@ import { formAnswerContext } from '../../shared/calculationContext'
 import { remapCalculations } from '../../shared/calculationRemap'
 import { formSettings, hiddenSettingsIssue, hiddenPublicationIssues, normalizeHidden, hiddenAnswers, type FormSettings } from '../../shared/hiddenFields'
 import { screenChanges } from './screen-authoring'
-import type { ScreenLayout } from '../../shared/screenLayout'
-import { visibilityCondition } from '../../shared/screenLayout'
+import { screenLayout, visibilityCondition, type ScreenLayout } from '../../shared/screenLayout'
 import { evaluateCondition } from '../../shared/conditions'
 import { remapLayoutSettings } from '../../shared/screenLayout'
 import { answerIssue, isUnanswered } from '../../shared/answers'
@@ -28,6 +27,7 @@ import { withQuestionImageUrls } from './question-image-delivery'
 import type { QuestionImageAssets } from './question-image-assets'
 import { questionImagePublicationIssues, validateDraftQuestionImages } from './question-image-validation'
 import { imageChoicesSupported, questionImageReference, type QuestionImageReference } from '../../shared/questionImages'
+import { statementSettingsIssue } from '../../shared/statement'
 import { questionVideoIssues } from '../../shared/questionVideo'
 import { paymentStepSettingsIssue } from '../../shared/payments'
 import { templateStructure, type FlowTemplateId } from './templates'
@@ -42,10 +42,9 @@ import { resolveNextStep, validateRevisionGraph, type BranchPredicateKind } from
 import type { FlowRepository, StoredBranchRule, StoredChoice, StoredStep } from './repository'
 
 
-type StepKind = 'welcome' | 'question' | 'payment' | 'completion'
 type DraftChoiceInput = { id?: string; newId?: string; value: string; label: string; image?: QuestionImageReference | null }
 type DraftStepInput = {
-  kind: StepKind
+  kind: StoredStep['kind']
   questionType: QuestionType | null
   prompt: string
   helperText?: string | null
@@ -89,7 +88,7 @@ export class FlowService {
     workspaceId: string
     flow: { id: string; slug: string; title: string; status: 'draft' | 'open' | 'closed' | 'archived'; draftVersion: number; lastActivityAt: string; createdAt: string; updatedAt: string }
     revisions: Array<{ id: string; number: number; state: 'draft' | 'published'; title: string; publishedAt: string | null; createdAt: string; updatedAt: string }>
-    steps: Array<{ id: string; revisionId: string; position: number; kind: StepKind; questionType: QuestionType | null; prompt: string; helperText: string | null; required: boolean; createdAt: string; updatedAt: string }>
+    steps: Array<{ id: string; revisionId: string; position: number; kind: StoredStep['kind']; questionType: QuestionType | null; prompt: string; helperText: string | null; required: boolean; createdAt: string; updatedAt: string }>
     choices: Array<{ id: string; stepId: string; value: string; label: string; position: number; createdAt: string; updatedAt: string }>
   }) {
     await this.repository.ensureFlow({ ...input.flow, workspaceId: input.workspaceId })
@@ -289,6 +288,8 @@ export class FlowService {
     const videoIssues = questionVideoIssues(draft.steps.map(step => step.id === selected.id ? proposedStep : step))
     if (videoIssues.length) throw new ValidationError('Question video settings are invalid.', videoIssues)
     if (!typeSettingsValid(selectedQuestionType, questionSettings ?? {})) throw new ValidationError('This question has invalid type-specific settings.')
+    const statementIssue = statementSettingsIssue(selected.kind, questionSettings)
+    if (statementIssue) throw new ValidationError(statementIssue)
     const paymentIssue = paymentStepSettingsIssue(selected.kind, questionSettings)
     if (paymentIssue) throw new ValidationError(paymentIssue)
     const structured = ['single_choice', 'multiple_choice', 'priority', 'dropdown', 'matrix'].includes(selectedQuestionType ?? '')
@@ -350,7 +351,7 @@ export class FlowService {
     return saved?{kind:'updated' as const,draftVersion:input.expectedVersion+1}:draftConflict((await this.requireWorkspaceFlow(input.workspaceId,input.flowId)).draftVersion)
   }
 
-  async addDraftStep(input: { operatorId?: string; workspaceId: string; flowId: string; expectedVersion: number; step: DraftStepInput }) {
+  async addDraftStep(input: { operatorId?: string; workspaceId: string; flowId: string; expectedVersion: number; step: DraftStepInput; afterStepId?: string }) {
     const draft = await this.getBuilderDraft(input.workspaceId, input.flowId)
     if (input.expectedVersion !== draft.flow.draftVersion) return draftConflict(draft.flow.draftVersion)
     if (draft.flow.status === 'archived') throw new ValidationError('Duplicate an archived flow to create an editable draft.')
@@ -358,22 +359,47 @@ export class FlowService {
     const capacityIssue = structureLimitIssue([...draft.steps, input.step])
     if (capacityIssue) throw new ValidationError(capacityIssue)
     if ((input.step.choices?.length ?? 0) > choiceLimit(input.step.questionType)) throw new ValidationError('This question exceeds its configured choice limit.')
-    const completionIndex = draft.steps.findIndex((step) => step.kind === 'completion')
-    const position = input.step.kind === 'welcome' ? 0 : (input.step.kind === 'question' || input.step.kind === 'payment') && completionIndex >= 0 ? completionIndex : draft.steps.length
-    const following = draft.steps[position]
-    const previous = draft.steps[position - 1]
-    const nextId = input.step.nextStepId ?? (input.step.kind === 'completion' ? null : following?.id ?? null)
-    // Complete an unfinished sequence, but preserve every existing answer path.
-    // Inserting before a completion never opts earlier questions into this one.
-    const connectPrevious = !following && previous && previous.kind !== 'completion' && previous.nextStepId === null ? previous.id : undefined
+    const completionIndex = draft.steps.findIndex(step => step.kind === 'completion')
+    const defaultPosition = input.step.kind === 'completion' || completionIndex < 0 ? draft.steps.length : completionIndex
+    const canPrecedeStatement = (step: StoredStep['kind']) => step !== 'completion' && step !== 'payment'
+    const afterIndex = input.afterStepId
+      ? draft.steps.findIndex(step => step.id === input.afterStepId)
+      : input.step.kind === 'statement' ? draft.steps.slice(0, defaultPosition).findLastIndex(step => canPrecedeStatement(step.kind)) : -1
+    if (input.afterStepId && (input.step.kind !== 'statement' || afterIndex < 0 || !canPrecedeStatement(draft.steps[afterIndex].kind))) {
+      throw new ValidationError('Choose a welcome screen, question or statement after which to insert the statement.')
+    }
+    if (input.step.kind === 'statement' && afterIndex < 0) throw new ValidationError('Add a welcome screen or question before adding a statement.')
+    const insertionIndex = input.step.kind === 'welcome' ? 0 : afterIndex >= 0 ? afterIndex + 1 : defaultPosition
+    const following = draft.steps[insertionIndex]
+    const previous = draft.steps[insertionIndex - 1]
+    const position = following?.position ?? (previous ? previous.position + 1 : 0)
     const now = new Date().toISOString()
     const stableId = ulid()
     const stepId = ulid()
+    // Explicit insertion splices the default path and preserves existing branch edges.
+    const nextId = afterIndex >= 0
+      ? input.step.nextStepId === undefined ? previous.nextStepId ?? following?.id ?? null : input.step.nextStepId
+      : input.step.nextStepId ?? (input.step.kind === 'completion' ? null : following?.id ?? null)
+    const connectPrevious = afterIndex >= 0 || (!following && previous && previous.kind !== 'completion' && previous.nextStepId === null) ? previous.id : undefined
+    const layoutOwner = afterIndex >= 0 && following ? draft.steps.find(step => {
+      const ids = screenLayout(step)?.questionIds
+      return ids && ids.includes(previous.id) && previous.nextStepId === following.id && ids.includes(following.id)
+    }) : undefined
+    const layout = layoutOwner && screenLayout(layoutOwner)
+    if (layout?.randomize) throw new ValidationError('Turn off question randomization before inserting a statement in this screen.')
+    const layoutChange = layoutOwner && layout ? {
+      id: layoutOwner.id,
+      settings: { ...layoutOwner.questionSettings, screen: { ...layout, questionIds: layout.questionIds.flatMap(id => id === previous.id ? [id, stableId] : [id]) } },
+    } : undefined
     const videoIssues = questionVideoIssues([...draft.steps, { ...input.step, id: stableId }])
     if (videoIssues.length) throw new ValidationError('Question video settings are invalid.', videoIssues)
     if (input.step.kind === 'question' && !input.step.questionType) throw new ValidationError('A question needs a question type.')
     if (input.step.kind !== 'question' && input.step.questionType) throw new ValidationError('Only questions can have a question type.')
     if (!typeSettingsValid(input.step.questionType, input.step.questionSettings ?? {})) throw new ValidationError('This question has invalid type-specific settings.')
+    const statementIssue = statementSettingsIssue(input.step.kind, input.step.questionSettings)
+    if (statementIssue) throw new ValidationError(statementIssue)
+    if (input.step.kind === 'statement' && (input.step.required || input.step.choices?.length)) throw new ValidationError('A statement cannot have choices or require an answer.')
+    if (layoutChange && nextId !== following?.id) throw new ValidationError('A statement inside a page or group must lead to the next block on the screen.')
     const paymentIssue = paymentStepSettingsIssue(input.step.kind, input.step.questionSettings)
     if (paymentIssue) throw new ValidationError(paymentIssue)
     const inputChoices = input.step.choices ?? []
@@ -388,7 +414,7 @@ export class FlowService {
     })
     if (choices.some((choice) => !choice.value || !choice.label)) throw new ValidationError('Every choice needs a value and label.')
     const created = await this.repository.createDraftStep({ operatorId: input.operatorId,
-      flowId: input.flowId, revisionId: draft.revision.id, expectedVersion: input.expectedVersion, now, connectPrevious,
+      flowId: input.flowId, revisionId: draft.revision.id, expectedVersion: input.expectedVersion, now, connectPrevious, layoutChange,
       step: {
         id: stepId, revisionId: draft.revision.id, position, stableId, kind: input.step.kind,
         questionType: input.step.questionType, prompt: input.step.prompt.trim(), helperText: input.step.helperText ?? null,
@@ -411,6 +437,7 @@ export class FlowService {
       workspaceId: input.workspaceId,
       flowId: input.flowId,
       expectedVersion: input.expectedVersion,
+      ...(source.kind === 'statement' ? { afterStepId: source.id } : {}),
       step: { ...source, kind: source.kind, questionType: source.questionType, choices: draft.choices.filter((choice) => choice.stepId === source.id).map(({ id, value, label, image }) => ({ id, value, label, image })) },
     })
   }
@@ -418,9 +445,16 @@ export class FlowService {
   async deleteDraftStep(input: { operatorId?: string; workspaceId: string; flowId: string; expectedVersion: number; stepId: string }) {
     const draft = await this.getBuilderDraft(input.workspaceId, input.flowId)
     if (input.expectedVersion !== draft.flow.draftVersion) return draftConflict(draft.flow.draftVersion)
-    if (!draft.steps.some(step => step.id === input.stepId)) throw new NotFoundError('The requested draft step does not exist.')
+    const step = draft.steps.find(step => step.id === input.stepId)
+    if (!step) throw new NotFoundError('The requested draft step does not exist.')
     const now = new Date().toISOString()
-    const deleted = await this.repository.deleteDraftStep({ operatorId: input.operatorId, flowId: input.flowId, revisionId: draft.revision.id, expectedVersion: input.expectedVersion, now, stepStableId: input.stepId })
+    const owner = step.kind === 'statement' ? draft.steps.find(entry => screenLayout(entry)?.questionIds.includes(step.id)) : undefined
+    const layout = owner && screenLayout(owner)
+    const deleted = await this.repository.deleteDraftStep({
+      operatorId: input.operatorId, flowId: input.flowId, revisionId: draft.revision.id, expectedVersion: input.expectedVersion, now, stepStableId: step.id,
+      ...(step.kind === 'statement' ? { reconnectTo: step.nextStepId, closeGapAt: step.position } : {}),
+      ...(owner && layout ? { layoutChange: { id: owner.id, settings: { ...owner.questionSettings, screen: { ...layout, questionIds: layout.questionIds.filter(id => id !== step.id) } } } } : {}),
+    })
     if (!deleted) return draftConflict((await this.requireWorkspaceFlow(input.workspaceId, input.flowId)).draftVersion)
     return { kind: 'deleted' as const, draftVersion: input.expectedVersion + 1 }
   }

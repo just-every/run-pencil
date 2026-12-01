@@ -47,7 +47,7 @@ export function surveyMonkeySource(input: ImportInput, survey: Record<string, an
       if (forbiddenColumn(prompt) || forbiddenColumn(question.id)) {report(location,'Private source field',family,'unsupported','Not imported','Network and IP identities are not retained.');continue}
       const step: ImportStep = {id:stableId(scope,question.id),sourceId:question.id,sourceType:`${family}/${subtype}`,kind:'question',questionType:null,prompt,helperText:null,required:!!question.required,settings:{},choices:[],next:null}
       const answers = object(question.answers), choices = list(answers.choices), rows = list(answers.rows)
-      if (family === 'presentation' && !form.steps.length) {step.kind='welcome';step.required=false}
+      if (family === 'presentation' && subtype === 'descriptive_text') {step.kind=form.steps.length?'statement':'welcome';step.required=false}
       else if (family === 'open_ended' && ['single','essay'].includes(subtype)) {
         step.questionType=subtype==='essay'?'long_text':'short_text'
         const validation = object(question.validation)
@@ -103,11 +103,12 @@ export function surveyMonkeySource(input: ImportInput, survey: Record<string, an
         report(`${location}/answers/rows/0`,step.helperText ?? prompt,'scale row','imported','Single row retained as question context','A one-row rating maps to a native opinion scale.')
         choices.forEach((choice,choiceIndex)=>{const supported=choiceIndex===0||choiceIndex===choices.length-1||choices.length%2===1&&choiceIndex===Math.floor(choices.length/2),numeric=plain(choice.text)===String(choice.weight);report(`${location}/answers/choices/${choiceIndex}`,plain(choice.text),'scale choice',supported||numeric?'imported':'changed',supported?'Scale label retained':numeric?'Numeric scale value retained':'Intermediate label not shown','Native scales retain low, middle and high labels; every source weight stays numeric.')})
       } else {
-        report(location,prompt,step.sourceType,'unsupported','Not imported',family==='presentation'?'Descriptive text after the leading item awaits FIELD-011.':'Matrix, ranking and other unsupported question types await their field clauses.')
+        report(location,prompt,step.sourceType,'unsupported','Not imported','Matrix, ranking and other unsupported question types await their field clauses.')
         continue
       }
       form.steps.push(step)
-      report(location,prompt,step.sourceType,'imported',step.kind==='welcome'?'Leading text becomes a welcome screen':'Question retained','The uploaded files are data; no source account is contacted.')
+      report(location,prompt,step.sourceType,'imported',step.kind==='welcome'?'Leading text becomes a welcome screen':step.kind==='statement'?'Statement screen':'Question retained','The uploaded files are data; no source account is contacted.')
+      if (step.kind === 'statement' && question.headings[0]?.heading !== prompt) report(`${location}/headings/0`, prompt, 'heading', 'changed', 'Plain text retained', 'Source HTML formatting and links are omitted.')
       for(const key of ['skip_logic','display_logic','logic','advanced_branching']) if(question[key]!==undefined) report(`${location}/${key}`,prompt,key,'unsupported','Not imported','This file does not provide a supported, documented condition mapping. Repair routing before publication; no source condition is guessed.')
       for(const [headingIndex,heading] of question.headings.entries()) if(headingIndex>0) report(`${location}/headings/${headingIndex}`,plain(object(heading).heading),'heading','unsupported','Not imported','Additional question headings are not reproduced.')
     }

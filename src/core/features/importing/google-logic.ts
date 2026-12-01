@@ -4,9 +4,9 @@ export type GoogleNavigation={step:ImportStep;section:number;option:number;value
 export function googleLogic(form:ImportForm,sections:GoogleSection[],actions:GoogleNavigation[],completion:ImportStep) {
   const entries=sections.flatMap(s=>s.entries.length?s.entries:[null])
   for(const [i,step] of entries.entries()) if(step) step.next=i===entries.length-1?completion.id:entries[i+1]?.id??null
-  // An omitted first item has no predecessor: invalidate the first native question.
+  // An omitted first item has no predecessor: invalidate the first native screen.
   const incomplete=new Set<ImportStep>()
-  if(entries[0]===null) { const first=form.steps.find(s=>s.kind==='question'); if(first) incomplete.add(first) }
+  if(entries[0]===null) { const first=form.steps[0]; if(first) incomplete.add(first) }
   for(const action of actions) {
     const {step,section}=action, current=sections[section]
     let reason='',destination:ImportStep|undefined

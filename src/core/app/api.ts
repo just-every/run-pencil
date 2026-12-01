@@ -6,7 +6,7 @@ export type TeamTemplate = {id:string;name:string;createdAt:string;createdBy:str
 export type FlowStep = {
   id: string
   position: number
-  kind: 'welcome' | 'question' | 'payment' | 'completion'
+  kind: 'welcome' | 'question' | 'statement' | 'payment' | 'completion'
   questionType: QuestionType | null
   prompt: string
   helperText: string | null
@@ -155,7 +155,7 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(input),
     }),
-  addDraftStep: (flowId: string, input: { expectedVersion: number; step: { kind: FlowStep['kind']; questionType: FlowStep['questionType']; prompt: string; helperText?: string | null; required?: boolean; nextStepId?: string | null; questionSettings?: Record<string, unknown> | null; choices?: Array<{ value: string; label: string }> } }) =>
+  addDraftStep: (flowId: string, input: { expectedVersion: number; afterStepId?: string; step: { kind: FlowStep['kind']; questionType: FlowStep['questionType']; prompt: string; helperText?: string | null; required?: boolean; nextStepId?: string | null; questionSettings?: Record<string, unknown> | null; choices?: Array<{ value: string; label: string }> } }) =>
     request<{ kind: 'created'; draftVersion: number; step: FlowStep } | { kind: 'conflict'; latestVersion: number }>(`/api/app/flows/${encodeURIComponent(flowId)}/draft/steps`, { method: 'POST', body: JSON.stringify(input) }),
   duplicateDraftStep: (flowId: string, stepId: string, expectedVersion: number) =>
     request<{ kind: 'created'; draftVersion: number; step: FlowStep } | { kind: 'conflict'; latestVersion: number }>(`/api/app/flows/${encodeURIComponent(flowId)}/draft/steps/${encodeURIComponent(stepId)}/duplicate`, { method: 'POST', body: JSON.stringify({ expectedVersion }) }),
@@ -213,7 +213,7 @@ export type LedgerResponse = { payment?: import('../shared/payments').LedgerPaym
   verifiedEmail?:string
   verifiedSubject?:string; consents?:import('../shared/marketingConsent').ConsentRecord[]; calculations:Array<{id:string;name:string;type:'number'|'text';value:number|string|null}>; hiddenFields:Array<{id:string;name:string;type:import('../shared/hiddenFields').HiddenField['type'];value:string|number|boolean}>;identityMode:'anonymous'|'identified';discardedParameters:number; collector: { id: string; name: string; channel: string }; omittedQuestions: Array<{ stepId: string; label: string; position: number; questionType?: string }>; participant?: { id: string; name: string | null; email: string | null }; id: string; revisionId: string; revisionNumber: number; source: string; startedAt: string | null; completedAt: string; releasedAt: string | null; state: 'released' | 'quarantined'; quarantineReason: string | null; answers: Array<{ prefill?: import('../shared/knownDataPrefill').PrefillMarker; stepId: string; label: string; position: number; questionType: string; value: unknown; displayValue: string }> }
 export type Ledger = { flow: { id: string; title: string; slug: string }; cutoff: string; filter: LedgerFilter; revisions: Array<{ calculations:Array<Pick<import('../shared/calculations').Calculation,'id'|'name'|'type'>>; hiddenFields:Array<Pick<import('../shared/hiddenFields').HiddenField,'id'|'name'|'type'>>; id: string; number: number; isCurrent: number }>; total: number; responses: LedgerResponse[] }
-export type QuestionReport = { revisionId?: string; importedAnswered: number; summary: import('../features/reporting/answerSummary').AnswerSummary; id: string; prompt: string; questionType: string | null; reached: number; dropped: number; answered: number; choices: Array<{ id: string; label: string }>; distribution: Array<{ value: unknown; label: string; count: number }>; distributionLabel: string }
+export type QuestionReport = { kind?: FlowStep['kind']; revisionId?: string; importedAnswered: number; summary: import('../features/reporting/answerSummary').AnswerSummary; id: string; prompt: string; questionType: string | null; reached: number; dropped: number; answered: number; choices: Array<{ id: string; label: string }>; distribution: Array<{ value: unknown; label: string; count: number }>; distributionLabel: string }
 function query(filter: LedgerFilter) { return new URLSearchParams(Object.entries(filter).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)])).toString() }
 export type RevisionComparison = { revisionCount?: number; offset?: number; nextOffset?: number; flow: { id: string; title: string; slug: string }; revisions: Array<{ id: string; number: number; isCurrent: number }>; questions: Array<{ id: string; answered: number; eligibleResponses: number; versions: Array<QuestionReport & { revisionId: string; eligibleResponses: number }> }> }
 

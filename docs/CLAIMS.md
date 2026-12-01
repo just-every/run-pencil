@@ -29,7 +29,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | TMPL-002 | Team templates | target | done | `src/core/features/flows/team-templates.ts`; `tests/runtime/team-templates.worker.test.ts`; `tests/e2e/team-templates.spec.ts` |
 | AI-001 | Generate a form from a prompt or a document | target | partial | `tests/runtime/feedback-rewrites.worker.test.ts`; `tests/e2e/analysis.spec.ts`; `tests/runtime/studio-scenario.ts`; `tests/e2e/studio-journey.ts`; `tests/runtime/feedback-rewrites.worker.test.ts`; `tests/runtime/studio-scenario.ts`; `tests/e2e/analysis.spec.ts`; `tests/e2e/studio-journey.ts` |
 | FLOW-001 | Lifecycle | published | done | `tests/runtime/foundation.worker.test.ts` |
-| FLOW-002 | Ordered steps | published | done | `tests/e2e/journey.spec.ts` |
+| FLOW-002 | Ordered steps | published | done | `tests/e2e/journey.spec.ts`; `tests/e2e/statements.spec.ts` |
 | FLOW-003 | Question types | published | done | `tests/e2e/new-question-types.spec.ts`; `tests/runtime/new-question-types.worker.test.ts` |
 | FLOW-004 | Saved edits | published | done | `tests/e2e/review-corrections.spec.ts` |
 | FLOW-005 | Branching | published | done | `tests/e2e/journey.spec.ts`; `tests/e2e/publication-zone.spec.ts`; `tests/e2e/review-corrections.spec.ts` |
@@ -39,7 +39,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | FLOW-009 | Live edits | published | done | `tests/runtime/distribution.worker.test.ts`; `tests/runtime/journey.worker.test.ts` |
 | FLOW-010 | Closure | published | done | `tests/e2e/publication-zone.spec.ts` |
 | FLOW-011 | Duplication | published | done | `tests/runtime/foundation.worker.test.ts` |
-| FLOW-012 | Valid references | published | done | `tests/runtime/conditions.worker.test.ts` |
+| FLOW-012 | Valid references | published | done | `tests/runtime/conditions.worker.test.ts`; `tests/runtime/statements.worker.test.ts` |
 | FLOW-013 | Reachable termination | published | done | `tests/runtime/graph-reachability.worker.test.ts` |
 | FLOW-014 | Valid questions | published | done | `tests/e2e/review-corrections.spec.ts` |
 | FLOW-015 | Stable structure IDs | published | done | `tests/contract/data-release.contract.test.ts`; `tests/runtime/foundation.worker.test.ts` |
@@ -59,7 +59,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | FIELD-008 | Classic page layout | target | done | `src/core/shared/screenLayout.ts`; `src/core/features/flows/screen-validation.ts`; `tests/runtime/pages.worker.test.ts`; `tests/e2e/pages.spec.ts` |
 | FIELD-009 | Video and audio answers | target | missing |  |
 | FIELD-010 | "Other (please specify)" and "None of the above" | target | partial | `src/core/shared/otherChoices.ts`; `src/core/shared/ui/ChoiceQuestionInput.tsx`; `src/core/features/importing/choice-response.ts`; `tests/runtime/other-choices.worker.test.ts`; `tests/e2e/other-choices.spec.ts` |
-| FIELD-011 | Statement screens anywhere in the flow | target | partial | `src/core/features/importing/fields.ts`; `tests/e2e/journey.spec.ts`; `tests/runtime/form-import.worker.test.ts` |
+| FIELD-011 | Statement screens anywhere in the flow | target | partial | `src/core/features/flows/ui/StatementSettings.tsx`; `src/core/shared/ui/StatementContent.tsx`; `tests/e2e/statements.spec.ts`; `tests/runtime/statements.worker.test.ts` |
 | FIELD-012 | Question groups | target | partial | `src/core/shared/screenLayout.ts`; `src/core/features/importing/typeform-groups.ts`; `tests/runtime/groups.worker.test.ts`; `tests/e2e/groups.spec.ts` |
 | FIELD-013 | Text answer validation | target | done | `src/core/shared/textValidation.ts`; `src/core/features/flows/ui/TextSettings.tsx`; `tests/runtime/new-question-types.worker.test.ts`; `tests/runtime/form-import.worker.test.ts`; `tests/e2e/text-validation.spec.ts` |
 | FIELD-014 | Long choice lists and long forms | target | partial | `src/core/shared/formLimits.ts`; `src/core/shared/choiceLists.ts`; `tests/runtime/long-forms.worker.test.ts`; `tests/e2e/long-choices.spec.ts` |
@@ -103,7 +103,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | DIST-019 | Restricted access | published | done | `src/core/features/restricted-access/`; `migrations/core/0050_restricted_access.sql`; `tests/runtime/restricted-access.worker.test.ts`; `tests/e2e/restricted-access.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs` |
 | DIST-020 | Link previews and search indexing | target | done | `tests/e2e/rendering-migration.spec.ts`; `tests/e2e/authoring.spec.ts`; `tests/runtime/brand.worker.test.ts`; `tests/e2e/distribution-foundation.spec.ts`; `tests/e2e/save-resume.spec.ts`; `tests/runtime/typeform-definition.worker.test.ts`; `tests/runtime/brand.worker.test.ts`; `tests/e2e/rendering-migration.spec.ts`; `scripts/deployment-data.check.mjs` |
 | DIST-021 | Forwarded landing-page parameters | target | missing |  |
-| RESP-001 | One question at a time | published | done | `tests/e2e/public-flow.spec.ts` |
+| RESP-001 | One question at a time | published | done | `tests/e2e/public-flow.spec.ts`; `tests/e2e/statements.spec.ts` |
 | RESP-002 | Truthful progress | published | done | `tests/e2e/question-progress.spec.ts` |
 | RESP-003 | Answers | published | done | `tests/e2e/new-question-types.spec.ts`; `tests/e2e/respondent-accessibility.spec.ts`; `tests/e2e/question-progress.spec.ts` |
 | RESP-004 | Back navigation | published | done | `tests/e2e/journey.spec.ts`; `tests/e2e/question-progress.spec.ts`; `tests/runtime/journey.worker.test.ts` |
@@ -141,7 +141,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | WORK-004 | Workflow reminders and escalation | target | missing |  |
 | WORK-005 | Submission PDFs and generated documents | target | partial | `src/core/features/submissions/pdf-routes.ts`; `src/core/features/submissions/ui/SubmissionDetail.tsx`; `tests/runtime/submission-pdfs.worker.test.ts`; `tests/runtime/submissions.worker.test.ts`; `tests/e2e/response-search.spec.ts` |
 | RSLT-001 | Response summary | published | done | `tests/runtime/journey.worker.test.ts`; `tests/runtime/ledger-filters.worker.test.ts`; `tests/runtime/reporting-bounded.worker.test.ts`; `tests/e2e/answer-results.spec.ts`; `tests/e2e/distribution-foundation.spec.ts`; `tests/e2e/imported-results.spec.ts`; `tests/e2e/reporting-counts.spec.ts` |
-| RSLT-002 | Drop-off by question | published | done | `tests/e2e/answer-results.spec.ts`; `tests/e2e/imported-results.spec.ts` |
+| RSLT-002 | Drop-off by question | published | done | `tests/e2e/answer-results.spec.ts`; `tests/e2e/imported-results.spec.ts`; `tests/runtime/statements.worker.test.ts` |
 | RSLT-003 | Stated denominators | published | done | `tests/runtime/journey.worker.test.ts`; `tests/runtime/ledger-filters.worker.test.ts`; `tests/runtime/reporting-bounded.worker.test.ts`; `tests/e2e/answer-results.spec.ts`; `tests/e2e/distribution-foundation.spec.ts`; `tests/e2e/imported-results.spec.ts`; `tests/e2e/reporting-counts.spec.ts`; `tests/e2e/analysis.spec.ts` |
 | RSLT-004 | Device split | published | partial | `tests/runtime/journey.worker.test.ts`; `tests/runtime/distribution.worker.test.ts`; `tests/runtime/retention-schedule.worker.test.ts`; `tests/runtime/upgrades.worker.test.ts`; `scripts/deployment-data.check.mjs`; `tests/e2e/answer-results.spec.ts`; `tests/e2e/ledger-filters.spec.ts` |
 | RSLT-005 | Results across revisions | published | done | `tests/e2e/answer-results.spec.ts`; `tests/e2e/reporting-bounded.spec.ts`; `tests/runtime/journey.worker.test.ts` |
@@ -199,7 +199,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | IMPORT-004 | Durable replay and reversal | published | done | `tests/e2e/form-import.spec.ts`; `tests/e2e/google-forms-import.spec.ts`; `tests/e2e/import-acknowledgement.spec.ts` |
 | IMPORT-005 | SurveyMonkey migration | target | partial | `tests/runtime/form-import.worker.test.ts`; `tests/e2e/surveymonkey-import.spec.ts` |
 | IMPORT-006 | Jotform migration | target | missing |  |
-| IMPORT-007 | Typeform and Google Forms by connection | target | partial | `src/core/features/importing/typeform-definition.ts`; `tests/runtime/typeform-definition.worker.test.ts`; `tests/e2e/google-forms-import.spec.ts`; `tests/e2e/form-import.spec.ts` |
+| IMPORT-007 | Typeform and Google Forms by connection | target | partial | `src/core/features/importing/typeform-definition.ts`; `tests/runtime/typeform-definition.worker.test.ts`; `tests/e2e/google-forms-import.spec.ts`; `tests/e2e/form-import.spec.ts`; `tests/runtime/statements.worker.test.ts` |
 | IMPORT-008 | Up-and-comer and Microsoft exports | target | missing |  |
 | IMPORT-009 | Migration checklist | target | missing |  |
 | PAY-001 | Stripe payments on a form | target | partial | `src/core/features/payments/`; `src/core/features/responses/payment-responses.ts`; `src/core/features/flows/payment-proof.ts`; `src/core/shared/payments.ts`; `migrations/core/0055_payments.sql`; `tests/runtime/calculations.worker.test.ts`; `tests/runtime/archive-stream.worker.test.ts`; `tests/e2e/calculations.spec.ts` |

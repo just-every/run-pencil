@@ -14,6 +14,7 @@ import { validateAnswerRecall } from '../../shared/answerRecall'
 import { publicSteps, publicChoices, publicRules } from './serialization'
 import { scoreQuestionTypes, scoreAnswerIssue } from '../../shared/scoreQuestions'
 import { calendarDate, typeSettingsValid } from '../../shared/questionTypes'
+import { statementPublicationIssues } from '../../shared/statement'
 import { questionVideoIssues } from '../../shared/questionVideo'
 import { matchesBranch } from '../../shared/branching'
 import type { BranchSelection } from '../../shared/flowPolicies'
@@ -108,6 +109,7 @@ export function validateRevisionGraph(steps: StoredStep[], choices: StoredChoice
   const operands = [...hidden,...calculationOperands(calculations)]
   const issues: GraphIssue[] = validateScreens({formSettings:settings,steps:publicSteps(steps),choices:publicChoices(steps,choices),branchRules:publicRules(rules)})
   issues.push(...questionVideoIssues(publicSteps(steps)))
+  issues.push(...statementPublicationIssues(publicSteps(steps), settings?.statementOrigins ?? []))
   issues.push(...validateCalculations(calculations,publicSteps(steps),settings?.hiddenFields ?? [],publicChoices(steps,choices)).map(error=>({stepId:error.calculationId ?? 'flow',reason:error.message})))
   issues.push(...completionRedirectIssues({steps:publicSteps(steps),choices:publicChoices(steps,choices),branchRules:publicRules(rules)},settings))
   const capacityIssue = structureLimitIssue(steps)
@@ -137,6 +139,7 @@ export function validateRevisionGraph(steps: StoredStep[], choices: StoredChoice
     if (step.kind === 'question' && (!step.questionType || step.prompt.trim().length === 0 || step.prompt.length > 1000)) issues.push({ stepId: step.stableId, reason: 'Every question needs a prompt within the configured text limit.' })
     if (step.kind !== 'question' && step.questionType) issues.push({ stepId: step.stableId, reason: 'Only questions can have a question type.' })
     const stepChoices = choicesByStep.get(step.id) ?? []
+    if (step.kind === 'statement' && stepChoices.length) issues.push({ stepId: step.stableId, reason: 'A statement cannot have choices.' })
     const structured = ['single_choice', 'multiple_choice', 'priority', 'dropdown', 'matrix'].includes(step.questionType ?? '')
     if (structured && stepChoices.length === 0) issues.push({ stepId: step.stableId, reason: 'This structured question needs at least one choice.' })
     if (new Set(stepChoices.map((choice) => choice.label.trim().toLocaleLowerCase())).size !== stepChoices.length) issues.push({ stepId: step.stableId, reason: 'Each choice needs a different label.' })
@@ -156,8 +159,8 @@ export function validateRevisionGraph(steps: StoredStep[], choices: StoredChoice
       issues.push({ stepId: rule.sourceStepStableId, reason: 'A branch must start at an existing question.' })
       continue
     }
-    if (!destination || (destination.kind !== 'question' && destination.kind !== 'payment' && destination.kind !== 'completion')) {
-      issues.push({ stepId: rule.sourceStepStableId, reason: 'A branch must point to an existing question, payment step or completion screen.' })
+    if (!destination || destination.kind === 'welcome') {
+      issues.push({ stepId: rule.sourceStepStableId, reason: 'A branch must point to an existing question, statement, payment step or completion screen.' })
       continue
     }
     if (rule.conditionJson) {
@@ -187,7 +190,8 @@ export function validateRevisionGraph(steps: StoredStep[], choices: StoredChoice
 
   const first = steps.slice().sort((left, right) => left.position - right.position)[0]
   if (!first) return issues
-  if (first.kind === 'completion') issues.push({ stepId: first.stableId, reason: 'The first screen must be a welcome screen or question.' })
+  if (first.kind === 'completion') issues.push({ stepId: first.stableId, reason: 'The first screen cannot be a completion screen.' })
+  if (first.kind === 'statement') issues.push({ stepId: first.stableId, reason: 'A statement must follow a welcome screen or question.' })
   if (validRules.some(rule => rule.conditionJson) || steps.some(step => visibilityCondition(publicSteps([step])[0]))) {
     const proof = validateConditionPaths(steps, choices, validRules, selection, hidden, calculations)
     issues.push(...proof.issues)

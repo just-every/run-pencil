@@ -1,3 +1,4 @@
+import { addWelcomeForLeadingStatement, importedStatementText } from './statement-text'
 import { ValidationError } from '../../shared/errors'
 import { object, stableId } from './fields'
 import { forbiddenColumn, type GoogleQuestion, type ImportForm, type ImportStep, type QuestionType } from './model'
@@ -35,10 +36,24 @@ export function mapGoogleFields(definition: Record<string, any>, scope: string, 
     identities.add(item.itemId)
     const title = typeof item.title === 'string' ? item.title : '', section = sections[sections.length-1], kind=kinds[0]
     if (kind === 'pageBreakItem') { sections.push({id:item.itemId,title,entries:[]}); report(location,title || 'Section','section','changed','Section title attached to questions','Native questions remain ordered individual screens; section titles appear in helper text.'); continue }
+    if (kind === 'textItem') {
+      const step: ImportStep = {
+        id: stableId(scope, JSON.stringify(['statement', item.itemId])), sourceId: item.itemId, sourceType: kind,
+        kind: 'statement', questionType: null, prompt: title.trim() || 'Instructions',
+        helperText: typeof item.description === 'string' ? importedStatementText(item.description) : null,
+        required: false, settings: {}, choices: [], next: null,
+      }
+      section.entries.push(step)
+      form.steps.push(step)
+      report(location, step.prompt, kind, title.trim() ? 'imported' : 'changed', 'Statement screen', title.trim() ? 'The text stays in source order and collects no answer.' : 'A native statement needs a heading. Instructions was added above the original text.')
+      for (const key of Object.keys(item)) if (!['itemId', 'title', 'description', 'textItem'].includes(key)) report(`${location}/${key}`, step.prompt, kind, 'unsupported', 'Property omitted', `${key} is not reproduced.`)
+      for (const key of Object.keys(item.textItem)) report(`${location}/textItem/${key}`, step.prompt, kind, 'unsupported', 'Property omitted', `${key} is not reproduced.`)
+      continue
+    }
     if (kind !== 'questionItem') {
       section.entries.push(null)
       if (kind === 'questionGroupItem') for (const [rowIndex, question] of (item.questionGroupItem.questions ?? []).entries()) { const row=object(question); const rowTitle=`${title} [${object(row.rowQuestion).title ?? ''}]`; gridNames.add(rowTitle); report(`${location}/questionGroupItem/questions/${rowIndex}`,rowTitle,'grid row','unsupported','Skipped unless explicitly mapped to an ordinary question','Native grids are not inferred. Create or map each row separately; its former layout and validation are lost.') }
-      report(location,title || kind,kind,'unsupported','Item omitted; affected path needs repair','No faithful native representation. Images, videos, grids and display-only items are not silently removed from the navigation path.'); continue
+      report(location,title || kind,kind,'unsupported','Item omitted; affected path needs repair','No faithful native representation. Images, videos and grids are not silently removed from the navigation path.'); continue
     }
     const q=object(item.questionItem.question), id=q.questionId, qKinds=['textQuestion','choiceQuestion','scaleQuestion','dateQuestion','timeQuestion','fileUploadQuestion','rowQuestion','ratingQuestion'].filter(k=>q[k]!==undefined)
     if (typeof id!=='string' || !id || used.has(id) || qKinds.length!==1) throw new ValidationError('Google questions require unique questionId values and exactly one question kind.')
@@ -87,7 +102,7 @@ export function mapGoogleFields(definition: Record<string, any>, scope: string, 
     for(const key of Object.keys(q)) if(!['questionId','required',qKind,'grading'].includes(key)) report(`${location}/questionItem/question/${key}`,title,'question property','unsupported','Property omitted',`${key} is not reproduced; native validation applies.`)
   }
   // Reject unknown overrides rather than silently accepting an unreviewed operator decision.
-  for(const selected of overrides) if(!selected.sourceId.startsWith('csv:')&&!form.steps.some(s=>s.sourceId===selected.sourceId)) throw new ValidationError('Question conversion refers to an omitted or unknown Google question.')
+  for(const selected of overrides) if(!selected.sourceId.startsWith('csv:')&&!form.steps.some(s=>s.kind==='question'&&s.sourceId===selected.sourceId)) throw new ValidationError('Question conversion refers to an omitted or unknown Google question.')
   const completion:ImportStep={id:stableId(scope,'generated-completion'),sourceId:'generated-completion',sourceType:'generated',kind:'completion',questionType:null,prompt:'Thank you',helperText:null,required:false,settings:{},choices:[],next:null}
   form.steps.push(completion)
   report('/completion','Thank you','completion','changed','Native completion added','The Google confirmation message and response settings are not reproduced.')
@@ -98,5 +113,6 @@ export function mapGoogleFields(definition: Record<string, any>, scope: string, 
   for(const key of Object.keys(definition.info)) if(key!=='title') report(`/info/${key}`,'Form information','Google info','unsupported','Property omitted',`${key} is not reproduced.`)
   for(const key of Object.keys(object(definition.settings))) if(!['emailCollectionType','quizSettings'].includes(key)) report(`/settings/${key}`,'Form setting','Google setting','unsupported','Property omitted',`${key} is not reproduced.`)
   googleLogic(form,sections,navigation,completion)
+  addWelcomeForLeadingStatement(form, stableId(scope, 'generated-welcome'))
   return {form,forbidden,hardNames,gridNames}
 }

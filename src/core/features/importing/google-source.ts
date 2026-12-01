@@ -49,19 +49,19 @@ export function googleSource(input:ImportInput,definition:Record<string,any>,sco
     form.steps.splice(completion<0?form.steps.length:completion,0,step)
     form.report.push({location:`/csv/questions/${column}`,label:title,sourceType:'CSV-only question',state:'changed',change:step.questionType!,reason:googleIdentity(title)?'Explicitly retained as ordinary email answer data only; never contact, invitation, session or notification identity.':grid(title)?'Explicit ordinary question for this grid row; grid layout, validation and routing require native repair.':'Flat editable question. Observed whole-label options cannot establish missing options; branching, required flags, descriptions and source validation are unknown.'})
   }
-  for(const selected of overrides) if(selected.sourceId.startsWith('csv:')&&!form.steps.some(s=>s.sourceId===selected.sourceId)) throw new ValidationError('Cannot create a question from a forbidden, timestamp or missing CSV column.')
+  for(const selected of overrides) if(selected.sourceId.startsWith('csv:')&&!form.steps.some(s=>s.kind==='question'&&s.sourceId===selected.sourceId)) throw new ValidationError('Cannot create a question from a forbidden, timestamp or missing CSV column.')
   if(!parsed) {
     form.steps.push({id:stableId(scope,'generated-completion'),sourceId:'generated-completion',sourceType:'generated',kind:'completion',questionType:null,prompt:'Thank you',helperText:null,required:false,settings:{},choices:[],next:null})
     form.steps.forEach((s,i)=>{if(s.kind!=='completion')s.next=form.steps[i+1]?.id??null})
     form.report.push({location:'/csv/reconstruction',label:'CSV-only reconstruction',sourceType:'missing definition',state:'changed',change:'Flat editable draft; types require operator choice',reason:'CSV does not contain complete option lists, branching, required flags, descriptions, validations, source settings or reliable identification of every upload/quiz column. Suggestions are observations only and are never applied automatically.'})
   } else {
     // Explicit new grid/email questions have no inferred position in the original graph.
-    for(const step of form.steps.filter(s=>s.sourceId.startsWith('csv:'))) step.next=null
+    for(const step of form.steps.filter(s=>s.kind==='question'&&s.sourceId.startsWith('csv:'))) step.next=null
   }
   const columns:ColumnMapping[]=headers.map((header,column)=>{
     let target='skip'
     if(!hardColumns.has(column)) {
-      const explicit=form.steps.find(s=>s.sourceId===`csv:${column}`)
+      const explicit=form.steps.find(s=>s.kind==='question'&&s.sourceId===`csv:${column}`)
       if(explicit && headers.filter(h=>h===header).length===1) target=explicit.id
       else if(/^timestamp$/i.test(header)&&headers.filter(h=>/^timestamp$/i.test(h)).length===1) target='submittedAt'
       else if(!metadata(header)&&headers.filter(h=>h===header).length===1) { const matches=form.steps.filter(s=>s.kind==='question'&&(s.sourceId===header||s.prompt===header)); if(matches.length===1) target=matches[0].id }
