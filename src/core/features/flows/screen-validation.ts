@@ -16,12 +16,14 @@ export function validateScreens(flow: FlowGraph) {
     if (!screen) continue
     if (anchor.kind !== 'question' || screen.questionIds[0] !== anchor.id || visibilityCondition(anchor)) add(anchor.id,'A page or group must start with its visible first question.')
     const members = screen.questionIds.map(id => flow.steps.find(step => step.id === id))
+    if (members.at(-1)?.kind !== 'question') add(anchor.id,'A page or group must end with a question.')
     for (const [index, member] of members.entries()) {
-      if (!member || member.kind !== 'question') { add(anchor.id,'A page or group references a missing question.'); continue }
+      if (!member || member.kind !== 'question' && member.kind !== 'statement') { add(anchor.id,'A page or group references a missing question or statement.'); continue }
+      if (member.kind === 'statement' && screen.randomize) add(member.id,'Keep statements in their authored order by turning off question randomization.')
       if (owners.has(member.id)) add(member.id,'Pages and groups cannot overlap or nest.')
       owners.set(member.id,anchor.id)
-      if (member.position !== anchor.position + index) add(member.id,'Page and group questions must be consecutive in display order.')
-      if (index < members.length - 1 && (member.nextStepId !== screen.questionIds[index+1] || flow.branchRules.some(rule => rule.sourceStepId === member.id))) add(member.id,'Branch only after the last question on a page or group; connect its questions in order.')
+      if (member.position !== anchor.position + index) add(member.id,'Page and group blocks must be consecutive in display order.')
+      if (index < members.length - 1 && (member.nextStepId !== screen.questionIds[index+1] || flow.branchRules.some(rule => rule.sourceStepId === member.id))) add(member.id,'Branch only after the last question on a page or group; connect its blocks in order.')
       if (index > 0 && flow.steps.some(step => !screen.questionIds.includes(step.id) && step.nextStepId === member.id) || index > 0 && flow.branchRules.some(rule => rule.destinationStepId === member.id)) add(member.id,'A branch or default path must enter a page or group at its first question.')
     }
   }

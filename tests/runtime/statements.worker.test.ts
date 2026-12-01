@@ -1,0 +1,83 @@
+import { applyD1Migrations, env, type D1Migration } from 'cloudflare:test'
+import { beforeAll, expect } from 'vitest'
+import { contract } from '../../src/test/contract'
+import type { BuilderDraft, FlowStep } from '../../src/core/app/api'
+import { googleHttp } from './google-import-http'
+
+declare const __PENCIL_CORE_MIGRATIONS__: D1Migration[]
+beforeAll(() => applyD1Migrations(env.DB, __PENCIL_CORE_MIGRATIONS__))
+
+contract('FIELD-011', 'validates statement media and static link origins at publish and reaches a statement through a branch', async () => {
+  const http = await googleHttp()
+  const json = async <T,>(response: Response) => {
+    expect(response.ok, await response.clone().text()).toBe(true)
+    return response.json() as Promise<T>
+  }
+  const { id } = await json<{ id: string }>(await http.call('/api/app/flows', { title: 'Conditioned information', slug: 'statement-validation' }))
+  const base = `/api/app/flows/${id}`
+  const read = async () => json<BuilderDraft>(await http.call(`${base}/draft`))
+  const add = async (step: Partial<FlowStep>, afterStepId?: string) => (await json<{ step: FlowStep }>(
+    await http.call(`${base}/draft/steps`, { expectedVersion: (await read()).flow.draftVersion, step, afterStepId })
+  )).step
+  const first = await add({ kind: 'question', questionType: 'yes_no', prompt: 'New here?', required: true })
+  const last = await add({ kind: 'question', questionType: 'short_text', prompt: 'Your request', required: true })
+  await add({ kind: 'completion', questionType: null, prompt: 'Received' })
+  const statement = await add({
+    kind: 'statement', questionType: null, prompt: 'What happens next', helperText: '[Guide](https://example.com/guide)',
+    questionSettings: { statementImage: { url: 'https://example.com/diagram.png', alt: '' }, continueLabel: 'I am ready' },
+  }, first.id)
+
+  const draft = await read()
+  await json(await http.call(`${base}/draft/settings`, { expectedVersion: draft.flow.draftVersion, settings: { ...draft.formSettings, statementOrigins: ['https://example.com'] } }, { method: 'PUT' }))
+  const save = async (update: Record<string, unknown>) => json(await http.call(`${base}/draft`, { expectedVersion: (await read()).flow.draftVersion, required: false, ...update }, { method: 'PUT' }))
+  await save({
+    stepId: first.id, prompt: first.prompt, required: true, nextStepId: last.id,
+    rules: [{ sourceStepId: first.id, destinationStepId: statement.id, predicateKind: 'equals', expectedValue: true, position: 0 }],
+  })
+  const publish = async () => http.call(`${base}/publish`, { expectedVersion: (await read()).flow.draftVersion })
+  const refused = await publish()
+  expect(refused.status).toBe(400)
+  expect(await refused.json()).toMatchObject({ details: expect.arrayContaining([{ stepId: statement.id, reason: 'A statement image needs alt text.' }]) })
+  expect((await http.call('/api/public/flows/statement-validation', undefined, { auth: false })).status).toBe(404)
+
+  const settings = { statementImage: { url: 'https://example.com/diagram.png', alt: 'A diagram of the next steps' }, continueLabel: 'I am ready' }
+  await save({ stepId: statement.id, prompt: statement.prompt, helperText: '[Bad](https://other.example/guide)', questionSettings: settings })
+  const badLink = await publish()
+  expect(badLink.status).toBe(400)
+  expect(await badLink.json()).toMatchObject({ details: expect.arrayContaining([{ stepId: statement.id, reason: 'Statement links must use approved HTTPS origins.' }]) })
+  await save({ stepId: statement.id, prompt: statement.prompt, helperText: statement.helperText, questionSettings: settings })
+  const preview = await json<{ screens: Array<{ stepId: string; selectedRuleId: string | null }> }>(await http.call(`${base}/draft/preview`, { answers: { [first.id]: true } }))
+  expect(preview.screens.slice(0, 3).map(step => step.stepId)).toEqual([first.id, statement.id, last.id])
+  expect(preview.screens[0].selectedRuleId).toBeTruthy()
+  await json(await publish())
+  const published = await json<{ steps: FlowStep[] }>(await http.call('/api/public/flows/statement-validation', undefined, { auth: false }))
+  expect(published.steps[1]).toMatchObject({ id: statement.id, kind: 'statement', questionType: null, required: false, questionSettings: settings })
+})
+
+contract('FIELD-011', 'retains a Typeform welcome and two later statements in ordered import review and the native draft', async () => {
+  const http = await googleHttp()
+  const title = 'Imported instructions'
+  const definition = JSON.stringify({
+    id: 'orientation', title,
+    welcome_screens: [{ ref: 'welcome', title: 'Welcome to orientation' }],
+    fields: [
+      { ref: 'first', type: 'yes_no', title: 'New here?' },
+      { ref: 'instructions', type: 'statement', title: 'Read the instructions', properties: { description: 'Read the guide', button_text: 'I read it' } },
+      { ref: 'notes', type: 'statement', title: 'A second note' },
+      { ref: 'second', type: 'short_text', title: 'Your request' },
+    ],
+  })
+  const { report } = await http.commit({ definition, csv: '' })
+  const structure = [
+    ['welcome', 'Welcome to orientation'], ['question', 'New here?'], ['statement', 'Read the instructions'],
+    ['statement', 'A second note'], ['question', 'Your request'], ['completion', 'Thank you'],
+  ]
+  expect(report.structure?.map(step => [step.kind, step.prompt])).toEqual(structure)
+  expect(report.questions.map(step => step.prompt)).toEqual(['New here?', 'Your request'])
+  expect(report.structure?.[2].settings).toEqual({ continueLabel: 'I read it' })
+  const response = await http.call(`/api/app/flows/${report.flowId}/draft`)
+  expect(response.ok, await response.clone().text()).toBe(true)
+  const draft = await response.json<BuilderDraft>()
+  expect(draft.steps.map(step => [step.kind, step.prompt])).toEqual(structure)
+  expect(draft.steps[2].nextStepId).toBe(draft.steps[3].id)
+})

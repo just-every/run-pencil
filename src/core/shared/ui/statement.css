@@ -1,0 +1,12 @@
+.statement-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.statement-content > :first-child { margin-top: 0; }
+.statement-content > :last-child { margin-bottom: 0; }
+.statement-content ul,
+.statement-content ol { padding-inline-start: 1.5em; }
+.statement-content ul { list-style: disc; }
+.statement-content ol { list-style: decimal; }
+.statement-content a { text-decoration: underline; }
+.statement-content img { display: block; max-width: 100%; height: auto; }

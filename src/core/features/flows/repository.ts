@@ -263,7 +263,7 @@ export class FlowRepository {
     return this.findDraftStep(input.revisionId, input.stepStableId)
   }
 
-  async createDraftStep(input: DraftVersion & { step: typeof flowSteps.$inferInsert; choices: Array<typeof choiceOptions.$inferInsert>; connectPrevious?: string }) {
+  async createDraftStep(input: DraftVersion & { step: typeof flowSteps.$inferInsert; choices: Array<typeof choiceOptions.$inferInsert>; connectPrevious?: string; layoutChange?: { id: string; settings: Record<string, unknown> } }) {
     const statements: D1PreparedStatement[] = [
       this.binding.prepare('UPDATE flow_steps SET position = -position - 1 WHERE revision_id = ? AND position >= ? AND EXISTS (SELECT 1 FROM flows WHERE id = ? AND draft_version = ?)').bind(input.revisionId, input.step.position, input.flowId, input.expectedVersion),
       this.binding.prepare('UPDATE flow_steps SET position = -position WHERE revision_id = ? AND position < 0 AND EXISTS (SELECT 1 FROM flows WHERE id = ? AND draft_version = ?)').bind(input.revisionId, input.flowId, input.expectedVersion),
@@ -280,6 +280,7 @@ export class FlowRepository {
         input.step.prompt, input.step.helperText, input.step.required ? 1 : 0, input.step.nextStepStableId,
         input.step.questionSettingsJson, input.step.createdAt, input.step.updatedAt, input.flowId, input.expectedVersion,
       ),
+      ...(input.layoutChange ? [this.binding.prepare('UPDATE flow_steps SET question_settings_json = ?, updated_at = ? WHERE revision_id = ? AND stable_id = ? AND EXISTS (SELECT 1 FROM flows WHERE id = ? AND draft_version = ?)').bind(JSON.stringify(input.layoutChange.settings), input.now, input.revisionId, input.layoutChange.id, input.flowId, input.expectedVersion)] : []),
       ...input.choices.map((choice) => this.binding.prepare(`
         INSERT INTO choice_options (id, step_id, stable_id, value, label, position, created_at, updated_at)
         SELECT ?, ?, ?, ?, ?, ?, ?, ?
@@ -296,15 +297,24 @@ export class FlowRepository {
     return this.findDraftStep(input.revisionId, input.step.stableId)
   }
 
-  async deleteDraftStep(input: DraftVersion & { stepStableId: string }) {
+  async deleteDraftStep(input: DraftVersion & { stepStableId: string; reconnectTo?: string | null; closeGapAt?: number; layoutChange?: { id: string; settings: Record<string, unknown> } }) {
     const guard = 'EXISTS (SELECT 1 FROM flows WHERE id = ? AND draft_version = ?)'
+    const rewiring = [
+      ...(input.reconnectTo !== undefined ? [this.binding.prepare(`UPDATE flow_steps SET next_step_stable_id = ?, updated_at = ? WHERE revision_id = ? AND next_step_stable_id = ? AND ${guard}`).bind(input.reconnectTo, input.now, input.revisionId, input.stepStableId, input.flowId, input.expectedVersion)] : []),
+      ...(input.layoutChange ? [this.binding.prepare(`UPDATE flow_steps SET question_settings_json = ?, updated_at = ? WHERE revision_id = ? AND stable_id = ? AND ${guard}`).bind(JSON.stringify(input.layoutChange.settings), input.now, input.revisionId, input.layoutChange.id, input.flowId, input.expectedVersion)] : []),
+    ]
     const results = await this.auditedDraft(input, [
+      ...rewiring,
       this.binding.prepare(`DELETE FROM choice_options WHERE step_id IN (SELECT id FROM flow_steps WHERE revision_id = ? AND stable_id = ?) AND ${guard}`).bind(input.revisionId, input.stepStableId, input.flowId, input.expectedVersion),
       this.binding.prepare(`DELETE FROM flow_branch_rules WHERE revision_id = ? AND (source_step_stable_id = ? OR destination_step_stable_id = ?) AND ${guard}`).bind(input.revisionId, input.stepStableId, input.stepStableId, input.flowId, input.expectedVersion),
       this.binding.prepare(`DELETE FROM flow_steps WHERE revision_id = ? AND stable_id = ? AND ${guard} RETURNING id`).bind(input.revisionId, input.stepStableId, input.flowId, input.expectedVersion),
+      ...(input.closeGapAt !== undefined ? [
+        this.binding.prepare(`UPDATE flow_steps SET position = -position WHERE revision_id = ? AND position > ? AND ${guard}`).bind(input.revisionId, input.closeGapAt, input.flowId, input.expectedVersion),
+        this.binding.prepare(`UPDATE flow_steps SET position = -position - 1 WHERE revision_id = ? AND position < 0 AND ${guard}`).bind(input.revisionId, input.flowId, input.expectedVersion),
+      ] : []),
       this.binding.prepare(`UPDATE flows SET draft_version = ?, last_activity_at = ?, updated_at = ? WHERE id = ? AND draft_version = ? RETURNING id`).bind(input.expectedVersion + 1, input.now, input.now, input.flowId, input.expectedVersion),
     ])
-    return changedRows(results[2]) === 1 && changedRows(results[3]) === 1
+    return changedRows(results[rewiring.length + 2]) === 1 && changedRows(results.at(-1)!) === 1
   }
 
   async reorderDraftSteps(input: DraftVersion & { orderedStableIds: string[] }) {

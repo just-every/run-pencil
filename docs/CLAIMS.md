@@ -29,7 +29,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | TMPL-002 | Team templates | target | done | `src/core/features/flows/team-templates.ts`; `tests/runtime/team-templates.worker.test.ts`; `tests/e2e/team-templates.spec.ts` |
 | AI-001 | Generate a form from a prompt or a document | target | partial | `tests/runtime/feedback-rewrites.worker.test.ts`; `tests/e2e/analysis.spec.ts`; `tests/runtime/studio-scenario.ts`; `tests/e2e/studio-journey.ts`; `tests/runtime/feedback-rewrites.worker.test.ts`; `tests/runtime/studio-scenario.ts`; `tests/e2e/analysis.spec.ts`; `tests/e2e/studio-journey.ts` |
 | FLOW-001 | Lifecycle | published | done | `tests/runtime/foundation.worker.test.ts` |
-| FLOW-002 | Ordered steps | published | done | `tests/e2e/journey.spec.ts` |
+| FLOW-002 | Ordered steps | published | done | `tests/e2e/journey.spec.ts`; `tests/e2e/statements.spec.ts` |
 | FLOW-003 | Question types | published | done | `tests/e2e/new-question-types.spec.ts`; `tests/runtime/new-question-types.worker.test.ts` |
 | FLOW-004 | Saved edits | published | done | `tests/e2e/review-corrections.spec.ts` |
 | FLOW-005 | Branching | published | done | `tests/e2e/journey.spec.ts`; `tests/e2e/publication-zone.spec.ts`; `tests/e2e/review-corrections.spec.ts` |
@@ -59,7 +59,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | FIELD-008 | Classic page layout | target | done | `src/core/shared/screenLayout.ts`; `src/core/features/flows/screen-validation.ts`; `tests/runtime/pages.worker.test.ts`; `tests/e2e/pages.spec.ts` |
 | FIELD-009 | Video and audio answers | target | missing |  |
 | FIELD-010 | "Other (please specify)" and "None of the above" | target | partial | `src/core/shared/otherChoices.ts`; `src/core/shared/ui/ChoiceQuestionInput.tsx`; `src/core/features/importing/choice-response.ts`; `tests/runtime/other-choices.worker.test.ts`; `tests/e2e/other-choices.spec.ts` |
-| FIELD-011 | Statement screens anywhere in the flow | target | partial | `src/core/features/importing/fields.ts`; `tests/e2e/journey.spec.ts`; `tests/runtime/form-import.worker.test.ts` |
+| FIELD-011 | Statement screens anywhere in the flow | target | partial | `src/core/features/flows/ui/StatementSettings.tsx`; `src/core/shared/ui/StatementContent.tsx`; `tests/e2e/statements.spec.ts`; `tests/runtime/statements.worker.test.ts` |
 | FIELD-012 | Question groups | target | partial | `src/core/shared/screenLayout.ts`; `src/core/features/importing/typeform-groups.ts`; `tests/runtime/groups.worker.test.ts`; `tests/e2e/groups.spec.ts` |
 | FIELD-013 | Text answer validation | target | done | `src/core/shared/textValidation.ts`; `src/core/features/flows/ui/TextSettings.tsx`; `tests/runtime/new-question-types.worker.test.ts`; `tests/runtime/form-import.worker.test.ts`; `tests/e2e/text-validation.spec.ts` |
 | FIELD-014 | Long choice lists and long forms | target | partial | `src/core/shared/formLimits.ts`; `src/core/shared/choiceLists.ts`; `tests/runtime/long-forms.worker.test.ts`; `tests/e2e/long-choices.spec.ts` |

@@ -10,8 +10,9 @@ export function screenChanges(draft: BuilderDraft, stepId:string, layout:ScreenL
   if (!layout) { delete settings.screen; return [{id:stepId,settings,nextStepId:anchor.nextStepId}] }
   if (!layoutSettingsValid({screen:layout}) || layout.questionIds[0] !== stepId) throw new ValidationError('Choose a title and consecutive questions for this screen.')
   const members = layout.questionIds.map(id => draft.steps.find(step => step.id === id))
+  if (members.at(-1)?.kind !== 'question' || layout.randomize && members.some(member => member?.kind === 'statement')) throw new ValidationError('End the screen with a question and keep statements in their authored order.')
   for (const [index,member] of members.entries()) {
-    if (!member || member.kind !== 'question' || member.position !== anchor.position+index) throw new ValidationError('A page or group contains consecutive questions only.')
+    if (!member || member.kind !== 'question' && member.kind !== 'statement' || member.position !== anchor.position+index) throw new ValidationError('A page or group contains consecutive questions and statements.')
     if (index > 0 && screenLayout(member) || draft.steps.some(step => step.id !== stepId && screenLayout(step)?.questionIds.includes(member.id))) throw new ValidationError('Pages and groups cannot overlap or nest.')
     if (index < members.length-1 && draft.branchRules.some(rule => rule.sourceStepId === member.id)) throw new ValidationError('Move answer paths to the last question before combining these questions.')
   }

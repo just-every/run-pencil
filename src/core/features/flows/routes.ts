@@ -17,7 +17,7 @@ import { requireSameOriginRequest } from '../auth'
 
 const questionType = z.enum(questionTypes)
 const stepSchema = z.object({
-  kind: z.enum(['welcome', 'question', 'payment', 'completion']),
+  kind: z.enum(['welcome', 'question', 'statement', 'payment', 'completion']),
   questionType: questionType.nullable(),
   prompt: z.string().trim().max(1000),
   helperText: z.string().trim().max(1000).nullable().optional(),
@@ -134,7 +134,7 @@ export function registerFlowRoutes(app: Hono<WorkerEnvironment>, services: Reque
     }
   })
 
-  app.post('/api/app/flows/:flowId/draft/steps', zValidator('param', z.object({ flowId: resourceId })), zValidator('json', z.object({ expectedVersion: z.number().int().nonnegative(), step: stepSchema })), async (context) => {
+  app.post('/api/app/flows/:flowId/draft/steps', zValidator('param', z.object({ flowId: resourceId })), zValidator('json', z.object({ expectedVersion: z.number().int().nonnegative(), afterStepId: resourceId.optional(), step: stepSchema })), async (context) => {
     try {
       requireSameOriginRequest(context.req.raw)
       return context.json(await services(context).flows.addDraftStep({ operatorId: context.get('operatorSession').operatorId, workspaceId: context.get('operatorSession').workspaceId, flowId: context.req.param('flowId'), ...context.req.valid('json') }), 201)

@@ -1,3 +1,4 @@
+import { importedStatementText } from './statement-text'
 import { sha256 } from '../../../base/import-kit/src/provenance/identity'
 import type { ImportForm, ImportStep, QuestionType, ReportItem } from './model'
 import { forbiddenSource, sourceNames } from './source-privacy'
@@ -17,7 +18,7 @@ export function mapFields(definition: Record<string, any>, scope: string, forbid
       omittedChildren(object(child.properties).fields, `${path}/${i}/properties/fields`)
     }
   }
-  const add = (raw: unknown, location: string, kind?: 'welcome' | 'completion', inGroup = false) => {
+  const add = (raw: unknown, location: string, kind?: 'welcome' | 'statement' | 'completion', inGroup = false) => {
     const field = object(raw), properties = object(field.properties), validations = object(field.validations)
     const type = String(field.type ?? kind ?? 'unknown'), sourceId = String(field.ref ?? field.id ?? '')
     const item: ReportItem = { location, label: String(field.title ?? '(untitled)'), sourceType: type, state: 'imported', change: '', reason: '' }
@@ -37,7 +38,7 @@ export function mapFields(definition: Record<string, any>, scope: string, forbid
     const selection: QuestionType = properties.allow_multiple_selection === true ? 'multiple_choice' : 'single_choice'
     const mapped: Record<string, QuestionType> = { short_text: 'short_text', long_text: 'long_text', email: 'email', multiple_choice: selection, picture_choice: selection, checkbox: 'multiple_choice', dropdown: 'dropdown', yes_no: 'yes_no', rating: 'rating', opinion_scale: 'rating', nps: 'nps', number: 'number', date: 'date', legal: 'consent', ranking: 'priority', phone_number: 'short_text', website: 'short_text' }
     if (['picture_choice', 'checkbox'].includes(type) && !(Array.isArray(properties.choices) && properties.choices.length)) { item.state = 'unsupported'; item.reason = 'A choice field without choices has no native representation. The field and its answers are omitted.'; return }
-    if (type === 'statement' && steps.length === 0 && !kind && !inGroup) kind = 'welcome'
+    if (type === 'statement' && !kind) kind = !steps.length && !inGroup ? 'welcome' : 'statement'
     const questionType = kind ? null : mapped[type]
     if (!kind && !questionType) { item.state = 'unsupported'; item.reason = 'No native question representation. The field and its answers are omitted.'; omittedChildren(properties.fields, `${location}/properties/fields`); return }
     const choices = choiceTypes.includes(type) && Array.isArray(properties.choices) ? properties.choices.map((c: any, i: number) => ({ id: stableId(scope, `${sourceId}:choice:${c.ref ?? c.id ?? i}`), sourceId: String(c.ref ?? c.id ?? i), label: String(c.label ?? '') })) : []
@@ -64,14 +65,17 @@ export function mapFields(definition: Record<string, any>, scope: string, forbid
       if (properties.structure !== undefined) settings.displayFormat = ({ MMDDYYYY:'MM/DD/YYYY', DDMMYYYY:'DD/MM/YYYY', YYYYMMDD:'YYYY-MM-DD' } as Record<string,string>)[String(properties.structure)] ?? properties.structure
       if (properties.separator !== undefined) settings.separator = properties.separator
     }
+    const statementButton = kind === 'statement' && typeof properties.button_text === 'string' && properties.button_text.trim() && properties.button_text.length <= 80
+    if (statementButton) settings.continueLabel = properties.button_text
     if (questionType === 'consent') settings.statement = String(field.title ?? '')
     if (['phone_number', 'website'].includes(type)) { item.state = 'changed'; item.change = 'Short text'; item.reason = 'Phone or URL validation is not imported; the native 200-character limit applies.' }
-    else if (type === 'statement') { item.state = 'changed'; item.change = 'Welcome screen'; item.reason = 'Only the first statement can become the welcome screen.' }
+    else if (type === 'statement' && kind === 'welcome') { item.state = 'changed'; item.change = 'Welcome screen'; item.reason = 'A leading statement becomes the welcome screen.' }
+    else if (kind === 'statement') { item.change = 'Statement screen'; item.reason = 'Instructions stay in their source order and collect no answer.' }
     else { item.change = kind ?? questionType!; item.reason = 'Prompt, description, required state and supported answer semantics are mapped.' }
-    const step: ImportStep = { id: stableId(scope, sourceId), sourceId, sourceType: type, kind: kind ?? 'question', questionType: questionType ?? null, prompt: String(field.title ?? ''), helperText: properties.description == null ? null : String(properties.description), required: validations.required === true, settings, choices, next: null }
+    const step: ImportStep = { id: stableId(scope, sourceId), sourceId, sourceType: type, kind: kind ?? 'question', questionType: questionType ?? null, prompt: String(field.title ?? ''), helperText: properties.description == null ? null : kind === 'statement' ? importedStatementText(String(properties.description)) : String(properties.description), required: !kind && validations.required === true, settings, choices, next: null }
     steps.push(step)
     // Each property not represented by native behavior receives its own review item.
-    const known = new Set(['description', ...(choiceTypes.includes(type) ? ['choices'] : []), ...(supportsOther ? ['allow_other_choice'] : []), ...(['multiple_choice', 'picture_choice'].includes(type) ? ['allow_multiple_selection'] : []), ...(['rating', 'opinion_scale'].includes(type) ? ['steps', 'labels'] : []), ...(type === 'opinion_scale' ? ['start_at_one'] : []), ...(questionType === 'date' ? ['structure', 'separator'] : [])])
+    const known = new Set(['description', ...(statementButton ? ['button_text'] : []), ...(choiceTypes.includes(type) ? ['choices'] : []), ...(supportsOther ? ['allow_other_choice'] : []), ...(['multiple_choice', 'picture_choice'].includes(type) ? ['allow_multiple_selection'] : []), ...(['rating', 'opinion_scale'].includes(type) ? ['steps', 'labels'] : []), ...(type === 'opinion_scale' ? ['start_at_one'] : []), ...(questionType === 'date' ? ['structure', 'separator'] : [])])
     for (const [i, choice] of (Array.isArray(properties.choices) ? properties.choices : []).entries()) for (const key of Object.keys(object(choice))) if (!['id', 'ref', 'label'].includes(key)) report.push({ location: `${location}/properties/choices/${i}/${key}`, label: step.prompt, sourceType: type, state: 'unsupported', change: 'Choice property omitted', reason: `${key} is not reproduced.` })
     for (const [key] of Object.entries(properties)) if (!known.has(key)) report.push({ location: `${location}/properties/${key}`, label: step.prompt, sourceType: type, state: 'unsupported', change: 'Property omitted', reason: `${key} has no imported native behavior.` })
     for (const key of Object.keys(validations)) if (!['required', ...(['short_text','long_text'].includes(questionType ?? '') ? ['max_length','min_length'] : []), ...(questionType === 'multiple_choice' ? ['min_selection', 'max_selection'] : []), ...(questionType === 'number' ? ['min_value', 'max_value'] : [])].includes(key)) report.push({ location: `${location}/validations/${key}`, label: step.prompt, sourceType: type, state: 'unsupported', change: 'Validation omitted', reason: `${key} is not reproduced; native validation applies.` })

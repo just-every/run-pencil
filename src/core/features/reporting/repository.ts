@@ -152,7 +152,7 @@ export class ReportingRepository {
     const revision = await this.binding.prepare(`SELECT f.workspace_id AS workspaceId,f.id AS flowId FROM flow_revisions v JOIN flows f ON f.id=v.flow_id WHERE v.id=? AND v.state='published'`).bind(revisionId).first<{workspaceId:string;flowId:string}>()
     if (!revision) throw new NotFoundError('This published revision is unavailable.')
     const [steps, choices] = await this.binding.batch([
-      this.binding.prepare(`SELECT s.revision_id AS revisionId, s.stable_id AS id, s.prompt, s.question_type AS questionType, s.question_settings_json AS settingsJson, s.position,
+      this.binding.prepare(`SELECT s.revision_id AS revisionId, s.stable_id AS id, s.kind, s.prompt, s.question_type AS questionType, s.question_settings_json AS settingsJson, s.position,
         COALESCE(m.reached,0) AS reached, COALESCE(m.dropped,0) AS dropped FROM flow_steps s
         LEFT JOIN revision_step_metric_counters m ON m.revision_id = s.revision_id AND m.step_stable_id = s.stable_id
         WHERE s.revision_id = ? ORDER BY s.position`).bind(revisionId),

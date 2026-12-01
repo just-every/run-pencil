@@ -32,7 +32,7 @@ function ScreenSettingsEditor({ draft, selected, disabled, allowGroups = false, 
   const condition = visibilityCondition(selected)
   const available: FlowStep[] = []
   for (const step of steps.slice(steps.findIndex(step => step.id === selected.id))) {
-    if (step.kind !== 'question' || steps.some(owner => owner.id !== selected.id && screenLayout(owner)?.questionIds.includes(step.id))) break
+    if (step.kind !== 'question' && step.kind !== 'statement' || steps.some(owner => owner.id !== selected.id && screenLayout(owner)?.questionIds.includes(step.id))) break
     available.push(step)
   }
   const lastIndex = available.findIndex(step => step.id === lastId)
@@ -40,7 +40,8 @@ function ScreenSettingsEditor({ draft, selected, disabled, allowGroups = false, 
     kind, title: title.trim(), ...(randomize ? { randomize: true } : {}), ...(description.trim() ? { description: description.trim() } : {}),
     questionIds: available.slice(0, lastIndex + 1).map(step => step.id),
   }
-  const invalid = nextLayout !== null && (!nextLayout.title || lastIndex < 0)
+  const hasStatements = available.slice(0, lastIndex + 1).some(step => step.kind === 'statement')
+  const invalid = nextLayout !== null && (!nextLayout.title || lastIndex < 0 || randomize && hasStatements)
   const unchanged = JSON.stringify(nextLayout) === JSON.stringify(layout ?? null)
 
   return <details className="screen-layout-settings"><summary className="focus-ring">Screen layout and visibility</summary><fieldset className="quiet-panel" disabled={disabled}>
@@ -71,14 +72,15 @@ function ScreenSettingsEditor({ draft, selected, disabled, allowGroups = false, 
         </label>
         <label className="inspector-field">Last included question
           <select aria-label="Last included question" className="text-input" value={lastId} onChange={event => setLastId(event.target.value)}>
-            {available.map(step => <option key={step.id} value={step.id}>{step.prompt}</option>)}
+            {available.filter(step => step.kind === 'question').map(step => <option key={step.id} value={step.id}>{step.prompt}</option>)}
           </select>
         </label>
         <label className="toggle-row">
           <input type="checkbox" checked={randomize} onChange={event => setRandomize(event.target.checked)} />
           Randomize question order in this block
         </label>
-        <p className="muted">Includes this question and every consecutive question through the selected question.</p>
+        {randomize && hasStatements ? <p role="alert">Turn off randomization to keep statements in order.</p> : null}
+        <p className="muted">Includes every question and statement through the selected question.</p>
       </> : null}
       <button className="secondary-button" type="button" disabled={saveDisabled || invalid || unchanged} onClick={() => onSave(nextLayout)}>Save screen layout</button>
     </>}

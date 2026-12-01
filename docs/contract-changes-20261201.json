@@ -1,0 +1,10 @@
+{
+  "contractChanges": {
+    "FLOW-002": {
+      "change": "changed",
+      "summary": "Published flow definitions support optional no-answer statement steps alongside questions, the welcome screen and completions.",
+      "was": "**FLOW-002 \u2014 Ordered steps.** A draft contains an ordered list of steps: at most one welcome screen, which is optional and can only be first; one or more questions; and one or more named completion screens. Operators can add, edit, duplicate, reorder, and delete them.",
+      "now": "**FLOW-002 \u2014 Ordered steps.** A draft contains an ordered list of steps: at most one welcome screen, which is optional and can only be first; one or more questions; optional FIELD-011 statement steps; and one or more named completion screens. Operators can add, edit, duplicate, reorder, and delete them."
+    }
+  }
+}
