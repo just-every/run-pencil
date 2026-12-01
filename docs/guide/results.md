@@ -61,6 +61,8 @@ After publishing a form, open **Results → Submission inbox → Approval workfl
 
 Open a submission in the inbox to see who can act. An assigned workspace operator can approve, reject or request changes with a comment. For a named external reviewer, choose the questions they may see and create a review link when their stage opens. Send the link to that reviewer. It expires after seven days, records one decision, and becomes invalid if replaced. Rejection or a request for changes stops the current review. When response editing is enabled, a submitted edit starts a new review and keeps earlier decisions in the submission history.
 
+If a workspace operator leaves, assign a replacement on any outstanding review and update the workflow for future submissions. When republishing a form with changed questions, check the workflow for unavailable routing or sharing fields. A condition on a question missing from a submission's revision does not match.
+
 If the form sends response confirmations, you can enable a final outcome email in the workflow. It goes to the delivered confirmation's eligible mailbox and includes only the outcome. Connected response webhooks receive an `approval.decided` event for each recorded step.
 
 ## Export responses

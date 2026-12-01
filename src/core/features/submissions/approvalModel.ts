@@ -28,6 +28,7 @@ export const approvalPlanInput = z.object({
 export const approvalDecisions = ['approved', 'rejected', 'changes_requested'] as const
 export const approvalDecisionInput = z.object({ decision: z.enum(approvalDecisions), comment: text(2000) }).strict()
 export const approvalToken = z.string().regex(/^[a-f0-9]{32}\.[a-f0-9]{64}$/)
+export const approvalStepParams = z.object({ responseId: resourceId, stepId: z.string().regex(/^[a-f0-9]{32}$/) })
 
 export type ApprovalPlanInput = z.input<typeof approvalPlanInput>
 export type ApprovalStepInput = z.infer<typeof step>
@@ -42,7 +43,7 @@ export type ApprovalStep = {
   decision: ApprovalDecision | null
   comment: string | null
   decidedAt: string | null
-  state: 'ready' | 'waiting' | 'closed' | 'decided'
+  state: 'ready' | 'waiting' | 'unassigned' | 'closed' | 'decided'
   canDecide: boolean
   canShare: boolean
 }

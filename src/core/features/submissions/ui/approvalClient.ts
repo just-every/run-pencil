@@ -20,6 +20,8 @@ export const approvalApi = {
   steps: (flowId: string, responseId: string) => request<SubmissionApprovals>(responses(flowId, responseId)),
   decide: (flowId: string, responseId: string, stepId: string, input: ApprovalDecisionInput) =>
     request<Pick<ApprovalDecisionInput, 'decision'>>(`${responses(flowId, responseId)}/${encodeURIComponent(stepId)}/decision`, input),
+  reassign: (flowId: string, responseId: string, stepId: string, operatorId: string) =>
+    request<SubmissionApprovals>(`${responses(flowId, responseId)}/${encodeURIComponent(stepId)}/reassign`, { operatorId }),
   link: (flowId: string, responseId: string, stepId: string) =>
     request<{ path: string; expiresAt: string }>(`${responses(flowId, responseId)}/${encodeURIComponent(stepId)}/link`, {}),
   external: (responseId: string, stepId: string, token: string) =>

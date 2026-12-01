@@ -18,9 +18,9 @@ contract('WORK-002', 'sets up approval stages in the inbox and shares a limited 
   await expect(page.getByRole('heading', { name: 'Your flows' })).toBeVisible()
 
   let serial = 0
-  async function call<T>(path: string, data?: unknown): Promise<T> {
+  async function call<T>(path: string, data?: unknown, method = data === undefined ? 'GET' : 'POST'): Promise<T> {
     const response = await page.request.fetch(path, {
-      method: data === undefined ? 'GET' : 'POST',
+      method,
       headers: { ...appHeaders, 'CF-Connecting-IP': `198.18.177.${++serial % 250}` },
       ...(data === undefined ? {} : { data }),
     })
@@ -41,12 +41,15 @@ contract('WORK-002', 'sets up approval stages in the inbox and shares a limited 
   const draft = await call<BuilderDraft>(root + '/draft')
   await call(root + '/publish', { expectedVersion: draft.flow.draftVersion })
   const session = await call<{ operator: { id: string } }>('/auth/session')
+  const departing = await call<{ id: string }>('/api/app/operators', {
+    email: `${slug}@example.test`, displayName: 'Departing budget reviewer',
+  })
   await page.goto(`/app/flows/${id}/inbox`)
   await page.getByText('Approval workflow', { exact: true }).click()
   const add = page.getByRole('button', { name: 'Add reviewer' })
   await add.click()
   const first = page.getByRole('group', { name: 'Reviewer 1' })
-  await first.getByRole('combobox', { name: 'Operator', exact: true }).selectOption(session.operator.id)
+  await first.getByRole('combobox', { name: 'Operator', exact: true }).selectOption(departing.id)
   await add.click()
   const external = page.getByRole('group', { name: 'Reviewer 2' })
   await external.getByRole('combobox', { name: 'Reviewer type' }).selectOption('external')
@@ -66,10 +69,14 @@ contract('WORK-002', 'sets up approval stages in the inbox and shares a limited 
     answers: [{ stepId: draft.steps[0].id, value: '6000' }, { stepId: draft.steps[1].id, value: 'Replace internal equipment' }],
   })
   if (receipt.disposition === 'quarantined') await call(`/api/app/responses/${receipt.responseId}/release`, {})
+  await call(`/api/app/operators/${departing.id}`, undefined, 'DELETE')
   await page.reload()
   await page.getByRole('button', { name: /^Open / }).click()
   const panel = page.getByRole('region', { name: 'Approvals', exact: true })
   await expect(panel.getByText(/Waiting on earlier stages/)).toBeVisible()
+  await expect(panel.getByText(/Needs a replacement reviewer/)).toBeVisible()
+  await panel.getByLabel('Replacement reviewer').selectOption(session.operator.id)
+  await panel.getByRole('button', { name: 'Assign reviewer' }).click()
   await panel.getByLabel('Comment').fill('Budget reviewed.')
   await panel.getByRole('button', { name: 'Record decision' }).click()
   await expect(panel.getByText('Budget reviewed.')).toBeVisible()
@@ -80,6 +87,7 @@ contract('WORK-002', 'sets up approval stages in the inbox and shares a limited 
   const context = await browser.newContext({ viewport: page.viewportSize() })
   try {
     const publicPage = await context.newPage()
+    expect((await publicPage.request.get('/approval/invalid/invalid')).status()).toBe(400)
     const reviewUrl = await link.inputValue()
     await publicPage.goto(reviewUrl)
     await publicPage.getByRole('button', { name: 'Open approval' }).click()

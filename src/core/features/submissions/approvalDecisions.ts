@@ -34,10 +34,33 @@ export async function readSubmissionApprovals(db: D1Database, scope: ApprovalSco
     priorDecisions,
     status: stopped ?? (currentStage === undefined ? 'approved' : 'pending'),
     steps: steps.map(({ operatorId, external, ...step }) => {
-      const state = step.decision ? 'decided' : stopped ? 'closed' : step.stage === currentStage ? 'ready' : 'waiting'
+      const state = step.decision ? 'decided' : stopped ? 'closed' : !external && !operatorId ? 'unassigned' : step.stage === currentStage ? 'ready' : 'waiting'
       return { ...step, state, canDecide: state === 'ready' && operatorId === scope.operatorId, canShare: state === 'ready' && Boolean(external) }
     }),
   }
+}
+
+export async function reassignApproval(db: D1Database, scope: ApprovalScope, responseId: string, stepId: string, operatorId: string) {
+  // Match only an outstanding step whose reviewer has been removed. An active
+  // assignment or a recorded decision cannot be taken over.
+  const auditId = crypto.randomUUID()
+  const now = new Date().toISOString()
+  const [updated] = await db.batch([
+    db.prepare(`INSERT INTO audit_entries(id,workspace_id,kind,actor_operator_id,subject_type,subject_id,details_json,created_at)
+      SELECT ?,r.workspace_id,'submission.approval_reassigned',?,'response',r.id,'{}',?
+      FROM submission_approval_steps s JOIN responses r ON r.id=s.response_id
+      WHERE s.id=? AND r.id=? AND r.workspace_id=? AND r.flow_id=? AND ${currentApproval}
+        AND s.decision IS NULL AND s.external_name IS NULL AND s.reviewer_operator_id IS NULL
+        AND NOT EXISTS(SELECT 1 FROM submission_approval_steps other WHERE other.response_id=r.id
+          AND other.response_version=s.response_version AND other.decision IN ('rejected','changes_requested'))
+        AND EXISTS(SELECT 1 FROM operators o WHERE o.id=? AND o.workspace_id=r.workspace_id)
+        AND EXISTS(SELECT 1 FROM operators o WHERE o.id=? AND o.workspace_id=r.workspace_id)`)
+      .bind(auditId, scope.operatorId, now, stepId, responseId, scope.workspaceId, scope.flowId, operatorId, scope.operatorId),
+    db.prepare('UPDATE submission_approval_steps SET reviewer_operator_id=? WHERE id=? AND EXISTS(SELECT 1 FROM audit_entries WHERE id=?)')
+      .bind(operatorId, stepId, auditId),
+  ])
+  if (!updated.meta.changes) throw new ConflictError('This approval cannot be reassigned to that operator.')
+  return readSubmissionApprovals(db, scope, responseId)
 }
 
 export async function recordApprovalDecision(db: D1Database, responseId: string, stepId: string, input: ApprovalDecisionInput,

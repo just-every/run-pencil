@@ -1,11 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import type { ApprovalStep, SubmissionApprovals } from '../approvalModel'
+import type { SubmissionOperator } from '../model'
 import { ApprovalDecisionForm, decisionLabels } from './ApprovalDecisionForm'
 import { approvalApi } from './approvalClient'
 
-const stepLabels: Record<ApprovalStep['state'], string> = { ready: 'Ready to review', waiting: 'Waiting on earlier stages', closed: 'Closed', decided: 'Decided' }
+const stepLabels: Record<ApprovalStep['state'], string> = {
+  ready: 'Ready to review', waiting: 'Waiting on earlier stages', unassigned: 'Needs a replacement reviewer', closed: 'Closed', decided: 'Decided',
+}
 
-export function SubmissionApprovalPanel({ flowId, responseId, time }: { flowId: string; responseId: string; time: (value: string) => string }) {
+export function SubmissionApprovalPanel({ flowId, responseId, operators, time }: {
+  flowId: string; responseId: string; operators: SubmissionOperator[]; time: (value: string) => string
+}) {
   const [review, setReview] = useState<SubmissionApprovals>()
   const [error, setError] = useState('')
   const [refresh, setRefresh] = useState(0)
@@ -35,6 +40,8 @@ export function SubmissionApprovalPanel({ flowId, responseId, time }: { flowId: 
             setReview(await approvalApi.steps(flowId, responseId))
           }} /> : null}
           {step.canShare ? <ShareApproval flowId={flowId} responseId={responseId} stepId={step.id} time={time} /> : null}
+          {step.state === 'unassigned' ? <ReplaceReviewer operators={operators} onReplace={async operatorId =>
+            setReview(await approvalApi.reassign(flowId, responseId, step.id, operatorId))} /> : null}
         </li>)}
       </ol>
     </> : null}
@@ -49,6 +56,32 @@ export function SubmissionApprovalPanel({ flowId, responseId, time }: { flowId: 
       </ol>
     </details> : null}
   </section>
+}
+
+function ReplaceReviewer({ operators, onReplace }: {
+  operators: SubmissionOperator[]; onReplace: (operatorId: string) => Promise<void>
+}) {
+  const [operatorId, setOperatorId] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    try { await onReplace(operatorId) }
+    catch (reason) { setError((reason as Error).message) }
+    finally { setBusy(false) }
+  }
+  return <form className="approval-form" onSubmit={submit}>
+    <label className="inspector-field">Replacement reviewer
+      <select className="text-input" required value={operatorId} onChange={event => setOperatorId(event.target.value)}>
+        <option value="">Choose an operator</option>
+        {operators.map(operator => <option key={operator.id} value={operator.id}>{operator.displayName}</option>)}
+      </select>
+    </label>
+    <div><button className="secondary-button focus-ring" type="submit" disabled={busy || !operatorId}>Assign reviewer</button></div>
+    {error ? <p className="status-note" role="alert" data-tone="error">{error}</p> : null}
+  </form>
 }
 
 function ShareApproval({ flowId, responseId, stepId, time }: { flowId: string; responseId: string; stepId: string; time: (value: string) => string }) {

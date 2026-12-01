@@ -105,6 +105,20 @@ contract('WORK-002', 'routes a $6,000 request to two approvers and audits one sc
     { stage: 2, state: 'waiting', reviewer: 'Jordan at Finance', canShare: false },
   ] })
   const [internal, external] = initial.steps
+  const foreignWorkspace = crypto.randomUUID(), foreignOperator = crypto.randomUUID()
+  const foreignEmail = 'foreign-approval-reviewer@example.test', now = new Date().toISOString()
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO workspaces(id,name,time_zone,created_at,updated_at) VALUES(?,?,?,?,?)')
+      .bind(foreignWorkspace, 'Foreign approval workspace', 'UTC', now, now),
+    env.DB.prepare('INSERT INTO operators(id,workspace_id,email,display_name,is_setup_operator,created_at,updated_at) VALUES(?,?,?,?,0,?,?)')
+      .bind(foreignOperator, foreignWorkspace, foreignEmail, 'Foreign reviewer', now, now),
+  ])
+  const foreignCookie = await signIn(foreignEmail)
+  expect((await request(plan, undefined, foreignCookie)).status).toBe(404)
+  expect((await request(plan, { version: 1, steps: [] }, foreignCookie)).status).toBe(404)
+  expect((await request(approvals(high), undefined, foreignCookie)).status).toBe(404)
+  expect((await request(`${approvals(high)}/${internal.id}/decision`, approve, foreignCookie)).status).toBe(409)
+  expect((await request(plan, { version: 1, steps: [{ stage: 1, reviewer: { kind: 'operator', operatorId: foreignOperator } }] })).status).toBe(409)
   expect((await request(`${approvals(high)}/${external.id}/link`, {})).status).toBe(409)
   expect((await request(`${approvals(high)}/${internal.id}/decision`, approve)).status).toBe(409)
   expect((await request(`${approvals(high)}/${internal.id}/decision`, approve, '')).status).toBe(401)
@@ -117,6 +131,12 @@ contract('WORK-002', 'routes a $6,000 request to two approvers and audits one sc
 
   const issue = () => call<{ path: string; expiresAt: string }>(`${approvals(high)}/${external.id}/link`, {})
   const publicDoor = `/api/approval/${high}/${external.id}`
+  expect((await request(`${approvals(high)}/${external.id}/link`, {}, foreignCookie)).status).toBe(409)
+  expect((await request(`${approvals(high)}/${external.id}/link`, { unexpected: true })).status).toBe(400)
+  const expiredToken = (await issue()).path.split('#')[1]
+  await env.DB.prepare('UPDATE submission_approval_links SET expires_at=? WHERE step_id=?').bind('2000-01-01T00:00:00.000Z', external.id).run()
+  expect((await request(publicDoor + '/open', { token: expiredToken }, '')).status).toBe(404)
+  expect((await request(publicDoor + '/decision', { token: expiredToken, ...approve }, '')).status).toBe(404)
   const oldToken = (await issue()).path.split('#')[1]
   const link = await issue(), token = link.path.split('#')[1]
   expect(link.path.startsWith(`/approval/${high}/${external.id}#`)).toBe(true)
@@ -225,6 +245,23 @@ contract('WORK-002', 'routes a $6,000 request to two approvers and audits one sc
     expect(await inspect(id)).toMatchObject({ status: decision, steps: [{ ...input }, { decision: 'approved' }, { state: 'closed' }] })
     expect((await request(`${approvals(id)}/${later.id}/link`, {})).status).toBe(409)
   }
+  const parallel = await submit('6000', 'Parallel approval resumes after reviewer removal')
+  const [departing, remaining, afterParallel] = (await inspect(parallel)).steps
+  const replace = `${approvals(parallel)}/${departing.id}/reassign`
+  expect((await request(replace, { operatorId: ownerId })).status).toBe(409)
+  await call(`${approvals(parallel)}/${remaining.id}/decision`, approve)
+  expect((await inspect(parallel)).steps[2].state).toBe('waiting')
+  expect((await request(`/api/app/operators/${reviewer.id}`, undefined, ownerCookie, 'DELETE')).ok).toBe(true)
+  expect((await inspect(parallel)).steps[0]).toMatchObject({ state: 'unassigned', canDecide: false })
+  expect((await request(replace, { operatorId: ownerId }, foreignCookie)).status).toBe(409)
+  expect((await request(replace, { operatorId: foreignOperator })).status).toBe(409)
+  expect((await call<SubmissionApprovals>(replace, { operatorId: ownerId })).steps[0]).toMatchObject({ state: 'ready', canDecide: true })
+  expect((await request(replace, { operatorId: ownerId })).status).toBe(409)
+  expect(await call(`/api/app/audit?flowId=${flowId}&kind=submission.approval_reassigned`)).toMatchObject({
+    rows: [expect.objectContaining({ actor: { id: ownerId, name: expect.any(String) } })],
+  })
+  await call(`${approvals(parallel)}/${departing.id}/decision`, approve)
+  expect((await inspect(parallel)).steps[2]).toMatchObject({ id: afterParallel.id, state: 'ready', canShare: true })
   expect((await request(`/api/app/responses/${secondHigh}`, undefined, ownerCookie, 'DELETE')).status).toBe(204)
   expect((await request(approvals(secondHigh))).status).toBe(404)
   expect(await env.DB.prepare('SELECT id FROM submission_approval_steps WHERE response_id=?').bind(secondHigh).first()).toBeNull()

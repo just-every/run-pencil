@@ -73,6 +73,8 @@ function ApprovalStepEditor({ index, step, fields, operators, onChange, onRemove
   const numeric = condition && conditionType(condition.fieldId) === 'number'
   const boolean = condition && conditionType(condition.fieldId) === 'boolean'
   const currency = fields.find(field => field.id === condition?.fieldId)?.questionType === 'currency'
+  const missingCondition = condition && !conditionType(condition.fieldId)
+  const missingSharedFields = reviewer.kind === 'external' ? reviewer.allowedFields.filter(id => !fields.some(field => field.id === id)) : []
   function changeCondition(fieldId: string) {
     const type = conditionType(fieldId)
     const value = type === 'boolean' ? true : type === 'number' ? 0 : ''
@@ -94,6 +96,8 @@ function ApprovalStepEditor({ index, step, fields, operators, onChange, onRemove
       {reviewer.kind === 'operator' ? <label className="inspector-field">Operator
         <select className="text-input" required value={reviewer.operatorId} onChange={event => onChange({ ...step, reviewer: { ...reviewer, operatorId: event.target.value } })}>
           <option value="">Choose an operator</option>
+          {reviewer.operatorId && !operators.some(operator => operator.id === reviewer.operatorId) ?
+            <option value={reviewer.operatorId} disabled>Former operator</option> : null}
           {operators.map(operator => <option key={operator.id} value={operator.id}>{operator.displayName}</option>)}
         </select>
       </label> : <label className="inspector-field">External reviewer name
@@ -102,6 +106,10 @@ function ApprovalStepEditor({ index, step, fields, operators, onChange, onRemove
     </div>
     {reviewer.kind === 'external' ? <fieldset className="approval-field-choices">
       <legend>Questions this reviewer can see</legend>
+      {missingSharedFields.length ? <button className="quiet-button focus-ring" type="button" onClick={() =>
+        onChange({ ...step, reviewer: { ...reviewer, allowedFields: reviewer.allowedFields.filter(id => !missingSharedFields.includes(id)) } })}>
+        Remove unavailable questions
+      </button> : null}
       {fields.map(field => {
         const checked = reviewer.allowedFields.includes(field.id)
         return <label key={field.id}><input type="checkbox" checked={checked} disabled={!checked && reviewer.allowedFields.length >= 25} onChange={event =>
@@ -112,10 +120,11 @@ function ApprovalStepEditor({ index, step, fields, operators, onChange, onRemove
       <label className="inspector-field">Route to this reviewer
         <select className="text-input" value={condition?.fieldId ?? ''} onChange={event => changeCondition(event.target.value)}>
           <option value="">For every submission</option>
+          {missingCondition ? <option value={condition.fieldId} disabled>Unavailable question</option> : null}
           {fields.filter(field => conditionType(field.id)).map(field => <option value={field.id} key={field.id}>{field.prompt}</option>)}
         </select>
       </label>
-      {condition ? <>
+      {condition && !missingCondition ? <>
         <label className="inspector-field">Comparison
           <select className="text-input" value={condition.comparison} onChange={event => onChange({ ...step, condition: { ...condition, comparison: event.target.value as Condition['comparison'] } })}>
             {Object.entries(comparisons).filter(([value]) => numeric || value === 'equals').map(([value, label]) => <option key={value} value={value}>{label}</option>)}

@@ -161,6 +161,13 @@
       ]
     },
     {
+      "id": "submission-approvals",
+      "description": "Answer-based sequential and parallel approvals with audited decisions and field-limited, single-use external review links.",
+      "clauses": [
+        "WORK-002"
+      ]
+    },
+    {
       "id": "results",
       "description": "AI-free response summary, drop-off, stated denominators, device split, and cross-revision results.",
       "clauses": [
@@ -287,7 +294,8 @@
         "participant email and display name",
         "business and flow name",
         "opaque invitation or opt-out link",
-        "invitation, reminder, notification, or digest copy"
+        "invitation, reminder, notification, or digest copy",
+        "final submission approval outcome to the eligible delivered confirmation mailbox"
       ],
       "adapters": [
         "mail.sender.v1"
@@ -320,6 +328,17 @@
       "adapters": [
         "task.destination.v1"
       ]
+    },
+    {
+      "id": "response-webhooks",
+      "required": false,
+      "why": "A configured response webhook sends signed lifecycle events to the workspace's selected endpoint.",
+      "data": [
+        "event, form, revision and response identifiers",
+        "event type, timestamps and delivery attempt",
+        "payment state or approval decision when applicable"
+      ],
+      "adapters": []
     },
     {
       "id": "typeform",

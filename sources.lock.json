@@ -825,7 +825,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "faa0b8e22ea2f84580b702d6c89ddaaf336cfe154098051e5cd0ae33884d2ca4",
+      "sha256": "cb4a2895b74f35679f929ab346ab6ddbcca7955a20fd233aec99302c8d9f7de9",
       "executable": false
     },
     "agent-surface.json": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "c8ebc94555f8cdb862a48406a2af4b9b8d248d0fe7b448e537ed3472ce2fbd10",
+      "sha256": "28dbf23494981651659bcda74785b02becef760d4089dc7ddf9e8626f78977b8",
       "executable": false
     },
     "DEMO.md": {
@@ -897,7 +897,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "bb3520064cc2024f53cc38b800d6cb7932b3a45b709c67c9b5264951d4096c2a",
+      "sha256": "4207c5ec3f2d5b6a25ed963c9a8e2f0c50b9048893d9ecedfa1c70068538144f",
       "executable": false
     },
     "docs/contract-changes-20261002.json": {
@@ -1085,7 +1085,7 @@
       "executable": false
     },
     "docs/guide/results.md": {
-      "sha256": "fbe0a106fc607a432d65fc46ceeed6b942e836d4edcdbe0d59be0c05ca3b9f2d",
+      "sha256": "f47a6a32004df848aad11c184bd0153951d9445610a13f90f046f18746febcb8",
       "executable": false
     },
     "docs/HOSTING.md": {
@@ -2697,7 +2697,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "c1061e6a2506593ba31913ebf6b0dffcf971b364e892063a7feda0f2b3ee312a",
+      "sha256": "f66907ab3299c09983f7572d35c11a29fb1c180580a060c9de71647437d0df72",
       "executable": false
     },
     "src/agent-door/flow-tools.ts": {
@@ -5065,7 +5065,7 @@
       "executable": false
     },
     "src/core/app/capability-paths.ts": {
-      "sha256": "a988d6648d68ee3e3b4ae6d6a3262733be5e8fad00bfbcda2356175416c1ffbf",
+      "sha256": "103e56db883654cd56b5aa3f53ea6b148fff57e641f7bc33c99706472768a707",
       "executable": false
     },
     "src/core/app/connection-owner.ts": {
@@ -7809,7 +7809,7 @@
       "executable": false
     },
     "src/core/features/submissions/approvalDecisions.ts": {
-      "sha256": "0bdb0a0910fd32e66106fb152e2641b03ba33dbd07b1f08b84a01012ef557b10",
+      "sha256": "a21e9cdf17859d37d0780f4a76200c1600deb753bc4ef1f44f84e168b0d1d9d7",
       "executable": false
     },
     "src/core/features/submissions/approvalLinks.ts": {
@@ -7817,7 +7817,7 @@
       "executable": false
     },
     "src/core/features/submissions/approvalModel.ts": {
-      "sha256": "9ef4da392a06eebadf23f55a17fa20a62abae8effb7c9d984c677374f25dc8a4",
+      "sha256": "44a596e02a312b0b1e04282498bf3c26e777474d6f9b14e7359190b01308d48a",
       "executable": false
     },
     "src/core/features/submissions/approvalPlan.ts": {
@@ -7825,7 +7825,7 @@
       "executable": false
     },
     "src/core/features/submissions/approvalRoutes.ts": {
-      "sha256": "e50e6901ad4f4a17e484f0f2ead33225b11a9f372706960010a412f06f3ddde6",
+      "sha256": "0e70d4d066ad659abd0c46a6f3ff22f139b23f6b0b9f8d109fa558d4875d6cf5",
       "executable": false
     },
     "src/core/features/submissions/approvalRouting.ts": {
@@ -7857,7 +7857,7 @@
       "executable": false
     },
     "src/core/features/submissions/ui/approvalClient.ts": {
-      "sha256": "ac6208bcb2b66eaa4a3f8076d4ec69e5955874557e4961726180412dfe97ea25",
+      "sha256": "d1058a76834e3abf226dc66abdfeaf9df857907dac339fb7ec3271c186d8e037",
       "executable": false
     },
     "src/core/features/submissions/ui/ApprovalDecisionForm.tsx": {
@@ -7865,7 +7865,7 @@
       "executable": false
     },
     "src/core/features/submissions/ui/ApprovalPlanEditor.tsx": {
-      "sha256": "0cc182d51995c77d2fae27754ef6549f962edc71bb4904ef0451a7dc45aa13e7",
+      "sha256": "183db0b73fe62ec17da3f3b42b5341e6c88b989dff330a8aa9be8c7e5fe71451",
       "executable": false
     },
     "src/core/features/submissions/ui/approvals.css": {
@@ -7897,11 +7897,11 @@
       "executable": false
     },
     "src/core/features/submissions/ui/SubmissionApprovalPanel.tsx": {
-      "sha256": "0e27ba97ac0ff96f012510d911cfe637bb0ec41c27e6598318a498c1ece2fc37",
+      "sha256": "0ed7b054de51500ce4976900d2dd0a56ed634fb9a73f7f4102a631b8eb916c7f",
       "executable": false
     },
     "src/core/features/submissions/ui/SubmissionDetail.tsx": {
-      "sha256": "609af4a94b06a20b661cbec38d56d9c1d793cad6e0a372ec330ea76c3f0e1d2f",
+      "sha256": "a9920ef4f4a2a34e381a7aa460874d6b5a73d3105c929453c32e67275d76b063",
       "executable": false
     },
     "src/core/features/submissions/ui/WorkflowFilters.tsx": {
@@ -9153,7 +9153,7 @@
       "executable": false
     },
     "tests/e2e/submission-approvals.spec.ts": {
-      "sha256": "7b7c106b2251d2a1a52b2a1737d6a9ed26948c67f27fd8a244e7f8e26ccf7f29",
+      "sha256": "1e730625c897e6f2ab66846ccb43f3cc81771046c046f49102aa736a774ecdca",
       "executable": false
     },
     "tests/e2e/submission-inbox-journey.ts": {
@@ -9865,7 +9865,7 @@
       "executable": false
     },
     "tests/runtime/submission-approvals.worker.test.ts": {
-      "sha256": "5419132918f0a907995f15080f01bd82db2b41b3902f770919816111b89a728a",
+      "sha256": "456b647a03c9f403f7aad39317cdee9af16e90b07084ded59c324141f9fed0aa",
       "executable": false
     },
     "tests/runtime/submissions.worker.test.ts": {
