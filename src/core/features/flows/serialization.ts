@@ -1,3 +1,4 @@
+import type { QuestionImageReference } from '../../shared/questionImages'
 import type { StoredStep, StoredChoice, StoredBranchRule } from './repository'
 
 export function publicSteps(steps: StoredStep[]) {
@@ -12,6 +13,7 @@ export function publicChoices(steps: StoredStep[], choices: StoredChoice[]) {
   return choices.map(choice => ({
     id: choice.stableId, stepId: stepStableIds.get(choice.stepId) ?? choice.stepId, value: choice.value,
     label: choice.label, position: choice.position,
+    ...(choice.imageJson ? { image: JSON.parse(choice.imageJson) as QuestionImageReference } : {}),
   }))
 }
 export function publicRules(rules: StoredBranchRule[]) {

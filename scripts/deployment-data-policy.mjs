@@ -118,7 +118,7 @@ const retained = {
   rer_ai_development_outbox: 'sequence id created_at',
   audit_entries: 'id workspace_id kind actor_operator_id subject_type subject_id details_json created_at',
   auth_magic_links: 'id operator_id token_hash expires_at consumed_at created_at revoked_at',
-  choice_options: 'id step_id value label position created_at updated_at stable_id',
+  choice_options: 'id step_id value label position created_at updated_at stable_id image_json',
   contact_consent_events: 'id contact_id workspace_id consent actor source created_at',
   distribution_contacts: 'id workspace_id email name opted_out_at created_at updated_at fields_json mobile sms_consent_at sms_consent_mobile sms_stopped_at time_zone',
   distribution_segments: 'id workspace_id name rules_json created_at updated_at',

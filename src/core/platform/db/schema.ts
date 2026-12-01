@@ -170,6 +170,7 @@ export const choiceOptions = sqliteTable(
     value: text('value').notNull(),
     label: text('label').notNull(),
     position: integer('position').notNull(),
+    imageJson: text('image_json'),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
   },

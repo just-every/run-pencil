@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const objectBytesLimit = 262_144;
 const identifier = '[A-Za-z0-9_-]{1,200}';
-const keyPattern = new RegExp(`^previews/(${identifier})/(${identifier})/([a-f0-9]{64})$`);
+const keyPattern = new RegExp(`^(?:previews|question-images)/(${identifier})/(${identifier})/([a-f0-9]{64})$`);
 export const archiveObject = z.object({
   bucket: z.literal('FORM_ASSETS'), key: z.string().regex(keyPattern),
   mime: z.enum(['image/png', 'image/jpeg', 'image/webp']),
@@ -29,12 +29,17 @@ export async function checkObject(object) {
   return bytes;
 }
 export function* objectReferences(table, rows) {
-  const names = ['form_settings_json', 'policy_snapshot_json', 'structure_json'];
+  const names = ['form_settings_json', 'policy_snapshot_json', 'structure_json', 'question_settings_json', 'image_json'];
   if (table.name?.startsWith('ik_')) names.push('plan_json','record_json','value_json','attachment_json');
   const columns = names.map(name => table.columns.indexOf(name)).filter(index => index >= 0);
   if (!columns.length) return;
   function* visit(value) {
     if (!value || typeof value !== 'object') return;
+    // Template steps and choices embed their storage JSON as strings.
+    for (const field of ['questionSettingsJson', 'imageJson']) {
+      if (typeof value[field] === 'string') yield* visit(JSON.parse(value[field]));
+    }
+    if (typeof value.key === 'string' && value.key.startsWith('question-images/')) yield value;
     const image = value.linkPreview?.image;
     if (image && typeof image.key === 'string' && image.key.startsWith('previews/')) yield image;
     for (const child of Object.values(value)) yield* visit(child);

@@ -6,6 +6,7 @@ import { formSettings, hiddenAnswers, type ResponseContext } from '../../shared/
 import { revisionBranchSelection } from '../../shared/flowPolicies'
 import { evaluateCalculations } from '../../shared/calculations'
 import { paymentQuote, paymentSettings } from '../../shared/payments'
+import { withQuestionImageUrls } from '../flows/question-image-delivery'
 import { presentFlow } from '../../shared/presentationOrder'
 import { validatePathAnswers, type AnswerInput } from './path'
 import { storedAnswerValue, runtimeAnswerValue } from './answerStorage'
@@ -38,10 +39,10 @@ export class ResponseEdits {
   const answers=(await this.db.prepare('SELECT step_id AS stepId,value_json AS valueJson FROM response_answers WHERE response_id=? ORDER BY step_id').bind(link.responseId).all<{stepId:string;valueJson:string}>()).results
   return {tokenHash,link,revision,settings,graph,answers}
  }
- async read(slug:string,token:string) {
+ async read(slug:string,token:string,secret:string) {
   const {link,revision,settings,graph,answers}=await this.context(slug,token)
   const context=JSON.parse(link.contextJson) as ResponseContext
-  return {flow:presentFlow({flow:{id:revision.flowId,slug,title:revision.title},revision:{id:revision.id,number:revision.number,publishedAt:revision.publishedAt,deadlineAt:revision.deadlineAt,targetCompletedResponses:revision.targetCompletedResponses},steps:publicSteps(graph.steps),choices:publicChoices(graph.steps,graph.choices),branchRules:publicRules(graph.rules),formSettings:settings,hiddenContext:context,branchSelection:revisionBranchSelection(revision.policySnapshotJson),reviewBeforeSubmit:true}),answers:answers.map(answer=>({stepId:answer.stepId,value:runtimeAnswerValue(graph.steps.find(step=>step.stableId===answer.stepId),JSON.parse(answer.valueJson))})),deadline:link.expiresAt}
+  return {flow:await withQuestionImageUrls(presentFlow({flow:{id:revision.flowId,slug,title:revision.title},revision:{id:revision.id,number:revision.number,publishedAt:revision.publishedAt,deadlineAt:revision.deadlineAt,targetCompletedResponses:revision.targetCompletedResponses},steps:publicSteps(graph.steps),choices:publicChoices(graph.steps,graph.choices),branchRules:publicRules(graph.rules),formSettings:settings,hiddenContext:context,branchSelection:revisionBranchSelection(revision.policySnapshotJson),reviewBeforeSubmit:true}),secret),answers:answers.map(answer=>({stepId:answer.stepId,value:runtimeAnswerValue(graph.steps.find(step=>step.stableId===answer.stepId),JSON.parse(answer.valueJson))})),deadline:link.expiresAt}
  }
  async submit(slug:string,token:string,answers:AnswerInput[]) {
   const {tokenHash,link,revision,settings,graph}=await this.context(slug,token)

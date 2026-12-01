@@ -3,6 +3,7 @@ import { registerChatRoutes } from '../features/chat-integrations'
 import { registerGoogleRoutes } from '../features/google-sheets'
 import { registerSmsRoutes } from '../features/sms'
 import { registerAddressRoutes } from '../features/addresses/routes'
+import { registerQuestionImageRoutes } from '../features/flows/question-image-routes'
 import { registerPreviewRoutes } from '../features/link-preview/routes'
 import { registerPaymentConnectionRoutes, registerPaymentRoutes } from '../features/payments'
 import { registerRetentionRoutes } from '../features/retention/routes'
@@ -145,6 +146,7 @@ export function createWorkerApp(services?: PencilServices, platform?: PencilPlat
   registerAuthRoutes(app, context => context.get('services'), context => context.get('platform').configuration)
   registerEmbeddingRoutes(app, context => context.get('services'))
   registerPreviewRoutes(app)
+  registerQuestionImageRoutes(app)
   registerBrandRoutes(app, context => context.get('services'))
   registerWorkspaceRoutes(app, context => context.get('services'))
   registerSetupRoutes(app)
