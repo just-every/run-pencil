@@ -13,6 +13,15 @@
   ],
   "fields": [
     {
+      "name": "APP_NAME",
+      "businessField": "display_name",
+      "label": "Application name",
+      "help": "Shown in the workspace and on its sign-in page.",
+      "kind": "text",
+      "required": false,
+      "group": "owner"
+    },
+    {
       "name": "SEED_ADMIN_EMAIL",
       "label": "Owner email",
       "help": "Use the first owner's email address. On your hosted Pencil, choose Sign in and follow the sign-in email sent to this mailbox.",

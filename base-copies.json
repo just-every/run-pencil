@@ -2928,7 +2928,21 @@
         "modules/agent-door/transport.ts",
         "modules/agent-door/types.ts",
         "modules/agent-door/wire.ts"
-      ]
+      ],
+      "adapted": {
+        "src/base/agent-door/credentials.ts": "feb76ac8321ff1275168cce10009291721064738",
+        "src/base/agent-door/operator-people.ts": "feb76ac8321ff1275168cce10009291721064738"
+      },
+      "acknowledged": {
+        "src/base/agent-door/credentials.ts": {
+          "sha256": "32c3b0f70ddaf5ef4d5725f90053e6ca083758e30007e00a05025b3f010ff43b",
+          "mode": "100644"
+        },
+        "src/base/agent-door/operator-people.ts": {
+          "sha256": "c07a80ef6acac4c105d8672af5cce121642b0a1e3532e72eeaf54066db7a9aae",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/base/ai",

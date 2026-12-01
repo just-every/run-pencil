@@ -77,15 +77,17 @@ export const loadSignIn = createServerFn({ method: 'GET' }).handler(async () => 
 
 export const loadSetup = createServerFn({ method: 'GET' }).handler(async () => {
   const { requestServices } = await import('../platform/request.server')
+  const { mountServerExtensions } = await import('./mountExtensions.server')
   const { services, platform, request } = await requestServices()
-  if (await services.auth.needsBootstrap()) return { bootstrap: true, local: platform.configuration.isLocalDevelopment }
+  const productName = mountServerExtensions().publicSeedConfig.productName
+  if (await services.auth.needsBootstrap()) return { bootstrap: true, local: platform.configuration.isLocalDevelopment, productName }
   const session = await services.auth.getSession(request)
   if (!session) throw redirect({ to: '/signin' })
   const native = await services.auth.native.getSession(request)
   if (!native || native.operator.role !== 'owner') throw redirect({ to: '/app' })
   const state = await services.workspace.setupState(session.workspaceId)
   if (state.complete) throw redirect({ to: '/app' })
-  return { bootstrap: false, local: platform.configuration.isLocalDevelopment, name: state.name, timeZone: state.timeZone }
+  return { bootstrap: false, local: platform.configuration.isLocalDevelopment, name: state.name, timeZone: state.timeZone, productName }
 })
 
 export const loadPrivateDashboard = createServerFn({ method: 'GET' }).handler(async () => {

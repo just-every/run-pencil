@@ -1,9 +1,12 @@
 /** Buyer-owned product identity. Business branding is saved in Settings. */
+import branding from '../branding.json' with { type: 'json' }
 import type { PublicSeedConfig } from '../core/shared/config'
 
+const configuredName = (branding as { name?: string }).name?.trim()
+
 export const publicSeedConfig: Pick<PublicSeedConfig, 'organizationName' | 'productName' | 'showPoweredByCredit'> = {
-  organizationName: 'Your organization',
-  productName: 'Pencil',
+  organizationName: configuredName || 'Your organization',
+  productName: configuredName || 'Pencil',
   showPoweredByCredit: false,
 }
 

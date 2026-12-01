@@ -1,3 +1,4 @@
+import { publicSeedConfig } from '../ext/config'
 import { createAgentDoor } from '../base/agent-door/index.ts'
 import { createBusinessSettings } from '../base/business-settings/index.ts'
 import type { PencilServices } from '../core/app/services'
@@ -23,7 +24,7 @@ export function pencilAgentDoor(bindings: WorkerBindings, platform: PencilPlatfo
     business: { settings: 1, values: ['display_name'] }, team: { ownerEmail, async prepare() {
       throw new Error('Pencil has not declared Business team reconciliation')
     } } })
-  const door = createAgentDoor({ seed: 'pencil', name: 'Pencil', specialist: 'form-design',
+  const door = createAgentDoor({ seed: 'pencil', name: publicSeedConfig.productName, specialist: 'form-design',
     db: bindings.DB, origin: platform.configuration.appOrigin, trust, capabilities,
     people, tools: flowTools(services, nativeOperator), resources: flowResources(services, nativeOperator), notTools })
   return { door, settings, async handle(request: Request) {

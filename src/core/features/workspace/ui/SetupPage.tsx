@@ -17,10 +17,10 @@ function SetupTimeZone({ timeZone }: { timeZone?: string }) {
   return <label className="inspector-field">Time zone<input ref={timeZoneInput} className="text-input" name="timeZone" required maxLength={100} defaultValue={timeZone ?? 'UTC'} onInput={() => { timeZoneEdited.current = true }} placeholder="Australia/Brisbane" /></label>
 }
 
-export function SetupPage({ bootstrap, local, name, timeZone }: { bootstrap: boolean; local: boolean; name?: string; timeZone?: string }) {
+export function SetupPage({ bootstrap, local, name, timeZone, productName }: { bootstrap: boolean; local: boolean; name?: string; timeZone?: string; productName?: string }) {
   return <main className="pencil-canvas access-shell setup-shell">
     <HydrationUnit><section className="panel access-card" aria-labelledby="setup-title">
-      <BrandMark name="Pencil" />
+      <BrandMark name={productName || 'Pencil'} />
       <h1 className="display" id="setup-title">Set up your workspace</h1>
       {bootstrap ? <FirstOwnerForm local={local} /> : <form action="/setup" method="post">
         <p className="muted">Choose the business name shown on your forms and the time zone used for reporting and sending hours.</p>

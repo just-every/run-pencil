@@ -1,4 +1,4 @@
-import { readdir, lstat } from 'node:fs/promises';
+import { readdir, lstat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { selectLocalState } from '@runeditrun/rer/local/state';
@@ -41,8 +41,10 @@ export async function localOwners(root) {
   return [...new Set(owners.map(row => row.email))];
  } finally { db.close(); }
 }
-export async function prepare({ root }) {
+export async function prepare({ root, input }) {
  await selectLocalState(root);
  await databasePath(root);
  await privateDirectory(root, ['.wrangler', 'state']);
+ const name = input?.APP_NAME?.trim();
+ if (name) await writeFile(join(root, 'src/branding.json'), JSON.stringify({ name }, null, 2) + '\n');
 }
