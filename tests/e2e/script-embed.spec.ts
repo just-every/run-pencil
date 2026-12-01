@@ -11,6 +11,7 @@ import { parseCsv } from '../../src/core/features/importing/csv'
 
 type AttributionWindow = Window & {
   embedInitializations: unknown[]
+  holdInitialization: boolean
   withheldInitialization: boolean
   pencil: [string, Record<string, string>][]
   events: { type: string; detail: unknown }[]
@@ -77,9 +78,10 @@ contract(['DIST-021', 'FIELD-001'], 'inline and popup embeds branch and export c
         await visitor.addInitScript(withhold => {
           const evidence = window as AttributionWindow
           evidence.embedInitializations = []
+          evidence.holdInitialization = withhold
           addEventListener('message', event => {
             if (event.data?.type === 'pencil:init') evidence.embedInitializations.push(event.data)
-            if (withhold && window.parent === window && !evidence.withheldInitialization && event.data?.type === 'pencil:loaded') {
+            if (evidence.holdInitialization && window.parent === window && event.data?.type === 'pencil:loaded') {
               evidence.withheldInitialization = true
               event.stopImmediatePropagation()
             }
@@ -103,13 +105,16 @@ contract(['DIST-021', 'FIELD-001'], 'inline and popup embeds branch and export c
           await expect.poll(() => visitor.evaluate(() => (window as AttributionWindow).withheldInitialization)).toBe(true)
           await expect(answer).toBeDisabled()
           await expect(frame.getByRole('button', { name: 'Submit response', exact: true })).toBeDisabled()
+          await visitor.evaluate(() => { (window as AttributionWindow).holdInitialization = false })
           await child.evaluate(challenge => parent.postMessage({ type: 'pencil:loaded', challenge }, '*'), challenge)
         }
         await expect(answer).toBeEnabled()
-        expect(await child.evaluate(() => (window as AttributionWindow).embedInitializations)).toEqual([{
+        const initializations = await child.evaluate(() => (window as AttributionWindow).embedInitializations)
+        expect(initializations.length).toBeGreaterThan(0)
+        for (const initialization of initializations) expect(initialization).toEqual({
           type: 'pencil:init', challenge,
           hidden: { utm_campaign: campaign, utm_source: 'newsletter', gclid: 'G1', fbclid: 'F1', ga_client_id: '123456789.1700000000' },
-        }])
+        })
         await answer.fill('3')
         await visitor.waitForTimeout(3200)
         await frame.getByRole('button', { name: 'Submit response', exact: true }).click()

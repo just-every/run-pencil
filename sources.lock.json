@@ -9049,7 +9049,7 @@
       "executable": false
     },
     "tests/e2e/script-embed.spec.ts": {
-      "sha256": "deed81264125e426eb220dbfb7e6094129d820b720c2d051057452afd419bb5b",
+      "sha256": "51c17bb1dcf25af4a752bbc4ed2705251c8487062fe46cc0680e8f00c8d1a41b",
       "executable": false
     },
     "tests/e2e/session-recovery-http.spec.ts": {
