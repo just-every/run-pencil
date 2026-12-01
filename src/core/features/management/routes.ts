@@ -25,9 +25,9 @@ export function registerManagementRoutes(app: Hono<WorkerEnvironment>) {
   app.all('/api/editor/config', async context => {
     const headers = { 'cache-control': 'no-store, private', vary: 'Cookie' }
     try {
-      const auth = context.get('services').auth
+      const { auth, workspace } = context.get('services')
       const session = await auth.getSession(context.req.raw)
-      if (session?.role !== 'owner') return context.json({ error: 'Owner authorization required' }, 403, headers)
+      if (session?.role !== 'owner' || !await workspace.isInstallationWorkspace(session.workspaceId)) return context.json({ error: 'Owner authorization required' }, 403, headers)
       if (context.req.method !== 'GET') return context.json({ error: 'GET required' }, 405, { ...headers, allow: 'GET' })
       const config = editorConfiguration(context.get('platform').management.editor)
       if (!config) return context.json({ error: 'editor_disabled' }, 404, headers)

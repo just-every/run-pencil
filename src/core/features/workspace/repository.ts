@@ -35,7 +35,7 @@ export class WorkspaceRepository {
   }
 
   async getFirstWorkspace() {
-    const [workspace] = await this.database.select().from(workspaces).orderBy(workspaces.createdAt).limit(1)
+    const [workspace] = await this.database.select().from(workspaces).orderBy(workspaces.createdAt, workspaces.id).limit(1)
     return workspace
   }
 

@@ -52,6 +52,10 @@ export class WorkspaceService {
     return primaryWorkspaceId
   }
 
+  async isInstallationWorkspace(workspaceId: string) {
+    return (await this.repository.getFirstWorkspace())?.id === workspaceId
+  }
+
   async getSettings(workspaceId: string): Promise<WorkspaceSettings> {
     const workspace = await this.repository.getWorkspace(workspaceId)
     if (!workspace) throw new NotFoundError('The operator workspace no longer exists.')

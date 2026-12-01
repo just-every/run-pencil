@@ -167,13 +167,8 @@ export class AuthRepository {
       { sql: `INSERT INTO audit_entries (id, workspace_id, kind, actor_operator_id, subject_type, subject_id, details_json, created_at)
         SELECT ?, ?, 'operator.role_changed', ?, 'operator', ?, ?, ? WHERE changes() = 1`,
       parameters: [ulid(), workspaceId, actorOperatorId, targetOperatorId, JSON.stringify({ role }), now] },
-      // Base retains its own last-owner protection, so any promoted account
-      // must also be a native Owner before the original account can leave.
-      { sql: `UPDATE oa_operators SET role = 'owner' WHERE changes() = 1 AND ? = 'owner' AND role <> 'owner'
-        AND id = (SELECT auth_id FROM operator_auth_links WHERE operator_id = ?)`,
-      parameters: [role, targetOperatorId] },
     ])
-    if (updated?.changes === 1) return 'ok'
+    if (updated?.changes) return 'ok'
     return target.role === 'owner' ? 'last-owner' : 'changed'
   }
 

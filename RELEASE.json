@@ -28,9 +28,13 @@
     {
       "id": "0080_workspace_roles.sql",
       "buyerSteps": "Back up before applying the migration. Review workspace roles after upgrading, especially the Owner and any operators who need narrower access."
+    },
+    {
+      "id": "0081_workspace_role_authority.sql",
+      "buyerSteps": "Apply with 0080. Installation owner authority now follows the Owner role, and current operator sessions and pending invitations carry forward."
     }
   ],
   "breaking": true,
-  "publicReleaseNotes": "Pencil 0.7.2 takes Run Edit Run's Business relay mail. Deploy with `MAIL_PROVIDER=rer`, the `MAIL_FROM` and `MAIL_RELAY_URL` the Business assigned and its `MAIL_API_KEY`: the owner's sign-in links, response notices and Daily digests go through Base's owner relay sender, and mail to anyone else is refused before it is sent and shows as failed. SendGrid, Resend and mail off (`none`) are unchanged.\n\nBack up Pencil 0.7.1 before updating in place. Workspace roles add migration 0080. The setup operator remains Owner when active, or the first active operator becomes Owner in an older workspace. Other operators become Admins.",
+  "publicReleaseNotes": "Pencil 0.7.2 takes Run Edit Run's Business relay mail. Deploy with `MAIL_PROVIDER=rer`, the `MAIL_FROM` and `MAIL_RELAY_URL` the Business assigned and its `MAIL_API_KEY`: the owner's sign-in links, response notices and Daily digests go through Base's owner relay sender, and mail to anyone else is refused before it is sent and shows as failed. SendGrid, Resend and mail off (`none`) are unchanged.\n\nBack up Pencil 0.7.1 before updating in place. Migrations 0080 and 0081 add workspace roles. The setup operator remains Owner when active, or the first active operator becomes Owner in an older workspace. Other operators become Admins.",
   "agentUpdateInstructions": "Back up Pencil 0.7.1 before updating in place. Apply the additive workspace role migration and preserve at least one active Owner. Keep the rer 0.2.143 pin and existing provider configuration. To use a Run Edit Run Business's relay, deploy with MAIL_PROVIDER=rer, MAIL_FROM, MAIL_RELAY_URL and MAIL_API_KEY: deploy.json fixes MAIL_RECIPIENTS=owner, so only SEED_ADMIN_EMAIL is mailed and every other recipient is refused before a request. Keep existing provider configuration where the workspace needs mail to others."
 }

@@ -52,8 +52,10 @@ contract('ROLE-001', 'owner assigns roles, analyst reads results without publish
     await expect(colleague.getByRole('region', { name: 'Answers', exact: true })).toBeVisible()
     await expect(colleague.getByRole('link', { name: 'Builder', exact: true })).toHaveCount(0)
     await expect(colleague.getByRole('button', { name: 'Publish', exact: true })).toHaveCount(0)
+    await expect(colleague.getByRole('link', { name: 'Submission inbox' })).toHaveCount(0)
     expect((await colleague.goto(`/app/flows/${scenario.flow.id}/builder`))?.status()).toBe(403)
     await expect(colleague.getByText('Your workspace role does not have permission to edit flows.')).toBeVisible()
+    expect((await colleague.goto(`/app/flows/${scenario.flow.id}/inbox`))?.status()).toBe(403)
 
     await role.selectOption('viewer')
     await expect(access.getByRole('status')).toContainText('Research colleague is now Viewer')

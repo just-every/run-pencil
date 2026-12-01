@@ -97,7 +97,8 @@ async function fetchPencil(request: Request, bindings: WorkerBindings, execution
       }
       if (await unfinishedOwnerSetup(services, request)) return Response.redirect(new URL('/setup', request.url), 302)
       const permission = operatorPagePermission(path)
-      if (permission && !can(session.role, permission)) {
+      if (!permission) return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } })
+      if (!can(session.role, permission) || (permission === 'manage installation as Owner' && !await services.workspace.isInstallationWorkspace(session.workspaceId))) {
         return new Response(permissionMessage(permission), { status: 403, headers: { 'Cache-Control': 'no-store' } })
       }
     }

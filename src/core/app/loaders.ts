@@ -61,11 +61,13 @@ export const requireOperator = createServerFn({ method: 'GET' })
     const { unfinishedOwnerSetup } = await import('../features/workspace/setup')
     if (await unfinishedOwnerSetup(services, request)) throw redirect({ to: '/setup' })
     const permission = operatorPagePermission(data.pathname)
-    if (permission && !can(session.role, permission)) {
+    if (!permission) throw notFound()
+    const installationOwner = session.role === 'owner' && await services.workspace.isInstallationWorkspace(session.workspaceId)
+    if (!can(session.role, permission) || (permission === 'manage installation as Owner' && !installationOwner)) {
       const { ForbiddenError } = await import('../shared/errors')
       throw new ForbiddenError(permissionMessage(permission))
     }
-    return { ...session, editorEnabled: session.role === 'owner' && Boolean(platform.management.editor.managementOrigin || platform.management.editor.installationId) }
+    return { ...session, editorEnabled: installationOwner && Boolean(platform.management.editor.managementOrigin || platform.management.editor.installationId) }
   })
 
 export const loadSignIn = createServerFn({ method: 'GET' }).handler(async () => {

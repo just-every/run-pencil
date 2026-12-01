@@ -14,7 +14,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | OPER-001 | Equal operators | published | done | `migrations/core/0080_workspace_roles.sql`; `tests/runtime/access-foundation.worker.test.ts` |
 | OPER-002 | Management | published | done | `tests/runtime/auth.worker.test.ts`; `tests/runtime/first-owner.worker.test.ts`; `tests/runtime/workspace-roles.worker.test.ts`; `tests/e2e/workspace-roles.spec.ts` |
 | OPER-003 | Sign-in depends on mail | published | done | `tests/managed-mail.test.ts`; `tests/runtime/base-auth.worker.test.ts`; `tests/runtime/optional-configuration.worker.test.ts` |
-| ROLE-001 | Workspace roles | target | done | `tests/runtime/workspace-roles.worker.test.ts`; `tests/e2e/workspace-roles.spec.ts`; `src/core/app/operator-access.ts`; `migrations/core/0080_workspace_roles.sql` |
+| ROLE-001 | Workspace roles | target | done | `tests/runtime/workspace-roles.worker.test.ts`; `tests/e2e/workspace-roles.spec.ts`; `src/core/app/operator-access.ts`; `migrations/core/0080_workspace_roles.sql`; `migrations/core/0081_workspace_role_authority.sql` |
 | ROLE-002 | Per-form access and folders | target | missing |  |
 | ROLE-003 | Single sign-on and provisioning | target | missing |  |
 | ROLE-004 | Builder collaboration | target | missing |  |

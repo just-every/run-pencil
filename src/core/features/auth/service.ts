@@ -6,7 +6,7 @@ import { baseMailSender } from '../../platform/mail/base.server'
 import type { PencilPlatform } from '../../platform/runtime'
 import { sendAuthMail } from './mailDelivery'
 import { nativeAuthConfiguration } from './native-config'
-import { productAdmission } from './product-admission'
+import { invitationWitness, productAdmission, type InvitationAdmission } from './product-admission'
 import { can, canManageRole, type WorkspaceRole } from '../../shared/workspaceRoles'
 
 export type AuthRuntimeConfiguration = { readonly appOrigin: string }
@@ -20,7 +20,7 @@ function normalizeEmail(value: string) {
 }
 
 export class AuthService {
-  private invitation?: { email: string; role: WorkspaceRole; workspaceId: string }
+  private invitation?: Omit<InvitationAdmission, 'tokenId'> & { email: string; role: WorkspaceRole }
   private readonly deliveredInvitations = new Set<string>()
   readonly native: OperatorAuth
   private readonly binding: D1Database
@@ -49,7 +49,9 @@ export class AuthService {
       rolePolicy: async ({ action, actor }) => {
         if (action !== 'operators:invite') return false
         const operator = await this.repository.findOperatorByAuthId(actor.id)
-        return !!operator && can(operator.role, 'manage operators')
+        if (!operator || !can(operator.role, 'manage operators')) return false
+        const invitation = this.invitation
+        return !invitation || (operator.id === invitation.actorOperatorId && canManageRole(operator.role, invitation.role))
       },
     })
     this.native = { ...native, bootstrap: async (request, input) => {
@@ -60,19 +62,25 @@ export class AuthService {
   }
 
   private async attachTokenOperator(tokenId: string) {
-    const token = await this.binding.prepare('SELECT t.operator_id,t.issuer_id,o.email FROM oa_tokens t JOIN oa_operators o ON o.id=t.operator_id WHERE t.id=?').bind(tokenId).first<{ operator_id: string; issuer_id: string | null; email: string }>()
-    if (!token) throw new Error('The authentication token is missing.')
-    if (!token.issuer_id) return
     const invitation = this.invitation
-    if (!invitation || invitation.email !== token.email) return
-    const created = await this.attachOperator(token.operator_id, false, invitation.role, invitation.workspaceId)
-    if (created) this.deliveredInvitations.add(created)
+    if (!invitation) return
+    const token = await this.binding.prepare(`SELECT t.operator_id FROM oa_tokens t JOIN oa_operators o ON o.id=t.operator_id
+      WHERE t.id=? AND t.kind='invite' AND o.email=?`).bind(tokenId, invitation.email).first<{ operator_id: string }>()
+    if (!token) throw new Error('The invitation does not match its intended recipient.')
+    const input = { ...invitation, tokenId }
+    const admission = productAdmission(this.binding, token.operator_id, false, invitation.role, input)
+    const witness = invitationWitness(input, token.operator_id, invitation.role)
+    const results = await this.binding.batch([...admission.statements, this.binding.prepare(`SELECT p.id FROM operators p
+      JOIN operator_auth_links l ON l.operator_id=p.id WHERE l.auth_id=? AND p.workspace_id=? AND p.role=? AND EXISTS (${witness.sql})`)
+      .bind(token.operator_id, invitation.workspaceId, invitation.role, ...witness.args)])
+    if (results[0].meta.changes > 0) this.deliveredInvitations.add(admission.operatorId)
+    if (!results.at(-1)?.results.length) throw new Error('The recipient or invitation authority changed.')
   }
 
-  private async attachOperator(authId: string, setup: boolean, role?: WorkspaceRole, workspaceId?: string) {
+  private async attachOperator(authId: string, setup: boolean) {
     const linked = await this.binding.prepare('SELECT operator_id FROM operator_auth_links WHERE auth_id=?').bind(authId).first()
     if (linked) return
-    const admission = productAdmission(this.binding, authId, setup, role, workspaceId)
+    const admission = productAdmission(this.binding, authId, setup)
     const [inserted] = await this.binding.batch(admission.statements)
     if (inserted.meta.changes > 0) return admission.operatorId
   }
@@ -114,8 +122,9 @@ export class AuthService {
       if (existing && (existing.workspaceId !== input.workspaceId || existing.role !== role)) {
         throw new ConflictError('That address is already in use. Review the operator list.')
       }
-      this.invitation = { email, role, workspaceId: input.workspaceId }
-      await this.native.invite(input.request, { email, displayName, role: 'owner' })
+      await this.native.requireStepUp(input.request, 'owner:transfer')
+      this.invitation = { email, role, workspaceId: input.workspaceId, actorOperatorId: input.actorOperatorId }
+      await this.native.invite(input.request, { email, displayName, role: 'member' })
       created = await this.repository.findOperatorByEmail(email)
       if (!created || created.workspaceId !== input.workspaceId || created.role !== role) throw new ConflictError('The invitation or role changed. Reload the operator list.')
       await this.audit.record({

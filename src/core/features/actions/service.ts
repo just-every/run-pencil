@@ -44,8 +44,8 @@ export class ActionService {
   }
 
   private async requireOwner(workspaceId: string, operatorId: string) {
-    const owner = await this.db.prepare('SELECT id FROM operators WHERE id = ? AND workspace_id = ?').bind(operatorId, workspaceId).first()
-    if (!owner) throw new ValidationError('Choose an owner who is an operator of this workspace.')
+    const owner = await this.db.prepare("SELECT id FROM operators WHERE id = ? AND workspace_id = ? AND role IN ('owner','admin','analyst')").bind(operatorId, workspaceId).first()
+    if (!owner) throw new ValidationError('Choose a workspace operator with permission to manage actions.')
   }
 
   async list(workspaceId: string, now = new Date()) {

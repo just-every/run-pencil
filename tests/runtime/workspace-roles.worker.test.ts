@@ -64,6 +64,7 @@ contract(['ROLE-001'], 'five native workspace roles enforce operator routes and 
   const viewer = await invite(owner, 'viewer', 'role-viewer@example.test')
   const clients: Record<WorkspaceRole, Client> = { owner, admin: admin.request, editor: editor.request, analyst: analyst.request, viewer: viewer.request }
   expect((await call<Operator[]>('/api/app/operators')).map(person => person.role).sort()).toEqual([...workspaceRoles].sort())
+  expect((await env.DB.prepare("SELECT email FROM oa_operators WHERE role='owner' ORDER BY email").all()).results).toEqual([{ email: ownerEmail }])
 
   const scenario = await collectSharedReportScenario(call, 'workspace-role-disclosure')
   const draft = await call<BuilderDraft>(scenario.path + '/draft')
@@ -153,15 +154,28 @@ contract(['ROLE-001'], 'five native workspace roles enforce operator routes and 
   expect((await viewer.request(scenario.path + '/responses/export', { token: 'invalid' })).status).toBe(403)
   expect((await viewer.request(scenario.path + '/results?search=Scale')).status).toBe(400)
 
-  const created = await analyst.request('/api/app/actions', {
+  const action = {
     title: 'Review renewal results', rationale: 'Follow up on the saved results', ownerOperatorId: analyst.id,
     reviewDate: '2099-01-01', evidence: { flowId: scenario.flow.id, revisionId: scenario.revisionId },
     metric: { name: 'Renewal', unit: 'percent', direction: 'increase', baselineValue: 50, baselineSource: 'Renewal study', baselineObservedAt: new Date().toISOString() },
-  })
+  }
+  expect((await analyst.request('/api/app/actions', { ...action, ownerOperatorId: viewer.id })).status).toBe(400)
+  const created = await analyst.request('/api/app/actions', action)
   expect(created.status, created.ok ? '' : await created.text()).toBe(201)
 
   const stamp = new Date().toISOString()
-  await env.DB.prepare("INSERT INTO workspaces (id,name,time_zone,created_at,updated_at) VALUES ('roles-foreign','Foreign','UTC',?,?)").bind(stamp, stamp).run()
+  const foreignEmail = 'foreign-role-owner@example.test'
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO workspaces (id,name,time_zone,created_at,updated_at,first_run_completed_at) VALUES ('roles-foreign','Foreign','UTC',?,?,?)").bind(stamp, stamp, stamp),
+    env.DB.prepare(`INSERT INTO operators (id,workspace_id,email,display_name,role,created_at,updated_at)
+      VALUES ('01J00000000000000000000081','roles-foreign',?,'Other workspace Owner','owner',?,?)`).bind(foreignEmail, stamp, stamp),
+  ])
+  const foreign = await signIn(foreignEmail)
+  expect((await foreign('/api/app/backup/export', {})).status).toBe(403)
+  expect((await foreign('/api/app/connections/task')).status).toBe(403)
+  expect((await foreign('/api/editor/config')).status).toBe(403)
+  expect((await foreign(scenario.path + '/results')).status).toBe(404)
+  expect((await foreign(`/api/app/operators/${viewer.id}/role`, { role: 'admin' }, 'PATCH')).status).toBe(404)
   await env.DB.prepare("UPDATE flows SET workspace_id='roles-foreign' WHERE id=?").bind(scenario.flow.id).run()
   expect((await viewer.request(scenario.path + '/results')).status).toBe(404)
 }, 60_000)
@@ -170,16 +184,24 @@ contract(['ROLE-001', 'OPER-002'], 'Owner grants take effect on existing session
   const owner = await signIn(ownerEmail)
   const list = () => checked(owner)<Operator[]>('/api/app/operators')
   const original = (await list()).find(person => person.email === ownerEmail)!
-  const peer = await invite(owner, 'admin', 'role-transfer@example.test')
+  const peerEmail = 'role-transfer@example.test'
+  const { id: peerId } = await checked(owner)<{ id: string }>('/api/app/operators', { email: peerEmail, role: 'admin', displayName: 'New operator' })
   const role = (id: string, value: WorkspaceRole, actor = owner) => actor(`/api/app/operators/${id}/role`, { role: value }, 'PATCH')
   const remove = (id: string, actor = owner) => actor(`/api/app/operators/${id}`, undefined, 'DELETE')
+  expect((await role(peerId, 'owner')).status).toBe(409)
+  const peer = { id: peerId, request: await signIn(peerEmail, true) }
+  const nativeRole = () => env.DB.prepare('SELECT role FROM oa_operators WHERE email=?').bind(peerEmail).first<string>('role')
+  expect(await nativeRole()).toBe('member')
   expect((await role(original.id, 'viewer')).status).toBe(403)
   expect((await remove(original.id)).status).toBe(403)
   expect((await role(peer.id, 'owner', peer.request)).status).toBe(403)
   expect((await role(peer.id, 'owner')).status).toBe(204)
+  expect(await nativeRole()).toBe('owner')
   expect((await peer.request('/api/app/backup/check', {})).status).toBe(400)
   expect((await role(peer.id, 'viewer')).status).toBe(204)
+  expect(await nativeRole()).toBe('member')
   expect((await peer.request('/api/app/operators')).status).toBe(403)
+  expect((await peer.request('/api/app/backup/check', {})).status).toBe(403)
   expect((await peer.request('/api/app/dashboard')).status).toBe(200)
   const audit = await checked(owner)<{ rows: Array<{ kind: string; details: unknown }> }>('/api/app/audit?kind=operator.role_changed')
   expect(audit.rows).toEqual(expect.arrayContaining([
@@ -192,3 +214,38 @@ contract(['ROLE-001', 'OPER-002'], 'Owner grants take effect on existing session
   const remaining = await env.DB.prepare("SELECT id FROM operators WHERE workspace_id=(SELECT workspace_id FROM operators WHERE id=?) AND role='owner'").bind(original.id).all<{ id: string }>()
   expect(remaining.results).toHaveLength(1)
 })
+
+test('the role upgrade preserves valid sessions and pending invitations and removes redundant native Owner grants', async () => {
+  const database = env.IMPORT_SECOND
+  const roleMigrations = __PENCIL_CORE_MIGRATIONS__.filter(({ name }) => /^008[01]_workspace_role/.test(name))
+  expect(roleMigrations).toHaveLength(2)
+  await applyD1Migrations(database, __PENCIL_CORE_MIGRATIONS__.filter(migration => !roleMigrations.includes(migration)))
+
+  const stamp = '2026-10-02T00:00:00.000Z'
+  const workspace = (id: string) => database.prepare("INSERT INTO workspaces (id,name,time_zone,created_at,updated_at) VALUES (?,?,'UTC',?,?)").bind(id, id, stamp, stamp)
+  const person = (id: string, workspaceId: string, setup: boolean) => database.prepare(`INSERT INTO operators
+    (id,workspace_id,email,display_name,is_setup_operator,created_at,updated_at) VALUES (?,?,?,?,?,?,?)`)
+    .bind(id, workspaceId, `${id}@example.test`, id, Number(setup), stamp, stamp)
+  const session = (id: string, version: number) => database.prepare(`INSERT INTO oa_sessions
+    (id,token_hash,operator_id,operator_version,kind,created_at,expires_at) VALUES (?,?,'peer',?,'native',1,9999999999999)`).bind(id, id, version)
+  await database.batch([
+    workspace('established'), workspace('fallback'), person('setup', 'established', true), person('peer', 'established', false),
+    person('pending', 'established', false), person('fallback-owner', 'fallback', false),
+    database.prepare("UPDATE oa_operators SET status='invited' WHERE id='pending'"),
+    session('current', 1), session('stale', 0),
+    database.prepare(`INSERT INTO oa_tokens (id,token_hash,kind,operator_id,operator_version,issuer_id,issuer_version,return_to,created_at,expires_at)
+      VALUES ('pending-invite','pending-invite','invite','pending',2,'peer',1,'/app',1,9999999999999)`),
+  ])
+  await applyD1Migrations(database, roleMigrations)
+  expect((await database.prepare(`SELECT p.id,p.role,a.role AS nativeRole,a.version FROM operators p
+    JOIN operator_auth_links l ON l.operator_id=p.id JOIN oa_operators a ON a.id=l.auth_id ORDER BY p.id`).all()).results).toEqual([
+    { id: 'fallback-owner', role: 'owner', nativeRole: 'owner', version: 1 },
+    { id: 'peer', role: 'admin', nativeRole: 'member', version: 2 },
+    { id: 'pending', role: 'admin', nativeRole: 'member', version: 3 },
+    { id: 'setup', role: 'owner', nativeRole: 'owner', version: 1 },
+  ])
+  expect((await database.prepare('SELECT id,operator_version AS version FROM oa_sessions ORDER BY id').all()).results)
+    .toEqual([{ id: 'current', version: 2 }, { id: 'stale', version: 0 }])
+  expect(await database.prepare("SELECT operator_version AS targetVersion,issuer_version AS issuerVersion FROM oa_tokens WHERE id='pending-invite'").first())
+    .toEqual({ targetVersion: 3, issuerVersion: 2 })
+}, 60_000)

@@ -26,7 +26,8 @@ function fixture() {
     database.prepare(`INSERT INTO ${table} (${keys.join(',')}) VALUES (${keys.map(() => '?').join(',')})`).run(...Object.values(row));
   };
   insert('workspaces', { id: 'workspace', name: 'Synthetic recovery', time_zone: 'Australia/Brisbane', created_at: stamp, updated_at: stamp });
-  insert('operators', { id: 'operator', workspace_id: 'workspace', email: 'review@example.test', display_name: 'Review', created_at: stamp, updated_at: stamp, is_setup_operator: 1 });
+  insert('operators', { id: 'operator', workspace_id: 'workspace', email: 'review@example.test', display_name: 'Review', created_at: stamp, updated_at: stamp, is_setup_operator: 1, role: 'owner' });
+  insert('operators', { id: 'viewer', workspace_id: 'workspace', email: 'viewer@example.test', display_name: 'Viewer', created_at: stamp, updated_at: stamp, role: 'viewer' });
   insert('operator_sessions', { id: 'revoked', operator_id: 'operator', token_hash: 'synthetic-session-hash', expires_at: stamp, last_active_at: stamp, revoked_at: stamp, created_at: stamp, updated_at: stamp });
   insert('auth_magic_links', { id: 'consumed', operator_id: 'operator', token_hash: 'synthetic-link-hash', expires_at: stamp, consumed_at: stamp, revoked_at: stamp, created_at: stamp });
   insert('oa_tokens', { id: 'native-consumed', token_hash: 'synthetic-native-hmac-link', kind: 'magic', operator_id: 'operator', operator_version: 1, return_to: '/app', created_at: 1790899200000, expires_at: 1790900100000, consumed_at: 1790899260000 });
@@ -169,6 +170,9 @@ const archiveCase1 = { name: "full current-data roundtrip preserves prefill mark
     assert.deepEqual(database.prepare('SELECT name FROM d1_migrations ORDER BY id').all().map(row => row.name), migrations().map(row => row.name));
     assert.deepEqual(JSON.parse(readFileSync(f.archive, 'utf8')).payload.migrations, migrations().map(row => ({ name: row.name, sha256: createHash('sha256').update(row.sql).digest('hex') })));
     for (const table of ['operator_sessions', 'auth_magic_links', 'oa_tokens', 'oa_sessions']) assert.equal(database.prepare(`SELECT count(*) AS n FROM ${table}`).get().n, 0, table);
+    assert.deepEqual(database.prepare(`SELECT p.role,a.role AS nativeRole FROM operators p
+      JOIN operator_auth_links l ON l.operator_id=p.id JOIN oa_operators a ON a.id=l.auth_id ORDER BY p.id`).all()
+      .map(row => [row.role, row.nativeRole]), [['owner', 'owner'], ['viewer', 'member']]);
     assert.equal(database.prepare('SELECT operator_id FROM oa_external_identities').get().operator_id, 'operator');
     assert.equal(database.prepare('SELECT initialized_at FROM local_fixture_initializations').get().initialized_at, stamp);
     assert.equal(database.prepare('SELECT name FROM team_templates').get().name, 'Reusable intake');

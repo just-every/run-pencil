@@ -37,10 +37,14 @@ export function operatorApiPermission(method: string, registeredPath: string) {
   return apiRules.find(([, paths, methods]) => paths.test(path) && (!methods || methods.includes(method)))?.[0]
 }
 
+export function installationApi(registeredPath: string) {
+  return /^\/api\/app\/(?:backup\/|connections\/|payments\/(?:reconcile$|:responseId\/refund$))/.test(registeredPath)
+}
+
 const pageRules: ReadonlyArray<[WorkspacePermission, RegExp]> = [
   ['read reports', /^\/app(?:\/flows(?:\/[^/]+(?:\/results)?)?)?$/],
   ['edit flows', /^\/app\/(?:flows\/[^/]+\/builder|import)$/],
-  ['read response ledger', /^\/app\/flows\/[^/]+\/inbox$/],
+  ['manage responses', /^\/app\/flows\/[^/]+\/inbox$/],
   ['manage distribution', /^\/app\/audience$/],
   ['run analysis', /^\/app\/analysis(?:\/[^/]+)?$/],
   ['manage actions', /^\/app\/actions(?:\/[^/]+)?$/],
