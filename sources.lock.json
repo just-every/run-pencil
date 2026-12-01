@@ -1460,6 +1460,10 @@
       "sha256": "e02d300e4934ddcbd25019ad9a8e7ef1c9f1cc71390b149d5c685ee41fe9a7d9",
       "executable": false
     },
+    "migrations/core/0080_file_uploads.sql": {
+      "sha256": "ced3fbbcf9f63a7926d05188c7be46b22d23e57c6d532b9878b3ca3dd62b7569",
+      "executable": false
+    },
     "migrations/released-rewrites.json": {
       "sha256": "e958b230b03bb5e3d203d5c2fc8ecf3cc513389bfdfe99d9d4ed4ebc64e84d80",
       "executable": false
@@ -1853,7 +1857,7 @@
       "executable": false
     },
     "scripts/deployment-data-policy.mjs": {
-      "sha256": "d80575918544eaef563cc7508f6ce0130fcc20aa7155eee9c66040c0e7e2e830",
+      "sha256": "b5834273853f293d43d38a6e20f08fc41eb40df290805ab37c897040f8e16009",
       "executable": false
     },
     "scripts/deployment-data-pre-device-proof.mjs": {
@@ -2685,7 +2689,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "0462ba71c3db0e3dbd57c1a3e598bb321d3ec982a4dab66bc9501eb0aed2df50",
+      "sha256": "bc28a5068dc06bc18185892aeee8f921ce2c468478ccd8dc9050ff429fbbeab8",
       "executable": false
     },
     "src/agent-door/flow-tools.ts": {
@@ -8049,7 +8053,7 @@
       "executable": false
     },
     "src/core/shared/answers.ts": {
-      "sha256": "6e7272e4b5b493057a96084f3c02e0511e91242bae36032ca10ae7b80bf5353e",
+      "sha256": "6d82cb8d094079e6fc11d7f4729eb8de50420030d8c736b02bb055dfc2402ae9",
       "executable": false
     },
     "src/core/shared/branching.ts": {
@@ -8152,6 +8156,10 @@
       "sha256": "46f3db4b89e5a63c68eefe8d0a65177eb2d57f05d3f48e81da55b5f01a338e63",
       "executable": false
     },
+    "src/core/shared/fileUploads.ts": {
+      "sha256": "c885669dcea5319806349b0c95c74f19bd2d004e2fff2f48e997553479ecd201",
+      "executable": false
+    },
     "src/core/shared/flowPath.ts": {
       "sha256": "d2efcb5a2126639361e2a12f190bad825ed7fc2fa5cce604be8259d449ea5a14",
       "executable": false
@@ -8205,11 +8213,11 @@
       "executable": false
     },
     "src/core/shared/questionKinds.ts": {
-      "sha256": "1de79e25b8fb0de8508abe05da2d54d67cbb9b5713ff8421e956a2bf890567fc",
+      "sha256": "c4bb2440beaa82cc1fc21da88e91c6ad23f4ab8f428ad0b0dd1a0687bd0e040d",
       "executable": false
     },
     "src/core/shared/questionTypes.ts": {
-      "sha256": "f2508beede0a377811a02892319d68e854480c07391caeddd7ccc6c3ba2e5019",
+      "sha256": "1570b1d9b2fec4af4955bacadab2616533aa88a7cca3a3e18943e79db8d30980",
       "executable": false
     },
     "src/core/shared/questionVideo.ts": {

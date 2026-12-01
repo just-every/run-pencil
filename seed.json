@@ -620,6 +620,13 @@
       "consentStatementCharacters": 1000,
       "perRevision": 250
     },
+    "upload": {
+      "bytesPerFile": 5242880,
+      "filesPerQuestion": 5,
+      "filesPerResponse": 20,
+      "bytesPerResponse": 10485760,
+      "mimeTypes": ["application/pdf", "image/jpeg", "image/png", "image/webp"]
+    },
     "import": {
       "combinedBytes": 8388608,
       "responses": 100000
