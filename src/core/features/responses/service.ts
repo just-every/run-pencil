@@ -9,7 +9,6 @@ import { withQuestionImageUrls, identityContext, identitySessionToken, readIdent
 import { handoffSections } from '../../shared/formHandoff'
 import { HandoffService, type HandoffInput } from './handoff-service'
 import { responseAbuseReason } from './response-abuse'
-import { identityContext, identitySessionToken, readIdentityLink, type IdentityInput } from '../flows'
 import { hasStraightLinedMatrix } from '../../shared/responseQuality'
 import { consentRecords } from '../../shared/marketingConsent'
 import { closedFlowFor } from '../../shared/closedFlow'
