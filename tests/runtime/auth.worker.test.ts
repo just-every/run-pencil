@@ -72,40 +72,59 @@ describe('operator authentication in a Workers D1 runtime', () => {
     expect(sessions?.count).toBe(1)
   })
 
-  contract(['OPER-002'], 'leaves one operator when two peers concurrently try to remove one another', async () => {
-    const now = '2026-09-08T00:00:00.000Z'
-    const workspaceId = 'concurrent-removal-workspace'
-    const firstId = '01J00000000000000000000031'
-    const secondId = '01J00000000000000000000032'
-    const firstEmail = 'first-remove@aurora-coffee.test'
-    const secondEmail = 'second-remove@aurora-coffee.test'
-    await env.DB.batch([
-      env.DB.prepare('INSERT INTO workspaces (id, name, time_zone, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').bind(workspaceId, 'Concurrent removal workspace', 'Australia/Brisbane', now, now),
-      env.DB.prepare('INSERT INTO operators (id, workspace_id, email, display_name, is_setup_operator, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(firstId, workspaceId, firstEmail, 'First operator', 0, now, now),
-      env.DB.prepare('INSERT INTO operators (id, workspace_id, email, display_name, is_setup_operator, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(secondId, workspaceId, secondEmail, 'Second operator', 0, now, now),
-    ])
-    const [firstCookie, secondCookie] = await Promise.all([sessionCookie(firstEmail), sessionCookie(secondEmail)])
-    const [firstRemoval, secondRemoval] = await Promise.all([
-      request(`/api/app/operators/${secondId}`, { method: 'DELETE', headers: { cookie: firstCookie, origin: 'http://localhost' } }),
-      request(`/api/app/operators/${firstId}`, { method: 'DELETE', headers: { cookie: secondCookie, origin: 'http://localhost' } }),
-    ])
-    const statuses = [firstRemoval.status, secondRemoval.status]
-    expect(statuses.filter((status) => status === 204)).toHaveLength(1)
-    expect(statuses.filter((status) => status === 401 || status === 403)).toHaveLength(1)
-    const survivors = await env.DB.prepare('SELECT id FROM operators WHERE workspace_id = ?').bind(workspaceId).all<{ id: string }>()
-    expect(survivors.results).toHaveLength(1)
-    expect([firstId, secondId]).toContain(survivors.results[0]?.id)
-    const activeSessions = await env.DB.prepare(`
-      SELECT count(*) AS count
-      FROM oa_sessions
-      JOIN operators ON operators.id = oa_sessions.operator_id
-      WHERE operators.workspace_id = ?
-    `).bind(workspaceId).first<{ count: number }>()
-    expect(activeSessions?.count).toBe(1)
-    const removals = await env.DB.prepare("SELECT count(*) AS count FROM audit_entries WHERE workspace_id = ? AND kind = 'operator.removed'")
-      .bind(workspaceId).first<{ count: number }>()
-    expect(removals?.count).toBe(1)
-  })
+  contract(["OPER-002", "BASE-OPS-005"], "operator removal preserves the last operator and erases credentials for a permitted removal", async () => {
+    const cases = [
+      ["leaves one operator when two peers concurrently try to remove one another", async () => {
+          const now = '2026-09-08T00:00:00.000Z'
+          const workspaceId = 'concurrent-removal-workspace'
+          const firstId = '01J00000000000000000000031'
+          const secondId = '01J00000000000000000000032'
+          const firstEmail = 'first-remove@aurora-coffee.test'
+          const secondEmail = 'second-remove@aurora-coffee.test'
+          await env.DB.batch([
+            env.DB.prepare('INSERT INTO workspaces (id, name, time_zone, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').bind(workspaceId, 'Concurrent removal workspace', 'Australia/Brisbane', now, now),
+            env.DB.prepare('INSERT INTO operators (id, workspace_id, email, display_name, is_setup_operator, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(firstId, workspaceId, firstEmail, 'First operator', 0, now, now),
+            env.DB.prepare('INSERT INTO operators (id, workspace_id, email, display_name, is_setup_operator, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(secondId, workspaceId, secondEmail, 'Second operator', 0, now, now),
+          ])
+          const [firstCookie, secondCookie] = await Promise.all([sessionCookie(firstEmail), sessionCookie(secondEmail)])
+          const [firstRemoval, secondRemoval] = await Promise.all([
+            request(`/api/app/operators/${secondId}`, { method: 'DELETE', headers: { cookie: firstCookie, origin: 'http://localhost' } }),
+            request(`/api/app/operators/${firstId}`, { method: 'DELETE', headers: { cookie: secondCookie, origin: 'http://localhost' } }),
+          ])
+          const statuses = [firstRemoval.status, secondRemoval.status]
+          expect(statuses.filter((status) => status === 204)).toHaveLength(1)
+          expect(statuses.filter((status) => status === 401 || status === 403)).toHaveLength(1)
+          const survivors = await env.DB.prepare('SELECT id FROM operators WHERE workspace_id = ?').bind(workspaceId).all<{ id: string }>()
+          expect(survivors.results).toHaveLength(1)
+          expect([firstId, secondId]).toContain(survivors.results[0]?.id)
+          const activeSessions = await env.DB.prepare(`
+            SELECT count(*) AS count
+            FROM oa_sessions
+            JOIN operators ON operators.id = oa_sessions.operator_id
+            WHERE operators.workspace_id = ?
+          `).bind(workspaceId).first<{ count: number }>()
+          expect(activeSessions?.count).toBe(1)
+          const removals = await env.DB.prepare("SELECT count(*) AS count FROM audit_entries WHERE workspace_id = ? AND kind = 'operator.removed'")
+            .bind(workspaceId).first<{ count: number }>()
+          expect(removals?.count).toBe(1)
+        }],
+      ["preserves setup and last-operator credentials on refusal, then records another active actor on permitted removal", async () => {
+        const f = await custodyFixture('104')
+        await f.repository.addLocalInboxMessage(f.message)
+        await env.DB.prepare('UPDATE operators SET is_setup_operator = 1 WHERE id = ?').bind(f.targetOperatorId).run()
+        expect(await f.repository.removeOperator(f)).toBe('setup-protected')
+        expect(await env.DB.prepare('SELECT count(*) AS n FROM local_dev_inbox WHERE to_email = ?').bind(f.email).first()).toEqual({ n: 2 })
+        await env.DB.prepare('UPDATE operators SET is_setup_operator = 0 WHERE id = ?').bind(f.targetOperatorId).run()
+        expect(await f.repository.removeOperator(f)).toBe('removed')
+        expect(await env.DB.prepare("SELECT actor_operator_id, subject_id FROM audit_entries WHERE workspace_id = ? AND kind = 'operator.removed'").bind(f.workspaceId).first()).toEqual({ actor_operator_id: f.actorOperatorId, subject_id: null })
+        expect(await f.repository.removeOperator({ ...f, targetOperatorId: f.actorOperatorId })).toBe('last-operator')
+        expect(await env.DB.prepare("SELECT count(*) AS n FROM audit_entries WHERE workspace_id = ? AND kind = 'operator.removed'").bind(f.workspaceId).first()).toEqual({ n: 1 })
+      }],
+    ] as const
+    for (const [name, run] of cases) {
+      try { await run() } catch (cause) { throw new Error(name, { cause }) }
+    }
+  }, 60000)
 })
 
 async function custodyFixture(suffix: string, sameEmailWorkspace = false) {
@@ -137,16 +156,3 @@ async function custodyFixture(suffix: string, sameEmailWorkspace = false) {
   const message = { id: `auth_magic_link/${linkId}`, toEmail: email, magicLinkToken: token, expiresAt, createdAt: now }
   return { workspaceId, actorOperatorId: actorId, targetOperatorId: targetId, repository, message, now, email, token, linkId }
 }
-
-contract(['OPER-002', 'BASE-OPS-005'], 'preserves setup and last-operator credentials on refusal, then records another active actor on permitted removal', async () => {
-  const f = await custodyFixture('104')
-  await f.repository.addLocalInboxMessage(f.message)
-  await env.DB.prepare('UPDATE operators SET is_setup_operator = 1 WHERE id = ?').bind(f.targetOperatorId).run()
-  expect(await f.repository.removeOperator(f)).toBe('setup-protected')
-  expect(await env.DB.prepare('SELECT count(*) AS n FROM local_dev_inbox WHERE to_email = ?').bind(f.email).first()).toEqual({ n: 2 })
-  await env.DB.prepare('UPDATE operators SET is_setup_operator = 0 WHERE id = ?').bind(f.targetOperatorId).run()
-  expect(await f.repository.removeOperator(f)).toBe('removed')
-  expect(await env.DB.prepare("SELECT actor_operator_id, subject_id FROM audit_entries WHERE workspace_id = ? AND kind = 'operator.removed'").bind(f.workspaceId).first()).toEqual({ actor_operator_id: f.actorOperatorId, subject_id: null })
-  expect(await f.repository.removeOperator({ ...f, targetOperatorId: f.actorOperatorId })).toBe('last-operator')
-  expect(await env.DB.prepare("SELECT count(*) AS n FROM audit_entries WHERE workspace_id = ? AND kind = 'operator.removed'").bind(f.workspaceId).first()).toEqual({ n: 1 })
-}, 60000)

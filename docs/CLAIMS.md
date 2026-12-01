@@ -13,14 +13,14 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | SHELL-001 | Operator shell | published | done | `tests/e2e/accessibility-foundation.spec.ts`; `tests/e2e/rendering-migration.spec.ts`; `tests/runtime/private-auth-freshness.worker.test.ts` |
 | OPER-001 | Equal operators | published | done | `tests/runtime/access-foundation.worker.test.ts` |
 | OPER-002 | Management | published | done | `tests/runtime/auth.worker.test.ts`; `tests/runtime/first-owner.worker.test.ts` |
-| OPER-003 | Sign-in depends on mail | published | done | `tests/managed-mail.test.ts`; `tests/runtime/base-auth.worker.test.ts`; `tests/runtime/optional-configuration.worker.test.ts` |
+| OPER-003 | Hosted sign-in configuration | published | done | `tests/managed-mail.test.ts`; `tests/runtime/base-auth.worker.test.ts`; `tests/runtime/mail-off.worker.test.ts` |
 | ROLE-001 | Workspace roles | target | missing |  |
 | ROLE-002 | Per-form access and folders | target | missing |  |
 | ROLE-003 | Single sign-on and provisioning | target | missing |  |
 | ROLE-004 | Builder collaboration | target | missing |  |
 | WS-001 | Workspace time zone | published | done | `tests/e2e/publication-zone.spec.ts`; `tests/runtime/access-foundation.worker.test.ts`; `tests/runtime/analysis-safety.worker.test.ts` |
 | WS-002 | Sending hours | published | done | `tests/runtime/access-foundation.worker.test.ts`; `tests/runtime/distribution.worker.test.ts`; `tests/runtime/feedback-digest.worker.test.ts` |
-| WS-003 | Optional externals are configuration, not degradation | published | done | `tests/e2e/review-corrections.spec.ts`; `tests/runtime/optional-configuration.worker.test.ts` |
+| WS-003 | Optional externals are configuration, not degradation | published | done | `tests/e2e/review-corrections.spec.ts`; `tests/runtime/mail-off.worker.test.ts` |
 | BRAND-001 | Saved business identity | published | done | `tests/e2e/business-brand.spec.ts`; `tests/runtime/brand.worker.test.ts` |
 | BRAND-002 | Form design themes | target | partial | `src/core/features/brand/brand.ts`; `public/fonts/`; `tests/runtime/brand.worker.test.ts`; `tests/e2e/business-brand.spec.ts` |
 | DASH-001 | First flow | published | done | `tests/runtime/first-owner.worker.test.ts` |
@@ -39,7 +39,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | FLOW-009 | Live edits | published | done | `tests/runtime/distribution.worker.test.ts`; `tests/runtime/journey.worker.test.ts` |
 | FLOW-010 | Closure | published | done | `tests/e2e/publication-zone.spec.ts` |
 | FLOW-011 | Duplication | published | done | `tests/runtime/foundation.worker.test.ts` |
-| FLOW-012 | Valid references | published | done | `src/core/features/flows/graph.contract.test.ts` |
+| FLOW-012 | Valid references | published | done | `tests/runtime/conditions.worker.test.ts` |
 | FLOW-013 | Reachable termination | published | done | `tests/runtime/graph-reachability.worker.test.ts` |
 | FLOW-014 | Valid questions | published | done | `tests/e2e/review-corrections.spec.ts` |
 | FLOW-015 | Stable structure IDs | published | done | `tests/contract/data-release.contract.test.ts`; `tests/runtime/foundation.worker.test.ts` |
@@ -105,7 +105,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | DIST-021 | Forwarded landing-page parameters | target | missing |  |
 | RESP-001 | One question at a time | published | done | `tests/e2e/public-flow.spec.ts` |
 | RESP-002 | Truthful progress | published | done | `tests/e2e/question-progress.spec.ts` |
-| RESP-003 | Answers | published | done | `tests/e2e/new-question-types.spec.ts`; `tests/e2e/question-accessibility-foundation.spec.ts`; `tests/e2e/question-progress.spec.ts` |
+| RESP-003 | Answers | published | done | `tests/e2e/new-question-types.spec.ts`; `tests/e2e/respondent-accessibility.spec.ts`; `tests/e2e/question-progress.spec.ts` |
 | RESP-004 | Back navigation | published | done | `tests/e2e/journey.spec.ts`; `tests/e2e/question-progress.spec.ts`; `tests/runtime/journey.worker.test.ts` |
 | RESP-005 | Privacy disclosure | published | done | `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/analysis-safety.worker.test.ts` |
 | RESP-006 | Anonymous means anonymous | published | done | `tests/runtime/distribution.worker.test.ts`; `tests/runtime/foundation.worker.test.ts` |
@@ -140,11 +140,11 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | WORK-003 | Multi-person forms | target | missing |  |
 | WORK-004 | Workflow reminders and escalation | target | missing |  |
 | WORK-005 | Submission PDFs and generated documents | target | missing |  |
-| RSLT-001 | Response summary | published | done | `tests/runtime/journey.worker.test.ts`; `tests/runtime/ledger-filters.worker.test.ts`; `tests/runtime/reporting-bounded.worker.test.ts`; `tests/e2e/answer-results.spec.ts`; `tests/e2e/distribution-foundation.spec.ts`; `tests/e2e/imported-results.spec.ts`; `tests/e2e/reporting-counts.spec.ts`; `tests/e2e/text-answer-plurals.spec.ts` |
-| RSLT-002 | Drop-off by question | published | done | `tests/e2e/answer-results.spec.ts`; `tests/e2e/imported-results.spec.ts`; `tests/e2e/text-answer-plurals.spec.ts` |
-| RSLT-003 | Stated denominators | published | done | `tests/runtime/journey.worker.test.ts`; `tests/runtime/ledger-filters.worker.test.ts`; `tests/runtime/reporting-bounded.worker.test.ts`; `tests/e2e/answer-results.spec.ts`; `tests/e2e/distribution-foundation.spec.ts`; `tests/e2e/imported-results.spec.ts`; `tests/e2e/reporting-counts.spec.ts`; `tests/e2e/text-answer-plurals.spec.ts`; `tests/e2e/analysis.spec.ts` |
+| RSLT-001 | Response summary | published | done | `tests/runtime/journey.worker.test.ts`; `tests/runtime/ledger-filters.worker.test.ts`; `tests/runtime/reporting-bounded.worker.test.ts`; `tests/e2e/answer-results.spec.ts`; `tests/e2e/distribution-foundation.spec.ts`; `tests/e2e/imported-results.spec.ts`; `tests/e2e/reporting-counts.spec.ts` |
+| RSLT-002 | Drop-off by question | published | done | `tests/e2e/answer-results.spec.ts`; `tests/e2e/imported-results.spec.ts` |
+| RSLT-003 | Stated denominators | published | done | `tests/runtime/journey.worker.test.ts`; `tests/runtime/ledger-filters.worker.test.ts`; `tests/runtime/reporting-bounded.worker.test.ts`; `tests/e2e/answer-results.spec.ts`; `tests/e2e/distribution-foundation.spec.ts`; `tests/e2e/imported-results.spec.ts`; `tests/e2e/reporting-counts.spec.ts`; `tests/e2e/analysis.spec.ts` |
 | RSLT-004 | Device split | published | partial | `tests/runtime/journey.worker.test.ts`; `tests/runtime/distribution.worker.test.ts`; `tests/runtime/retention-schedule.worker.test.ts`; `tests/runtime/upgrades.worker.test.ts`; `scripts/deployment-data.check.mjs`; `tests/e2e/answer-results.spec.ts`; `tests/e2e/ledger-filters.spec.ts` |
-| RSLT-005 | Results across revisions | published | done | `tests/e2e/answer-results.spec.ts`; `tests/e2e/reporting-bounded.spec.ts`; `tests/e2e/revision-comparison-http.spec.ts` |
+| RSLT-005 | Results across revisions | published | done | `tests/e2e/answer-results.spec.ts`; `tests/e2e/reporting-bounded.spec.ts`; `tests/runtime/journey.worker.test.ts` |
 | RSLT-006 | Crosstabs | target | done | `src/core/features/reporting/crosstab.ts`; `src/core/features/reporting/crosstabDimensions.ts`; `src/core/features/reporting/crosstabStats.ts`; `src/core/features/results/ui/CrosstabPanel.tsx`; `tests/runtime/collectors-trends.worker.test.ts`; `tests/e2e/answer-results.spec.ts`; `docs/evidence/rslt006-crosstab-1440.png`; `docs/evidence/rslt006-crosstab-390.png` |
 | RSLT-007 | Trends over time | target | partial | `src/core/features/reporting/trends.ts`; `src/core/features/reporting/trendPeriods.ts`; `src/core/features/results/ui/TrendsPanel.tsx`; `tests/runtime/collectors-trends.worker.test.ts` |
 | RSLT-008 | Saved views and dashboards | target | done | `tests/runtime/collectors-trends.worker.test.ts`; `tests/e2e/answer-results.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs`; `tests/runtime/new-question-types.worker.test.ts`; `tests/e2e/new-question-types.spec.ts` |

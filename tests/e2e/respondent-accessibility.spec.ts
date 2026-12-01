@@ -23,10 +23,41 @@ async function answer(page:Page,step:FlowStep,region:Locator) {
     case 'matrix':await press(page,region.getByRole('radiogroup',{name:'Service quality',exact:true}).getByRole('radio',{name:'Online',exact:true}));break
     case 'short_text':case 'long_text':case 'email': await type(page,region.getByRole('textbox',name),step.questionType==='email'?'jo@example.com':'Excellent service');break
     case 'single_choice': await press(page,region.getByRole('radio',{name:'Online',exact:true}));break
-    case 'multiple_choice': await press(page,region.getByRole('option',{name:'Online',exact:true}));break
-    case 'priority':for(const label of ['Online','In person'])await press(page,region.getByRole('checkbox',{name:label,exact:true}));break
+    case 'multiple_choice': {
+      const list = region.getByRole('listbox', name)
+      await expect(list).toHaveAttribute('aria-multiselectable', 'true')
+      await press(page, list.getByRole('option', { name: 'Online', exact: true }))
+      await expect(list.getByRole('option', { selected: true })).toHaveCount(1)
+      await page.keyboard.press('ArrowDown')
+      await expect(list.getByRole('option', { name: 'In person', exact: true })).toBeFocused()
+      await expect(list.getByRole('option', { selected: true })).toHaveCount(1)
+      await page.keyboard.press('Space')
+      await expect(list.getByRole('option', { selected: true })).toHaveCount(2)
+      await page.keyboard.press('Space')
+      await expect(list.getByRole('option', { selected: true })).toHaveCount(1)
+      break
+    }
+    case 'priority':
+      for (const [rank, label] of ['Online', 'In person', 'Phone'].entries()) {
+        const option = region.getByRole('checkbox', { name: label, exact: true })
+        await expect(option).toHaveAttribute('aria-required', 'true')
+        await press(page, option)
+        await expect(region.getByRole('checkbox', { name: `${rank + 1} ${label}`, exact: true })).toBeChecked()
+      }
+      break
     case 'dropdown':await type(page,region.getByRole('searchbox'),'on');await press(page,region.getByRole('combobox',name),'ArrowDown');break
-    case 'rating':await press(page,region.getByRole('radio',{name:/^0 out of/}));break
+    case 'rating': {
+      const ratings = region.getByRole('radiogroup', { name: `${step.prompt} rating`, exact: true })
+      await expect(ratings.getByRole('radio', { checked: true })).toHaveCount(0)
+      await press(page, ratings.getByRole('radio', { name: /^0 out of/ }), 'ArrowRight')
+      await page.keyboard.press('ArrowRight')
+      await page.keyboard.press('Space')
+      await expect(ratings.getByRole('radio', { name: /^2 out of/ })).toBeChecked()
+      await expect(ratings.getByRole('radio', { checked: true })).toHaveCount(1)
+      await page.keyboard.press('Home')
+      await expect(ratings.getByRole('radio', { name: /^0 out of/ })).toBeChecked()
+      break
+    }
     case 'yes_no':await press(page,region.getByRole('radio',{name:'Yes',exact:true}));break
     case 'nps':await press(page,region.getByRole('radio',{name:'0',exact:true}));break
     case 'number':await type(page,region.getByRole('spinbutton',name),'12');break
@@ -42,7 +73,7 @@ async function answer(page:Page,step:FlowStep,region:Locator) {
     case 'currency':await type(page,region.getByRole('textbox',{name:'Amount in USD',exact:true}),'125.50');break
   }
 }
-contract('A11Y-001','completes every shipped type across standalone, classic and grouped screens with keyboard, associated errors, focus, contrast and 320px reflow',async({page},info)=>{
+contract(['A11Y-001', 'RESP-003', 'BASE-PUBLIC-003'],'completes every shipped type across standalone, classic and grouped screens with keyboard, associated errors, focus, contrast and 320px reflow',async({page},info)=>{
   test.setTimeout(180_000);page.setDefaultTimeout(15_000)
   await signInEmptyWorkspace(page)
   const call=async<T,>(path:string,data?:unknown,method?:string):Promise<T>=>{
@@ -56,7 +87,9 @@ contract('A11Y-001','completes every shipped type across standalone, classic and
   const prompts:Record<typeof questionTypes[number],string>={short_text:'What should we improve?',long_text:'Tell us about your visit',email:'Your work email',single_choice:'How will you attend?',multiple_choice:'Which services interest you?',rating:'How useful was your visit?',priority:'Rank your preferred channels',dropdown:'Preferred appointment channel',yes_no:'Would you visit again?',nps:'Would you recommend us?',number:'How many people will attend?',date:'Preferred visit date',consent:'Accept the visit terms',csat:'How satisfied are you?',ces:'How easy was it to get help?',emoji_rating:'How did your visit feel?',thumbs_rating:'Was this helpful?',phone:'Your phone number',postal_address:'Your mailing address',full_name:'Your name',url:'Your website',currency:'Your budget in USD',matrix:'How did our services compare?'}
   for(const questionType of questionTypes) {
     const settings=questionType==='rating'?{min:0,max:10,lowLabel:'Not at all',middleLabel:'Neutral',highLabel:'Completely'}:questionType==='consent'?{statement:'I agree to the visit terms.'}:questionType==='short_text'?{maxLength:30}:questionType==='matrix'?{matrixMode:'single',matrixRows:[{id:'synthetic-pencil-1',label:'Service quality'}]}:{}
-    await call(`${base}/draft/steps`,{expectedVersion:(await read()).flow.draftVersion,step:{kind:'question',questionType,prompt:prompts[questionType],required:true,questionSettings:settings,...(['single_choice','multiple_choice','priority','dropdown','matrix'].includes(questionType)?{choices:[{label:'Online',value:'online'},{label:'In person',value:'in-person'}]}:{})}})
+    const choices = [{ label: 'Online', value: 'online' }, { label: 'In person', value: 'in-person' }]
+    if (questionType === 'priority') choices.push({ label: 'Phone', value: 'phone' })
+    await call(`${base}/draft/steps`,{expectedVersion:(await read()).flow.draftVersion,step:{kind:'question',questionType,prompt:prompts[questionType],required:true,questionSettings:settings,...(['single_choice','multiple_choice','priority','dropdown','matrix'].includes(questionType)?{choices}:{})}})
   }
   await call(`${base}/draft/steps`,{expectedVersion:(await read()).flow.draftVersion,step:{kind:'completion',questionType:null,prompt:'Your visit preferences are saved'}})
   const questions=(await read()).steps.filter(step=>step.kind==='question')
@@ -83,6 +116,7 @@ contract('A11Y-001','completes every shipped type across standalone, classic and
   for(const screen of screens.filter(screen=>screen.steps[0].kind==='question')) {
     const title=screen.layout?.title??screen.steps[0].prompt
     await expect(page.getByRole('heading',{name:title,exact:true})).toBeFocused()
+    await expect(page.locator('fieldset [data-selected=true]')).toHaveCount(0)
     await press(page,primary(),'Enter')
     const errors=page.locator('fieldset[aria-invalid=true]')
     await expect(errors).toHaveCount(screen.steps.length)

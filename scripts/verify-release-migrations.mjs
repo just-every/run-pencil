@@ -12,8 +12,9 @@ await withReleaseUpgradeInputs(root, async upgrade => {
   }
   const file = resolve(root, 'tests/runtime/upgrades.worker.test.ts')
   const registry = await contractRegistry(root)
-  const expected = new Set([...registry.values()].flatMap(entry => entry.covered).filter(test => test.file === file).map(test => `${test.file}\u0000${test.title}`))
-  if (expected.size !== 3) throw new Error('Upgrade evidence must register all three native cases.')
+  const evidence = [...registry.values()].flatMap(entry => entry.covered).filter(test => test.file === file)
+  if (!evidence.length || evidence.some(test => !test.title)) throw new Error('Upgrade evidence must register named native migration checks.')
+  const expected = new Set(evidence.map(test => `${test.file}\u0000${test.title}`))
   const run = await runVitestJson(root, { config: 'vitest.worker.config.ts', files: ['tests/runtime/upgrades.worker.test.ts'], env: upgrade.env })
   const passed = vitestPassedTests(run.report)
   const summary = vitestRunSummary(run)

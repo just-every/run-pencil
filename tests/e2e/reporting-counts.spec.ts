@@ -2,8 +2,8 @@ import { appHeaders } from './api-headers'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { contract } from './contract'
-import { expect, test, openMailLink } from './fixtures'
-import { operatorEmail } from './auth-identity'
+import { expect, test } from './fixtures'
+import { signInEmptyWorkspace } from './authoring-helpers'
 import AxeBuilder from '@axe-core/playwright'
 import type { BuilderDraft, FlowResults } from '../../src/core/app/api'
 import { openFilters, clearResponseFilters } from './filter-helpers'
@@ -11,9 +11,7 @@ contract(['RSLT-001','RSLT-003','LEDG-001','LEDG-003','BASE-PUBLIC-003'], 'full 
   test.setTimeout(180000)
   const capture=async(name:string)=> { if(process.env.PENCIL_CAPTURE_DIR) { await mkdir(process.env.PENCIL_CAPTURE_DIR,{recursive:true});await page.screenshot({path:join(process.env.PENCIL_CAPTURE_DIR,`${info.project.name}-${name}.png`)}) } }
   await page.setViewportSize(info.project.name==='mobile'?{width:390,height:844}:{width:1440,height:900})
-  await page.goto('/signin');await page.getByLabel('Operator email').fill(operatorEmail())
-  await page.getByRole('button',{name:/Send.*link/i}).click();await openMailLink(page, operatorEmail());await page.getByRole('button',{name:'Confirm',exact:true}).click()
-  await expect(page.getByRole('heading',{name:'Your flows'})).toBeVisible()
+  await signInEmptyWorkspace(page)
   let serial=0
   const call=async<T,>(path:string,data?:unknown):Promise<T>=> {
     const response=await page.request.fetch(path,{method:data===undefined?'GET':'POST',headers:{...appHeaders,'CF-Connecting-IP':`198.18.177.${++serial % 250}`},...(data===undefined?{}:{data})})
@@ -26,18 +24,29 @@ contract(['RSLT-001','RSLT-003','LEDG-001','LEDG-003','BASE-PUBLIC-003'], 'full 
   await call(`${path}/draft/steps`,{expectedVersion:draft.flow.draftVersion,step:{kind:'question',questionType:'long_text',prompt:'Retained comment',required:false}})
   draft=await call<BuilderDraft>(`${path}/draft`)
   await call(`${path}/draft/steps`,{expectedVersion:draft.flow.draftVersion,step:{kind:'completion',questionType:null,prompt:'Done'}})
+  // The comparison is available after the second publication. Both revisions
+  // are still empty here, so a zero denominator cannot be mistaken for 0%.
+  draft=await call<BuilderDraft>(`${path}/draft`)
+  await call(`${path}/publish`,{expectedVersion:draft.flow.draftVersion})
   draft=await call<BuilderDraft>(`${path}/draft`);const publication=await call<{revision:{id:string}}>(`${path}/publish`,{expectedVersion:draft.flow.draftVersion})
+  const resultsPath = `/app/flows/${flow.id}/results`
+  await page.goto(resultsPath)
+  const summary=page.locator('.results-summary')
+  const metric=(label:string)=>summary.locator('article').filter({has:page.getByText(label,{exact:true})})
+  await expect(metric('Completion rate').locator('strong')).toHaveText('No samples')
+  await page.getByRole('button', { name: 'Compare revisions', exact: true }).click()
+  await expect(page.getByText('No rate answered · 0 / 0 released responses from revisions containing this question', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Back to results', exact: true }).click()
   const view=()=>call(`/api/public/flows/${slug}/views`,{revisionId:publication.revision.id,source:'direct'})
   await view();await view()
   for(let index=0;index<71;index++) {
     await view()
     const session=await call<{sessionId:string;sessionToken:string}>(`/api/public/flows/${slug}/sessions`,{deviceClass:'desktop',source:'direct'})
-    const receipt=await call<{responseId:string;disposition:string}>(`/api/public/flows/${slug}/responses`,{...session,idempotencyKey:`count-${session.sessionId}-${index}`,answers:[{stepId:draft.steps[0].id,value:`É%_'" answer ${String(index).padStart(3,'0')} `.padEnd(700,'z')}]})
+    const marker = index < 2 ? 'seaglass ' : ''
+    const receipt=await call<{responseId:string;disposition:string}>(`/api/public/flows/${slug}/responses`,{...session,idempotencyKey:`count-${session.sessionId}-${index}`,answers:[{stepId:draft.steps[0].id,value:`É%_'" answer ${String(index).padStart(3,'0')} ${marker}`.padEnd(700,'z')}]})
     if(receipt.disposition==='quarantined') await call(`/api/app/responses/${receipt.responseId}/release`,{})
   }
-  await page.goto(`/app/flows/${flow.id}/results`)
-  const summary=page.locator('.results-summary')
-  const metric=(label:string)=>summary.locator('article').filter({has:page.getByText(label,{exact:true})})
+  await page.goto(resultsPath)
   await expect(metric('Responses').locator('strong')).toHaveText('71')
   await expect(metric('Starts').locator('strong')).toHaveText('71')
   await expect(metric('Completion rate')).toContainText('71 completions / 73 views')
@@ -48,8 +57,15 @@ contract(['RSLT-001','RSLT-003','LEDG-001','LEDG-003','BASE-PUBLIC-003'], 'full 
   await expect(answers.getByText('71 matching answers · latest first · 5 on this page')).toBeVisible()
   await capture('full-text-count')
   await answers.getByRole('searchbox').fill('é%_');await expect(answers.getByText('71 matching answers · latest first · 5 on this page')).toBeVisible()
+  await answers.getByRole('searchbox').fill('seaglass')
+  await expect(answers.getByText('2 matching answers · latest first · 2 on this page')).toBeVisible()
+  await expect(answers.getByText(/^É%_'" answer 00[01] seaglass/)).toHaveCount(2)
   await answers.getByRole('searchbox').fill('answer 000');await expect(answers.getByText('1 matching answer · latest first · 1 on this page')).toBeVisible()
   await expect(answers.getByText(/^É%_'" answer 000/)).toBeVisible()
+  await expect(answers.getByText(/^É%_'" answer 001/)).toHaveCount(0)
+  await answers.getByRole('searchbox').fill('moonstone')
+  await expect(answers.getByText('0 matching answers · latest first · 0 on this page')).toBeVisible()
+  await expect(answers.getByText(/^É%_'" answer 00[01]/)).toHaveCount(0)
   await answers.getByRole('searchbox').fill('');await answers.getByRole('button',{name:'Show more answers'}).click()
   await expect(answers.getByText('71 matching answers · latest first · 10 on this page')).toBeVisible()
   const ledger=page.getByRole('region',{name:'Response ledger'})
@@ -85,7 +101,7 @@ contract(['RSLT-001','RSLT-003','LEDG-001','LEDG-003','BASE-PUBLIC-003'], 'full 
   await ledger.getByRole('button',{name:'Previous responses'}).scrollIntoViewIfNeeded();await capture('ledger-history')
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
   expect((await new AxeBuilder({page}).include('.operator-content').analyze()).violations.filter(v=>['serious','critical'].includes(v.impact??''))).toEqual([])
-  // Distinct revisions make an accidental revision-1 fallback observable.
+  // Distinct populated revisions make a fallback to a single revision observable.
   draft=await call<BuilderDraft>(`${path}/draft`)
   const second=await call<{revision:{id:string}}>(`${path}/publish`,{expectedVersion:draft.flow.draftVersion})
   const session=await call<{sessionId:string;sessionToken:string}>(`/api/public/flows/${slug}/sessions`,{deviceClass:'mobile',source:'direct'})
