@@ -61,13 +61,19 @@ export async function savedReportsJourney(page: Page, call: ScenarioCall, slug: 
     await expect(savedDownloads.getByRole('button', { name: `Download ${label}`, exact: true })).toBeEnabled()
   }
   await expect(opened.getByText('Filters · Revision 1 / Released responses / Source · Direct link', { exact: true })).toBeVisible()
-  for (const [group, label, extension] of [[currentDownloads, 'Excel', 'xlsx'], [savedDownloads, 'PDF', 'pdf']] as const) {
+  await cross.getByLabel('Filter by collector', { exact: true }).selectOption(scenario.subsetCollectorId)
+  await cross.getByRole('button', { name: 'Cross', exact: true }).click()
+  await expect(cross.getByText('Multiple select', { exact: true })).toBeVisible()
+  const currentRequest = page.waitForRequest(request => new URL(request.url()).pathname === scenario.path + '/report-download')
+  for (const [group, label, extension] of [[currentDownloads, 'Excel', 'xlsx'], [savedDownloads, 'PDF', 'pdf'], [savedDownloads, 'PowerPoint', 'pptx']] as const) {
     const downloadEvent = page.waitForEvent('download')
     await group.getByRole('button', { name: `Download ${label}`, exact: true }).click()
     const download = await downloadEvent
     expect(download.suggestedFilename()).toMatch(new RegExp(`^pencil-report-[a-z0-9-]+\\.${extension}$`))
     expect(await download.failure()).toBeNull()
   }
+  expect((await currentRequest).postDataJSON().filter).toMatchObject({ source: 'direct', revisionId: scenario.revisionId })
+  expect((await currentRequest).postDataJSON().filter).not.toHaveProperty('collectorId')
   const expectedText = await opened.locator('article.saved-report').innerText()
 
   const operators = await call<Array<{ id: string; email: string; displayName: string }>>('/api/app/operators')

@@ -5,7 +5,7 @@ import type { SavedViewDefinition } from '../../reporting'
 const labels = { pdf: 'PDF', pptx: 'PowerPoint', xlsx: 'Excel' } satisfies Record<ReportFormat, string>
 type DownloadSource = { viewId: string } | { flowId: string; definition: SavedViewDefinition; allRevisions: boolean }
 
-export function ReportDownloads({ source, label }: { source: DownloadSource; label: string }) {
+export function ReportDownloads({ source, label, disabled }: { source: DownloadSource; label: string; disabled?: boolean }) {
   const [busy, setBusy] = useState<ReportFormat>()
   const [error, setError] = useState('')
   async function download(format: ReportFormat) {
@@ -38,7 +38,7 @@ export function ReportDownloads({ source, label }: { source: DownloadSource; lab
   return <div className="report-downloads" role="group" aria-label={label}>
     <p>{label}</p>
     <div className="builder-actions">{reportFormats.map(format =>
-      <button key={format} className="secondary-button focus-ring" type="button" disabled={!!busy} onClick={() => void download(format)}>
+      <button key={format} className="secondary-button focus-ring" type="button" disabled={disabled || !!busy} onClick={() => void download(format)}>
         Download {labels[format]}
       </button>)}</div>
     {busy ? <p role="status">Preparing {labels[busy]}…</p> : null}

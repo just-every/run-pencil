@@ -5,7 +5,7 @@ import { reportCohorts } from './sharedCohorts'
 import { sharedFilters } from './sharedFilters'
 import { aggregateDimensions, sharedSummaries } from './sharedSummaries'
 import type { StoredSavedView } from './savedRepository'
-import type { SharedCrosstab, SharedReport } from './savedModel'
+import { sharedChartId, type SharedCrosstab, type SharedReport } from './savedModel'
 
 export const recoveryReason = 'A suppressed cell would be recoverable from the report’s other figures. This crosstab’s cells, totals and chi-square are withheld.'
 export const protectionNotice = 'Presentation protection applies within this report at this cutoff. It is not anonymisation and does not protect against differencing between separate links, files, emails, tool calls, filters or cutoffs. Raw-authorized operators retain the ledger and exports.'
@@ -30,6 +30,6 @@ export async function sharedReport(db: D1Database, view: StoredSavedView, thresh
     }))
     return { ...base, breakdownWithheld: false, questions, crosstabs: tables }
   }))
-  const safeChartIds = new Set(reports.flatMap(cohort => cohort.questions.map(question => question.id)))
-  return { name: view.name, cutoff: view.cutoff, threshold, policy: 'analysis.disclosure.v1', protectionNotice, charts: view.definition.charts.filter(id => safeChartIds.has(id)), cohorts: reports }
+  const safeChartIds = new Set(reports.flatMap(cohort => cohort.questions.map(sharedChartId)))
+  return { name: view.name, cutoff: view.cutoff, threshold, policy: 'analysis.disclosure.v1', protectionNotice, allCharts: !view.definition.charts.length, charts: view.definition.charts.filter(id => safeChartIds.has(id)), cohorts: reports }
 }

@@ -3,6 +3,7 @@ import { beforeAll, expect } from 'vitest'
 import { contract } from '../../src/test/contract'
 import type { BuilderDraft } from '../../src/core/app/api'
 import type { SavedView, SavedViewDefinition, SavedViewDetail } from '../../src/core/features/reporting/savedModel'
+import { showsSharedChart } from '../../src/core/features/reporting/savedModel'
 import { collectSharedReportScenario } from '../shared-report-scenario'
 import { devKeyHeaders } from '../helpers/dev-key.mjs'
 import { developmentInbox } from '../helpers/development-outbox'
@@ -58,13 +59,13 @@ async function readFile<T>(format: Format, route: string, definition?: SavedView
 contract('RSLT-010', 'report attachments carry the saved filters, chart counts, denominators and disclosure decisions in PDF, PowerPoint and Excel', async () => {
   const policies = { autorunEnabled: true, autorunMinimum: 5, selection: 'highest-impact', disclosureThreshold: 5 }
   await call('/api/app/analysis/policies', policies, 'PUT')
-  const scenario = await collectSharedReportScenario(call, 'report-download-disclosure')
+  const scenario = await collectSharedReportScenario(call, 'report-download-disclosure', true)
   const definition = {
     name: 'Renewal study 日本語',
     revisionId: scenario.revisionId,
     filter: { source: 'direct' as const, search: scenario.excerpt, answerStepId: `hidden:${scenario.identityFieldId}`, answerValue: JSON.stringify(scenario.identityValue) },
     cohorts: [{ id: 'main-campaign', name: 'Campaign cohort', filter: { collectorId: scenario.subsetCollectorId } }],
-    charts: [scenario.planId, scenario.renewalId, scenario.multiId],
+    charts: [scenario.planId, scenario.renewalId, scenario.multiId, scenario.matrixId!],
     crosstabs: [
       { id: 'plan-renewal', rows: `question:${scenario.planId}`, columns: `question:${scenario.renewalId}` },
       { id: 'interests-renewal', rows: `question:${scenario.multiId}`, columns: `question:${scenario.renewalId}` },
@@ -88,6 +89,8 @@ contract('RSLT-010', 'report attachments carry the saved filters, chart counts, 
   const plan = selection.questions.find(question => question.id === scenario.planId)!
   expect(plan.answered).toBe(43)
   expect(plan.distribution).toContainEqual({ label: 'Scale', count: 8 })
+  const chartQuestions = selection.questions.filter(question => showsSharedChart(report, question))
+  expect(chartQuestions.filter(question => question.questionType === 'matrix').map(question => question.prompt)).toEqual(['Support experience: Speed', 'Support experience: Quality'])
   const [withheld, visible] = selection.crosstabs
   expect(withheld).toMatchObject({ withheld: true, reason: expect.stringContaining('recoverable') })
   expect(visible).toMatchObject({ withheld: false })
@@ -110,7 +113,7 @@ contract('RSLT-010', 'report attachments carry the saved filters, chart counts, 
     }
     const text = normalize(pages.map(page => page.text).join(' '))
     expect(mainPages.some(page => page.shapes > 0)).toBe(true)
-    for (const question of selection.questions.filter(question => report.charts.includes(question.id))) {
+    for (const question of chartQuestions) {
       expect(text).toContain(question.prompt)
       for (const bucket of question.distribution) expect(text).toContain(`${bucket.label} · ${bucket.count} of ${question.answered} answers`)
     }
@@ -140,6 +143,8 @@ contract('RSLT-010', 'report attachments carry the saved filters, chart counts, 
   }
   expect(main.rows).toContainEqual(['Scale', 8, 43, null, 8 / 43])
   expect(main.rows).toContainEqual(['Guides / Renew', 23, 43, 23, null])
+  expect(main.rows.map(row => row[0])).toContain('Support experience: Speed')
+  expect(main.rows.map(row => row[0])).not.toContain('Additional comments')
   expect(main.rows.map(row => row[0])).toContain(withheld.reason)
   expect(nested.rows.map(row => row[0])).toContain(comparison.reason)
   expect(nested.rows.map(row => row[0])).not.toContain('Scale')
@@ -149,11 +154,17 @@ contract('RSLT-010', 'report attachments carry the saved filters, chart counts, 
   const exported = await readFile<Workbook>('xlsx', scenario.path + '/report-download', current)
   expect(exported.sheets[0].rows[2].slice(0, 2)).toEqual(['Responses', 8])
   expect(exported.sheets[0].rows.map(row => row[0])).toContain('Answer on Plan · Scale')
-  const draft = await call<BuilderDraft>(scenario.path + '/draft')
+  let draft = await call<BuilderDraft>(scenario.path + '/draft')
+  await call(scenario.path + '/draft/steps', { expectedVersion: draft.flow.draftVersion, step: { kind: 'question', questionType: 'yes_no', required: false, prompt: 'New question' } })
+  draft = await call<BuilderDraft>(scenario.path + '/draft')
   const latest = await call<{ revision: { id: string } }>(scenario.path + '/publish', { expectedVersion: draft.flow.draftVersion })
   const combined = await readFile<Workbook>('xlsx', scenario.path + '/report-download', { ...current, revisionId: latest.revision.id }, true)
   expect(combined.sheets.map(sheet => sheet.rows[2].slice(0, 2))).toEqual([['Responses', 0], ['Responses', 8]])
   expect(combined.sheets.map(sheet => sheet.rows[5][0])).toEqual(['Filters · Revision 2', 'Filters · Revision 1'])
+  const latestOnly = await readFile<Workbook>('xlsx', scenario.path + '/report-download', {
+    ...current, revisionId: latest.revision.id, charts: [draft.steps.find(step => step.prompt === 'New question')!.id],
+  }, true)
+  expect(latestOnly.sheets[1].rows.map(row => row[0])).not.toContain('Plan')
   expect((await call<SavedView[]>(scenario.path + '/saved-views')).map(view => view.id)).toEqual([saved.view.id])
   expect((await request(path + '/download?format=docx')).status).toBe(400)
   expect((await request(path + '/download?format=pdf', undefined, 'GET', '')).status).toBe(401)

@@ -29,7 +29,15 @@ export type SharedCohort = {
 }
 export type SharedReport = {
   name: string; cutoff: string; threshold: number; policy: 'analysis.disclosure.v1'
-  protectionNotice: string; charts: string[]; cohorts: SharedCohort[]
+  protectionNotice: string; allCharts: boolean; charts: string[]; cohorts: SharedCohort[]
+}
+export function sharedChartId(question: SharedQuestion) {
+  const matrixRow = /^matrix:([^:]+):[^:]+$/.exec(question.id)
+  return question.questionType === 'matrix' && matrixRow ? matrixRow[1] : question.id
+}
+
+export function showsSharedChart(report: SharedReport, question: SharedQuestion) {
+  return report.allCharts || report.charts.includes(sharedChartId(question))
 }
 export type SavedViewDetail = { view: SavedView; report: SharedReport }
 export type SavedReportShare = {

@@ -1,4 +1,4 @@
-import type { SharedCohort, SharedCrosstabTable, SharedReport } from '../savedModel'
+import { showsSharedChart, type SharedCohort, type SharedCrosstabTable, type SharedReport } from '../savedModel'
 
 export type Figure = {
   label: string
@@ -40,7 +40,7 @@ export function* figures(report: SharedReport, cohort: SharedCohort): Generator<
     return
   }
   for (const question of cohort.questions) {
-    if (report.charts.length && !report.charts.includes(question.id)) continue
+    if (!showsSharedChart(report, question)) continue
     yield heading(question.prompt)
     yield { label: 'Answers', text: `${question.answered} answers`, values: [question.answered] }
     yield { label: 'Unanswered', text: `${question.unanswered} unanswered`, values: [question.unanswered] }

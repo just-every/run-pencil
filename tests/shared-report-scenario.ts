@@ -2,7 +2,7 @@ import type { BuilderDraft } from '../src/core/app/api'
 import type { ScenarioCall } from './results-scenario'
 
 /** Shared report disclosure fixture, created through the same doors as ordinary operators and respondents. */
-export async function collectSharedReportScenario(call: ScenarioCall, slug: string) {
+export async function collectSharedReportScenario(call: ScenarioCall, slug: string, includeMatrix = false) {
   const flow = await call<{ id: string }>('/api/app/flows', { title: 'Plan renewal study', slug })
   const path = `/api/app/flows/${flow.id}`
   const draft = () => call<BuilderDraft>(path + '/draft')
@@ -11,6 +11,7 @@ export async function collectSharedReportScenario(call: ScenarioCall, slug: stri
     { kind: 'question', questionType: 'single_choice', required: true, prompt: 'Renewal', choices: [{ value: 'synthetic-pencil-4', label: 'Renew' }, { value: 'synthetic-pencil-5', label: 'Churn' }] },
     { kind: 'question', questionType: 'multiple_choice', required: true, prompt: 'Feature interests', choices: [{ value: 'synthetic-pencil-6', label: 'Guides' }, { value: 'synthetic-pencil-7', label: 'Workshops' }] },
     { kind: 'question', questionType: 'short_text', required: true, prompt: 'Additional comments' },
+    ...(includeMatrix ? [{ kind: 'question', questionType: 'matrix', required: false, prompt: 'Support experience', questionSettings: { matrixMode: 'single', matrixRows: [{ id: 'speed', label: 'Speed' }, { id: 'quality', label: 'Quality' }] }, choices: [{ value: 'good', label: 'Good' }, { value: 'poor', label: 'Poor' }] }] : []),
     { kind: 'completion', questionType: null, prompt: 'Thank you for your feedback.' },
   ]) {
     const current = await draft()
@@ -23,7 +24,7 @@ export async function collectSharedReportScenario(call: ScenarioCall, slug: stri
   ] } }, 'PUT')
   current = await draft()
   const publication = await call<{ revision: { id: string } }>(path + '/publish', { expectedVersion: current.flow.draftVersion })
-  const [plan, renewal, multi, text] = current.steps.filter(step => step.kind === 'question')
+  const [plan, renewal, multi, text, matrixQuestion] = current.steps.filter(step => step.kind === 'question')
   const choice = (stepId: string, index: number) => current.choices.filter(item => item.stepId === stepId)[index].id
   const subset = await call<{ id: string; publicKey: string }>(path + '/collectors', { name: 'Main campaign', channel: 'web' })
   const remainder = await call<{ id: string; publicKey: string }>(path + '/collectors', { name: 'Follow-up campaign', channel: 'web' })
@@ -43,7 +44,7 @@ export async function collectSharedReportScenario(call: ScenarioCall, slug: stri
     receipts.push(receipt.responseId)
     if (p === 2 && r === 0) exposedIds.push(receipt.responseId)
   }
-  return { flow: { ...flow, slug }, path, revisionId: publication.revision.id, planId: plan.id, renewalId: renewal.id, multiId: multi.id, textId: text.id,
+  return { flow: { ...flow, slug }, path, revisionId: publication.revision.id, planId: plan.id, renewalId: renewal.id, multiId: multi.id, textId: text.id, matrixId: matrixQuestion?.id,
     scaleId: choice(plan.id, 2), renewId: choice(renewal.id, 0), multiChoiceIds: [choice(multi.id, 0), choice(multi.id, 1)], receipts, exposedIds, subsetCollectorId: subset.id,
     filter: { revisionId: publication.revision.id, answerStepId: renewal.id, answerValue: choice(renewal.id, 0), search: 'Scale' },
     identityFieldId: 'synthetic-pencil-13', observedFieldId: 'synthetic-pencil-14', identityValue, rareValue, excerpt }

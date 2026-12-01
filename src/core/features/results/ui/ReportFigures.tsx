@@ -1,4 +1,5 @@
 import type { SharedReport, SharedCrosstabTable } from '../../reporting'
+import { showsSharedChart } from '../../reporting/savedModel'
 import './saved-reports.css'
 
 function CrossFigures({ table }: { table: SharedCrosstabTable }) {
@@ -18,7 +19,7 @@ export function ReportFigures({ report }: { report: SharedReport }) {
       <h3>{cohort.name}</h3><p className="report-response-count">Responses <strong>{cohort.responseCount}</strong></p>
       <p className="report-provenance">Filters · {cohort.filters.join(' / ')}</p>
       {cohort.breakdownWithheld ? <p role="note">{cohort.reason}</p> : <>
-        <div className="report-charts">{cohort.questions.filter(question => !report.charts.length || report.charts.includes(question.id)).map(question => <section className="report-question" key={question.id} aria-label={question.prompt}>
+        <div className="report-charts">{cohort.questions.filter(question => showsSharedChart(report, question)).map(question => <section className="report-question" key={question.id} aria-label={question.prompt}>
           <h4>{question.prompt}</h4><p>{question.answered} answers · {question.unanswered} unanswered</p>
           {question.multipleSelect ? <p>Multiple select; shares may total more than 100%.</p> : null}
           {question.distribution.map((bucket, index) => <div className="report-bucket" key={index}><span>{bucket.label}</span><strong>{bucket.count} of {question.answered} answers</strong><div className="device-bar"><span style={{ width: `${question.answered ? bucket.count / question.answered * 100 : 0}%` }} /></div></div>)}
