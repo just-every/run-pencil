@@ -55,14 +55,16 @@ Narrow the list with these filters. They combine with **Published revision** and
 - **Submitted from** and **Submitted through**, as dates in your workspace time zone.
 - **Structured question** with **Answer contains / equals**, to find everyone who gave a particular answer.
 
+Use **Search responses** and press Enter to find free-text answers across the ledger. Search a specific category with **Structured question** instead. Downloads from the ledger use the applied search and filters.
+
 ## Export responses
 
 Choose **Export JSON** or **Export CSV** to download the responses that match your current filters. Pencil fixes a cutoff time when you start, so the file holds exactly the matching responses committed by then. When it finishes it tells you how many were exported and how many quarantined responses were left out.
 
 - The file is named `pencil-responses-` followed by the cutoff time, ending in `.json` or `.csv`.
-- **CSV** has one row per response with these columns: `response_id`, `revision_id`, `revision_number`, `source`, `started_at`, `completed_at`, `released_at`, `participant_json`, `answers_json`, `cutoff`, `excluded_quarantined`, `omitted_questions_json`.
+- **CSV** has one row per response. Look for `response_id`, `revision_id`, `revision_number`, `source`, `started_at`, `completed_at`, `released_at`, `participant_json`, `answers_json`, `cutoff`, `excluded_quarantined` and `omitted_questions_json` among its columns.
 - **JSON** has the cutoff, the filter you used, the number of quarantined responses excluded, and a `responses` list with the same information.
-- Answers are keyed by stable question IDs and include the question's label. Open-text answers are kept in full.
+- Each answer in the array includes its stable question ID (`stepId`) and the question's label. Open-text answers are kept in full.
 - Quarantined responses are never included until you release them.
 
 Downloads stream through your browser's service worker, so they need a modern browser on HTTPS or on `localhost`. If a response changes while a download is running, the download stops with a message instead of giving you a mixed file. Refresh and start again.

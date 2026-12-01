@@ -37,6 +37,10 @@ Pencil is an editable form builder and feedback workspace with branching questio
 
 The shared `/mcp` door supports native form design and lifecycle work for a linked company owner under signed policy. People review approvals and Pause at `/agents`; draft edits retain native version guards and activity attribution. See the [company-agent guide](docs/guide/agents.md) for supported jobs, record links and current limits.
 
+## Adapt Pencil to your business
+
+Start with the [adaptation guide](docs/guide/adapt-pencil.md) to find the controls for branding, custom response fields and workflow, plus the source extension points for installation-wide defaults. The [Atlas Robotics example](examples/atlas-robotics/README.md) includes a form definition you can import into a local checkout.
+
 ## Run it on your computer
 
 Pencil runs on macOS, Linux or Windows with WSL2. Git is required; rer brings Node and pnpm. This one-liner matches the [Run page](https://run-pencil.com/run):
@@ -62,7 +66,7 @@ The installer does not edit your shell profiles. Use `"$HOME/.local/bin/rer"` fo
 
 If you already have Node.js 22 or later with npm on PATH, you can instead use `npx -y @runeditrun/rer dev just-every/run-pencil`. To set Pencil up without starting it, use `"$HOME/.local/bin/rer" setup just-every/run-pencil`.
 
-In a Git checkout you already have, run `npm install -g @runeditrun/rer`, then `rer dev` from the checkout root. Node 22 or later can run the launcher, and Pencil uses the exact Node and pnpm versions in `package.json`. If rer cannot fetch either pin but npm can reach its registry, see [Use the pinned tools through npm](docs/guide/install.md#use-the-pinned-tools-through-npm).
+In a Git checkout you already have, run `npm install -g @runeditrun/rer`, then `rer dev` from the checkout root. Node 22 or later can run the launcher, and Pencil uses the exact Node and pnpm versions in `package.json`. If rer cannot fetch either pin but npm can reach its registry, see [Use the pinned tools through npm](docs/guide/install.md#use-the-pinned-tools-through-npm). For Codex Cloud and similar environments, see [Run in a container](docs/guide/install.md#run-in-a-container).
 
 The global rer installation is the launcher. Inside this checkout, rer uses the exact `@runeditrun/rer` version in `package.json` and its lockfile; `rer --version` can show both versions. A different global launcher version does not change Pencil's pin. Keep that pin when following these instructions.
 

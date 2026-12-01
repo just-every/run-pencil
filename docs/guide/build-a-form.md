@@ -6,7 +6,7 @@ In Pencil a form is called a flow. A flow is a short run of screens that people 
 
 1. Sign in and open **Flows**. The page is titled **Your flows**.
 2. Choose **New flow**. On a fresh install the form is already open under **Create your first flow**.
-3. The first time, enter your **Business name**. Pencil asks for it once, because your name appears on every public form. You can change it later in **Settings**.
+3. Finish first-run setup if prompted. Your workspace's business name appears on public forms. You can change it in **Settings → Business branding**.
 4. Pick a template or **Blank flow**.
 5. Enter a **Flow name** (for example "Post-visit feedback") and a **Public link**. The public link is the last part of the form's web address, `/f/` followed by the link, written in lowercase letters, numbers and hyphens. When you type a name, Pencil suggests a link made from it. Picking a template fills in the template's name and a link that ends in eight random letters and numbers, such as `customer-feedback-25e5a2da`. Edit the link to something short and readable before you create the draft, because it is the address people see.
 6. Choose **Create draft flow**. The builder opens.
@@ -22,6 +22,8 @@ A template is only a starting point. It creates an ordinary draft that you can e
 | **Contact/lead** | "What is your name?", "What is your email address?" and "How can we help?". |
 
 Each template ends with the completion screen "Thank you. Your response has been received."
+
+To reuse your own draft in the same workspace, choose **Save as team template** in the builder. Find it under **New flow → Team templates**. See [Adapt Pencil](adapt-pencil.md#reuse-or-version-the-adaptation) for sharing a form definition across workspaces.
 
 ## The builder
 

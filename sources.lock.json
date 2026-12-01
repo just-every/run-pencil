@@ -837,7 +837,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "0414f4e7dde4e67982581f9b8880f0e8c96f1c45aa6d7b0ba115820ba6121aa4",
+      "sha256": "9ed7cc749de99ee9b09413bc59ca07081c7db50dc444271415d8321f87af8f0a",
       "executable": false
     },
     "ASSET-PROVENANCE.md": {
@@ -1032,6 +1032,10 @@
       "sha256": "1bd5e162143937d3ea1793526c438c1b844350ea695db298266b9dcdc50d0b9c",
       "executable": false
     },
+    "docs/guide/adapt-pencil.md": {
+      "sha256": "184fb52f9a445f6f0b57f2907aa11e41419b6341d785bce23594de45cf902248",
+      "executable": false
+    },
     "docs/guide/agents.md": {
       "sha256": "c7c4d2e6f1f4a60681675eb94012dd962d523490325c36ff4452b8b799575c8d",
       "executable": false
@@ -1049,7 +1053,7 @@
       "executable": false
     },
     "docs/guide/build-a-form.md": {
-      "sha256": "f02f72e6dead34752d231786ec46f1f5d490e6a520895bcc53548a127203fb33",
+      "sha256": "a7e8b96f43f4f26a3098dd2f08b2861c200e97ba6aadac41d95e8cee238ac94d",
       "executable": false
     },
     "docs/guide/getting-started.md": {
@@ -1061,7 +1065,7 @@
       "executable": false
     },
     "docs/guide/install.md": {
-      "sha256": "5ae17af385bc12bbc1245a09c058b7bdca06a44b90ce2b1c1563bc61bc3c6680",
+      "sha256": "889da8421f30569d757c24e0bc284c7a8dc2a984faabd13d98f0f31288ee7f4d",
       "executable": false
     },
     "docs/guide/invitations.md": {
@@ -1085,7 +1089,7 @@
       "executable": false
     },
     "docs/guide/results.md": {
-      "sha256": "eb355e238c3c3376f803eae8a9c6f29aad474abfff4903fde5aee4124c051b01",
+      "sha256": "b8fc1ab45a9507a4c868f081e489c2e7e9eee2743fb63cc45de172adf94b6318",
       "executable": false
     },
     "docs/HOSTING.md": {
@@ -1109,11 +1113,19 @@
       "executable": false
     },
     "docs/site.json": {
-      "sha256": "8d61e464b500fdc0625fb77cc9af146a33d24944d2d83469d28877a146810b85",
+      "sha256": "d01bc95424f88357f11e171fec461313bc2efc15bc51862659f17adacc8c5173",
       "executable": false
     },
     "edition.json": {
       "sha256": "e25c3b355263974e7455f1e2bdbed5bb84f664019ad5c4519793aa54288ce5a6",
+      "executable": false
+    },
+    "examples/atlas-robotics/README.md": {
+      "sha256": "e63d59ebad91aa5796fb85fe0a8d9bd0824314e47ade8081edaa3dd63c865f08",
+      "executable": false
+    },
+    "examples/atlas-robotics/warehouse-robot-support.typeform.json": {
+      "sha256": "67b0616142aeb3a9dff42eec97bea6aeb66b47e3fdb1ba189b0f1408deafda4d",
       "executable": false
     },
     "HANDOVER.md": {
@@ -1533,7 +1545,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "d7a8d945128ae057395421ec737f053f23d307deaf85cd200334c75b1d2cfceb",
+      "sha256": "8b4f4b1407a0bbd556fb680c2f9b545277a55243f031954c2746e58ba4d26de1",
       "executable": false
     },
     "RELEASE.json": {
@@ -8712,6 +8724,10 @@
       "sha256": "d7246cebf2e0f167fd51e1d756707ebc4a6b7ee7bb988cd38c086679c5f853ba",
       "executable": false
     },
+    "tests/e2e/atlas-robotics.spec.ts": {
+      "sha256": "d9b886bb3d869472a5080144b5ea11a60da0165a9732ff6b69c55f68b28210cb",
+      "executable": false
+    },
     "tests/e2e/audit-export-proof.ts": {
       "sha256": "a655fc49966f22c83eb74ac99cdcc38173cd52cb2b013eff19a6792f9fc55bf4",
       "executable": false
@@ -8789,7 +8805,7 @@
       "executable": false
     },
     "tests/e2e/docs-site.spec.ts": {
-      "sha256": "1537be74c3628fb1d9519f9292e69db92df7b26332150ca0f3d979501a3d17d6",
+      "sha256": "ded80244865bb56bc118d808e2c7aea8322820bbbd84db8044091a6d447f5787",
       "executable": false
     },
     "tests/e2e/email-suffix-scenario.ts": {

@@ -36,6 +36,16 @@ npm exec --yes --package=node@22.20.0 --package=pnpm@10.12.4 -- rer dev
 
 Use your checkout's pins if they differ from the example. To run source checks the same way, replace `rer dev` with the project command, such as `pnpm typecheck`.
 
+### Run in a container
+
+Use an init process that reaps exited children, such as Docker's `--init`. If setup claims the owner and then reports `Your application is running locally failed (Error).` in a container, check for defunct `workerd` or `esbuild` children under PID 1. Run the launcher under Tini in subreaper mode. On Codex Cloud, the installed `docker-init` command is Tini:
+
+```sh
+docker-init -s -- npm exec --yes --package=node@22.20.0 --package=pnpm@10.12.4 -- rer dev --foreground
+```
+
+Use `tini` in place of `docker-init` where that is its installed name. This retries setup with the saved owner and data. Keep the foreground process running while you open the private owner link in a browser on the same computer.
+
 ## Sign in and finish setup
 
 1. Open the `RER_OPEN` link that `dev` printed, on the computer that runs it. The link carries a private key for this copy, and it signs you in as the local owner.

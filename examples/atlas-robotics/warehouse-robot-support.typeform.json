@@ -1,0 +1,71 @@
+{
+  "id": "atlas-warehouse-robot-support",
+  "title": "Warehouse robot support",
+  "welcome_screens": [
+    {
+      "ref": "welcome",
+      "title": "Tell us what happened with your warehouse robot",
+      "properties": {
+        "description": "Atlas Robotics uses this report to identify your unit and understand how the issue affects your shift."
+      }
+    }
+  ],
+  "fields": [
+    {
+      "ref": "asset-id",
+      "type": "short_text",
+      "title": "Robot asset ID",
+      "properties": {
+        "description": "Enter the ID from the robot's asset label, for example AR-BER-1042."
+      },
+      "validations": { "required": true }
+    },
+    {
+      "ref": "description",
+      "type": "long_text",
+      "title": "What happened?",
+      "properties": {
+        "description": "Tell us what you were trying to do and what the robot did."
+      },
+      "validations": { "required": true }
+    },
+    {
+      "ref": "shift-blocked",
+      "type": "yes_no",
+      "title": "Has this stopped work on your shift?",
+      "validations": { "required": true }
+    }
+  ],
+  "thankyou_screens": [
+    {
+      "ref": "standard-receipt",
+      "title": "Atlas Robotics received your report."
+    },
+    {
+      "ref": "blocked-receipt",
+      "title": "Your report is saved. Call your Atlas Robotics support number for a shift stoppage.",
+      "properties": {
+        "description": "Have your robot asset ID ready when you call."
+      }
+    }
+  ],
+  "logic": [
+    {
+      "type": "field",
+      "ref": "shift-blocked",
+      "actions": [
+        {
+          "action": "jump",
+          "details": { "to": { "type": "thankyou", "value": "blocked-receipt" } },
+          "condition": {
+            "op": "is",
+            "vars": [
+              { "type": "field", "value": "shift-blocked" },
+              { "type": "constant", "value": true }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

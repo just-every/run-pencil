@@ -12,6 +12,8 @@ Use `rer export --output exports/installation.rer` and `rer import --input expor
 
 Read README.md, HANDOVER.md, CONTRACT.md, BASELINE.md and the actual package scripts before changing behavior. This repository is the complete editable product source. Owners may adapt source, schema, UI, framework and infrastructure while preserving their recorded requirements and customizations.
 
+For a business adaptation, start with the [adaptation guide](docs/guide/adapt-pencil.md). It maps the workspace settings, form builder and source policy hooks to the behavior and checks they control.
+
 Keep responsibilities in small files, remove dead code, and validate inputs and authorization on the server. No production mocks, silent failures or semantic fallbacks. Keep credentials and server dependencies out of browser bundles. Parallelize independent investigation; keep ordered migrations and coupled writes under one owner.
 
 Run only affected project checks locally (the tests for changed behavior and the project typecheck); never run a full local `rer verify` or full suite. CI on the exact candidate head is the full wall before merge. Tests must exercise behavior and preserve assertions, workload sizes and thresholds. All product and baseline clauses are active. Draft rewrites (ANLY-009), analysis attention (NOTIFY-001), and daily digests (NOTIFY-003) have behavioral checks; no contract deferral remains. Record uncovered requirements honestly. Local checks, CI, live mail delivery and hosted capacity are separate evidence.

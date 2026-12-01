@@ -3,7 +3,8 @@
     { "title": "Start here", "pages": [
       { "slug": "", "source": "docs/guide/overview.md", "label": "Overview" },
       { "slug": "getting-started", "source": "docs/guide/getting-started.md", "label": "Getting started" },
-      { "slug": "install", "source": "docs/guide/install.md", "label": "Install and run locally" }
+      { "slug": "install", "source": "docs/guide/install.md", "label": "Install and run locally" },
+      { "slug": "adapt-pencil", "source": "docs/guide/adapt-pencil.md", "label": "Adapt Pencil" }
     ]},
     { "title": "Use Pencil", "pages": [
       { "slug": "build-a-form", "source": "docs/guide/build-a-form.md", "label": "Build a form" },
@@ -39,6 +40,7 @@
     { "source": "HANDOVER.md", "reason": "Maintainer orientation and the current verification scope" },
     { "source": "OPERATIONS.md", "reason": "Maintainer operating description; the owner steps are in Install and run locally, Hosting on Cloudflare and Backup and restore" },
     { "source": "README.md", "reason": "The repository front page, with developer verification commands; the docs home is Overview" },
+    { "source": "examples/atlas-robotics/README.md", "reason": "Local exercise and import file for a worked business adaptation" },
     { "source": "docs/FIRST-RELEASE.md", "reason": "Release scope, upgrade migrations and evidence boundaries for maintainers; the owner view is in the guide pages" },
     { "source": "docs/HOSTING.md", "reason": "Dense maintainer hosting reference including acceptance evidence; the owner steps are in Hosting on Cloudflare" },
     { "source": "docs/LOCAL-DATA-RECOVERY.md", "reason": "Full recovery reference for local and deployed data; the owner summary is in Backup and restore, which links it on GitHub" },

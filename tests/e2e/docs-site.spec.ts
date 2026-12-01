@@ -39,6 +39,11 @@ contract('DOCS-001', 'the documentation renders with navigation and contents, an
   await navigation.getByRole('link', { name: 'Answer paths' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Answer paths' })).toBeVisible()
 
+  const adaptation = await page.goto('/docs/adapt-pencil')
+  expect(adaptation?.status()).toBe(200)
+  await expect(page.getByRole('heading', { level: 1, name: 'Adapt Pencil to your business' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Add a field you can find and export' })).toBeVisible()
+
   // The response guide carries the editing, alert and chat doors without changing the docs shell.
   const resultsGuide=await page.goto('/docs/results')
   expect(resultsGuide?.status()).toBe(200)
