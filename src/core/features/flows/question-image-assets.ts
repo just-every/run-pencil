@@ -1,6 +1,6 @@
-import { validateRasterImage } from '../brand/logo'
+import { validateRasterImage } from '../brand'
 import { NotFoundError, ValidationError } from '../../shared/errors'
-import { questionImageKey, questionImageLimits, questionImageTypes, type QuestionImageAsset } from '../../shared/questionImages'
+import { ownsQuestionImage, questionImageKey, questionImageLimits, questionImageTypes, type QuestionImageAsset } from '../../shared/questionImages'
 
 const headers = {
   'Cache-Control': 'private, no-store',
@@ -57,8 +57,4 @@ export class QuestionImageAssets {
     return mime && metadata?.workspaceId === workspaceId && metadata.flowId === flowId && metadata.mime === mime
       && object.size > 0 && object.size <= questionImageLimits.bytes ? mime : undefined
   }
-}
-
-export function ownsQuestionImage(workspaceId: string, key: string) {
-  return key.startsWith(`question-images/${workspaceId}/`)
 }

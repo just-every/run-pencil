@@ -21,3 +21,7 @@ export function imageChoicesSupported(type: string | null) {
 export function draftQuestionImageUrl(key: string) {
   return `/api/app/question-images?key=${encodeURIComponent(key)}`
 }
+
+export function ownsQuestionImage(workspaceId: string, key: string) {
+  return key.startsWith(`question-images/${workspaceId}/`)
+}

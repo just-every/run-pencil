@@ -1,5 +1,4 @@
-import { identitySessionToken, type IdentityInput } from '../flows'
-import { withQuestionImageUrls } from '../flows/question-image-delivery'
+import { withQuestionImageUrls, identitySessionToken, type IdentityInput } from '../flows'
 import { presentFlow } from '../../shared/presentationOrder'
 import { formSettings, hiddenAnswers } from '../../shared/hiddenFields'
 import type { MailSender } from '../../../base/operator-auth/index.mjs'

@@ -3,4 +3,4 @@ export { brandStyle, publicBrandConfig, brandColors, contrastRatio, neutralBrand
 export type { WorkspaceBrand, BrandInput } from './brand'
 export { BrandIdentity } from './ui/BrandIdentity'
 export { BrandSettings } from './ui/BrandSettings'
-export { decodeLogo, encodeLogo, logoByteLimit, validateLogo } from './logo'
+export { decodeLogo, encodeLogo, logoByteLimit, validateLogo, validateRasterImage } from './logo'

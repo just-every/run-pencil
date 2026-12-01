@@ -53,7 +53,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | FIELD-002 | Matrix, Likert and scale grids | target | done | `tests/runtime/new-question-types.worker.test.ts`; `tests/runtime/matrix-scenario.ts`; `tests/e2e/new-question-types.spec.ts`; `tests/e2e/matrix-journey.ts` |
 | FIELD-003 | CSAT, CES and visual rating questions | target | done | `src/core/shared/scoreQuestions.ts`; `src/core/shared/ui/ScoreQuestionInput.tsx`; `tests/runtime/contact-scores-scenario.ts`; `tests/runtime/new-question-types.worker.test.ts`; `tests/e2e/satisfaction-scores.spec.ts` |
 | FIELD-004 | US contact fields | target | done | `src/core/shared/contactAnswers.ts`; `src/core/shared/ui/ContactQuestionInput.tsx`; `src/core/features/reporting/contactExport.ts`; `migrations/core/0040_scores_contact_fields.sql`; `tests/runtime/contact-scores-scenario.ts` |
-| FIELD-005 | Media in questions and choices | target | missing |  |
+| FIELD-005 | Media in questions and choices | target | partial | `src/core/features/flows/question-image-assets.ts`; `src/core/shared/ui/QuestionVideo.tsx`; `tests/e2e/question-images.spec.ts`; `tests/e2e/authoring.spec.ts`; `tests/runtime/question-images.worker.test.ts` |
 | FIELD-006 | Randomized order | published | done | `src/core/shared/presentationOrder.ts`; `migrations/core/0051_presentation_order.sql`; `tests/runtime/randomized-order.worker.test.ts`; `tests/e2e/randomized-order.spec.ts` |
 | FIELD-007 | Scheduling handoff | target | missing |  |
 | FIELD-008 | Classic page layout | target | done | `src/core/shared/screenLayout.ts`; `src/core/features/flows/screen-validation.ts`; `tests/runtime/pages.worker.test.ts`; `tests/e2e/pages.spec.ts` |

@@ -1,0 +1,18 @@
+.question-image {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 20rem;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.choice-button .question-image {
+  inline-size: clamp(3rem, 20vw, 6rem);
+  block-size: clamp(3rem, 20vw, 6rem);
+  flex: none;
+}
+
+.question-image-settings input[type='file'] {
+  width: 100%;
+  min-width: 0;
+}

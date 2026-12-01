@@ -14,7 +14,6 @@ import { validateAnswerRecall } from '../../shared/answerRecall'
 import { publicSteps, publicChoices, publicRules } from './serialization'
 import { scoreQuestionTypes, scoreAnswerIssue } from '../../shared/scoreQuestions'
 import { calendarDate, typeSettingsValid } from '../../shared/questionTypes'
-import { questionImageIssues } from './question-image-validation'
 import { questionVideoIssues } from '../../shared/questionVideo'
 import { matchesBranch } from '../../shared/branching'
 import type { BranchSelection } from '../../shared/flowPolicies'
@@ -107,9 +106,8 @@ function branchRuleIsValid(rule: StoredBranchRule, source: StoredStep, choiceIds
 export function validateRevisionGraph(steps: StoredStep[], choices: StoredChoice[], rules: StoredBranchRule[], selection: BranchSelection = 'first-matching-rule', settings?: FormSettings): GraphIssue[] {
   const hidden = hiddenOperands(settings?.hiddenFields ?? []), calculations=settings?.calculations ?? []
   const operands = [...hidden,...calculationOperands(calculations)]
-  const graph = { steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules) }
-  const issues: GraphIssue[] = validateScreens({ formSettings: settings, ...graph })
-  issues.push(...questionVideoIssues(graph.steps))
+  const issues: GraphIssue[] = validateScreens({formSettings:settings,steps:publicSteps(steps),choices:publicChoices(steps,choices),branchRules:publicRules(rules)})
+  issues.push(...questionVideoIssues(publicSteps(steps)))
   issues.push(...validateCalculations(calculations,publicSteps(steps),settings?.hiddenFields ?? [],publicChoices(steps,choices)).map(error=>({stepId:error.calculationId ?? 'flow',reason:error.message})))
   issues.push(...completionRedirectIssues({steps:publicSteps(steps),choices:publicChoices(steps,choices),branchRules:publicRules(rules)},settings))
   const capacityIssue = structureLimitIssue(steps)
@@ -130,14 +128,10 @@ export function validateRevisionGraph(steps: StoredStep[], choices: StoredChoice
   if (questions.length === 0) issues.push({ stepId: 'flow', reason: 'A published flow needs at least one question.' })
   if (completions.length === 0) issues.push({ stepId: 'flow', reason: 'A published flow needs at least one named completion screen.' })
 
-  for (const [index, step] of steps.entries()) {
+  for (const step of steps) {
     if (step.kind === 'question' && (!step.questionType || step.prompt.trim().length === 0 || step.prompt.length > 1000)) issues.push({ stepId: step.stableId, reason: 'Every question needs a prompt within the configured text limit.' })
     if (step.kind !== 'question' && step.questionType) issues.push({ stepId: step.stableId, reason: 'Only questions can have a question type.' })
     const stepChoices = choicesByStep.get(step.id) ?? []
-    const imageChoices = stepChoices.filter(choice => choice.imageJson)
-    if (graph.steps[index].questionSettings?.image !== undefined || imageChoices.length) {
-      issues.push(...questionImageIssues(graph.steps[index], publicChoices([step], imageChoices), true))
-    }
     const structured = ['single_choice', 'multiple_choice', 'priority', 'dropdown', 'matrix'].includes(step.questionType ?? '')
     if (structured && stepChoices.length === 0) issues.push({ stepId: step.stableId, reason: 'This structured question needs at least one choice.' })
     if (new Set(stepChoices.map((choice) => choice.label.trim().toLocaleLowerCase())).size !== stepChoices.length) issues.push({ stepId: step.stableId, reason: 'Each choice needs a different label.' })

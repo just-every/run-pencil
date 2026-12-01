@@ -32,8 +32,10 @@ import { questionTypes, questionTypeLabels } from '../../../shared/questionKinds
 import { RatingSettings } from './RatingSettings'
 import { DraftRewritePanel } from '../../analysis/ui'
 import { TypeSettings } from './TypeSettings'
-import { stepRules, type AuthoringDraft, type EditableChoice, type EditableRule } from '../authoring'
+import { editableChoices, stepRules, type AuthoringDraft, type EditableChoice, type EditableRule } from '../authoring'
 import { StepCanvas } from './StepCanvas'
+import { QuestionImageSettings } from './QuestionImageSettings'
+import { imageChoicesSupported, questionImageReference } from '../../../shared/questionImages'
 import { QuestionVideoSettings } from './QuestionVideoSettings'
 import { ChoiceEditor } from './ChoiceEditor'
 import { DistributionPanel } from '../../distribution'
@@ -126,12 +128,12 @@ export function FlowBuilderPage() {
       setRequired(selected.required)
       setNextStepId(selected.nextStepId)
       setQuestionType(selected.questionType)
-      setChoices((draft?.choices ?? []).filter((choice) => choice.stepId === selected.id).map((choice) => ({ id: choice.id, value: choice.value, label: choice.label })))
+      setChoices(editableChoices(draft!, selected.id))
       setSettingsText(selected.questionSettings ? JSON.stringify(selected.questionSettings, null, 2) : '')
     }
   }, [selected, draft?.choices, draftRead])
 
-  const stepDirty = !!selected && (prompt !== selected.prompt || helperText !== (selected.helperText ?? '') || required !== selected.required || nextStepId !== selected.nextStepId || questionType !== selected.questionType || settingsText !== (selected.questionSettings ? JSON.stringify(selected.questionSettings, null, 2) : '') || JSON.stringify(choices) !== JSON.stringify((draft?.choices ?? []).filter((choice) => choice.stepId === selected.id).map((choice) => ({ id: choice.id, value: choice.value, label: choice.label }))))
+  const stepDirty = !!selected && (prompt !== selected.prompt || helperText !== (selected.helperText ?? '') || required !== selected.required || nextStepId !== selected.nextStepId || questionType !== selected.questionType || settingsText !== (selected.questionSettings ? JSON.stringify(selected.questionSettings, null, 2) : '') || JSON.stringify(choices) !== JSON.stringify(editableChoices(draft!, selected.id)))
   const branchDirty = !!selected && JSON.stringify(rules.map((rule, position) => ({ ...rule, position }))) !== JSON.stringify(stepRules(draft!, selected.id))
   const dirty = stepDirty || branchDirty || settingsDirty || calculationDirty || redirectDirty || shareDirty || chatDirty || alertsDirty
   useProtectUnsavedChanges(dirty || !!deadline || !!target)
@@ -160,6 +162,12 @@ export function FlowBuilderPage() {
     } finally {
       setSaving(false)
     }
+  }
+
+  const uploadImage = async (file: File) => {
+    setSaving(true)
+    try { return await api.uploadQuestionImage(flowId, file) }
+    finally { if (mounted.current) setSaving(false) }
   }
 
   const save = () => {
@@ -323,15 +331,19 @@ export function FlowBuilderPage() {
             <details><summary className="focus-ring">Extra wording</summary><label className="inspector-field">Why ask this?<textarea aria-label="Why ask this?" disabled={saving} className="text-area" onChange={(event) => setHelperText(event.target.value)} value={helperText} /></label></details>
             {selected.kind === 'question' ? <label className="inspector-field">Question type<select aria-label="Question type" disabled={saving} className="text-input" onChange={(event) => {
               const nextType = event.target.value as FlowStep['questionType']
-              const media = settings.video === undefined ? {} : { video: settings.video }
+              const media = {
+                ...(settings.video === undefined ? {} : { video: settings.video }),
+                ...(settings.image === undefined ? {} : { image: settings.image }),
+              }
               setQuestionType(nextType)
               setCanvasAnswer(undefined)
               setSettingsText(Object.keys(media).length ? JSON.stringify(media) : '')
               if (!['single_choice', 'multiple_choice', 'priority', 'dropdown', 'matrix'].includes(nextType ?? '')) setChoices([])
+              else if (!imageChoicesSupported(nextType)) setChoices(current => current.map(choice => choice.image ? { ...choice, image: null } : choice))
               if (nextType === 'matrix' && questionType !== 'matrix') { setSettingsText(JSON.stringify({ ...media, matrixMode: 'single', matrixRows: [{ id: crypto.randomUUID(), label: 'Row 1' }] })); setChoices([{ newId: crypto.randomUUID(), value: '1', label: 'Disagree' }, { newId: crypto.randomUUID(), value: '2', label: 'Agree' }]) }
               if (nextType !== questionType) { setCanvasAnswer(undefined); setRules([]) }
             }} value={questionType ?? ''}>{questionTypes.map(type => <option value={type} key={type}>{questionTypeLabels[type]}</option>)}</select></label> : null}
-            {selected.kind === 'question' && ['single_choice', 'multiple_choice', 'priority', 'dropdown', 'matrix'].includes(questionType ?? '') ? <ChoiceEditor key={selected.id} disabled={saving} choices={choices} onChange={setChoices} /> : null}
+            {selected.kind === 'question' && ['single_choice', 'multiple_choice', 'priority', 'dropdown', 'matrix'].includes(questionType ?? '') ? <ChoiceEditor key={selected.id} disabled={saving} choices={choices} onChange={setChoices} uploadImage={imageChoicesSupported(questionType) ? uploadImage : undefined} /> : null}
             {selected.kind === 'question' && questionType === 'matrix' ? <MatrixSettings settings={settings} disabled={saving} choices={choices} onChoices={setChoices} onSettings={next => setSettingsText(JSON.stringify(next, null, 2))} /> : null}
             <SpecialChoicesEditor type={questionType} choices={choices} settings={settings} disabled={saving} onChoices={setChoices} onSettings={next => setSettingsText(JSON.stringify(next, null, 2))} />
             {selected.kind === 'payment' ? <PaymentStepSettings key={`${draftRead}-${selected.id}`} draft={draft} step={selected} value={settings.payment} disabled={saving} onChange={payment => setSettingsText(JSON.stringify({ ...settings, payment }, null, 2))} /> : null}
@@ -352,7 +364,18 @@ export function FlowBuilderPage() {
             }}/>:null}
             {selected.kind==='completion'?<ConfirmationSettings key={`confirmation-${draftRead}-${selected.id}`} draft={draft} stepId={selected.id} disabled={saving||dirty} onSave={async confirmation=>{setNotice(undefined);const result=await api.saveFormSettings(flowId,{...draft.formSettings!,confirmation},draft.flow.draftVersion);if(result.kind==='conflict')throw new Error('Another operator saved first. Reload the draft.');await load();setNotice({tone:'success',message:'Confirmation settings saved to the draft. Publish to apply it.'})}}/>:null}
             <TypeSettings type={questionType} settings={settings} disabled={saving} onChange={(key, value) => { const next: Record<string, unknown> = { ...settings }; if (value === undefined) delete next[key]; else next[key] = value; setSettingsText(Object.keys(next).length ? JSON.stringify(next, null, 2) : '') }} />
-            {selected.kind === 'question' && !draft.steps.some(step => (step.questionSettings?.screen as { questionIds: string[] } | undefined)?.questionIds.includes(selected.id)) ? <QuestionVideoSettings value={settings.video} disabled={saving} onChange={video => { const next = { ...settings }; if (video === undefined) delete next.video; else next.video = video; setSettingsText(Object.keys(next).length ? JSON.stringify(next, null, 2) : '') }} /> : null}
+            {selected.kind === 'question' ? <div className="builder-question-media">
+              <details><summary className="focus-ring">Question image</summary>
+                <QuestionImageSettings label="Question image" value={questionImageReference(settings.image) ? settings.image : undefined} disabled={saving} upload={uploadImage}
+                  onChange={image => setSettingsText(text => {
+                    const next = text ? JSON.parse(text) as Record<string, unknown> : {}
+                    if (image) next.image = image
+                    else delete next.image
+                    return Object.keys(next).length ? JSON.stringify(next, null, 2) : ''
+                  })} />
+              </details>
+              {!draft.steps.some(step => (step.questionSettings?.screen as { questionIds: string[] } | undefined)?.questionIds.includes(selected.id)) ? <QuestionVideoSettings value={settings.video} disabled={saving} onChange={video => { const next = { ...settings }; if (video === undefined) delete next.video; else next.video = video; setSettingsText(Object.keys(next).length ? JSON.stringify(next, null, 2) : '') }} /> : null}
+            </div> : null}
             {selected.kind === 'question' && questionType === 'rating' ? <RatingSettings settings={settings} disabled={saving} onChangeSettings={next => setSettingsText(JSON.stringify(next, null, 2))} /> : null}
             {selected.kind === 'question' && questionType === 'multiple_choice' ? <div className="ledger-filters">{[['minSelections', 'Minimum selections', 1], ['maxSelections', 'Maximum selections', choices.length]].map(([key, label, fallback]) => <label className="inspector-field" key={key}>{label}<input disabled={saving} className="text-input" type="number" min={0} max={choices.length} value={settings[String(key)] as number ?? fallback} onChange={(event) => updateSetting(String(key), event.target.value)} /></label>)}</div> : null}
             {selected.kind !== 'completion' ? <label className="inspector-field">Default next screen<select className="text-input" disabled={saving} onChange={(event) => setNextStepId(event.target.value || null)} value={nextStepId ?? ''}><option value="">Choose a screen</option>{draft.steps.filter((step) => step.id !== selected.id && step.kind !== 'welcome').map((step) => <option key={step.id} value={step.id}>{nextScreenLabel(step.prompt, phone)}</option>)}</select></label> : null}
@@ -367,7 +390,7 @@ export function FlowBuilderPage() {
               <button className="secondary-button focus-ring" disabled={saving || dirty} onClick={() => { if (window.confirm(`Delete “${selected.prompt || stepLabel(selected)}”? Any branching rules that lead to this question will also be removed. Published responses stay unchanged.`)) void reloadAfterMutation(() => api.deleteDraftStep(flowId, selected.id, draft.flow.draftVersion)) }} type="button"><Trash2 aria-hidden="true" size={15} /> Delete</button>
               {selected.kind === 'question' && !supportsAnswerPaths(questionType) && rules.length === 0 ? <Tooltip label="Answer paths"><button className="secondary-button focus-ring builder-path-toggle" type="button" aria-label="Answer paths" aria-expanded={showAnswerPaths} disabled={saving} onClick={() => setShowAnswerPaths(value => !value)}><GitBranch aria-hidden="true" size={15}/></button></Tooltip> : null}
             </div>
-            {supportsAnswerPaths(questionType) || rules.length > 0 || showAnswerPaths ? <BranchEditor disabled={saving} draft={{ ...draft, choices: [...draft.choices.filter(choice => choice.stepId !== selected.id), ...choices.map((choice, position) => ({ ...choice, id: choice.id ?? choice.newId!, stepId: selected.id, position }))] }} step={{ ...selected, questionType }} rules={rules} onChange={setRules} /> : null}
+            {supportsAnswerPaths(questionType) || rules.length > 0 || showAnswerPaths ? <BranchEditor disabled={saving} draft={{ ...draft, choices: [...draft.choices.filter(choice => choice.stepId !== selected.id), ...choices.map((choice, position) => ({ ...choice, image: choice.image ?? undefined, id: choice.id ?? choice.newId!, stepId: selected.id, position }))] }} step={{ ...selected, questionType }} rules={rules} onChange={setRules} /> : null}
             <div className="builder-save">
               <button className="primary-button focus-ring" disabled={saving||chatDirty||alertsDirty} onClick={save} type="button"><Save aria-hidden="true" size={16} /> {saving ? 'Saving…' : 'Save'}</button>
             </div>

@@ -25,8 +25,8 @@ import { remapChoiceSettings } from '../../shared/otherChoices'
 import type { QuestionType } from '../../shared/questionKinds'
 import { typeSettingsValid } from '../../shared/questionTypes'
 import { withQuestionImageUrls } from './question-image-delivery'
-import { ownsQuestionImage, type QuestionImageAssets } from './question-image-assets'
-import { validateDraftQuestionImages } from './question-image-validation'
+import type { QuestionImageAssets } from './question-image-assets'
+import { questionImagePublicationIssues, validateDraftQuestionImages } from './question-image-validation'
 import { questionImageReference, type QuestionImageReference } from '../../shared/questionImages'
 import { questionVideoIssues } from '../../shared/questionVideo'
 import { paymentStepSettingsIssue } from '../../shared/payments'
@@ -496,16 +496,7 @@ export class FlowService {
     issues.push(...prefillPublicationIssues(draft.formSettings.prefill ?? [],draft.steps))
     issues.push(...hiddenPublicationIssues(formSettings(snapshot.revision.formSettingsJson)))
     issues.push(...linkPreviewPublicationIssues(draft.formSettings))
-    for (const step of draft.steps) {
-      if (questionImageReference(step.questionSettings?.image) && !ownsQuestionImage(input.workspaceId, step.questionSettings.image.key)) {
-        issues.push({ stepId: step.id, reason: 'Choose a question image uploaded to this workspace.' })
-      }
-    }
-    for (const choice of draft.choices) {
-      if (choice.image && !ownsQuestionImage(input.workspaceId, choice.image.key)) {
-        issues.push({ stepId: choice.stepId, reason: `Choose an image for “${choice.label}” uploaded to this workspace.` })
-      }
-    }
+    issues.push(...questionImagePublicationIssues(draft.steps, draft.choices, input.workspaceId))
     if (issues.length > 0) throw new ValidationError('This draft cannot be published until every listed issue is resolved.', issues)
     if (input.targetCompletedResponses !== undefined && input.targetCompletedResponses !== null && (!Number.isInteger(input.targetCompletedResponses) || input.targetCompletedResponses <= 0)) throw new ValidationError('A completion target must be a positive whole number.')
     if (input.deadlineAt && Number.isNaN(Date.parse(input.deadlineAt))) throw new ValidationError('A revision deadline must be an ISO timestamp.')

@@ -2,9 +2,15 @@ import { Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { ulid } from 'ulid'
 import { choiceValue, type EditableChoice } from '../authoring'
+import { QuestionImageSettings, type UploadQuestionImage } from './QuestionImageSettings'
 import { ChoiceBulkEditor } from './ChoiceBulkEditor'
 
-export function ChoiceEditor({ choices, onChange, disabled }: { choices: EditableChoice[]; onChange: (update: (current: EditableChoice[]) => EditableChoice[]) => void; disabled: boolean }) {
+export function ChoiceEditor({ choices, onChange, disabled, uploadImage }: {
+  choices: EditableChoice[]
+  onChange: (update: (current: EditableChoice[]) => EditableChoice[]) => void
+  disabled: boolean
+  uploadImage?: UploadQuestionImage
+}) {
   const [page, setPage] = useState(0)
   const lastPage = Math.max(0, Math.ceil(choices.length / 25) - 1)
   const currentPage = Math.min(page, lastPage)
@@ -31,7 +37,10 @@ export function ChoiceEditor({ choices, onChange, disabled }: { choices: Editabl
       return <div className="choice-editor-row" key={choice.id ?? choice.newId}>
       <label className="inspector-field">Choice {index + 1}<input disabled={disabled} aria-label={`Choice ${index + 1} label`} className="text-input" onChange={event => rename(index, event.target.value)} placeholder="Choice label" value={choice.label} /></label>
       <button disabled={disabled} className="quiet-button focus-ring" onClick={() => onChange(current => current.filter((_, position) => position !== index))} type="button">Remove</button>
-      <details><summary className="focus-ring">Advanced</summary><label className="inspector-field">Answer value<input disabled={disabled} aria-label={`Choice ${index + 1} value`} className="text-input" onChange={event => onChange(current => current.map((entry, position) => position === index ? { ...entry, value: event.target.value } : entry))} value={choice.value} /></label><p className="muted">Used in exports. Keep it unchanged when renaming a saved choice.</p></details>
+      <details><summary className="focus-ring">Advanced</summary><label className="inspector-field">Answer value<input disabled={disabled} aria-label={`Choice ${index + 1} value`} className="text-input" onChange={event => onChange(current => current.map((entry, position) => position === index ? { ...entry, value: event.target.value } : entry))} value={choice.value} /></label><p className="muted">Used in exports. Keep it unchanged when renaming a saved choice.</p>
+        {uploadImage ? <QuestionImageSettings label={`Choice ${index + 1} image`} value={choice.image} disabled={disabled} upload={uploadImage}
+          onChange={image => onChange(current => current.map(entry => (entry.id ?? entry.newId) === (choice.id ?? choice.newId) ? { ...entry, image } : entry))} /> : null}
+      </details>
     </div>})}
   </div>
 }
