@@ -135,7 +135,8 @@ function ExperimentResult({ experiment, timeZone, choose }: { experiment: Comple
     </ul>
     {winner ? <p role="status">Revision {winner.revisionNumber} won. New respondents using the experiment link will get this revision.</p> : null}
     {error ? <p className="status-note" data-tone="error" role="alert">{error}</p> : null}
-    {experiment.state === 'ready' ? <form onSubmit={event => void pick(event)}>
+    {experiment.resultsUnavailable ? <p>Completion rates are unavailable because this experiment has older submissions without retained attribution.</p> : null}
+    {experiment.state === 'ready' && !experiment.resultsUnavailable ? <form onSubmit={event => void pick(event)}>
       <label className="inspector-field">Winning revision
         <select className="text-input" required value={revisionId} onChange={event => setRevision(event.target.value)}>
           <option value="">Choose a revision</option>

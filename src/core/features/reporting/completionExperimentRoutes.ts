@@ -11,7 +11,8 @@ export function registerCompletionExperimentRoutes(app: Hono<WorkerEnvironment>)
   const flowParam = validateInput('param', z.object({ flowId: resourceId }))
   app.get(path, flowParam, async context => {
     const { databaseBinding } = context.get('platform')
-    return context.json(await completionExperiments(databaseBinding, context.get('operatorSession').workspaceId, context.req.param('flowId')))
+    const flows = new FlowRepository(createDatabase(databaseBinding), databaseBinding)
+    return context.json(await completionExperiments(databaseBinding, flows, context.get('operatorSession').workspaceId, context.req.param('flowId')))
   })
   app.post(path, flowParam, validateInput('json', z.object({
     baselineRevisionId: resourceId,

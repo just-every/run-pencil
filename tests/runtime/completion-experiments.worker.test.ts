@@ -81,7 +81,7 @@ contract('AGENT-008', 'suggests a specific drop-off edit, enrolls balanced revis
   const variant = await publish()
   await update(first.id, 'How about this updated question?', true)
   const unrelatedRevision = await publish()
-  expect((await report()).proposals[0].variants).toContainEqual({ id: variant, number: 2 })
+  expect((await report()).proposals[0].variants).toEqual([{ id: variant, number: 2 }])
 
   const approval = { baselineRevisionId: baseline, variantRevisionId: variant, questionId: dropOff.id, startsPerVariant: 3, windowMinutes: 1 }
   expect((await request(experiments, approval, 'POST', '')).status).toBe(401)
@@ -127,6 +127,8 @@ contract('AGENT-008', 'suggests a specific drop-off edit, enrolls balanced revis
   expect(await submit(a[0], long)).toMatchObject({ disposition: 'released', idempotent: true })
   expect(await submit(b[0], short)).toMatchObject({ disposition: 'released', completionStepId: done.id })
   expect(await submit(b[1], short)).toMatchObject({ disposition: 'released', completionStepId: done.id })
+  expect(await call(respondent + '/responses', { ...submission(a[2], long), honeypot: 'spam' })).toMatchObject({ disposition: 'quarantined' })
+  const quarantined = await env.DB.prepare('SELECT id FROM responses WHERE session_id = ?').bind(a[2].sessionId).first<{ id: string }>()
 
   // Advance the fixed observation cutoff without waiting for a wall clock minute.
   const past = new Date(Date.now() - 1000).toISOString()
@@ -134,7 +136,10 @@ contract('AGENT-008', 'suggests a specific drop-off edit, enrolls balanced revis
     env.DB.prepare('UPDATE completion_experiments SET stops_at = ? WHERE id = ?').bind(past, id),
     env.DB.prepare('UPDATE completion_experiment_sessions SET ends_at = ? WHERE experiment_id = ?').bind(past, id),
   ])
+  await env.DB.prepare('UPDATE completion_experiment_responses SET ends_at = ? WHERE experiment_id = ? AND response_id = ?')
+    .bind(past, id, quarantined!.id).run()
   expect(await submit(b[2], short)).toMatchObject({ disposition: 'released' })
+  await call('/api/app/responses/' + quarantined!.id + '/release', {})
   await expire(a[1])
   await tick()
   expect(await env.DB.prepare('SELECT session_id FROM completion_experiment_sessions WHERE session_id = ?').bind(a[1].sessionId).first()).toBeNull()
@@ -153,4 +158,11 @@ contract('AGENT-008', 'suggests a specific drop-off edit, enrolls balanced revis
   expect((await start(id)).revisionId).toBe(variant)
   expect((await start()).revisionId).toBe(unrelatedRevision)
   expect((await read()).variant).toEqual(ready.variant)
+  const erased = await env.DB.prepare('SELECT id FROM responses WHERE session_id = ?').bind(b[1].sessionId).first<{ id: string }>()
+  await call('/api/app/responses/' + erased!.id, {}, 'DELETE')
+  expect(await env.DB.prepare('SELECT response_id FROM completion_experiment_responses WHERE response_id = ?').bind(erased!.id).first()).toBeNull()
+  expect(await read()).toMatchObject({
+    state: 'decided', winnerRevisionId: variant, baseline: ready.baseline,
+    variant: { starts: 3, result: { completions: 1, rate: 1 / 3 } },
+  })
 }, 60_000)

@@ -76,8 +76,8 @@ export function experimentEnrollmentStatements(db: D1Database, experiment: Exper
     db.prepare(`UPDATE completion_experiments SET
       baseline_starts = baseline_starts + (baseline_revision_id = ?),
       variant_starts = variant_starts + (variant_revision_id = ?),
-      stops_at = CASE WHEN baseline_starts + variant_starts + 1 = 2 * starts_per_variant THEN ? ELSE stops_at END
+      stops_at = MAX(COALESCE(stops_at, ?), ?)
       WHERE id = ? AND EXISTS (SELECT 1 FROM completion_experiment_sessions WHERE session_id = ? AND experiment_id = ?)`)
-      .bind(session.revisionId, session.revisionId, endsAt, experiment.id, session.id, experiment.id),
+      .bind(session.revisionId, session.revisionId, endsAt, endsAt, experiment.id, session.id, experiment.id),
   ]
 }

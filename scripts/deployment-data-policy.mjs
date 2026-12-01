@@ -77,6 +77,7 @@ const retained = {
   session_collector: 'session_id collector_id',
   completion_experiments: 'id flow_id baseline_revision_id variant_revision_id question_id starts_per_variant window_minutes baseline_starts variant_starts baseline_completions variant_completions approved_by approved_at stops_at winner_revision_id chosen_by chosen_at',
   completion_experiment_sessions: 'session_id experiment_id ends_at',
+  completion_experiment_responses: 'response_id experiment_id ends_at',
   response_collector: 'response_id collector_id',
   invitation_launch_collector: 'launch_id collector_id',
   notification_timer: 'id last_started_at',

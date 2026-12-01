@@ -33,6 +33,7 @@ export type CompletionExperiment = {
   windowMinutes: number
   stopsAt: string | null
   state: 'enrolling' | 'observing' | 'ready' | 'decided'
+  resultsUnavailable: boolean
   baseline: ExperimentArm
   variant: ExperimentArm
   winnerRevisionId: string | null
