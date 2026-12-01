@@ -825,7 +825,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "9ff7580af2018cdfea37ecf961e6d718f9ecd68c6a331b05eba5e6440f264f8d",
+      "sha256": "7ce6392a0983e0ab768130671183dd303338c73a590dda0fa01dd92cdbef2e0e",
       "executable": false
     },
     "agent-surface.json": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dbd7b800b4377018e0e69b5c450112de0a76caa2214e8882505b907f651f19e7",
+      "sha256": "07304b921d3e68074896ff1592450b60f73704a0c959909794f8ee664df4274f",
       "executable": false
     },
     "DEMO.md": {
@@ -5769,11 +5769,11 @@
       "executable": false
     },
     "src/core/features/dashboard/ui/dashboard.css": {
-      "sha256": "e157c88489e15e54ad6a388e3656dd9b038b97c603b62d2ef3b089f139cc03c0",
+      "sha256": "d03a0407b20a1b7b02582b36c56ef5271b5d4e4db31efcd6b245649e72ede5da",
       "executable": false
     },
     "src/core/features/dashboard/ui/DashboardPage.tsx": {
-      "sha256": "96030de51f2d14b5515f39f0aa30f32ca557a98a679166917999f9c544256ba3",
+      "sha256": "f10fef2f30da7684384a91ae1793a791d3e9ea9864923a5df2ef79ec8e500b52",
       "executable": false
     },
     "src/core/features/dashboard/ui/FlowCard.tsx": {
@@ -5789,7 +5789,7 @@
       "executable": false
     },
     "src/core/features/dashboard/ui/TemplatePreview.tsx": {
-      "sha256": "21a18783e4695c39370770c39a9a5981777b16ac9c06f4ce2d6a08a02a910b00",
+      "sha256": "35993ff6f159f2807a83910e0095fa15ec6688f5f8c1694c2648b432b1197043",
       "executable": false
     },
     "src/core/features/distribution/contact-import.ts": {
@@ -6113,7 +6113,7 @@
       "executable": false
     },
     "src/core/features/flows/templates.ts": {
-      "sha256": "5007134da2a1a08eded5a36b98ea5219ed6dfd12b9fa385c84d53caf8d4530a8",
+      "sha256": "2b078d323a913db507e1ca3473236fc272c90ee6db394dcfcf72d36377ac1016",
       "executable": false
     },
     "src/core/features/flows/templates/catalog.ts": {
@@ -9101,7 +9101,7 @@
       "executable": false
     },
     "tests/e2e/templates.spec.ts": {
-      "sha256": "5517c4463e3740415a000b7a8bb03a0006a82d8032f3d59174a77710e22c5e82",
+      "sha256": "d93a381e45678ca6f2ee11259bd9d7ef1a744008a04d484d6559283a5d712e7f",
       "executable": false
     },
     "tests/e2e/text-answer-plurals.spec.ts": {

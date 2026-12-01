@@ -1,4 +1,5 @@
 import { ulid } from 'ulid'
+import { publicChoices, publicRules, publicSteps } from './serialization'
 import { templateCatalog as catalog, catalogPrompts } from './templates/catalog'
 
 const originalTemplates = [
@@ -54,10 +55,10 @@ function questionsFor(template: FlowTemplateId): TemplateQuestion[] {
   ]
 }
 
-/** The first question a template asks, for the New flow panel's preview. */
+/** A transient respondent graph built from the same structure as a new draft. */
 export function templatePreview(template: FlowTemplateId) {
-  const { prompt, questionType, labels = [] } = questionsFor(template)[0]
-  return { prompt, questionType, labels, branching: !originalQuestions[template] && (labels.length > 0 || ['csat', 'ces'].includes(questionType)) }
+  const { steps, choices, rules } = templateStructure(template, 'template-preview', '')
+  return { steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules) }
 }
 
 export function templateStructure(template: FlowTemplateId, revisionId: string, now: string) {
