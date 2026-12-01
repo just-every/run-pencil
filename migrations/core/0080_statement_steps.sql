@@ -1,4 +1,4 @@
--- Add statement steps while retaining every existing step, choice and trigger.
+-- Add statements, file uploads and signatures while retaining existing steps, choices and triggers.
 DROP TRIGGER "form_import_epoch_choice_options_delete";
 DROP TRIGGER "form_import_epoch_choice_options_insert";
 DROP TRIGGER "form_import_epoch_choice_options_update";
@@ -22,7 +22,7 @@ CREATE TABLE flow_steps_expanded (
   revision_id TEXT NOT NULL REFERENCES flow_revisions(id),
   position INTEGER NOT NULL,
   kind TEXT NOT NULL CHECK(kind IN ('welcome', 'question', 'statement', 'payment', 'completion')),
-  question_type TEXT CHECK(question_type IN ('short_text', 'long_text', 'email', 'single_choice', 'multiple_choice', 'rating', 'priority', 'dropdown', 'yes_no', 'nps', 'number', 'date', 'consent', 'csat', 'ces', 'emoji_rating', 'thumbs_rating', 'phone', 'postal_address', 'full_name', 'url', 'currency', 'matrix')),
+  question_type TEXT CHECK(question_type IN ('short_text', 'long_text', 'email', 'single_choice', 'multiple_choice', 'rating', 'priority', 'dropdown', 'yes_no', 'nps', 'number', 'date', 'consent', 'csat', 'ces', 'emoji_rating', 'thumbs_rating', 'phone', 'postal_address', 'full_name', 'url', 'currency', 'matrix', 'file_upload', 'signature')),
   prompt TEXT NOT NULL,
   helper_text TEXT,
   required INTEGER NOT NULL CHECK(required IN (0, 1)),

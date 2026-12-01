@@ -1,3 +1,4 @@
+import { withQuestionImageUrls } from '../flows'
 import type { ChoiceOption, FlowStep } from '../../app/api'
 import { formattedAnswer, interpolateAnswerRecall } from '../../shared/answerRecall'
 import { closedFlowFor } from '../../shared/closedFlow'
@@ -112,7 +113,7 @@ export class HandoffService {
     })
     const calculations = sectionCalculations(settings.calculations ?? [], new Set(second.steps.map(step => step.id)))
     return {
-      state: 'open' as const, flow: { ...second, formSettings: { ...settings, calculations } }, sharedAnswers,
+      state: 'open' as const, flow: await withQuestionImageUrls({ ...second, formSettings: { ...settings, calculations } }, flow.workspaceId, this.loadTimeSecret), sharedAnswers,
       sessionId: session.id, sessionToken: token, revisionId: revision.id, currentStepId: handoff.secondStepId,
       answers: [], loadTime: await issueLoadTime(this.loadTimeSecret, revision.id),
     }

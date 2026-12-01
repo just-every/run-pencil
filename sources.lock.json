@@ -825,7 +825,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "f072009d27f4e0e53fc47aecd03f296f45b30ebd6432ce4c7bcb7271955837f2",
+      "sha256": "77928d426166993cb225b2708e25573cc9cd448e7b528170d9bbb4d0fc59ed58",
       "executable": false
     },
     "agent-surface.json": {
@@ -853,7 +853,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "e2a612668a7e0d3697b0c5f1ce0af6facd951b28009878df839ac49fed6ac16f",
+      "sha256": "3d43ec09111e0573dd044a98cedab15ab7fb9b92857f697761c8ce6830819b45",
       "executable": false
     },
     "CLAIMS.md": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ed65f01a41946731e3557622991e70f3779c19292f3e4e929cf52fa52adb6d2c",
+      "sha256": "4399ba4f1343d9017cf9407cd240d44f44f00bc3ccd32a117a7f2030e823773f",
       "executable": false
     },
     "DEMO.md": {
@@ -897,7 +897,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "e9bda448fe04f84508c551bebc3c93c7bc3134164383084c2d9ef7cadb6d0dd9",
+      "sha256": "f9de505fb5f2505c1894a7199df9befd329ca8af1c0cadfdae42882e86d6276e",
       "executable": false
     },
     "docs/contract-changes-20261002.json": {
@@ -1053,7 +1053,7 @@
       "executable": false
     },
     "docs/guide/build-a-form.md": {
-      "sha256": "9d441e163a75adf01918e19a7d145e3894ea5afa28469c319d5b2867de87c522",
+      "sha256": "b464db3e063ea76225e8e55a3aab619496754ea1f259dd4bd3b51b4825a11ae7",
       "executable": false
     },
     "docs/guide/getting-started.md": {
@@ -1464,71 +1464,71 @@
       "sha256": "e02d300e4934ddcbd25019ad9a8e7ef1c9f1cc71390b149d5c685ee41fe9a7d9",
       "executable": false
     },
-    "migrations/core/0080_draft_collaboration.sql": {
+    "migrations/core/0080_statement_steps.sql": {
+      "sha256": "7efaab132981b609422308df351629eb39e235a4f3a0c9ec95f593de9ab0b425",
+      "executable": false
+    },
+    "migrations/core/0081_draft_collaboration.sql": {
       "sha256": "6ab3fc0ca33619ff0a512fa28a0d750935f2ed158a0c5088d9a5ddd61cf3a1ce",
       "executable": false
     },
-    "migrations/core/0080_file_uploads.sql": {
-      "sha256": "ced3fbbcf9f63a7926d05188c7be46b22d23e57c6d532b9878b3ca3dd62b7569",
+    "migrations/core/0082_file_uploads.sql": {
+      "sha256": "b193d68ce4e799fbcca28dfcf6994439f35718310ac235c4b270907cf11cc1e1",
       "executable": false
     },
-    "migrations/core/0080_partial_responses.sql": {
+    "migrations/core/0083_partial_responses.sql": {
       "sha256": "5cefab0265579336098c125d5437c0932ba2b36dc42b8713737d0a8d58f82b8f",
       "executable": false
     },
-    "migrations/core/0080_question_images.sql": {
+    "migrations/core/0084_question_images.sql": {
       "sha256": "bff6fc383dfe1a9403bdab35906717d7e57e1bef782fac144a92256982b75d4b",
       "executable": false
     },
-    "migrations/core/0080_recurring_surveys.sql": {
+    "migrations/core/0085_recurring_surveys.sql": {
       "sha256": "bbf97d4edefef11b5639ac4220b60f889e3728207321dc868f2f9d793d1426e8",
       "executable": false
     },
-    "migrations/core/0080_respondent_handoffs.sql": {
+    "migrations/core/0086_respondent_handoffs.sql": {
       "sha256": "6faedec94d3332ce6f88af1106d510be39145cee4016035bf0b1041c8fddef53",
       "executable": false
     },
-    "migrations/core/0080_saved_report_schedules.sql": {
+    "migrations/core/0087_saved_report_schedules.sql": {
       "sha256": "303dc60812fd0d0f2dc3f92e39929beb75017fb8cefbf509f2075769f13743ed",
       "executable": false
     },
-    "migrations/core/0080_signature_questions.sql": {
-      "sha256": "3ede8c9607fd80a06451ca59393a8d3f51a48461c5fc1cf84fb0b817b24f5dba",
+    "migrations/core/0088_signature_questions.sql": {
+      "sha256": "2b000014b32b4d76f1a047865ef49c67d8461fe99f88a17805246bb068ac153e",
       "executable": false
     },
-    "migrations/core/0080_statement_steps.sql": {
-      "sha256": "bfcd9b07549893cfbe2c150ecb3c2299b461a52db5e658a3f31a9fe19c29bf4a",
-      "executable": false
-    },
-    "migrations/core/0080_submission_approvals.sql": {
+    "migrations/core/0089_submission_approvals.sql": {
       "sha256": "cef30f21957f742115e23d6c6c4f7bd89457e37b5bbe0afec209c7ded228da75",
       "executable": false
     },
-    "migrations/core/0080_targeted_surveys.sql": {
+    "migrations/core/0090_targeted_surveys.sql": {
       "sha256": "9a35faff9ea4338331eec9911bb04f4fc698ab2bf60c1d38ea490202740e5e01",
       "executable": false
     },
-    "migrations/core/0081_approval_events.sql": {
+    "migrations/core/0091_approval_events.sql": {
       "sha256": "eaa0626e6fca8a7479d93bbbf0b2bfde64048d89e45c1dfa7cfb8741a22d9bfc",
       "executable": false
     },
-    "migrations/core/0081_draft_step_metadata_triggers.sql": {
+    "migrations/core/0092_draft_step_metadata_triggers.sql": {
       "sha256": "a13fee3dd280f62c6ee2044c460b7b73a2ad22c86abef42696043afc77fa38d7",
       "executable": false
     },
-    "migrations/core/0081_handoff_retention.sql": {
+    "migrations/core/0093_handoff_retention.sql": {
       "sha256": "8468472cc35fd53dc5b5f0e85bae002e03ece60a472b7c7f8f5114df193b7c86",
       "executable": false
     },
-    "migrations/core/0081_signature_payment_events.sql": {
+    "migrations/core/0094_signature_payment_events.sql": {
       "sha256": "0c19ed8dcea66986feb0c7027d194002fd46ed18366c1b3e262008c8961872f4",
       "executable": false
     },
-    "migrations/core/0081_survey_notice_retries.sql": {
+    "migrations/core/0095_survey_notice_retries.sql": {
       "sha256": "852048c4aa70e9d354bead8a28413b533404a3552dc6243b1ab75a7b5741008e",
       "executable": false
     },
-    "migrations/core/0082_approval_notices.sql": {
+    "migrations/core/0096_approval_notices.sql": {
       "sha256": "a9661dd9a2fcfdfead56ffdb42ec41dedae3801165b3c629dc637743867a493e",
       "executable": false
     },
@@ -6137,7 +6137,7 @@
       "executable": false
     },
     "src/core/features/embedding/survey-repository.ts": {
-      "sha256": "23054fbcb15cbdb1a0de677d2854a7f0dfc8e6dc8b84382e6985092a4274bef2",
+      "sha256": "51b35e05601ce64a903888d1e18a45160b2b7b3c13697447b86f9b48bb6849bb",
       "executable": false
     },
     "src/core/features/embedding/survey-routes.ts": {
@@ -6181,7 +6181,7 @@
       "executable": false
     },
     "src/core/features/flows/handoff.ts": {
-      "sha256": "e4d3f1229f3eeb527b42c6ed1e66339b717546cdaf7f0ae60bc07c5c0cd062d4",
+      "sha256": "8ca39cd4595612355c6de6910866ede2ad07cf842d4ba7884ecd9b986cddaf61",
       "executable": false
     },
     "src/core/features/flows/identity-link.ts": {
@@ -6253,7 +6253,7 @@
       "executable": false
     },
     "src/core/features/flows/serialization.ts": {
-      "sha256": "5124068c976c533f7e833a32e0275b2074915e30657af6d18a960044aaea2781",
+      "sha256": "b5b936018af7a8bf8a20165173bd01593e4883f0e679eafa408483cc91504e34",
       "executable": false
     },
     "src/core/features/flows/service.ts": {
@@ -7557,7 +7557,7 @@
       "executable": false
     },
     "src/core/features/responses/handoff-service.ts": {
-      "sha256": "4bb667c23bb08f378482a3be2801e26e5de67d98408075f48b0772289f650ca5",
+      "sha256": "992d5048f726c4ded03be03fa52d61029e78d1fc007dcfdfaac9626a05e10138",
       "executable": false
     },
     "src/core/features/responses/index.ts": {

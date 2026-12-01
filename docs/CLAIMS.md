@@ -122,7 +122,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | RESP-017 | Suspected submissions are quarantined, not lost | published | done | `tests/runtime/journey.worker.test.ts` |
 | RESP-018 | Quarantine review | published | done | `tests/runtime/journey.worker.test.ts` |
 | RESP-019 | Retained flow metrics | published | done | `tests/runtime/journey.worker.test.ts`; `tests/runtime/transition.worker.test.ts` |
-| PART-001 | Consented partial-response capture | published | done | `src/core/features/responses/partial-capture.ts`; `src/core/features/results/ui/PartialResponses.tsx`; `migrations/core/0080_partial_responses.sql`; `tests/runtime/partial-responses.worker.test.ts`; `tests/e2e/partial-responses.spec.ts`; `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/archive-stream.worker.test.ts` |
+| PART-001 | Consented partial-response capture | published | done | `src/core/features/responses/partial-capture.ts`; `src/core/features/results/ui/PartialResponses.tsx`; `migrations/core/0083_partial_responses.sql`; `tests/runtime/partial-responses.worker.test.ts`; `tests/e2e/partial-responses.spec.ts`; `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/archive-stream.worker.test.ts` |
 | RESP-020 | Respondent confirmation email | target | partial | `tests/runtime/respondent-confirmations.worker.test.ts`; `tests/runtime/notification-restore.worker.test.ts`; `tests/e2e/distribution-foundation.spec.ts`; `scripts/deployment-data.check.mjs` |
 | RESP-021 | Edit after submission | target | done | `tests/runtime/response-webhooks.worker.test.ts`; `tests/runtime/respondent-confirmations.worker.test.ts`; `tests/e2e/save-resume.spec.ts`; `scripts/deployment-data.check.mjs`; `src/core/features/responses/edits.ts`; `migrations/core/0067_response_edits.sql` |
 | PART-002 | Save and resume | target | done | `src/core/features/resuming/`; `src/core/features/responses/ui/SaveResponse.tsx`; `src/core/features/responses/ui/ResumeFlowPage.tsx`; `migrations/core/0043_saved_responses.sql`; `tests/runtime/resuming.worker.test.ts`; `tests/e2e/save-resume.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs` |
@@ -210,7 +210,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | FILE-001 | File-upload questions | target | done | `tests/e2e/file-uploads.spec.ts`; `tests/runtime/file-uploads.worker.test.ts`; `scripts/deployment-data.check.mjs` |
 | FILE-002 | Storage sync | target | missing |  |
 | FILE-003 | Upload scanning | target | missing |  |
-| SIGN-001 | Signature fields | target | partial | `tests/e2e/signatures.spec.ts`; `tests/runtime/submissions.worker.test.ts`; `tests/runtime/calculations.worker.test.ts`; `migrations/core/0080_signature_questions.sql`; `migrations/core/0081_signature_payment_events.sql` |
+| SIGN-001 | Signature fields | target | partial | `tests/e2e/signatures.spec.ts`; `tests/runtime/submissions.worker.test.ts`; `tests/runtime/calculations.worker.test.ts`; `migrations/core/0088_signature_questions.sql`; `migrations/core/0094_signature_payment_events.sql` |
 | AI-003 | Document extraction with respondent correction | target | missing |  |
 | PROG-001 | Program setup | target | partial | `src/core/features/flows/templates.ts`; `tests/runtime/new-question-types.worker.test.ts` |
 | PROG-002 | Transactional triggers | target | missing |  |

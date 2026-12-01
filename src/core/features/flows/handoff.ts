@@ -25,6 +25,9 @@ export function handoffPublicationIssues(draft: Pick<AuthoringDraft, 'formSettin
   if (sharedStepIds.some(id => !first.some(step => step.id === id && step.kind === 'question'))) {
     issue('Only first-section questions can be shared with the second respondent.')
   }
+  if (settings.partialResponses || settings.quiz || draft.steps.some(step => step.questionType === 'file_upload' || step.questionType === 'signature')) {
+    issue('Two-person forms cannot use automatic partial capture, quiz scoring, file uploads or signatures.')
+  }
   if (settings.access || settings.identityMode === 'identified' || settings.hiddenFields.length || settings.prefill?.length ||
       settings.responseEdits?.enabled || settings.confirmation?.enabled || settings.marketing ||
       draft.steps.some(step => step.kind === 'payment' || step.questionSettings?.redirect)) {

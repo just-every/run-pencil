@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-**File-upload questions (FILE-001).** The builder sets file count, size and types. Respondents send attachments with their completed response. The submission inbox downloads files through expiring links, and backups and response erasure include the files. The upgrade applies `0080_file_uploads.sql` through the existing migration runner.
+**File-upload questions (FILE-001).** The builder sets file count, size and types. Respondents send attachments with their completed response. The submission inbox downloads files through expiring links, and backups and response erasure include the files. The upgrade applies `0082_file_uploads.sql` through the existing migration runner.
 
 ## 0.7.2 — 2026-12-01
 

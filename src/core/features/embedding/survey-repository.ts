@@ -64,6 +64,7 @@ export class SurveyRepository {
       WHERE f.workspace_id=? AND f.status='open' AND s.enabled=1 AND s.sample_percent>0 AND s.event_name=?
         AND (s.page_path='' OR s.page_path=?) AND r.admission_closed_at IS NULL
         AND (r.deadline_at IS NULL OR r.deadline_at>?) AND json_extract(r.form_settings_json, '$.access') IS NULL
+        AND json_extract(r.form_settings_json, '$.handoff') IS NULL
       ORDER BY f.id`).bind(workspaceId, event, path, new Date(now).toISOString()).all<Candidate>()
     return results.map(row => ({ ...settings(row), flowId: row.flow_id, slug: row.slug, revisionId: row.revision_id }))
   }

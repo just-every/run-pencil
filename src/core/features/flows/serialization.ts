@@ -8,7 +8,7 @@ export function publicSteps(steps: StoredStep[]) {
     questionSettings: step.questionSettingsJson ? JSON.parse(step.questionSettingsJson) : null,
   }))
 }
-export function publicChoices(steps: ReadonlyArray<Pick<StoredStep, 'id' | 'stableId'>>, choices: StoredChoice[]) {
+export function publicChoices(steps: ReadonlyArray<Pick<StoredStep, 'id' | 'stableId'>>, choices: ReadonlyArray<Omit<StoredChoice, 'imageJson'> & { imageJson?: string | null }>) {
   const stepStableIds = new Map(steps.map(step => [step.id, step.stableId]))
   return choices.map(choice => ({
     id: choice.stableId, stepId: stepStableIds.get(choice.stepId) ?? choice.stepId, value: choice.value,
