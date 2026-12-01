@@ -1,3 +1,5 @@
+import { completionReceipt } from './receipt'
+import { quizReceipt } from '../../shared/quiz'
 import { completedPartialPath, partialInvitationSessionToken, type PartialAdvance } from './partial-capture'
 import { isSurveyGrant, readSurveyGrant, SurveyGrantError } from '../embedding'
 import type { PublicFlow } from '../../app/api'
@@ -142,6 +144,9 @@ export class ResponseService {
     await this.access.require(formSettings(revision.formSettingsJson),revision.id,revision.title,flow.slug,accessToken)
     const { steps, choices, rules } = await this.flowRepository.getRevisionGraph(revision.id)
     const prefilledAnswers = invitation.responseStatus === 'completed' ? {} : resolvePrefills(formSettings(revision.formSettingsJson).prefill ?? [], await this.repository.invitationFields(invitation.id), publicSteps(steps), publicChoices(steps,choices))
+    const completedResponse = invitation.responseStatus === 'completed' && formSettings(revision.formSettingsJson).quiz
+      ? await this.repository.findResponseByParticipant(invitation.id) : undefined
+    const completed = completedResponse && await completionReceipt(this.flowRepository, this.repository, completedResponse)
     const prefillProof = formSettings(revision.formSettingsJson).prefill?.length ? await issuePrefillProof(this.loadTimeSecret,{participantId:invitation.id,revisionId:revision.id,answers:prefilledAnswers}) : undefined
     return { invitation, collector, flow, revision, steps, choices, rules, publicFlow: await withQuestionImageUrls(presentFlow({ formSettings: formSettings(revision.formSettingsJson), reviewBeforeSubmit: revisionReviewEnabled(revision.policySnapshotJson), branchSelection: revisionBranchSelection(revision.policySnapshotJson), flow: { id: flow.id, slug: flow.slug, title: revision.title }, revision: { id: revision.id, number: revision.number, publishedAt: revision.publishedAt, deadlineAt: revision.deadlineAt, targetCompletedResponses: revision.targetCompletedResponses }, steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules), prefilledAnswers, prefillProof, identity: 'identified' as const, completedStepId: invitation.responseStatus === 'completed' ? invitation.completionStepId : null }), flow.workspaceId, this.loadTimeSecret) }
   }
@@ -344,7 +349,7 @@ export class ResponseService {
     if(accessIdentity?.email){hiddenContext.verifiedEmail=accessIdentity.email;hiddenContext.identityMode='identified'}
     if(accessIdentity?.subject){hiddenContext.verifiedSubject=accessIdentity.subject;hiddenContext.identityMode='identified'}
     if(invitation) hiddenContext.identityMode='identified'
-    const { accepted: acceptedAnswers, completionStepId, reachedStepIds, paymentStepId } = validatePathAnswers(steps, choices, rules, input.answers, revisionBranchSelection(revision.policySnapshotJson),hiddenAnswers(hiddenContext),settings)
+    const { accepted: acceptedAnswers, completionStepId, reachedStepIds, paymentStepId, quiz } = validatePathAnswers(steps, choices, rules, input.answers, revisionBranchSelection(revision.policySnapshotJson),hiddenAnswers(hiddenContext),settings)
     const surveyGrant = input.identityLink && isSurveyGrant(input.identityLink) && settings.prefill?.length
       ? await readSurveyGrant(this.loadTimeSecret, { workspaceId: flow.workspaceId, flowId: flow.id, revisionId: revision.id }, input.identityLink)
       : undefined
@@ -355,7 +360,9 @@ export class ResponseService {
       const markers = prefillMarkers(onPath,acceptedAnswers)
       if(Object.keys(markers).length) hiddenContext.prefill = markers
     }
-    if(settings.calculations?.length) hiddenContext.calculations=evaluateCalculations(settings.calculations ?? [],Object.fromEntries(acceptedAnswers.map(answer=>[answer.stepId,answer.value])),hiddenContext.hidden)
+    const acceptedValues = Object.fromEntries(acceptedAnswers.map(answer => [answer.stepId, answer.value]))
+    if (settings.calculations?.length) hiddenContext.calculations = evaluateCalculations(settings.calculations, acceptedValues, hiddenContext.hidden)
+    if (quiz) hiddenContext.quiz = quiz
     const order=JSON.parse(session.presentationJson) as Partial<PresentationOrder>
     const presentedOrder=retainedPresentation({choices:order.choices ?? {},blocks:order.blocks ?? {}},reachedStepIds)
     if(Object.keys(presentedOrder.choices).length || Object.keys(presentedOrder.blocks).length) hiddenContext.presentedOrder=presentedOrder
@@ -416,8 +423,8 @@ export class ResponseService {
     }
     // PAY-001: the response is committed with payment pending; the respondent now pays on Stripe Checkout.
     if (payment) return this.payments.checkoutReceipt({ id: responseId, state }, flow.slug, false)
-    const redirectUrl = completionRedirect({steps:publicSteps(steps),choices:publicChoices(steps,choices),branchRules:publicRules(rules),formSettings:settings,hiddenContext},completionStepId,Object.fromEntries(acceptedAnswers.map(answer=>[answer.stepId,answer.value])))
-    return { responseId, idempotent: false, disposition: state, completionStepId, redirectUrl: state === 'released' ? redirectUrl : null }
+    const redirectUrl = completionRedirect({steps:publicSteps(steps),choices:publicChoices(steps,choices),branchRules:publicRules(rules),formSettings:settings,hiddenContext},completionStepId,acceptedValues)
+    return { responseId, idempotent: false, disposition: state, completionStepId, redirectUrl: state === 'released' ? redirectUrl : null, ...(quiz ? { quiz: quizReceipt(settings.quiz, quiz, acceptedValues) } : {}) }
   }
 
   async releaseQuarantinedResponse(input: { workspaceId: string; responseId: string; operatorId: string }) {

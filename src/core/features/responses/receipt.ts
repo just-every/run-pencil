@@ -1,3 +1,4 @@
+import { quizReceipt } from '../../shared/quiz'
 import { completionRedirect } from '../../shared/completionRedirect'
 import { variableAnswers } from '../../shared/calculationContext'
 import { formSettings, hiddenAnswers, type ResponseContext } from '../../shared/hiddenFields'
@@ -21,7 +22,8 @@ export async function completionReceipt(flows: FlowRepository, responses: Respon
   if (!answers || !revision) throw new NotFoundError('This completed response is no longer available.')
   const retainedContext = JSON.parse(response.contextJson ?? '{}') as ResponseContext
   const values = Object.fromEntries(answers.map(answer => [answer.stepId, runtimeAnswerValue(steps.find(step => step.stableId === answer.stepId), JSON.parse(answer.valueJson))]))
-  const completionStepId = retainedCompletion(steps, rules, { ...hiddenAnswers(retainedContext), ...variableAnswers(retainedContext.calculations), ...values }, revisionBranchSelection(revision.policySnapshotJson))
-  const redirectUrl = completionRedirect({ steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules), formSettings: formSettings(revision.formSettingsJson), hiddenContext: retainedContext }, completionStepId, values)
-  return { responseId: response.id, idempotent: true, disposition: response.state, completionStepId, redirectUrl: response.state === 'released' ? redirectUrl : null }
+  const settings = formSettings(revision.formSettingsJson)
+  const completionStepId = retainedContext.quiz?.completionStepId ?? retainedCompletion(steps, rules, { ...hiddenAnswers(retainedContext), ...variableAnswers(retainedContext.calculations), ...values }, revisionBranchSelection(revision.policySnapshotJson))
+  const redirectUrl = completionRedirect({ steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules), formSettings: settings, hiddenContext: retainedContext }, completionStepId, values)
+  return { responseId: response.id, idempotent: true, disposition: response.state, completionStepId, redirectUrl: response.state === 'released' ? redirectUrl : null, ...(retainedContext.quiz ? { quiz: quizReceipt(settings.quiz, retainedContext.quiz, values) } : {}) }
 }

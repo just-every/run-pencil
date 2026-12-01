@@ -52,7 +52,7 @@ export function formattedAnswer(step: FlowStep, choices: ChoiceOption[], value: 
  * Operator-authored choice labels resolve against the path before their question.
  * Missing, invalid, skipped and off-path answers insert an empty string.
  */
-export function interpolateAnswerRecall(text: string, flow: FlowGraph, answers: Answers, currentStepId: string): string {
+export function interpolateAnswerRecall(text: string, flow: FlowGraph, answers: Answers, currentStepId: string, quizCompletion = false): string {
   const choicesByStep = new Map(flow.steps.map(step => [step.id, flow.choices.filter(choice => choice.stepId === step.id)]))
   const valid = Object.fromEntries(flow.steps.flatMap(step => {
     if (step.kind !== 'question' || !Object.hasOwn(answers, step.id)) return []
@@ -63,7 +63,10 @@ export function interpolateAnswerRecall(text: string, flow: FlowGraph, answers: 
   // visiblePath needs only the graph fields; keeping its traversal here shared
   // ensures changing an earlier branch immediately hides stale answers.
   const path = visiblePath(flow, valid)
-  const currentIndex = path.findIndex(step => step.id === currentStepId)
+  // Quiz rules can choose another completion after the ordinary path ends.
+  const indexOnPath = path.findIndex(step => step.id === currentStepId)
+  const outcome = quizCompletion || flow.formSettings?.quiz?.rules.some(rule => rule.completionStepId === currentStepId)
+  const currentIndex = indexOnPath < 0 && outcome ? path.length : indexOnPath
   const earlier = new Map(path.slice(0, Math.max(0, currentIndex)).filter(step => step.kind === 'question').map(step => [step.id, step]))
   return text.replace(/\{\{([^{}]*)\}\}/g, (_token, reference: string) => {
     const id = reference.trim(), step = earlier.get(id)
@@ -86,6 +89,15 @@ function structuralEdges(flow: FlowGraph): RecallEdges {
   ]]))
 }
 
+function withQuizCompletionEdges(flow: FlowGraph, edges: RecallEdges): RecallEdges {
+  const completions = new Set(flow.steps.filter(step => step.kind === 'completion').map(step => step.id))
+  const destinations = (flow.formSettings?.quiz?.rules ?? []).map(rule => rule.completionStepId).filter(id => completions.has(id))
+  if (!destinations.length) return edges
+  return new Map([...edges].map(([stepId, next]) => [
+    stepId, next.some(id => completions.has(id)) ? [...new Set([...next, ...destinations])] : next,
+  ]))
+}
+
 function reachable(start: string, edges: RecallEdges, stopAt?: string): Set<string> {
   const seen = new Set<string>(), pending = [start]
   while (pending.length) {
@@ -97,7 +109,7 @@ function reachable(start: string, edges: RecallEdges, stopAt?: string): Set<stri
   return seen
 }
 
-export function earlierRecallQuestions(flow: FlowGraph, currentStepId: string, edges: RecallEdges = structuralEdges(flow)): FlowStep[] {
+export function earlierRecallQuestions(flow: FlowGraph, currentStepId: string, edges: RecallEdges = withQuizCompletionEdges(flow, structuralEdges(flow))): FlowStep[] {
   const first = flow.steps.slice().sort((a, b) => a.position - b.position)[0]
   if (!first) return []
   const beforeCurrent = reachable(first.id, edges, currentStepId)
@@ -108,6 +120,7 @@ export function earlierRecallQuestions(flow: FlowGraph, currentStepId: string, e
  * A conditional earlier answer is allowed; it is blank on paths that skip it.
  */
 export function validateAnswerRecall(flow: FlowGraph, edges: RecallEdges = structuralEdges(flow)): RecallIssue[] {
+  edges = withQuizCompletionEdges(flow, edges)
   const issues: RecallIssue[] = [], byId = new Map(flow.steps.map(step => [step.id, step]))
   const first = flow.steps.slice().sort((a, b) => a.position - b.position)[0]
   const fromStart = first ? reachable(first.id, edges) : new Set<string>()

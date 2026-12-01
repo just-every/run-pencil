@@ -1,3 +1,5 @@
+import { quizReceipt, scoreQuiz } from '../../shared/quiz'
+import { remapQuiz } from './quiz-authoring'
 import { issueIdentityLink, readIdentityLink } from './identity-link'
 import { answerAlertPublicationIssues, remapAnswerAlerts } from '../../shared/answerAlerts'
 import type { LedgerFilter } from '../reporting'
@@ -193,6 +195,7 @@ export class FlowService {
     const rowIdByOldRowId = new Map(sourceSteps.map((step) => [step.id, ulid()]))
     const choiceStableIdByOldStableId = new Map(sourceChoices.map((choice) => [choice.stableId, ulid()]))
     copiedSettings.answerAlerts=remapAnswerAlerts(copiedSettings.answerAlerts,stableIdByOldStableId,choiceStableIdByOldStableId)
+    if (copiedSettings.quiz) copiedSettings.quiz = remapQuiz(copiedSettings.quiz, stableIdByOldStableId, choiceStableIdByOldStableId, publicChoices(sourceSteps, sourceChoices))
     copiedSettings.calculations=remapCalculations(copiedSettings.calculations ?? [],stableIdByOldStableId,fieldIds,variableIds,choiceStableIdByOldStableId)
     const created = await this.repository.createStructure({
       flow: { id: flowId, workspaceId: input.workspaceId, title, slug, status: 'draft', draftVersion: 0, lastActivityAt: now, createdAt: now, updatedAt: now },
@@ -509,7 +512,10 @@ export class FlowService {
       if (visible && step.kind === 'question' && !isUnanswered(answer) && !answerIssue(publicSteps([step])[0], choices.filter(choice => choice.stepId === step.id).map(choice => choice.stableId), answer)) accepted[step.stableId] = answer
       const selection = resolveNextStep({ selection: evaluateFlowPolicies(this.policyConfiguration)['flow.branch-selection.v1'], step, rules: rules.filter((rule) => rule.sourceStepStableId === step.stableId), answers: values() })
       screens.push({ stepId: step.stableId, evaluations: selection.evaluations, selectedRuleId: selection.selectedRuleId, nextStepId: selection.nextStepId })
-      if (step.kind === 'completion') return { ...receipt, screens, complete: true }
+      if (step.kind === 'completion') {
+        const result = settings.quiz ? scoreQuiz(settings.quiz, values(), step.stableId) : undefined
+        return { ...receipt, screens, complete: true, ...(result ? { quiz: quizReceipt(settings.quiz, result, accepted), quizCompletionStepId: result.completionStepId } : {}) }
+      }
       current = selection.nextStepId ? byStableId.get(selection.nextStepId) : undefined
     }
     return { ...receipt, screens, complete: false, reason: current ? 'The draft branch graph cycles.' : 'The selected path does not reach a completion screen.' }

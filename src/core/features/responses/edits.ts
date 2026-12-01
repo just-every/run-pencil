@@ -1,4 +1,5 @@
 import { routeSubmissionApprovals } from '../submissions'
+import { quizReceipt } from '../../shared/quiz'
 import { formattedAnswer, interpolateAnswerRecall } from '../../shared/answerRecall'
 import { withQuestionImageUrls, FlowRepository, publicSteps, publicChoices, publicRules } from '../flows'
 import { createDatabase } from '../../platform/db/repository'
@@ -42,7 +43,7 @@ export class ResponseEdits {
  async read(slug:string,token:string,secret:string) {
   const {link,revision,settings,graph,answers}=await this.context(slug,token)
   const context=JSON.parse(link.contextJson) as ResponseContext
-  return {flow:await withQuestionImageUrls(presentFlow({flow:{id:revision.flowId,slug,title:revision.title},revision:{id:revision.id,number:revision.number,publishedAt:revision.publishedAt,deadlineAt:revision.deadlineAt,targetCompletedResponses:revision.targetCompletedResponses},steps:publicSteps(graph.steps),choices:publicChoices(graph.steps,graph.choices),branchRules:publicRules(graph.rules),formSettings:settings,hiddenContext:context,branchSelection:revisionBranchSelection(revision.policySnapshotJson),reviewBeforeSubmit:true}),link.workspaceId,secret),answers:answers.map(answer=>({stepId:answer.stepId,value:runtimeAnswerValue(graph.steps.find(step=>step.stableId===answer.stepId),JSON.parse(answer.valueJson))})),deadline:link.expiresAt}
+  return {flow:await withQuestionImageUrls(presentFlow({flow:{id:revision.flowId,slug,title:revision.title},revision:{id:revision.id,number:revision.number,publishedAt:revision.publishedAt,deadlineAt:revision.deadlineAt,targetCompletedResponses:revision.targetCompletedResponses},steps:publicSteps(graph.steps),choices:publicChoices(graph.steps,graph.choices),branchRules:publicRules(graph.rules),formSettings:settings,hiddenContext:{...context,quiz:undefined},branchSelection:revisionBranchSelection(revision.policySnapshotJson),reviewBeforeSubmit:true}),link.workspaceId,secret),answers:answers.map(answer=>({stepId:answer.stepId,value:runtimeAnswerValue(graph.steps.find(step=>step.stableId===answer.stepId),JSON.parse(answer.valueJson))})),deadline:link.expiresAt}
  }
  async submit(slug:string,token:string,answers:AnswerInput[]) {
   const {tokenHash,link,revision,settings,graph}=await this.context(slug,token)
@@ -50,6 +51,7 @@ export class ResponseEdits {
   const path=validatePathAnswers(graph.steps,graph.choices,graph.rules,answers,revisionBranchSelection(revision.policySnapshotJson),hiddenAnswers(context),settings)
   const values=Object.fromEntries(path.accepted.map(answer=>[answer.stepId,answer.value]))
   context.calculations=evaluateCalculations(settings.calculations??[],values,context.hidden)
+  if (path.quiz) context.quiz = path.quiz
   const payment=await this.db.prepare('SELECT step_id AS stepId,amount FROM response_payments WHERE response_id=?').bind(link.responseId).first<{stepId:string;amount:number}>()
   if(payment || path.paymentStepId) {
    const step=publicSteps(graph.steps).find(step=>step.id===path.paymentStepId)
@@ -73,7 +75,7 @@ export class ResponseEdits {
   ]
   const result=await this.db.batch(statements)
   if(!result[0].meta.changes)throw new ValidationError('This edit link was used or the response changed. Your edit was refused.')
-  return {responseId:link.responseId,completionStepId:path.completionStepId,version:link.version+1}
+  return {responseId:link.responseId,completionStepId:path.completionStepId,version:link.version+1,...(path.quiz ? { quiz: quizReceipt(settings.quiz, path.quiz, values) } : {})}
  }
  async versions(workspaceId:string,responseId:string) {
   const response=await this.db.prepare('SELECT id,revision_id AS revisionId FROM responses WHERE id=? AND workspace_id=?').bind(responseId,workspaceId).first<{id:string;revisionId:string}>()

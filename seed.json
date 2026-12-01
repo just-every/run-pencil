@@ -96,6 +96,13 @@
       ]
     },
     {
+      "id": "quizzes",
+      "description": "Revision-bound graded and personality quizzes with respondent feedback, conditional endings, score reports and crosstabs.",
+      "clauses": [
+        "LOGIC-004"
+      ]
+    },
+    {
       "id": "audiences",
       "description": "Contacts, segments, and participants for inviting a known audience with consent and send-time eligibility checks.",
       "clauses": [

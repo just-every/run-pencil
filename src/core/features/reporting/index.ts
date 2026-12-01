@@ -17,3 +17,4 @@ export type { SavedViewDefinition, SavedView, SavedViewDetail, SavedDashboard, S
 
 export type { ReportCadence, ReportDeliveryStatus, ReportScheduleSettings } from './savedModel'
 export { displayAnswer } from './displayAnswer'
+export type { QuizReport } from './quizReport'

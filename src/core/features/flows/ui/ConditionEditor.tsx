@@ -26,9 +26,9 @@ export function firstCondition(step: FlowStep, draft: BuilderDraft, rowId?: stri
     : ['single_choice','dropdown'].includes(type ?? '') ? choices[0]?.id ?? '' : 1
   return { kind: 'test', stepId: step.id, ...(step.questionType === 'matrix' ? { rowId: rowId ?? matrixRows(step.questionSettings ?? {})[0]?.id } : {}), operator, ...(value !== undefined ? { value } : {}) }
 }
-export function conditionSummary(condition: Condition, draft: BuilderDraft): string {
-  if (condition.kind === 'group') return `(${condition.conditions.map(child => conditionSummary(child, draft)).join(condition.join === 'and' ? ' and ' : ' or ')})`
-  const step = [...draft.steps,...hiddenOperands(draft.formSettings?.hiddenFields ?? []),...calculationOperands(draft.formSettings?.calculations ?? [])].find(step => step.id === condition.stepId)
+export function conditionSummary(condition: Condition, draft: BuilderDraft, extraOperands: FlowStep[] = []): string {
+  if (condition.kind === 'group') return `(${condition.conditions.map(child => conditionSummary(child, draft, extraOperands)).join(condition.join === 'and' ? ' and ' : ' or ')})`
+  const step = [...draft.steps, ...extraOperands,...hiddenOperands(draft.formSettings?.hiddenFields ?? []),...calculationOperands(draft.formSettings?.calculations ?? [])].find(step => step.id === condition.stepId)
   const display = (value: unknown): string => Array.isArray(value) ? value.map(display).join(', ') : typeof value === 'string' ? draft.choices.find(choice => choice.id === value)?.label ?? value : value && typeof value === 'object' && 'choiceId' in value ? `${display(value.choiceId)} at rank ${'rank' in value ? value.rank : ''}` : String(value)
   const row = step?.questionType === 'matrix' ? matrixRows(step.questionSettings ?? {}).find(row => row.id === condition.rowId) : undefined
   return `${step?.prompt ?? 'Missing question'}${step?.questionType === 'matrix' ? ` / ${row?.label ?? 'Missing row'}` : ''} ${operatorLabels[condition.operator]}${['is_blank','is_answered'].includes(condition.operator) ? '' : ` ${display(condition.value)}`}`
@@ -67,5 +67,5 @@ export function ConditionEditor({ condition, draft, operands, onChange }: { cond
         : <label className="inspector-field">Value<input aria-label="Value" className="text-input" type={step?.questionType === 'date' ? 'date' : ['short_text','long_text','email','url','phone'].includes(step?.questionType ?? '') ? 'text' : 'number'} step="any" value={typeof current.value === 'number' || typeof current.value === 'string' ? current.value : ''} onChange={event => change({ ...current, value: ['date','short_text','long_text','email','url','phone'].includes(step?.questionType ?? '') ? event.target.value : event.target.value === '' ? null : event.target.valueAsNumber })}/></label> : null}
     </div>
   }
-  return <div>{node(condition, onChange)}<p className="muted">{conditionSummary(condition, draft)}</p></div>
+  return <div>{node(condition, onChange)}<p className="muted">{conditionSummary(condition, draft, operands)}</p></div>
 }

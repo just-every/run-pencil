@@ -1,6 +1,7 @@
 import { attachmentCount, selectedFiles, uploadLimits } from '../../../shared/fileUploads'
 import { statementLabel } from '../../../shared/statement'
 import { StatementContent } from '../../../shared/ui/StatementContent'
+import { QuizFeedback } from '../../../shared/ui/QuizFeedback'
 import { respondentString } from '../../../shared/respondentText'
 import { useCompletionPrivacy } from '../../link-preview'
 import { ReviewAnswers } from './ReviewAnswers'
@@ -80,6 +81,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   })()
   const [index, setIndex] = useState(initialIndex)
   const [reviewing, setReviewing] = useState(false)
+  const [quiz, setQuiz] = useState(initialFlow.completedQuiz)
   const [completedStepId, setCompletedStepId] = useState<string | undefined>(initialFlow.completedStepId ?? undefined)
   useCompletionPrivacy(!!completedStepId)
   const requestCheckout = useEmbedProtocol(embedded, !!completedStepId, config.embedHostOrigin)
@@ -161,7 +163,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   const uploadSteps = questionSteps.filter(step => step.questionType === 'file_upload')
   const selectedAttachments = uploadSteps.flatMap(step => selectedFiles(answers[step.id]).map(file => ({ stepId: step.id, file })))
   const questionPosition = questionSteps.findIndex((step) => step.id === current.id)
-  const recall = (text: string) => interpolateAnswerRecall(text, flow, answers, current.id)
+  const recall = (text: string) => interpolateAnswerRecall(text, flow, answers, current.id, current.kind === 'completion' && quiz !== undefined)
   const displayedStep = { ...current, prompt: recall(current.prompt), helperText: current.helperText ? recall(current.helperText) : current.helperText }
   const currentChoices = choicesForStep(flow.choices, current.id).map(choice => ({ ...choice, label: recall(choice.label) }))
   const isCompletion = current.kind === 'completion'
@@ -203,6 +205,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
     setPendingFinal(undefined)
     setUnconfirmedClosedFlow(undefined)
     setReviewing(false)
+    setQuiz(receipt.quiz)
     setCompletedStepId(completion.id)
     if (receipt.redirectUrl) window.location.assign(receipt.redirectUrl)
   }
@@ -355,6 +358,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
         {isPayment && payment?.notice ? <p className="status-note" role="status">{payment.notice}</p> : null}
         {!reviewing && isPayment && quote ? <><PaymentSummary quote={quote} /><p className="payment-note">You pay on Stripe’s secure checkout page. Stripe receives the items and amounts above; {config.publicFlowBusinessName} and this form never receive your card or bank details.</p></> : null}
         {!reviewing && isPayment && payment?.notice ? <ReviewAnswers flow={flow} steps={questionSteps} answers={answers} disabled={!hydrated || submitting || leaving} onEdit={id=>backTo(screens.findIndex(entry=>entry.steps.some(step=>step.id===id)))} /> : null}
+        {isCompletion && quiz ? <QuizFeedback result={quiz} steps={flow.steps} /> : null}
         {isCompletion && payment ? <RespondentPaymentNotice state={payment.state} /> : null}
         <label className="respondent-honeypot" aria-hidden="true">Company website<input autoComplete="off" name="company-website" onChange={(event) => setHoneypot(event.target.value)} tabIndex={-1} value={honeypot} /></label>
         {checkoutFallback ? <p className="status-note">The embedding host could not open checkout. <a className="primary-button focus-ring" href={checkoutFallback} target="_top" onClick={()=>setLeaving(true)}>Continue to Stripe Checkout</a> opens this payment in the same tab.</p> : null}

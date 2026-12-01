@@ -15,6 +15,7 @@ export function CrosstabPanel({ flowId, revision, questions, onSelection }: { on
     ...questions.filter(question => question.questionType === 'matrix').flatMap(question => (question.summary.matrixRows ?? []).map(row => ({ key: `matrix:${question.id}:${row.id}`, label: `${question.prompt}: ${row.label}` }))),
     ...revision.hiddenFields.map(field => ({ key: `hidden:${field.id}`, label: `Hidden field ${field.name}` })),
     ...revision.calculations.map(calculation => ({ key: `variable:${calculation.id}`, label: `Calculated ${calculation.name}` })),
+    ...(revision.quizMode ? [{ key: 'quiz:score', label: 'Quiz score' }, { key: 'quiz:outcome', label: 'Quiz outcome' }] : []),
     { key: 'collector', label: 'Collector' },
   ]
   const [rows, setRows] = useState(dimensions[0]?.key ?? ''), [columns, setColumns] = useState(dimensions[1]?.key ?? '')

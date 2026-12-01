@@ -1,3 +1,4 @@
+import { quizReceipt } from '../../shared/quiz'
 import { closedFlowFor } from '../../shared/closedFlow'
 import { ulid } from 'ulid'
 import { evaluateCalculations } from '../../shared/calculations'
@@ -62,7 +63,9 @@ export class PaymentResponses {
     if (previous.verifiedSubject) context.verifiedSubject = previous.verifiedSubject
     if (previous.presentedOrder) context.presentedOrder = previous.presentedOrder
     const path = validatePathAnswers(steps, choices, rules, input.answers, revisionBranchSelection(revision.policySnapshotJson), hiddenAnswers(context), settings)
-    if (settings.calculations?.length) context.calculations = evaluateCalculations(settings.calculations, Object.fromEntries(path.accepted.map(answer => [answer.stepId, answer.value])), context.hidden)
+    const acceptedValues = Object.fromEntries(path.accepted.map(answer => [answer.stepId, answer.value]))
+    if (settings.calculations?.length) context.calculations = evaluateCalculations(settings.calculations, acceptedValues, context.hidden)
+    if (path.quiz) context.quiz = path.quiz
     const next = path.paymentStepId ? await this.attempt(response.id, current.attempt + 1, steps, choices, { ...path, paymentStepId: path.paymentStepId }, context.calculations ?? {}) : undefined
     const now = new Date().toISOString()
     const replaced = await this.responses.replaceUnpaidResponse({
@@ -77,8 +80,8 @@ export class PaymentResponses {
       throw new ValidationError('This response changed while it was being sent. Retry with the same answers.')
     }
     if (next) return this.checkoutReceipt(response, flow.slug, false)
-    const redirectUrl = completionRedirect({ steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules), formSettings: settings, hiddenContext: context }, path.completionStepId, Object.fromEntries(path.accepted.map(answer => [answer.stepId, answer.value])))
-    return { responseId: response.id, idempotent: false, disposition: response.state, completionStepId: path.completionStepId, redirectUrl: response.state === 'released' ? redirectUrl : null }
+    const redirectUrl = completionRedirect({ steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules), formSettings: settings, hiddenContext: context }, path.completionStepId, acceptedValues)
+    return { responseId: response.id, idempotent: false, disposition: response.state, completionStepId: path.completionStepId, redirectUrl: response.state === 'released' ? redirectUrl : null, ...(path.quiz ? { quiz: quizReceipt(settings.quiz, path.quiz, acceptedValues) } : {}) }
   }
 
   /** Stripe's success and cancel links. Success shows the completion screen the path reached (RESP-011). Cancel ends the
@@ -97,7 +100,7 @@ export class PaymentResponses {
     const graph = { steps: publicSteps(steps), choices: publicChoices(steps, choices) }, fresh = presentationOrder(graph)
     const flowView = await withQuestionImageUrls({ ...presentFlow({ formSettings: settings, reviewBeforeSubmit: revisionReviewEnabled(revision.policySnapshotJson), branchSelection: revisionBranchSelection(revision.policySnapshotJson), flow: { id: flow.id, slug: flow.slug, title: revision.title },
       revision: { id: revision.id, number: revision.number, publishedAt: revision.publishedAt, deadlineAt: revision.deadlineAt, targetCompletedResponses: revision.targetCompletedResponses }, ...graph, branchRules: publicRules(rules) },
-      { choices: { ...fresh.choices, ...context.presentedOrder?.choices }, blocks: { ...fresh.blocks, ...context.presentedOrder?.blocks } }), hiddenContext: context }, flow.workspaceId, this.loadTimeSecret)
+      { choices: { ...fresh.choices, ...context.presentedOrder?.choices }, blocks: { ...fresh.blocks, ...context.presentedOrder?.blocks } }), hiddenContext: { ...context, quiz: undefined } }, flow.workspaceId, this.loadTimeSecret)
     const values = answers.map(answer => ({ stepId: answer.stepId, value: runtimeAnswerValue(steps.find(step => step.stableId === answer.stepId), JSON.parse(answer.valueJson)) }))
     if (state === 'cancelled' || state === 'expired') {
       const sessionToken = crypto.randomUUID().replaceAll('-', '') + crypto.randomUUID().replaceAll('-', '')
@@ -105,6 +108,6 @@ export class PaymentResponses {
       return { state: 'open' as const, payment: { state }, flow: flowView, sessionId: response.sessionId, sessionToken, revisionId: revision.id, answers: values, currentStepId: payment.stepId, idempotencyKey: response.idempotencyKey, loadTime: await issueLoadTime(this.loadTimeSecret, revision.id) }
     }
     const receipt = await completionReceipt(this.flows, this.responses, response)
-    return { state: 'completed' as const, payment: { state }, flow: flowView, answers: values, completionStepId: receipt.completionStepId, redirectUrl: receipt.redirectUrl }
+    return { state: 'completed' as const, payment: { state }, flow: flowView, answers: values, completionStepId: receipt.completionStepId, redirectUrl: receipt.redirectUrl, ...(receipt.quiz ? { quiz: receipt.quiz } : {}) }
   }
 }

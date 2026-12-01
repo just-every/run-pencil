@@ -123,6 +123,17 @@ Calculated answer paths require Pencil to prove the possible routes. Numeric que
 
 Calculated values are not yet available to alerts. A payment step can charge a numeric calculation; see [Take a payment](#take-a-payment).
 
+## Build a quiz
+
+Add your choice questions and any completion screens you want respondents to see. In the builder, open **Publication options**, then **Quiz scoring**. Choose a graded quiz or a personality quiz. Under **Question to score**, add each single-choice, multiple-choice or dropdown question you want to use.
+
+- **Graded quiz.** Mark the correct choices, set the points each choice earns and set the pass mark. A multiple-choice answer is correct when it selects the full correct set. Points add up across selected choices, so an answer can earn partial credit. Write separate feedback for correct and incorrect answers.
+- **Personality quiz.** Name at least two outcomes. Assign each scored choice to an outcome and set the points it earns. The highest positive total wins. For a tie, the first listed outcome wins. A response with zero points has no top outcome.
+
+Use **Outcome rules** to choose a completion screen. A rule can test the score, the top personality outcome, answers, hidden fields or calculated values. Combine conditions to set a score range or to require more than one match. The first matching rule chooses the screen. If none matches, the form uses its usual ending.
+
+Choose **Save quiz settings**, then use **Preview draft** to try the scoring and endings. Publish when ready. Respondents see their result and feedback after they submit. Scoring uses the revision they answered and only the answers on their path. Read score distributions and quiz crosstabs in [Results](results.md).
+
 ## Take a payment
 
 A payment step collects money through Stripe Checkout, Stripe’s own page. Your form never loads a card field, and Pencil never receives card or bank numbers.

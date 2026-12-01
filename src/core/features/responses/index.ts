@@ -8,3 +8,4 @@ export { responseErasureStatements } from './erasure'
 export { confirmationEditLink } from './edits'
 
 export { cleanupAttachments } from './attachments/storage'
+export { completionReceipt } from './receipt'

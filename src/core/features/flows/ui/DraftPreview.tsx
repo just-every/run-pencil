@@ -2,6 +2,7 @@ import { attachmentCount } from '../../../shared/fileUploads'
 import { respondentString } from '../../../shared/respondentText'
 import { statementLabel } from '../../../shared/statement'
 import { StatementContent } from '../../../shared/ui/StatementContent'
+import { QuizFeedback } from '../../../shared/ui/QuizFeedback'
 import { presentFlow } from '../../../shared/presentationOrder'
 import { AnswerFieldset } from '../../../shared/ui/AnswerFieldset'
 import { completionRedirect } from '../../../shared/completionRedirect'
@@ -26,7 +27,7 @@ import { PaymentSummary, paymentQuoteFor } from '../../payments/ui'
 type Trace = Awaited<ReturnType<typeof api.previewDraft>>
 export function DraftPreview({ draft, onClose, onReload, reloadDisabled = false }: { draft: BuilderDraft; onClose: () => void; onReload: () => void; reloadDisabled?: boolean }) {
   const [presentation] = useState(() => presentFlow(draft).presentation)
-  const presentedDraft = useMemo(() => presentFlow(draft, presentation), [draft, presentation])
+  const presentedDraft = useMemo(() => ({ ...presentFlow(draft, presentation), formSettings: draft.formSettings }), [draft, presentation])
   const [hidden,setHidden]=useState<Record<string,string>>({})
   draft = useMemo(() => ({ ...presentedDraft, hiddenContext: normalizeHidden(presentedDraft.formSettings ?? { hiddenFields: [], identityMode: 'anonymous' }, hidden) }), [presentedDraft, hidden])
   const [brand, setBrand] = useState<PublicSeedConfig>()
@@ -44,7 +45,10 @@ export function DraftPreview({ draft, onClose, onReload, reloadDisabled = false 
   const path = useMemo(() => visiblePath(draft, answers), [draft, answers])
   const screens = responseScreens(draft.steps,path,presentation)
   const screen = screens[Math.min(index,screens.length-1)]
-  const step = screen?.steps[0]
+  const ordinaryStep = screen?.steps[0]
+  const step = ordinaryStep?.kind === 'completion' && trace?.quizCompletionStepId
+    ? draft.steps.find(item => item.id === trace.quizCompletionStepId) ?? ordinaryStep
+    : ordinaryStep
   const [fieldErrors,setFieldErrors]=useState<Record<string,string>>({})
   const recall = (text: string) => step ? interpolateAnswerRecall(text, draft, answers, step.id) : text
   const displayedStep = step ? { ...step, prompt: recall(step.prompt) } : undefined
@@ -91,7 +95,7 @@ export function DraftPreview({ draft, onClose, onReload, reloadDisabled = false 
       const next = { ...answers, [step.id]: value }
       const reachable = new Set(visiblePath(draft, next).map((entry) => entry.id))
       setAnswers(Object.fromEntries(Object.entries(next).filter(([id, answer]) => reachable.has(id) && !isUnanswered(answer))))
-    }} /></AnswerFieldset> : null}<div className="builder-actions draft-preview-actions"><button className="quiet-button" type="button" disabled={index === 0 || checking || stale} onClick={() => { setIndex((current) => current - 1); setError(undefined) }}>Back in preview</button>{step.kind !== 'completion' ? <button className="primary-button" type="button" disabled={checking || stale} onClick={next}>{step.kind === 'statement' ? statementLabel(step) || respondentString(draft.formSettings?.text, 'nextLabel') : 'Continue preview'}</button> : <><strong>Preview complete</strong>{completionRedirect(draft,step.id,answers)?<p className="status-note" style={{overflowWrap:'anywhere',minWidth:0,flexBasis:'100%'}}>After a saved submission, redirect to: {completionRedirect(draft,step.id,answers)}</p>:null}</>}<button className="quiet-button" disabled={checking || stale} onClick={() => void inspect()} type="button">{checking ? 'Checking path…' : 'Inspect answer path'}</button></div></div> : <p>Add a first screen to preview this draft.</p>}
+    }} /></AnswerFieldset> : null}{step.kind === 'completion' && trace?.quiz ? <QuizFeedback result={trace.quiz} steps={draft.steps} /> : null}<div className="builder-actions draft-preview-actions"><button className="quiet-button" type="button" disabled={index === 0 || checking || stale} onClick={() => { setIndex((current) => current - 1); setError(undefined) }}>Back in preview</button>{step.kind !== 'completion' ? <button className="primary-button" type="button" disabled={checking || stale} onClick={next}>{step.kind === 'statement' ? statementLabel(step) || respondentString(draft.formSettings?.text, 'nextLabel') : 'Continue preview'}</button> : <><strong>Preview complete</strong>{completionRedirect(draft,step.id,answers)?<p className="status-note" style={{overflowWrap:'anywhere',minWidth:0,flexBasis:'100%'}}>After a saved submission, redirect to: {completionRedirect(draft,step.id,answers)}</p>:null}</>}<button className="quiet-button" disabled={checking || stale} onClick={() => void inspect()} type="button">{checking ? 'Checking path…' : 'Inspect answer path'}</button></div></div> : <p>Add a first screen to preview this draft.</p>}
     {error ? <p className="status-note" data-tone="error" role="alert">{error}</p> : null}
     {stale ? <button className="secondary-button focus-ring" disabled={reloadDisabled} type="button" onClick={onReload}>Reload draft</button> : null}
     {trace ? <section className="quiet-panel draft-trace" aria-label="Preview rule evaluations"><h3>Evaluated path</h3><ol>{trace.screens.map((screen) => <li key={screen.stepId}><strong>{traceTitle(screen.stepId)}</strong><ul>{screen.evaluations.map((rule, order) => <li key={rule.ruleId}>Rule {order + 1}: {rule.matched ? 'matches' : 'does not match'} → {traceTitle(rule.destinationStepId)}{rule.ruleId === screen.selectedRuleId ? ' · chosen' : ''}{rule.trace ? <ul><ConditionTrace trace={rule.trace} draft={draft}/></ul> : null}</li>)}</ul><p className="muted">{screen.selectedRuleId ? 'First matching rule' : screen.nextStepId ? 'Default path' : 'Completion'}{screen.nextStepId ? ` → ${traceTitle(screen.nextStepId)}` : ''}</p></li>)}</ol>{!trace.complete ? <p role="alert">{trace.reason}</p> : null}</section> : null}

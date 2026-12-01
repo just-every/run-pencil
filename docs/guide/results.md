@@ -27,6 +27,12 @@ Each email applies the shared report's disclosure rules to the saved evidence cu
 
 If this installation uses an owner-only Business mail relay, the schedule can send only to the configured owner. Scheduling is unavailable when installation email is turned off.
 
+## Quiz results
+
+Select a published quiz revision to see its score distribution. Graded quizzes show the pass rate among scored responses and how many answers to each question were correct. Skipped questions are outside that question's correctness count. Personality quizzes show how many responses received each outcome.
+
+In **Crosstab**, choose **Quiz score** or **Quiz outcome** as a row or column. The table applies the same shares, small-cell suppression and chi-square rules as other crosstabs. A graded quiz groups outcomes by completion screen. A personality quiz groups them by the top outcome.
+
 ## Starts, completion and drop-off
 
 Below the answers are four cards:
