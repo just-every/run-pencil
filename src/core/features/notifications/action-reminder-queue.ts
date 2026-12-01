@@ -1,7 +1,7 @@
 import { workspaceToday, reminderDates } from '../actions'
 
 export const activeReminderOwner = `o.id=a.owner_operator_id AND o.workspace_id=a.workspace_id
-  AND trim(o.email)<>'' AND NOT EXISTS(SELECT 1 FROM operator_auth_links l JOIN oa_operators auth ON auth.id=l.auth_id WHERE l.operator_id=o.id AND auth.status='inactive')`
+  AND o.role IN ('owner','admin','analyst') AND trim(o.email)<>'' AND NOT EXISTS(SELECT 1 FROM operator_auth_links l JOIN oa_operators auth ON auth.id=l.auth_id WHERE l.operator_id=o.id AND auth.status='inactive')`
 export const actionReminderEligible = `a.reminders_enabled=1 AND a.verdict IS NULL AND a.state IN ('planned','in_progress','ready_for_review')
   AND d.review_date=a.review_date AND d.operator_id=a.owner_operator_id AND ${activeReminderOwner}`
 

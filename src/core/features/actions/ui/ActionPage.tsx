@@ -16,11 +16,11 @@ import { actionsApi, directionLabel, formatNumber, type ActionView } from './act
 const moveLabels: Partial<Record<ActionState, string>> = { in_progress: 'Start work', ready_for_review: 'Ready for review', closed: 'Close action' }
 
 export function ActionPage({ actionId }: { actionId: string }) {
-  const [action, setAction] = useState<ActionView>(), [operators, setOperators] = useState<Operator[]>([]), [timeZone, setTimeZone] = useState<string>()
+  const [action, setAction] = useState<ActionView>(), [operators, setOperators] = useState<Array<Pick<Operator, 'id' | 'displayName'>>>([]), [timeZone, setTimeZone] = useState<string>()
   const [editing, setEditing] = useState(false), [note, setNote] = useState(''), [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>(), [notice, setNotice] = useState<string>(), [missing, setMissing] = useState<LoadFailure>()
   const load = () => actionsApi.get(actionId).then(setAction).catch(reason => { const failure = loadFailure(reason, 'This action could not load.'); if (failure.notFound) setMissing(failure); else setError(failure.message) })
-  useEffect(() => { void load(); Promise.all([api.operators(), api.workspace()]).then(([people, workspace]) => { setOperators(people); setTimeZone(workspace.timeZone) }).catch(() => undefined) }, [actionId])
+  useEffect(() => { void load(); Promise.all([api.actionAssignees(), api.workspace()]).then(([people, workspace]) => { setOperators(people); setTimeZone(workspace.timeZone) }).catch(() => undefined) }, [actionId])
   const move = async (to: ActionState) => {
     if (!action) return
     setBusy(true); setError(undefined); setNotice(undefined)

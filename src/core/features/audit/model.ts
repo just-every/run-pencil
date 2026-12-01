@@ -1,3 +1,4 @@
+import { workspaceRoles } from '../../shared/workspaceRoles'
 import { z } from 'zod'
 import { resourceId } from '../../shared/validation'
 
@@ -49,11 +50,12 @@ export function auditDetails(kind: string, json: string): AuditRow['details'] {
     'submission.tags_changed': ['fields'], 'submission.note_added': ['fields'],
     'submission.status_created': ['fields'],
   }
-  const statusKeys: Record<string, Record<string, string[]>> = {
+  const statusKeys: Record<string, Record<string, readonly string[]>> = {
     'notification.delivery': { status: ['sent', 'pending', 'failed', 'unknown'] },
     'digest.delivery': { status: ['sent', 'pending', 'failed', 'unknown'] },
     'contact.consent-changed': { consent: ['renewed', 'opted-out'] },
     ...Object.fromEntries(['saved', 'tested', 'removed', 'rotated', 'paused', 'resumed'].map(change => [`connection.${change}`, { connection: ['analysis', 'task', 'payment', 'webhook', 'sms', 'google', 'slack', 'teams'] }])),
+    'operator.role_changed': { role: workspaceRoles },
     'export.created': { export: ['responses', 'backup'] },
   }
   const counts = Object.hasOwn(countKeys, kind) ? countKeys[kind] : []

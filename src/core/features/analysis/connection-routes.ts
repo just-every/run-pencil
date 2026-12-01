@@ -1,7 +1,7 @@
 import type { Hono } from 'hono'
 import { ulid } from 'ulid'
 import type { WorkerEnvironment } from '../../app/environment'
-import { requireConnectionOwner } from '../../app/connection-owner'
+import { requireConnectionManager } from '../../app/connection-manager'
 import { analysisConnectionSchema } from '../../platform/config/connections'
 import { emptyMutationBody, validateInput } from '../../shared/validation'
 import { ValidationError } from '../../shared/errors'
@@ -13,18 +13,18 @@ export function registerAnalysisConnectionRoutes(app: Hono<WorkerEnvironment>) {
   const path = '/api/app/connections/analysis'
   app.get(path, async c => c.json(await c.get('services').connections.analysisStatus()))
   app.put(path, validateInput('json', analysisConnectionSchema), async c => {
-    await requireConnectionOwner(c)
+    requireConnectionManager(c)
     await c.get('services').connections.saveAnalysis(c.req.valid('json'))
     await recordOperatorAudit(c, 'connection.saved', { type: 'connection' }, { connection: 'analysis' })
     return c.json({ message: 'Provider saved. Test the connection before requesting analysis.' })
   })
   app.delete(path, emptyMutationBody, async c => {
-    await requireConnectionOwner(c); await c.get('services').connections.remove('analysis')
+    requireConnectionManager(c); await c.get('services').connections.remove('analysis')
     await recordOperatorAudit(c, 'connection.removed', { type: 'connection' }, { connection: 'analysis' })
     return c.json({ message: 'Using deployment settings.' })
   })
   app.post(`${path}/test`, emptyMutationBody, async c => {
-    await requireConnectionOwner(c)
+    requireConnectionManager(c)
     const services = c.get('services'), provider = services.analysis.provider
     if (provider.state !== 'on') throw new ValidationError(provider.setup)
     if (provider.transport === 'dev' || provider.transport === 'demo') throw new ValidationError('This is a local simulation. Save a real provider and key above to test a live connection.')

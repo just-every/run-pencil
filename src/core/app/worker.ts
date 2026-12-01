@@ -1,3 +1,6 @@
+import { matchedRoutes } from 'hono/route'
+import { can, permissionMessage } from '../shared/workspaceRoles'
+import { operatorApiPermission, operatorPagePermission } from './operator-access'
 import { registerPrivacyRoutes } from '../features/privacy/routes'
 import { registerChatRoutes } from '../features/chat-integrations'
 import { registerGoogleRoutes } from '../features/google-sheets'
@@ -127,12 +130,32 @@ export function createWorkerApp(services?: PencilServices, platform?: PencilPlat
     await next()
   }
 
+  const requireApiPermission: MiddlewareHandler<WorkerEnvironment> = async (context, next) => {
+    const routes = matchedRoutes(context).filter(route => route.method !== 'ALL' && route.path.startsWith('/api/app/'))
+    for (const { path } of routes) {
+      const permission = operatorApiPermission(context.req.method, path)
+      if (!permission) return context.json({ error: 'FORBIDDEN', message: 'This route has no workspace permission assigned.' }, 403)
+      if (!can(context.get('operatorSession').role, permission)) {
+        return context.json({ error: 'FORBIDDEN', permission, message: permissionMessage(permission) }, 403)
+      }
+    }
+    await next()
+  }
+
   app.use('/api/app', requireOperator)
   app.use('/api/app/*', requireOperator)
   app.use('/api/app', requireOperatorMutationOrigin)
   app.use('/api/app/*', requireOperatorMutationOrigin)
   app.use('/app', requireOperator)
   app.use('/app/*', requireOperator)
+  app.use('/api/app/*', requireApiPermission)
+  app.use('/app/*', async (context, next) => {
+    const permission = operatorPagePermission(context.req.path)
+    if (permission && !can(context.get('operatorSession').role, permission)) {
+      return context.json({ error: 'FORBIDDEN', permission, message: permissionMessage(permission) }, 403)
+    }
+    await next()
+  })
 
   registerChatRoutes(app)
   registerGoogleRoutes(app)

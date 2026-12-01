@@ -1,3 +1,5 @@
+import { can, permissionMessage } from './core/shared/workspaceRoles'
+import { operatorPagePermission } from './core/app/operator-access'
 // Demo mode (Base modules/demo) first, so it guards fetch before any other module loads; without RER_DEMO=1 it changes nothing.
 import { withDemo } from './base/demo/index.mjs'
 import { isFormDocument } from './core/features/link-preview/head'
@@ -45,7 +47,7 @@ const worker = {
       ? new Response(result.body,{status:result.status,headers:new Headers([...result.headers,['X-Robots-Tag','noindex']])}) : result
     const safeHeaders = new Headers(response.headers)
     safeHeaders.delete('X-Pencil-Indexable')
-    if (response.status < 500) continueNotifications(request, bindings, execution)
+    if (response.status !== 403 && response.status < 500) continueNotifications(request, bindings, execution)
     return new Response(response.body,{status:response.status,headers:safeHeaders})
   },
 } satisfies ExportedHandler<WorkerBindings>
@@ -94,6 +96,10 @@ async function fetchPencil(request: Request, bindings: WorkerBindings, execution
         return Response.redirect(signin, 302)
       }
       if (await unfinishedOwnerSetup(services, request)) return Response.redirect(new URL('/setup', request.url), 302)
+      const permission = operatorPagePermission(path)
+      if (permission && !can(session.role, permission)) {
+        return new Response(permissionMessage(permission), { status: 403, headers: { 'Cache-Control': 'no-store' } })
+      }
     }
     const denied = await publicRequestRateLimitResponse(request, services.responses)
     if (denied) return denied

@@ -1,3 +1,4 @@
+import { can, type WorkspaceRole } from '../../../shared/workspaceRoles'
 import { SavedReports, type ReportCrossSelection } from './SavedReports'
 import { ResultMetrics } from './ResultMetrics'
 import { DeviceSplit } from './DeviceSplit'
@@ -18,7 +19,7 @@ import { api, reportingApi, type QuestionReport, type FlowResults, type LedgerFi
 import { LoadProblem, loadFailure, type LoadFailure } from '../../../app/ui/LoadProblem'
 import { keepIfSame, useQuietRefresh } from '../../../shared/ui/useQuietRefresh'
 
-export function ResultsPage() {
+export function ResultsPage({ role }: { role: WorkspaceRole }) {
   const { flowId } = useParams({ from: '/app/flows/$flowId/results' })
   const [crossing, setCrossing] = useState<ReportCrossSelection>()
   const [results, setResults] = useState<FlowResults>()
@@ -87,7 +88,7 @@ export function ResultsPage() {
   return (
     <section className="results" aria-labelledby="results-title" aria-busy={busy}>
       <header className="results-heading">
-        <div className="results-heading__nav"><Link className="quiet-button focus-ring" to="/app"><ArrowLeft aria-hidden="true" size={16} /> All flows</Link><Link className="secondary-button focus-ring" to="/app/flows/$flowId/builder" params={{ flowId }}><PencilLine aria-hidden="true" size={15} /> Builder</Link></div>
+        <div className="results-heading__nav"><Link className="quiet-button focus-ring" to="/app"><ArrowLeft aria-hidden="true" size={16} /> All flows</Link>{can(role, 'edit flows') ? <Link className="secondary-button focus-ring" to="/app/flows/$flowId/builder" params={{ flowId }}><PencilLine aria-hidden="true" size={15} /> Builder</Link> : null}</div>
         <h1 id="results-title" className="display">{results?.flow.title ?? 'Results'}</h1>
         {unpublished || error?.notFound ? null : <div className="results-heading__tools">
           <label className="inspector-field">Published revision<select aria-label="Published revision" className="text-input" value={selectedRevision ?? ''} onChange={(event) => setSelectedRevision(event.target.value || undefined)}><option value="">Current published revision</option><option value="all">All published revisions</option>{revisions.map((revision) => <option key={revision.id} value={revision.id}>Revision {revision.number}{revision.isCurrent ? ' · current' : ''}</option>)}</select></label>
@@ -97,7 +98,7 @@ export function ResultsPage() {
         {revisions.length > 1 ? <button className="quiet-button focus-ring results-compare" type="button" aria-expanded={comparing} aria-controls="revision-comparison" onClick={() => setComparing(true)}>Compare revisions</button> : null}
       </header>
       {comparing ? <RevisionComparison key={`${flowId}:${refresh}`} flowId={flowId} onClose={() => setComparing(false)} /> : null}
-      {unpublished ? <section className="quiet-panel results-unpublished"><h2 className="display">Not published yet</h2><Link className="primary-button focus-ring" to="/app/flows/$flowId/builder" params={{ flowId }}>Open builder</Link></section> : null}
+      {unpublished ? <section className="quiet-panel results-unpublished"><h2 className="display">Not published yet</h2>{can(role, 'edit flows') ? <Link className="primary-button focus-ring" to="/app/flows/$flowId/builder" params={{ flowId }}>Open builder</Link> : null}</section> : null}
       {error && !unpublished ? <LoadProblem heading="h2" message={error.message} notFound={error.notFound} retryLabel="Retry results" onRetry={() => setRefresh((value) => value + 1)} /> : null}
       {!results && !error && !unpublished ? <p className="status-note">Loading results…</p> : null}
       {results && timeZone && !comparing ? <>
@@ -106,17 +107,17 @@ export function ResultsPage() {
       <QuestionResults questions={questions} flowId={flowId} filter={filter} revisions={selectedRevision === 'all' ? revisions : undefined}>
         {devices ? <DeviceSplit report={devices} /> : <p aria-busy="true">Loading device split…</p>}
       </QuestionResults>
-      <p><Link className="quiet-button focus-ring" to="/app/actions/new" search={{ flowId, revisionId: results.revision.id }}>Turn these results into an action</Link></p>
+      {can(role, 'manage actions') ? <p><Link className="quiet-button focus-ring" to="/app/actions/new" search={{ flowId, revisionId: results.revision.id }}>Turn these results into an action</Link></p> : null}
       <ResultMetrics results={results} />
       </> : null}
       <p className="muted">Traffic panel: revision {results.revision.number}. Its view-based rates are unfiltered by response filters.</p>
       <TrafficPanel key={`traffic:${results.revision.id}`} flowId={flowId} revisionId={results.revision.id} />
-      <CollectorComparison flowId={flowId} />
+      {can(role, 'manage distribution') ? <CollectorComparison flowId={flowId} /> : null}
       {revisions.find(revision => revision.id === results.revision.id) ? <CrosstabPanel key={`crosstab:${results.revision.id}`} flowId={flowId} revision={revisions.find(revision => revision.id === results.revision.id)!} questions={questions.filter(question=>question.revisionId===results.revision.id)} onSelection={setCrossing} /> : null}
       <SavedReports key={`saved:${results.revision.id}`} flowId={flowId} revisionId={results.revision.id} filter={filter} questions={questions.filter(question=>question.revisionId===results.revision.id)} crossing={crossing} />
       <TrendsPanel key={`trends:${results.revision.id}`} flowId={flowId} questions={questions.filter(question=>question.revisionId===results.revision.id)} timeZone={timeZone} revisionId={results.revision.id} />
-      <ResponseLedger key={`${results.revision.id}:${refresh}`} flowId={flowId} timeZone={timeZone} questions={questions} filter={filter} onFilterChange={setResponseFilter} onChanged={() => setRefresh((value) => value + 1)} exportSlot={exportSlot} />
-      <QuarantineReview key={`quarantine:${results.revision.id}`} revisionId={results.revision.id} timeZone={timeZone} questions={questions} onChanged={() => setRefresh((value) => value + 1)} />
+      <ResponseLedger canManage={can(role, 'manage responses')} key={`${results.revision.id}:${refresh}`} flowId={flowId} timeZone={timeZone} questions={questions} filter={filter} onFilterChange={setResponseFilter} onChanged={() => setRefresh((value) => value + 1)} exportSlot={exportSlot} />
+      <QuarantineReview canManage={can(role, 'manage responses')} key={`quarantine:${results.revision.id}`} revisionId={results.revision.id} timeZone={timeZone} questions={questions} onChanged={() => setRefresh((value) => value + 1)} />
       <div className="results-notifications"><NotificationsPanel flowId={flowId} timeZone={timeZone} /></div>
       </> : null}
     </section>

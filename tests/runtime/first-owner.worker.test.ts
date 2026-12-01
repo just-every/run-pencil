@@ -67,7 +67,7 @@ contract(['BASE-ACCESS-001', 'BASE-SECRET-001', 'DASH-001', 'OPER-002'], 'local 
   const joinedCookie = joined.headers.get('set-cookie')!.split(';')[0]
   const joinedSession = await request('/auth/session', undefined, joinedCookie)
   expect(joinedSession.status).toBe(200)
-  expect(await joinedSession.json()).toMatchObject({ operator: { email: invitationInput.email, role: 'owner', status: 'active' } })
+  expect(await joinedSession.json()).toMatchObject({ operator: { email: invitationInput.email, role: 'admin', status: 'active' } })
   const operators = await request('/api/app/operators', undefined, joinedCookie)
   expect(operators.status).toBe(200)
   expect(await operators.json()).toEqual(expect.arrayContaining([

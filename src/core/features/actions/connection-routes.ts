@@ -1,6 +1,6 @@
 import type { Hono } from 'hono'
 import type { WorkerEnvironment } from '../../app/environment'
-import { requireConnectionOwner } from '../../app/connection-owner'
+import { requireConnectionManager } from '../../app/connection-manager'
 import { IntegrationConnections, taskConnectionSchema } from '../../platform/config/connections'
 import { emptyMutationBody, validateInput } from '../../shared/validation'
 import { ValidationError } from '../../shared/errors'
@@ -12,17 +12,17 @@ export function registerTaskConnectionRoutes(app: Hono<WorkerEnvironment>) {
   const path = '/api/app/connections/task'
   app.get(path, async c => c.json(await c.get('services').connections.taskStatus()))
   app.put(path, validateInput('json', taskConnectionSchema), async c => {
-    await requireConnectionOwner(c); await c.get('services').connections.saveTask(c.req.valid('json'))
+    requireConnectionManager(c); await c.get('services').connections.saveTask(c.req.valid('json'))
     await recordOperatorAudit(c, 'connection.saved', { type: 'connection' }, { connection: 'task' })
     return c.json(await c.get('services').connections.taskStatus())
   })
   app.delete(path, emptyMutationBody, async c => {
-    await requireConnectionOwner(c); await c.get('services').connections.remove('task')
+    requireConnectionManager(c); await c.get('services').connections.remove('task')
     await recordOperatorAudit(c, 'connection.removed', { type: 'connection' }, { connection: 'task' })
     return c.json(await new IntegrationConnections(c.get('platform')).taskStatus())
   })
   app.post(`${path}/test`, emptyMutationBody, async c => {
-    await requireConnectionOwner(c)
+    requireConnectionManager(c)
     const connections = await c.get('services').connections.configured()
     const task = connections.configuration.task
     if (task.kind !== 'webhook') throw new ValidationError(task.message)

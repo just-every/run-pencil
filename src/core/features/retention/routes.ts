@@ -5,11 +5,6 @@ import { ForbiddenError } from '../../shared/errors'
 import { resourceId, validateInput } from '../../shared/validation'
 
 export function registerRetentionRoutes(app:Hono<WorkerEnvironment>) {
-  app.use('/api/app/flows/:flowId/retention',async(c,next)=>{
-    const native=await c.get('services').auth.native.getSession(c.req.raw)
-    if(native?.operator.role!=='owner')throw new ForbiddenError('Only the installation owner can manage retention and legal hold.')
-    await next()
-  })
   const params=validateInput('param',z.object({flowId:resourceId}))
   app.get('/api/app/flows/:flowId/retention',params,async c=>c.json(await c.get('services').retention.read(c.get('operatorSession').workspaceId,c.req.valid('param').flowId)))
   app.put('/api/app/flows/:flowId/retention',params,validateInput('json',z.object({days:z.number().int().min(1).max(36500).nullable(),legalHold:z.boolean(),version:z.number().int().nonnegative(),confirmAutomaticDeletion:z.boolean()}).strict()),async c=>{

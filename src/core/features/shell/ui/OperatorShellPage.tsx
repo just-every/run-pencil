@@ -1,3 +1,4 @@
+import { can, type WorkspaceRole } from '../../../shared/workspaceRoles'
 import { Tooltip } from '../../../shared/ui/Tooltip'
 import { OwnerEditorShell } from '../../../../editor/owner-editor'
 import { useEffect, useState } from 'react'
@@ -8,7 +9,7 @@ import { useUnsavedChanges } from '../../../shared/ui/UnsavedChanges'
 import { api } from '../../../app/api'
 import { WebhookAlerts } from '../../webhooks/ui'
 
-export function OperatorShellPage({ config, editorEnabled }: { config: PublicSeedConfig; editorEnabled: boolean }) {
+export function OperatorShellPage({ config, editorEnabled, role }: { config: PublicSeedConfig; editorEnabled: boolean; role: WorkspaceRole }) {
   const [hydrated, setHydrated] = useState(false)
   useEffect(() => { setHydrated(true) }, [])
   const navigate = useNavigate()
@@ -37,17 +38,17 @@ export function OperatorShellPage({ config, editorEnabled }: { config: PublicSee
     <header className="operator-header" style={{ flexWrap: 'wrap' }}>
       <Tooltip label={config.productName}><BrandMark href="/app" name={config.productName} /></Tooltip>
       <nav className="operator-nav" aria-label="Operator navigation">
-        <Link activeOptions={{ exact: true }} aria-current={flowsCurrent ? 'page' : undefined} to="/app">Flows</Link>
-        <Link activeOptions={{ exact: true }} to="/app/audience">Audience</Link>
-        <Link aria-current={actionsCurrent ? 'page' : undefined} to="/app/actions">Actions</Link>
-        <Link aria-current={analysisCurrent ? 'page' : undefined} to="/app/analysis">Analysis</Link>
-        <Link activeOptions={{ exact: true }} to="/app/audit">Audit log</Link>
-        <Link activeOptions={{ exact: true }} to="/app/settings">Settings</Link>
+        <Link activeOptions={{ exact: true }} aria-current={flowsCurrent ? 'page' : undefined} to="/app">{can(role, 'edit flows') ? 'Flows' : 'Reports'}</Link>
+        {can(role, 'manage distribution') ? <Link activeOptions={{ exact: true }} to="/app/audience">Audience</Link> : null}
+        {can(role, 'manage actions') ? <Link aria-current={actionsCurrent ? 'page' : undefined} to="/app/actions">Actions</Link> : null}
+        {can(role, 'run analysis') ? <Link aria-current={analysisCurrent ? 'page' : undefined} to="/app/analysis">Analysis</Link> : null}
+        {can(role, 'read audit log') ? <Link activeOptions={{ exact: true }} to="/app/audit">Audit log</Link> : null}
+        {can(role, 'manage settings') ? <Link activeOptions={{ exact: true }} to="/app/settings">Settings</Link> : null}
       </nav>
       <button className="secondary-button operator-signout focus-ring" disabled={signingOut} onClick={() => void signOut()} type="button">{signingOut ? 'Signing out…' : 'Sign out'}</button>
     </header>
     {error ? <p className="status-note" data-tone="error" role="alert">{error}</p> : null}
-    <WebhookAlerts />
+    {can(role, 'manage connections') ? <WebhookAlerts /> : null}
     <div className="operator-content" id="workspace"><Outlet /></div>
   </main>
 }

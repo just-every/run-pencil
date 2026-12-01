@@ -82,7 +82,8 @@ export class NotificationDispatcher {
           JOIN notification_preferences p ON p.flow_id=r.flow_id AND p.operator_id=d.operator_id
           WHERE d.id=? AND d.status='sending' AND d.attempts=? AND r.state='released' AND (r.notification_eligible=1 OR d.explicit_retry_authorized=1) AND p.mode='immediately'
           AND EXISTS(SELECT 1 FROM notification_attempts a WHERE a.id=? AND a.delivery_id=d.id AND a.ordinal=d.attempts AND a.event='started')
-          AND NOT EXISTS(SELECT 1 FROM operator_auth_links l JOIN oa_operators a ON a.id=l.auth_id WHERE l.operator_id=d.operator_id AND a.status='inactive')`).bind(row.id,row.attempts,row.claimId).first()) return null
+          AND EXISTS(SELECT 1 FROM operators recipient WHERE recipient.id=d.operator_id AND recipient.role<>'viewer')
+  AND NOT EXISTS(SELECT 1 FROM operator_auth_links l JOIN oa_operators a ON a.id=l.auth_id WHERE l.operator_id=d.operator_id AND a.status='inactive')`).bind(row.id,row.attempts,row.claimId).first()) return null
       } catch {
         return {row,outcome:'permanent',providerId:null,provider:null,code:null,preparationFailure}
       }

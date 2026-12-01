@@ -1,4 +1,6 @@
+import { can } from '../../shared/workspaceRoles'
 import { ledgerFilterSchema } from '../reporting'
+import { operatorReport, reportCatalog } from '../reporting/server'
 import { bodyLimit } from 'hono/body-limit'
 import { AccessRequiredError } from '../restricted-access'
 import { recordOperatorAudit } from '../audit'
@@ -73,6 +75,12 @@ export function registerFlowRoutes(app: Hono<WorkerEnvironment>, services: Reque
   })
   app.get('/api/app/dashboard', zValidator('query', z.object({ status: z.enum(['draft', 'open', 'closed', 'archived']).optional() })), async (context) => {
     try {
+      const { role, workspaceId } = context.get('operatorSession')
+      if (!can(role, 'edit flows')) {
+        const status = context.req.valid('query').status
+        const catalog = await reportCatalog(context.get('platform').databaseBinding, workspaceId)
+        return context.json(status ? catalog.filter(flow => flow.status === status) : catalog)
+      }
       return context.json(await services(context).flows.listDashboard(context.get('operatorSession').workspaceId, context.req.valid('query').status))
     } catch (error) {
       return failure(context, error)
@@ -118,6 +126,14 @@ export function registerFlowRoutes(app: Hono<WorkerEnvironment>, services: Reque
 
   app.get('/api/app/flows/:flowId/results', zValidator('param', z.object({ flowId: resourceId })), zValidator('query', ledgerFilterSchema.extend({allRevisions:z.enum(['true','false']).transform(value=>value==='true').default(false)})), async (context) => {
     try {
+      if (!can(context.get('operatorSession').role, 'read flow results')) {
+        const { revisionId } = context.req.valid('query')
+        if (Object.keys(context.req.query()).some(key => key !== 'revisionId')) {
+          return context.json({ error: 'VALIDATION_ERROR', message: 'Aggregate results accept only a published revision selection.' }, 400)
+        }
+        context.header('Cache-Control', 'no-store')
+        return context.json(await operatorReport(context.get('platform').databaseBinding, context.get('operatorSession').workspaceId, context.req.param('flowId'), revisionId))
+      }
       const {allRevisions,...filter}=context.req.valid('query')
       return context.json(await services(context).flows.getFlowResults(context.get('operatorSession').workspaceId, context.req.param('flowId'), filter.revisionId, filter, allRevisions))
     } catch (error) {

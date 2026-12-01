@@ -1,3 +1,5 @@
+import { can, permissionMessage } from '../shared/workspaceRoles'
+import { operatorPagePermission } from './operator-access'
 import { decodePublicSlug } from './public-slug'
 import { createServerFn } from '@tanstack/react-start'
 import { notFound, redirect } from '@tanstack/react-router'
@@ -49,17 +51,22 @@ export const loadPublicFlow = createServerFn({ method: 'GET' })
     }
   })
 
-export const requireOperator = createServerFn({ method: 'GET' }).handler(async () => {
-  const [{ requestServices }] = await Promise.all([
-    import('../platform/request.server'), import('../features/auth'),
-  ])
-  const { services, platform, request } = await requestServices()
-  const session = await services.auth.getSession(request)
-  if (!session) throw redirect({ to: '/signin' })
-  const { unfinishedOwnerSetup } = await import('../features/workspace/setup')
-  if (await unfinishedOwnerSetup(services, request)) throw redirect({ to: '/setup' })
-  return { ...session, editorEnabled: Boolean(platform.management.editor.managementOrigin || platform.management.editor.installationId) }
-})
+export const requireOperator = createServerFn({ method: 'GET' })
+  .inputValidator(z.object({ pathname: z.string().max(2048) }))
+  .handler(async ({ data }) => {
+    const { requestServices } = await import('../platform/request.server')
+    const { services, platform, request } = await requestServices()
+    const session = await services.auth.getSession(request)
+    if (!session) throw redirect({ to: '/signin' })
+    const { unfinishedOwnerSetup } = await import('../features/workspace/setup')
+    if (await unfinishedOwnerSetup(services, request)) throw redirect({ to: '/setup' })
+    const permission = operatorPagePermission(data.pathname)
+    if (permission && !can(session.role, permission)) {
+      const { ForbiddenError } = await import('../shared/errors')
+      throw new ForbiddenError(permissionMessage(permission))
+    }
+    return { ...session, editorEnabled: session.role === 'owner' && Boolean(platform.management.editor.managementOrigin || platform.management.editor.installationId) }
+  })
 
 export const loadSignIn = createServerFn({ method: 'GET' }).handler(async () => {
   const { requestServices } = await import('../platform/request.server')
@@ -81,25 +88,26 @@ export const loadSetup = createServerFn({ method: 'GET' }).handler(async () => {
   if (await services.auth.needsBootstrap()) return { bootstrap: true, local: platform.configuration.isLocalDevelopment }
   const session = await services.auth.getSession(request)
   if (!session) throw redirect({ to: '/signin' })
-  const native = await services.auth.native.getSession(request)
-  if (!native || native.operator.role !== 'owner') throw redirect({ to: '/app' })
+  if (session.role !== 'owner') throw redirect({ to: '/app' })
   const state = await services.workspace.setupState(session.workspaceId)
   if (state.complete) throw redirect({ to: '/app' })
   return { bootstrap: false, local: platform.configuration.isLocalDevelopment, name: state.name, timeZone: state.timeZone }
 })
 
 export const loadPrivateDashboard = createServerFn({ method: 'GET' }).handler(async () => {
-  const [{ requestServices }] = await Promise.all([
-    import('../platform/request.server'), import('../features/auth'),
-  ])
-  const { services, request } = await requestServices()
+  const { requestServices } = await import('../platform/request.server')
+  const { services, request, platform } = await requestServices()
   const session = await services.auth.getSession(request)
   if (!session) throw redirect({ to: '/signin' })
   const { unfinishedOwnerSetup } = await import('../features/workspace/setup')
   if (await unfinishedOwnerSetup(services, request)) throw redirect({ to: '/setup' })
+  if (!can(session.role, 'edit flows')) {
+    const { reportCatalog } = await import('../features/reporting/server')
+    return { mode: 'reports' as const, flows: await reportCatalog(platform.databaseBinding, session.workspaceId) }
+  }
   const [flows, workspace] = await Promise.all([services.flows.listDashboard(session.workspaceId), services.workspace.getSettings(session.workspaceId)])
   const hasFlows = flows.length > 0 || (await services.flows.listDashboard(session.workspaceId, 'archived')).length > 0
-  return { flows, workspace, hasFlows }
+  return { mode: 'flows' as const, flows, workspace, hasFlows }
 })
 
 export const loadInvitation = createServerFn({ method: 'GET' })

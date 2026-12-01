@@ -26,7 +26,7 @@ export const ledger: Ledger = { flow, cutoff: '2026-10-02T00:00:00.000Z', filter
 export function renderOperator(page: ReactNode, path: string, shell = false) {
   window.history.replaceState({}, '', path)
   const history = createBrowserHistory()
-  const root = createRootRoute({ component: () => <UnsavedChangesProvider>{shell ? <OperatorShellPage config={config} editorEnabled={false} /> : <Outlet />}</UnsavedChangesProvider> })
+  const root = createRootRoute({ component: () => <UnsavedChangesProvider>{shell ? <OperatorShellPage config={config} editorEnabled={false} role="owner" /> : <Outlet />}</UnsavedChangesProvider> })
   const routes = ['/app', '/app/settings', '/app/flows/$flowId/builder', '/app/flows/$flowId/results', '/signin'].map((routePath) => createRoute({
     getParentRoute: () => root, path: routePath,
     component: () => routePath === path || routePath.replace('$flowId', 'flow') === path ? page : <h1>Destination {routePath}</h1>,

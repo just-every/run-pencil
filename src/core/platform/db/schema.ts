@@ -1,3 +1,4 @@
+import { workspaceRoles } from '../../shared/workspaceRoles'
 import { questionTypes } from '../../shared/questionKinds'
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 
@@ -31,6 +32,7 @@ export const operators = sqliteTable(
     email: text('email').notNull(),
     displayName: text('display_name').notNull(),
     isSetupOperator: integer('is_setup_operator', { mode: 'boolean' }).notNull(),
+    role: text('role', { enum: workspaceRoles }).notNull().default('admin'),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
   },

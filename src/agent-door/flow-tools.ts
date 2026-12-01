@@ -1,3 +1,4 @@
+import { can, permissionMessage, type WorkspaceRole } from '../core/shared/workspaceRoles'
 import { ToolRefusal, type ClassId } from '../base/agent-door/index.ts'
 import type { ClassAndFacts, JsonSchema, JsonSchemaObject, ResourceDefinition, ToolContext, ToolDefinition } from '../base/agent-door/types.ts'
 import type { PencilServices } from '../core/app/services'
@@ -7,7 +8,7 @@ import { flowTemplates } from '../core/features/flows/templates'
 import { formLimits } from '../core/shared/formLimits'
 import { conditionShape } from '../core/shared/conditionValidation'
 
-type Operator = { id: string; workspaceId: string }
+type Operator = { id: string; workspaceId: string; role: WorkspaceRole }
 export type ResolveFlowOperator = (id: string) => Promise<Operator | null>
 type NativeFlows = PencilServices['flows']
 type Args = Record<string, unknown>
@@ -42,6 +43,7 @@ const uri = (flowId: string) => `pencil://flows/${flowId}`
 async function operator(resolve: ResolveFlowOperator, personId: string) {
   const person = await resolve(personId)
   if (!person || person.id !== personId) throw new ToolRefusal('unauthenticated')
+  if (!can(person.role, 'edit flows')) throw new ToolRefusal('FORBIDDEN', permissionMessage('edit flows'))
   return person
 }
 async function native<T>(call: () => Promise<T>): Promise<T> {

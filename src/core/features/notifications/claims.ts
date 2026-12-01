@@ -3,6 +3,7 @@ import { safeNotificationReceipt } from './failure'
 export type NotificationDelivery = { id: string; key: string; claimId: string; attempts: number; firstAttempt: string; operatorId: string; flowId: string; workspaceId: string; email: string; flowTitle: string; submittedAt: string; timeZone: string }
 type Candidate = { id: string; attempts: number; firstAttempt: string | null; provider: string | null; providerCode: string | null; operatorRetry: number }
 const eligible = `r.state='released' AND (r.notification_eligible=1 OR d.explicit_retry_authorized=1) AND p.mode='immediately'
+  AND EXISTS(SELECT 1 FROM operators recipient WHERE recipient.id=d.operator_id AND recipient.role<>'viewer')
   AND NOT EXISTS(SELECT 1 FROM operator_auth_links l JOIN oa_operators a ON a.id=l.auth_id WHERE l.operator_id=d.operator_id AND a.status='inactive')`
 
 /** Each batch owns its started events. The claim and those events commit together

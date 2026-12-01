@@ -42,6 +42,12 @@ export function registerAuthRoutes(app: Hono<WorkerEnvironment>, services: Penci
     if (context.req.path === '/auth/owner-signin') return ownerSignInResponse(context.req.raw, context.get('platform').databaseBinding, nativeAuthConfiguration(getRuntime(context)))
     const response = await createAuthHandler(getServices(context).auth.native)(context.req.raw)
     if (response?.status === 400 && response.headers.get('content-type')?.includes('application/json')) return invalid()
+    if (response?.ok && context.req.path === '/auth/session') {
+      const session = await getServices(context).auth.getSession(context.req.raw)
+      if (!session) return Response.json({ error: 'unauthenticated' }, { status: 401, headers: response.headers })
+      const native = await response.json() as { operator: Record<string, unknown> }
+      return Response.json({ ...native, operator: { ...native.operator, role: session.role } }, { headers: response.headers })
+    }
     if (response && context.req.path === '/auth/magic-link') {
       // Base revokes failed deliveries before reporting mail_unavailable. Exposing
       // that address-dependent failure would identify admitted operators. This

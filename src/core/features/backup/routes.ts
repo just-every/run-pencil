@@ -28,10 +28,6 @@ async function boundedBody(request: Request) {
 export function registerBackupRoutes(app: Hono<WorkerEnvironment>) {
   app.use('/api/app/backup/*', async (c,next) => {
     c.header('Cache-Control', 'no-store, private'); c.header('Vary', 'Cookie')
-    const auth = c.get('services').auth
-    const native = await auth.native.getSession(c.req.raw)
-    if (native?.operator.role !== 'owner' || !await auth.getSession(c.req.raw)) throw new ForbiddenError('Only the installation owner can download or check a complete backup.')
-    requireSameOriginRequest(c.req.raw)
     await next()
   })
   app.post('/api/app/backup/export', async c => {

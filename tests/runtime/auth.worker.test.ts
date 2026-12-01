@@ -72,7 +72,7 @@ describe('operator authentication in a Workers D1 runtime', () => {
     expect(sessions?.count).toBe(1)
   })
 
-  contract(['OPER-002'], 'leaves one operator when two peers concurrently try to remove one another', async () => {
+  contract(['OPER-002'], 'leaves one operator when two Owners concurrently try to remove one another', async () => {
     const now = '2026-09-08T00:00:00.000Z'
     const workspaceId = 'concurrent-removal-workspace'
     const firstId = '01J00000000000000000000031'
@@ -81,8 +81,8 @@ describe('operator authentication in a Workers D1 runtime', () => {
     const secondEmail = 'second-remove@aurora-coffee.test'
     await env.DB.batch([
       env.DB.prepare('INSERT INTO workspaces (id, name, time_zone, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').bind(workspaceId, 'Concurrent removal workspace', 'Australia/Brisbane', now, now),
-      env.DB.prepare('INSERT INTO operators (id, workspace_id, email, display_name, is_setup_operator, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(firstId, workspaceId, firstEmail, 'First operator', 0, now, now),
-      env.DB.prepare('INSERT INTO operators (id, workspace_id, email, display_name, is_setup_operator, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(secondId, workspaceId, secondEmail, 'Second operator', 0, now, now),
+      env.DB.prepare("INSERT INTO operators (id, workspace_id, email, display_name, is_setup_operator, created_at, updated_at, role) VALUES (?, ?, ?, ?, ?, ?, ?, 'owner')").bind(firstId, workspaceId, firstEmail, 'First operator', 0, now, now),
+      env.DB.prepare("INSERT INTO operators (id, workspace_id, email, display_name, is_setup_operator, created_at, updated_at, role) VALUES (?, ?, ?, ?, ?, ?, ?, 'owner')").bind(secondId, workspaceId, secondEmail, 'Second operator', 0, now, now),
     ])
     const [firstCookie, secondCookie] = await Promise.all([sessionCookie(firstEmail), sessionCookie(secondEmail)])
     const [firstRemoval, secondRemoval] = await Promise.all([
@@ -120,7 +120,7 @@ async function custodyFixture(suffix: string, sameEmailWorkspace = false) {
   await env.DB.batch([
     env.DB.prepare('INSERT INTO workspaces (id, name, time_zone, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').bind(workspaceId, 'Custody review', 'UTC', now, now),
     env.DB.prepare('INSERT INTO operators (id, workspace_id, email, display_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)').bind(actorId, workspaceId, `actor-${suffix}@example.test`, 'Retained operator', now, now),
-    env.DB.prepare('INSERT INTO operators (id, workspace_id, email, display_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)').bind(targetId, workspaceId, email, 'Removed operator', now, now),
+    env.DB.prepare('INSERT INTO operators (id, workspace_id, email, display_name, created_at, updated_at, role) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(targetId, workspaceId, email, 'Removed operator', now, now, 'editor'),
     env.DB.prepare('INSERT INTO auth_magic_links (id, operator_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)').bind(linkId, targetId, await sha256(token), expiresAt, now),
     env.DB.prepare('INSERT INTO local_dev_inbox (id, to_email, magic_link_token, expires_at, created_at) VALUES (?, ?, ?, ?, ?)').bind(`legacy-${suffix}`, email, token, expiresAt, now),
     env.DB.prepare("INSERT INTO audit_entries (id, workspace_id, kind, actor_operator_id, subject_type, subject_id, details_json, created_at) VALUES (?, ?, 'review.seed', ?, 'operator', ?, '{}', ?)").bind(`audit-${suffix}`, workspaceId, targetId, targetId, now),

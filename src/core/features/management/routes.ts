@@ -26,12 +26,12 @@ export function registerManagementRoutes(app: Hono<WorkerEnvironment>) {
     const headers = { 'cache-control': 'no-store, private', vary: 'Cookie' }
     try {
       const auth = context.get('services').auth
-      const session = await auth.native.getSession(context.req.raw)
-      if (session?.operator.role !== 'owner' || !await auth.getSession(context.req.raw)) return context.json({ error: 'Owner authorization required' }, 403, headers)
+      const session = await auth.getSession(context.req.raw)
+      if (session?.role !== 'owner') return context.json({ error: 'Owner authorization required' }, 403, headers)
       if (context.req.method !== 'GET') return context.json({ error: 'GET required' }, 405, { ...headers, allow: 'GET' })
       const config = editorConfiguration(context.get('platform').management.editor)
       if (!config) return context.json({ error: 'editor_disabled' }, 404, headers)
-      return context.json({ config, expiresAt: Math.min(session.expiresAt, Date.now() + 30_000) }, 200, headers)
+      return context.json({ config, expiresAt: Math.min(Date.parse(session.expiresAt), Date.now() + 30_000) }, 200, headers)
     } catch { return context.json({ error: 'Editor authorization unavailable' }, 503, headers) }
   })
 }

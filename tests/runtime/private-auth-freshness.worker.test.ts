@@ -50,7 +50,7 @@ async function fixture() {
   expect((await read()).status).toBe(200)
   const sessionRequest = request('/app', cookie)
   const expected = { id: completed.session.id, expiresAt: new Date(completed.session.expiresAt).toISOString(),
-    operatorId: product.id, email: product.email, displayName: 'Original operator', workspaceId: product.workspaceId }
+    operatorId: product.id, email: product.email, displayName: 'Original operator', workspaceId: product.workspaceId, role: 'admin' }
   expect(await auth.getSession(sessionRequest)).toEqual(expected)
   return { ...product, auth, cookie, read, sessionRequest, expected }
 }

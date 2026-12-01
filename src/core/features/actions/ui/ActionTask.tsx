@@ -1,3 +1,5 @@
+import { useRouteContext } from '@tanstack/react-router'
+import { can } from '../../../shared/workspaceRoles'
 import { useState } from 'react'
 import { actionsApi, type TaskPreview, type TaskStatus } from './actionsApi'
 import { TaskConnection } from './TaskConnection'
@@ -7,6 +9,7 @@ const stateText: Record<string, string> = { pending: 'Pending', confirmed: 'Conf
 
 /** ACT-004, ACT-006, ACT-007: the confirmation screen shows exactly the JSON that will leave, and nothing else. */
 export function ActionTask({ actionId, status, onChanged }: { actionId: string; status: TaskStatus; onChanged: () => void }) {
+  const { role } = useRouteContext({ from: '/app' })
   const [preview, setPreview] = useState<TaskPreview>(), [busy, setBusy] = useState(false), [error, setError] = useState<string>()
   const delivery = status.delivery
   const run = async (operation: () => Promise<unknown>) => {
@@ -16,7 +19,7 @@ export function ActionTask({ actionId, status, onChanged }: { actionId: string; 
   const open = async () => { setBusy(true); setError(undefined); try { setPreview(await actionsApi.task(actionId)) } catch (reason) { setError(reason instanceof Error ? reason.message : 'The task could not be prepared.') } finally { setBusy(false) } }
   return <section className="panel" style={{ padding: '1.25rem', minWidth: 0 }} aria-labelledby="task-title">
     <h2 id="task-title">External task</h2>
-    <TaskConnection onSaved={onChanged} />
+    {can(role, 'manage connections') ? <TaskConnection onSaved={onChanged} /> : null}
     {!status.available ? <><p className="muted" id="task-setup">{status.message}</p><button className="secondary-button focus-ring" type="button" disabled aria-describedby="task-setup">Create external task</button></> : null}
     {delivery ? <>
       <p>Delivery: <strong>{stateText[delivery.state]}</strong>{delivery.remoteTaskId ? <> · Remote task ID <code>{delivery.remoteTaskId}</code></> : null}</p>

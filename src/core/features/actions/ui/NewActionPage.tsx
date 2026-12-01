@@ -18,7 +18,7 @@ function inDays(days: number) {
 
 export function NewActionPage({ search, operatorId }: { search: EvidenceSearch; operatorId: string }) {
   const navigate = useNavigate()
-  const [operators, setOperators] = useState<Operator[]>(), [timeZone, setTimeZone] = useState<string>()
+  const [operators, setOperators] = useState<Array<Pick<Operator, 'id' | 'displayName'>>>(), [timeZone, setTimeZone] = useState<string>()
   const [flows, setFlows] = useState<DashboardFlow[]>([]), [revisions, setRevisions] = useState<Array<{ id: string; number: number; isCurrent: number }>>([])
   const [questions, setQuestions] = useState<QuestionReport[]>([]), [results, setResults] = useState<{ completedResponses: number; starts: number; number: number; title: string }>()
   const [evidence, setEvidence] = useState<EvidenceSearch>(search)
@@ -27,7 +27,7 @@ export function NewActionPage({ search, operatorId }: { search: EvidenceSearch; 
   const [analysis, setAnalysis] = useState<AnalysisSource>()
   useEffect(() => { if (search.analysisId) actionRequest<AnalysisSource>(`/api/app/analysis/${encodeURIComponent(search.analysisId)}`).then(setAnalysis).catch(reason => setError(reason instanceof Error ? reason.message : 'The analysis could not load.')) }, [search.analysisId])
   useEffect(() => {
-    Promise.all([api.operators(), api.workspace(), api.dashboard()]).then(([people, workspace, all]) => { setOperators(people); setTimeZone(workspace.timeZone); setFlows(all.filter(flow => flow.status !== 'draft')) })
+    Promise.all([api.actionAssignees(), api.workspace(), api.dashboard()]).then(([people, workspace, all]) => { setOperators(people); setTimeZone(workspace.timeZone); setFlows(all.filter(flow => flow.status !== 'draft')) })
       .catch(reason => setError(reason instanceof Error ? reason.message : 'This page could not load.'))
   }, [])
   useEffect(() => {

@@ -1,7 +1,6 @@
 import type { Hono } from 'hono'
 import { z } from 'zod'
 import type { WorkerEnvironment } from '../../app/environment'
-import { ForbiddenError } from '../../shared/errors'
 import { validateInput } from '../../shared/validation'
 import { selectPrivacyData } from './selection'
 import { privacyIntegrations } from './integrations'
@@ -11,8 +10,6 @@ import { erasePrivacyData } from './erase'
 const request = z.object({ identifier: z.string().trim().min(1).max(320) }).strict()
 export function registerPrivacyRoutes(app: Hono<WorkerEnvironment>) {
   app.use('/api/app/privacy/*', async (context, next) => {
-    const session = await context.get('services').auth.native.getSession(context.req.raw)
-    if (!session || !['owner', 'admin'].includes(session.operator.role)) throw new ForbiddenError('Only an Admin or the installation owner can handle privacy requests.')
     context.header('Cache-Control', 'no-store')
     context.header('Referrer-Policy', 'no-referrer')
     context.header('X-Content-Type-Options', 'nosniff')

@@ -1,3 +1,4 @@
+import type { WorkspaceRole } from '../shared/workspaceRoles'
 import type { PencilServices } from './services'
 import type { PencilPlatform } from '../platform/runtime'
 
@@ -70,6 +71,7 @@ export type WorkerEnvironment = {
       email: string
       displayName: string
       workspaceId: string
+      role: WorkspaceRole
     }
   }
 }

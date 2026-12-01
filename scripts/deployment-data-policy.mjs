@@ -163,7 +163,7 @@ const retained = {
   oc_owner_claims: 'singleton jti installation_id email issued_at expires_at consumed_at operator_id session_id completed',
   operator_auth_links: 'operator_id auth_id',
   operator_sessions: 'id operator_id token_hash expires_at last_active_at revoked_at created_at updated_at',
-  operators: 'id workspace_id email display_name created_at updated_at is_setup_operator',
+  operators: 'id workspace_id email display_name created_at updated_at is_setup_operator role',
   public_rate_limit_windows: 'id scope address_hash window_started_at count expires_at created_at updated_at',
   respondent_session_step_events: 'id session_id revision_id step_stable_id counted_at created_at',
   respondent_sessions: 'presentation_json id revision_id source device_class furthest_step_id completed_at expires_at created_at updated_at session_token_hash metric_folded_at completion_outcome',

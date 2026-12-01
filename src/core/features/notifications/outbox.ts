@@ -9,7 +9,7 @@ export async function materializeNotifications(db: D1Database, now: string) {
       FROM response_outbox x JOIN responses r ON r.id=x.response_id
       JOIN json_each(CASE WHEN json_valid(x.payload_json) THEN x.payload_json ELSE '{}' END,'$.notificationOperatorIds') recipient
       JOIN notification_preferences p ON p.flow_id=r.flow_id AND p.operator_id=recipient.value
-      JOIN operators o ON o.id=p.operator_id AND o.workspace_id=r.workspace_id
+      JOIN operators o ON o.id=p.operator_id AND o.workspace_id=r.workspace_id AND o.role<>'viewer'
       WHERE x.notification_eligible=1 AND r.notification_eligible=1 AND r.state='released' AND r.source IN ('direct','embed','invitation') AND NOT ${unpaidResponseSql('r.id')}
         AND x.kind='response.completed' AND x.status='pending' AND x.available_at<=? AND p.mode='immediately'
         AND recipient.type='text'`).bind(now,now,now,now),

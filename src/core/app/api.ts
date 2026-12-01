@@ -1,3 +1,4 @@
+import type { WorkspaceRole } from '../shared/workspaceRoles'
 import type { Condition, ConditionTrace } from '../shared/conditions'
 import type { QuestionType } from '../shared/questionKinds'
 import type { PaymentState } from '../shared/payments'
@@ -110,6 +111,7 @@ export type Operator = {
   email: string
   displayName: string
   isSetupOperator: boolean
+  role: WorkspaceRole
   createdAt: string
 }
 
@@ -189,7 +191,9 @@ export const api = {
   updateWorkspace: (input: Pick<WorkspaceSettings, 'timeZone' | 'sendingWindowStart' | 'sendingWindowEnd'> & Partial<Pick<WorkspaceSettings, 'embedAllowedOrigins' | 'reminderDelayHours'>>) =>
     request<WorkspaceSettings>('/api/app/workspace', { method: 'PUT', body: JSON.stringify(input) }),
   operators: () => request<Operator[]>('/api/app/operators'),
-  inviteOperator: (input: { email: string; displayName: string }) => request<{ id: string }>('/api/app/operators', { method: 'POST', body: JSON.stringify(input) }),
+  actionAssignees: () => request<Array<Pick<Operator, 'id' | 'displayName'>>>('/api/app/operators/options'),
+  changeOperatorRole: (operatorId: string, role: WorkspaceRole) => request<void>(`/api/app/operators/${encodeURIComponent(operatorId)}/role`, { method: 'PATCH', body: JSON.stringify({ role }) }),
+  inviteOperator: (input: { email: string; displayName: string; role: WorkspaceRole }) => request<{ id: string }>('/api/app/operators', { method: 'POST', body: JSON.stringify(input) }),
   removeOperator: (operatorId: string) => request<void>(`/api/app/operators/${encodeURIComponent(operatorId)}`, { method: 'DELETE' }),
 }
 

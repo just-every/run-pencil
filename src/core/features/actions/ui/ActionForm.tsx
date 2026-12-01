@@ -9,7 +9,7 @@ export function localValue(instant: string, timeZone: string) {
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`
 }
 
-export function ActionForm({ initial, operators, timeZone, busy, submitLabel, onSubmit, children }: { initial: ActionFieldsInput; operators: Operator[]; timeZone: string; busy: boolean; submitLabel: string; onSubmit: (fields: ActionFieldsInput) => void; children?: ReactNode }) {
+export function ActionForm({ initial, operators, timeZone, busy, submitLabel, onSubmit, children }: { initial: ActionFieldsInput; operators: Array<Pick<Operator, 'id' | 'displayName'>>; timeZone: string; busy: boolean; submitLabel: string; onSubmit: (fields: ActionFieldsInput) => void; children?: ReactNode }) {
   const [title, setTitle] = useState(initial.title), [rationale, setRationale] = useState(initial.rationale)
   const [owner, setOwner] = useState(initial.ownerOperatorId), [reviewDate, setReviewDate] = useState(initial.reviewDate)
   const [metric, setMetric] = useState({ ...initial.metric, baselineValue: Number.isFinite(initial.metric.baselineValue) ? String(initial.metric.baselineValue) : '', observed: initial.metric.baselineObservedAt ? localValue(initial.metric.baselineObservedAt, timeZone) : '' })

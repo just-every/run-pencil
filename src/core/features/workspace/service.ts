@@ -32,7 +32,7 @@ export class WorkspaceService {
     operator: { id: string; email: string; displayName: string; createdAt: string; updatedAt: string }
   }) {
     await this.repository.ensureWorkspace({ ...input.workspace, firstRunCompletedAt: input.workspace.updatedAt })
-    await this.repository.ensureOperator({ ...input.operator, workspaceId: input.workspace.id, isSetupOperator: false })
+    await this.repository.ensureOperator({ ...input.operator, workspaceId: input.workspace.id, isSetupOperator: false, role: 'owner' })
   }
 
   async ensurePrimaryWorkspace() {

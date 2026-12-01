@@ -1,4 +1,3 @@
-import { ulid } from 'ulid'
 import type { AuditService } from '../audit'
 import { ConflictError, ForbiddenError, PencilError, ValidationError } from '../../shared/errors'
 import type { AuthRepository } from './repository'
@@ -8,6 +7,7 @@ import type { PencilPlatform } from '../../platform/runtime'
 import { sendAuthMail } from './mailDelivery'
 import { nativeAuthConfiguration } from './native-config'
 import { productAdmission } from './product-admission'
+import { can, canManageRole, type WorkspaceRole } from '../../shared/workspaceRoles'
 
 export type AuthRuntimeConfiguration = { readonly appOrigin: string }
 
@@ -20,6 +20,7 @@ function normalizeEmail(value: string) {
 }
 
 export class AuthService {
+  private invitation?: { email: string; role: WorkspaceRole }
   private readonly deliveredInvitations = new Set<string>()
   readonly native: OperatorAuth
   private readonly binding: D1Database
@@ -45,7 +46,11 @@ export class AuthService {
         return result
       } },
       clientIp: request => config.isLocalDevelopment ? 'loopback' : request.headers.get('CF-Connecting-IP') ?? '',
-      rolePolicy: ({ action, role }) => action !== 'operators:role' && (action !== 'operators:invite' || role === 'owner'),
+      rolePolicy: async ({ action, actor }) => {
+        if (action !== 'operators:invite') return false
+        const operator = await this.repository.findOperatorByAuthId(actor.id)
+        return !!operator && can(operator.role, 'manage operators')
+      },
     })
     this.native = { ...native, bootstrap: async (request, input) => {
       const result = await native.bootstrap(request, input)
@@ -55,18 +60,21 @@ export class AuthService {
   }
 
   private async attachTokenOperator(tokenId: string) {
-    const token = await this.binding.prepare('SELECT operator_id,issuer_id FROM oa_tokens WHERE id=?').bind(tokenId).first<{ operator_id: string; issuer_id: string | null }>()
+    const token = await this.binding.prepare('SELECT t.operator_id,t.issuer_id,o.email FROM oa_tokens t JOIN oa_operators o ON o.id=t.operator_id WHERE t.id=?').bind(tokenId).first<{ operator_id: string; issuer_id: string | null; email: string }>()
     if (!token) throw new Error('The authentication token is missing.')
-    const created = await this.attachOperator(token.operator_id, !token.issuer_id)
-    if (token.issuer_id && created) this.deliveredInvitations.add(created)
+    if (!token.issuer_id) return
+    const role = this.invitation?.email === token.email ? this.invitation.role : undefined
+    if (!role) return
+    const created = await this.attachOperator(token.operator_id, false, role)
+    if (created) this.deliveredInvitations.add(created)
   }
 
-  private async attachOperator(authId: string, setup: boolean) {
+  private async attachOperator(authId: string, setup: boolean, role?: WorkspaceRole) {
     const linked = await this.binding.prepare('SELECT operator_id FROM operator_auth_links WHERE auth_id=?').bind(authId).first()
     if (linked) return
-    const admission = productAdmission(this.binding, authId, setup)
-    await this.binding.batch(admission.statements)
-    return admission.operatorId
+    const admission = productAdmission(this.binding, authId, setup, role)
+    const [inserted] = await this.binding.batch(admission.statements)
+    if (inserted.meta.changes > 0) return admission.operatorId
   }
 
   async ensureSetupOperator(input: { workspaceId: string; email: string }) {
@@ -91,16 +99,25 @@ export class AuthService {
     return !await this.binding.prepare('SELECT id FROM oa_operators LIMIT 1').first()
   }
 
-  async inviteOperator(input: { workspaceId: string; actorOperatorId: string; email: string; displayName: string; runtime: AuthRuntimeConfiguration; request: Request }) {
+  async inviteOperator(input: { workspaceId: string; actorOperatorId: string; actorRole: WorkspaceRole; role?: WorkspaceRole; email: string; displayName: string; runtime: AuthRuntimeConfiguration; request: Request }) {
     const email = normalizeEmail(input.email)
     const displayName = input.displayName.trim()
     if (!displayName || displayName.length > 100) throw new ValidationError('Enter an operator name of at most 100 characters.')
 
+    const role = input.role ?? (input.actorRole === 'owner' ? 'admin' : 'editor')
+    if (role === 'owner') throw new ValidationError('Invite the operator first. You can assign Owner after they accept.')
+    if (!canManageRole(input.actorRole, role)) throw new ForbiddenError('Your workspace role does not have permission to assign this role.')
+
     let created: Awaited<ReturnType<AuthRepository['findOperatorByEmail']>>
     try {
+      const existing = await this.repository.findOperatorByEmail(email)
+      if (existing && (existing.workspaceId !== input.workspaceId || existing.role !== role)) {
+        throw new ConflictError('That address is already in use. Review the operator list.')
+      }
+      this.invitation = { email, role }
       await this.native.invite(input.request, { email, displayName, role: 'owner' })
       created = await this.repository.findOperatorByEmail(email)
-      if (!created) throw new ConflictError('The invited operator could not be found.')
+      if (!created || created.workspaceId !== input.workspaceId || created.role !== role) throw new ConflictError('The invitation or role changed. Reload the operator list.')
       await this.audit.record({
         workspaceId: input.workspaceId,
         kind: 'operator.invited',
@@ -129,7 +146,7 @@ export class AuthService {
         throw new PencilError('INVITATION_RECOVERY_REQUIRED', `The invitation could not finish. The added operator remains to preserve protected workspace access. Sign in again to review operators before retrying.${recoveryAudited ? '' : ' The recovery audit could not be recorded.'}`)
       }
       throw error
-    }
+    } finally { this.invitation = undefined }
     this.deliveredInvitations.delete(created.id)
     return { id: created.id }
   }
@@ -142,8 +159,19 @@ export class AuthService {
     const result = await this.repository.removeOperator(input)
     if (result === 'missing') throw new ValidationError('That operator no longer exists in this workspace.')
     if (result === 'setup-protected') throw new ForbiddenError('The setup operator can remove themselves, but no other operator can remove them.')
+    if (result === 'role-protected') throw new ForbiddenError('Your workspace role does not have permission to remove this operator.')
+    if (result === 'last-owner') throw new ForbiddenError('The last Owner cannot be removed.')
     if (result === 'last-operator') throw new ForbiddenError('The last operator cannot be removed.')
 
+  }
+
+  async changeOperatorRole(input: { workspaceId: string; actorOperatorId: string; targetOperatorId: string; role: WorkspaceRole }) {
+    const result = await this.repository.changeOperatorRole(input)
+    if (result === 'missing') throw new PencilError('NOT_FOUND', 'That operator does not exist in this workspace.')
+    if (result === 'role-protected') throw new ForbiddenError('Your workspace role does not have permission to assign this role or change this operator’s role.')
+    if (result === 'pending') throw new ConflictError('This operator must accept their invitation before becoming Owner.')
+    if (result === 'last-owner') throw new ForbiddenError('The last Owner cannot be demoted.')
+    if (result === 'changed') throw new ConflictError('Operator access changed. Reload the list before trying again.')
   }
 
   async expireSessions(now: string, limit: number) {
@@ -158,6 +186,6 @@ export class AuthService {
     const operator = await this.repository.findOperatorByAuthId(session.operatorId)
     if (!operator) return undefined
     return { id: session.id, expiresAt: new Date(session.expiresAt).toISOString(), operatorId: operator.id,
-      email: operator.email, displayName: operator.displayName, workspaceId: operator.workspaceId }
+      email: operator.email, displayName: operator.displayName, workspaceId: operator.workspaceId, role: operator.role }
   }
 }

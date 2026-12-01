@@ -1,3 +1,5 @@
+import { useRouteContext } from '@tanstack/react-router'
+import { can } from '../../../shared/workspaceRoles'
 import { AnalysisAttentionPanel } from './AnalysisAttentionPanel'
 import { ProviderConnection } from './ProviderConnection'
 import './analysis.css'
@@ -26,6 +28,7 @@ function PolicyForm({ policies, onSaved }: { policies: Policies; onSaved: (polic
 }
 
 export function AnalysisPage() {
+  const { role } = useRouteContext({ from: '/app' })
   const [data, setData] = useState<{ timeZone: string; provider: ProviderStatus; policies: Policies; runs: RunSummary[]; usage: UsageRow[] }>(), [error, setError] = useState<string>()
   useQuietRefresh(() => analysisApi.overview().then(next => setData(current => current ? keepIfSame(current, next) : current)))
   useEffect(() => { analysisApi.overview().then(setData).catch(reason => setError(reason instanceof Error ? reason.message : 'Analysis could not load.')) }, [])
@@ -48,14 +51,14 @@ export function AnalysisPage() {
         </li>)}</ul> : <p className="muted">No analysis yet. Request one for a revision with completed responses.</p>}
       </section>
       <div style={{ display: 'grid', gap: '1.25rem', minWidth: 0 }}>
-        <section className="panel analysis-card" aria-labelledby="provider-title"><p className="eyebrow" id="provider-title">Provider</p><ProviderNote provider={data.provider} /><ProviderConnection onChanged={() => { void analysisApi.overview().then(setData).catch(reason => setError(reason.message)) }} /></section><AnalysisAttentionPanel timeZone={data.timeZone}/>
+        <section className="panel analysis-card" aria-labelledby="provider-title"><p className="eyebrow" id="provider-title">Provider</p><ProviderNote provider={data.provider} />{can(role, 'manage connections') ? <ProviderConnection onChanged={() => { void analysisApi.overview().then(setData).catch(reason => setError(reason.message)) }} /> : null}</section><AnalysisAttentionPanel timeZone={data.timeZone}/>
         <section className="panel analysis-card" aria-labelledby="usage-title">
           <p className="eyebrow" id="usage-title">Usage by day and feature ({data.timeZone})</p>
           {data.usage.length ? <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Usage table" className="focus-ring"><table className="analysis-table"><thead><tr><th>Day</th><th>Feature</th><th>Calls</th><th>Tokens in / out</th><th>Cost</th></tr></thead>
             <tbody>{data.usage.map(row => <tr key={`${row.day}:${row.feature}`}><td>{shortDay(row.day)}</td><td>{row.feature}</td><td>{row.calls}</td><td>{row.inputTokens?.toLocaleString() ?? 'Unknown'} / {row.outputTokens?.toLocaleString() ?? 'Unknown'}{row.unknownInputCalls || row.unknownOutputCalls ? ' + unreported usage' : ''}</td><td>{row.costMicrousd === null ? 'Not reported' : `US$${(row.costMicrousd / 1_000_000).toFixed(4)}${row.unreportedCalls ? ` + ${row.unreportedCalls} unreported` : ''}`}</td></tr>)}</tbody></table></div>
             : <p className="muted">No provider call yet.</p>}
         </section>
-        <section className="panel analysis-card" aria-labelledby="policy-title"><p className="eyebrow" id="policy-title">Settings</p><PolicyForm policies={data.policies} onSaved={policies => setData({ ...data, policies })} /></section>
+        {can(role, 'manage settings') ? <section className="panel analysis-card" aria-labelledby="policy-title"><p className="eyebrow" id="policy-title">Settings</p><PolicyForm policies={data.policies} onSaved={policies => setData({ ...data, policies })} /></section> : null}
       </div>
     </div> : null}
   </section>

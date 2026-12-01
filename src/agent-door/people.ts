@@ -1,23 +1,22 @@
-import { isActiveOperator, type Operator } from '../base/operator-auth/index.mjs'
+import type { WorkspaceRole } from '../core/shared/workspaceRoles'
 import type { PeopleAdapter, Person } from '../base/agent-door/index.ts'
 import type { PencilServices } from '../core/app/services'
 
-export interface NativeOperator extends Person { workspaceId: string }
+export interface NativeOperator extends Person { workspaceId: string; role: WorkspaceRole }
 
 /** Product IDs, authenticated through the existing operator-auth link. Reads never admit people. */
 export function pencilPeople(db: D1Database, services: PencilServices) {
   async function nativeOperator(id: string): Promise<NativeOperator | null> {
-    const row = await db.prepare(`SELECT p.id,p.workspace_id AS workspaceId,o.email,o.display_name AS name,o.role,o.status,o.version,o.created_at AS createdAt
+    const row = await db.prepare(`SELECT p.id,p.workspace_id AS workspaceId,o.email,o.display_name AS name,p.role,o.status
       FROM operators p JOIN operator_auth_links l ON l.operator_id=p.id
       JOIN oa_operators o ON o.id=l.auth_id WHERE p.id=?`).bind(id)
-      .first<{ id: string; workspaceId: string; email: string; name: string; role: string; status: string; version: number; createdAt: number }>()
-    if (!row) return null
-    if (!isActiveOperator({ ...row, displayName: row.name } as Operator)) return null
+      .first<{ id: string; workspaceId: string; email: string; name: string; role: WorkspaceRole; status: string }>()
+    if (row?.status !== 'active') return null
     return { id: row.id, workspaceId: row.workspaceId, email: row.email, name: row.name, role: row.role, active: true }
   }
   const owner = () => db.prepare(`SELECT p.id FROM operators p
     JOIN operator_auth_links l ON l.operator_id=p.id JOIN oa_operators o ON o.id=l.auth_id
-    WHERE p.is_setup_operator=1 AND o.role='owner' ORDER BY p.created_at,p.id LIMIT 1`).first<{ id: string }>()
+    WHERE p.is_setup_operator=1 AND p.role='owner' AND o.status='active' ORDER BY p.created_at,p.id LIMIT 1`).first<{ id: string }>()
   const settings = () => db.prepare('SELECT owner_id FROM bs_settings WHERE singleton=1 AND stopped=0')
     .first<{ owner_id: string | null }>()
   const people: PeopleAdapter = {
