@@ -2,11 +2,35 @@
   "version": "0.7.2",
   "previousVersion": "0.7.1",
   "date": "2026-12-01",
-  "contractChanges": {},
+  "contractChanges": {
+    "OPER-001": {
+      "change": "changed",
+      "summary": "ROLE-001 supersedes equal operator authority. Existing active workspaces retain an Owner and other operators become Admins.",
+      "was": "Every operator could see and act on every workspace resource.",
+      "now": "Workspace authority follows ROLE-001. An upgraded workspace keeps an active Owner and its other operators become Admins."
+    },
+    "OPER-002": {
+      "change": "changed",
+      "summary": "Owners and Admins manage operator access within their role. At least one active Owner must remain.",
+      "was": "Any operator could invite and remove peers, subject to setup-operator and last-operator protection.",
+      "now": "Owners assign all roles. Admins manage Editors, Analysts and Viewers. A workspace must retain an active Owner."
+    },
+    "ROLE-001": {
+      "change": "changed",
+      "summary": "Settings assigns five workspace roles. Worker and page access use the current role, and Viewer reports use aggregate disclosure protection.",
+      "was": "Workspace roles were a target with no server-side enforcement.",
+      "now": "All operators have one of five roles. Server routes enforce permissions, and Viewers use disclosure-protected aggregate reports."
+    }
+  },
   "proseChanges": [],
   "extensionPointChanges": [],
-  "migrations": [],
-  "breaking": false,
-  "publicReleaseNotes": "Pencil 0.7.2 takes Run Edit Run's Business relay mail. Deploy with `MAIL_PROVIDER=rer`, the `MAIL_FROM` and `MAIL_RELAY_URL` the Business assigned and its `MAIL_API_KEY`: the owner's sign-in links, response notices and Daily digests go through Base's owner relay sender, and mail to anyone else is refused before it is sent and shows as failed. SendGrid, Resend and mail off (`none`) are unchanged.\n\nBack up Pencil 0.7.1 before updating in place. 0.7.2 adds no migration and pins rer 0.2.143.",
-  "agentUpdateInstructions": "Back up Pencil 0.7.1 before updating in place. 0.7.2 adds no migration and pins rer 0.2.143; deploy the new source with the existing receipt and secrets. To use a Run Edit Run Business's relay, deploy with MAIL_PROVIDER=rer, MAIL_FROM, MAIL_RELAY_URL and MAIL_API_KEY: deploy.json fixes MAIL_RECIPIENTS=owner, so only SEED_ADMIN_EMAIL is mailed and every other recipient is refused before a request. Keep existing provider configuration where the workspace needs mail to others."
+  "migrations": [
+    {
+      "id": "0080_workspace_roles.sql",
+      "buyerSteps": "Back up before applying the migration. Review workspace roles after upgrading, especially the Owner and any operators who need narrower access."
+    }
+  ],
+  "breaking": true,
+  "publicReleaseNotes": "Pencil 0.7.2 takes Run Edit Run's Business relay mail. Deploy with `MAIL_PROVIDER=rer`, the `MAIL_FROM` and `MAIL_RELAY_URL` the Business assigned and its `MAIL_API_KEY`: the owner's sign-in links, response notices and Daily digests go through Base's owner relay sender, and mail to anyone else is refused before it is sent and shows as failed. SendGrid, Resend and mail off (`none`) are unchanged.\n\nBack up Pencil 0.7.1 before updating in place. Workspace roles add migration 0080. The setup operator remains Owner when active, or the first active operator becomes Owner in an older workspace. Other operators become Admins.",
+  "agentUpdateInstructions": "Back up Pencil 0.7.1 before updating in place. Apply the additive workspace role migration and preserve at least one active Owner. Keep the rer 0.2.143 pin and existing provider configuration. To use a Run Edit Run Business's relay, deploy with MAIL_PROVIDER=rer, MAIL_FROM, MAIL_RELAY_URL and MAIL_API_KEY: deploy.json fixes MAIL_RECIPIENTS=owner, so only SEED_ADMIN_EMAIL is mailed and every other recipient is refused before a request. Keep existing provider configuration where the workspace needs mail to others."
 }

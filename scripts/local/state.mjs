@@ -36,6 +36,11 @@ export async function localOwners(root) {
  const db = new DatabaseSync(path, { readOnly: true });
  try {
   const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(row => row.name));
+  if (tables.has('operator_auth_links') && db.prepare("SELECT 1 FROM pragma_table_info('operators') WHERE name='role'").get()) {
+   return db.prepare(`SELECT a.email FROM operators p JOIN operator_auth_links l ON l.operator_id=p.id
+     JOIN oa_operators a ON a.id=l.auth_id WHERE p.role='owner' AND a.status='active'
+     ORDER BY p.is_setup_operator DESC,p.created_at,p.id`).all().map(row => row.email);
+  }
   const owners = tables.has('oa_operators') ? db.prepare("SELECT email FROM oa_operators WHERE role='owner' AND status='active'").all() : [];
   if (!owners.length && tables.has('operators')) owners.push(...db.prepare('SELECT email FROM operators WHERE is_setup_operator=1').all());
   return [...new Set(owners.map(row => row.email))];

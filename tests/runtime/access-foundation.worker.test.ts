@@ -40,7 +40,7 @@ contract(['BASE-INPUT-001', 'BASE-ACCESS-004'], 'every private mutation route re
   }
   expect(await snapshot()).toEqual(before)
 }, 60_000)
-contract(['OPER-001', 'BASE-ACCESS-004'], 'a second equal operator edits another operators flow while foreign workspace IDs never become ownership authority', async () => {
+contract(['OPER-001', 'BASE-ACCESS-004'], 'an Admin edits another operator’s flow while foreign workspace IDs never become ownership authority', async () => {
   const f = await foundationFixture('equal-operators')
   await f.add({ kind: 'question', questionType: 'short_text', prompt: 'Original', required: true })
   await f.add({ kind: 'completion', questionType: null, prompt: 'Done' })

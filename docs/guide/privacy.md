@@ -38,7 +38,15 @@ One exception to "nothing from outside" is deliberate. Your business logo is sto
 
 **Sessions are short lived and revocable.** After sign-in, Pencil sets a secure, HTTP-only cookie that lasts up to 30 days. **Sign out** ends it. Every private page and every private server call checks the session on its own, so being on one page never grants access to another, and every change is checked on the server. Removing an operator erases their sessions and sign-in credentials.
 
-**Everyone on the team is equal.** Every operator can see and change every flow, response and recipient. There are no roles. In **Settings**, under **Operator access**, any operator can use **Invite an operator** (a name and email address) and can remove any other operator. The setup operator can only be removed by themselves, and the last operator cannot be removed. Because there is no narrower access, invite only people you trust with all your data.
+Open **Settings → Operator access** to invite people or change their roles.
+
+- **Owner** manages the workspace, assigns all five roles and can download full backups.
+- **Admin** manages workspace settings, connections, retention and operators with Editor, Analyst or Viewer roles. Owners assign Owner and Admin.
+- **Editor** builds, publishes and distributes forms and can read and export their results.
+- **Analyst** reads and exports results, runs analysis and creates actions.
+- **Viewer** reads aggregate reports, including saved views with disclosure protection. The response ledger and raw exports are unavailable.
+
+Choose a role when inviting someone. To assign Owner, wait for the operator to accept their invitation, then select **Owner** on their row. At least one active Owner must remain. The operator who set up the workspace can remove their own access after another Owner is active.
 
 **Secrets stay on the server.** Keys and secrets are never included in what your browser downloads, in logs or in error messages. If a required setting is missing, Pencil refuses to start and names it, rather than running in a weakened state.
 

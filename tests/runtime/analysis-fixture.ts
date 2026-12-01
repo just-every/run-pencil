@@ -29,7 +29,7 @@ export const recommend = (title: string, themeIndexes: number[]) => ({ title, ra
 export async function analysisHttp(bindings: Partial<WorkerBindings> = aiBindings, label = crypto.randomUUID().slice(0, 8), withScore = false) {
   const workspaceId = crypto.randomUUID(), operatorId = crypto.randomUUID(), sessionId = crypto.randomUUID(), token = opaqueToken(), now = new Date().toISOString()
   await env.DB.prepare("INSERT INTO workspaces(id,name,time_zone,sending_window_start,sending_window_end,created_at,updated_at) VALUES(?,'Analysis proof','UTC','09:00','17:00',?,?)").bind(workspaceId, now, now).run()
-  await env.DB.prepare("INSERT INTO operators(id,workspace_id,email,display_name,is_setup_operator,created_at,updated_at) VALUES(?,?,?,'Analyst',0,?,?)").bind(operatorId, workspaceId, `${operatorId}@operators.example.test`, now, now).run()
+  await env.DB.prepare("INSERT INTO operators(id,workspace_id,email,display_name,is_setup_operator,created_at,updated_at,role) VALUES(?,?,?,'Analyst',0,?,?,'owner')").bind(operatorId, workspaceId, `${operatorId}@operators.example.test`, now, now).run()
   await env.DB.prepare("INSERT INTO oa_sessions(id,token_hash,operator_id,operator_version,kind,created_at,expires_at) VALUES(?,?,?,1,'native',?,?)").bind(sessionId, await hashToken(env.SESSION_SECRET, 'session', token), operatorId, Date.now(), Date.now() + 3600000).run()
   const platform = createPencilPlatform('http://localhost', { ...env, ...bindings } as WorkerBindings)
   const services = await initializePencil(platform)

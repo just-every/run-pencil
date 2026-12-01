@@ -14,7 +14,7 @@
     { "name": "Jotform", "edition": null }
   ],
   "description": "Collect feedback, understand responses, and turn insights into assigned actions.",
-  "scope": "One business, one shared workspace, equal operators with no roles.",
+  "scope": "One business, one shared workspace with Owner, Admin, Editor, Analyst and Viewer roles.",
   "capabilities": [
     {
       "id": "landing",
@@ -41,8 +41,9 @@
     },
     {
       "id": "operators",
-      "description": "Equal operators with no roles, invited and removed in settings, whose sign-in depends on mail.",
+      "description": "Workspace roles, invitations and removal in Settings, with sign-in by email.",
       "clauses": [
+        "ROLE-001",
         "OPER-001",
         "OPER-002",
         "OPER-003"
@@ -255,7 +256,7 @@
   ],
   "nonGoals": [
     "Multiple workspaces",
-    "Roles and permissions",
+    "Per-form access and folders",
     "Agency management",
     "Payments beyond one-time Stripe Checkout charges in USD: tax, coupons, receipts, subscriptions, donations, other payment methods and refunds",
     "Appointment scheduling",

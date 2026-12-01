@@ -22,7 +22,7 @@ Pencil is a self-hosted form builder for one business. You build short forms tha
 
 ## Who it is for
 
-Pencil is built for one business with one shared workspace. Everyone who signs in is an operator, and every operator can see and change everything. There are no roles and no separate workspaces. If that fits you, you get a feedback and lead-capture tool you fully own and can change, because the whole product is the source code in the repository.
+Pencil is built for one business with one shared workspace. Operators have workspace roles for administration, editing, analysis or aggregate reporting. See [Operator access](privacy.md#for-you-and-your-team) for the five roles. If that fits you, you get a feedback and lead-capture tool you fully own and can change, because the whole product is the source code in the repository.
 
 ## What is not in this release
 

@@ -20,7 +20,7 @@ function normalizeEmail(value: string) {
 }
 
 export class AuthService {
-  private invitation?: { email: string; role: WorkspaceRole }
+  private invitation?: { email: string; role: WorkspaceRole; workspaceId: string }
   private readonly deliveredInvitations = new Set<string>()
   readonly native: OperatorAuth
   private readonly binding: D1Database
@@ -63,16 +63,16 @@ export class AuthService {
     const token = await this.binding.prepare('SELECT t.operator_id,t.issuer_id,o.email FROM oa_tokens t JOIN oa_operators o ON o.id=t.operator_id WHERE t.id=?').bind(tokenId).first<{ operator_id: string; issuer_id: string | null; email: string }>()
     if (!token) throw new Error('The authentication token is missing.')
     if (!token.issuer_id) return
-    const role = this.invitation?.email === token.email ? this.invitation.role : undefined
-    if (!role) return
-    const created = await this.attachOperator(token.operator_id, false, role)
+    const invitation = this.invitation
+    if (!invitation || invitation.email !== token.email) return
+    const created = await this.attachOperator(token.operator_id, false, invitation.role, invitation.workspaceId)
     if (created) this.deliveredInvitations.add(created)
   }
 
-  private async attachOperator(authId: string, setup: boolean, role?: WorkspaceRole) {
+  private async attachOperator(authId: string, setup: boolean, role?: WorkspaceRole, workspaceId?: string) {
     const linked = await this.binding.prepare('SELECT operator_id FROM operator_auth_links WHERE auth_id=?').bind(authId).first()
     if (linked) return
-    const admission = productAdmission(this.binding, authId, setup, role)
+    const admission = productAdmission(this.binding, authId, setup, role, workspaceId)
     const [inserted] = await this.binding.batch(admission.statements)
     if (inserted.meta.changes > 0) return admission.operatorId
   }
@@ -114,7 +114,7 @@ export class AuthService {
       if (existing && (existing.workspaceId !== input.workspaceId || existing.role !== role)) {
         throw new ConflictError('That address is already in use. Review the operator list.')
       }
-      this.invitation = { email, role }
+      this.invitation = { email, role, workspaceId: input.workspaceId }
       await this.native.invite(input.request, { email, displayName, role: 'owner' })
       created = await this.repository.findOperatorByEmail(email)
       if (!created || created.workspaceId !== input.workspaceId || created.role !== role) throw new ConflictError('The invitation or role changed. Reload the operator list.')

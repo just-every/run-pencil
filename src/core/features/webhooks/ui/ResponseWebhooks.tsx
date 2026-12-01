@@ -31,7 +31,7 @@ export function ResponseWebhooks() {
     <details className="webhook-contract"><summary className="focus-ring">What the receiver gets</summary>
       <p className="muted">A <code>POST</code> of JSON with <code>{eventTypes.join(', ')}</code> events. Headers: <code>Pencil-Event-Id</code>, <code>Pencil-Event-Type</code>, <code>Pencil-Timestamp</code> (Unix seconds) and <code>Pencil-Signature: sha256=&lt;hex&gt;</code>, an HMAC-SHA256 of the exact body, keyed by the signing secret. Reject a <code>sentAt</code> older than five minutes. A failed delivery is retried with growing waits for 24 hours with the same event ID, so keep a list of event IDs you already handled. Answer 2xx to confirm.</p>
     </details>
-    <p className="muted">Only the installation owner can add, pause, rotate or remove an endpoint. An endpoint that fails for 24 hours is disabled and raises an alert.</p>
+    <p className="muted">Owners and Admins can add, pause, rotate or remove an endpoint. An endpoint that fails for 24 hours is disabled and raises an alert.</p>
     {error ? <p className="status-note" data-tone="error" role="alert">{error}</p> : null}
     {notice ? <p className="status-note" role="status">{notice}</p> : null}
     <form onSubmit={add}>

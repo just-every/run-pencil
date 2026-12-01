@@ -8,8 +8,8 @@ import { googleHttp } from './google-import-http'
 
 export const previewImage = { mime: 'image/png', base64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jU1sAAAAASUVORK5CYII=', alt: 'A small blue mark' }
 
-export async function previewFixture() {
-  const f = await googleHttp(), slug = `preview-${crypto.randomUUID()}`
+export async function previewFixture(role: 'admin' | 'owner' = 'admin') {
+  const f = await googleHttp(undefined, role), slug = `preview-${crypto.randomUUID()}`
   const created = await f.call('/api/app/flows', { title: 'Customer feedback', slug })
   expect(created.status).toBe(201)
   const { id } = await created.json() as { id: string }, base = `/api/app/flows/${id}`

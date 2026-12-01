@@ -13,10 +13,8 @@ export async function privacyRequestJourney(f: Fixture, receiver: string) {
     return response.status === 204 ? undefined : response.json()
   }
   const call = async (path: string, body?: unknown, method?: string) => accepted(await f.call(path, body, { method }))
-  await env.DB.prepare("UPDATE oa_operators SET role='admin' WHERE id=?").bind(f.lead.operatorId).run()
-  await env.DB.prepare('UPDATE oa_sessions SET operator_version=(SELECT version FROM oa_operators WHERE id=operator_id) WHERE operator_id=?').bind(f.lead.operatorId).run()
-  await env.DB.prepare("UPDATE oa_operators SET role='member' WHERE id=?").bind(f.owner.operatorId).run()
-  await env.DB.prepare('UPDATE oa_sessions SET operator_version=(SELECT version FROM oa_operators WHERE id=operator_id) WHERE operator_id=?').bind(f.owner.operatorId).run()
+  await env.DB.prepare("UPDATE operators SET role='admin' WHERE id=?").bind(f.lead.operatorId).run()
+  await env.DB.prepare("UPDATE operators SET role='editor' WHERE id=?").bind(f.owner.operatorId).run()
   const foreign = await actionsHttp({}, 'privacy-foreign-' + crypto.randomUUID().slice(0, 8))
   await foreign.respond('Short', mailbox)
   const foreignId = (await env.DB.prepare('SELECT id FROM responses WHERE workspace_id=?').bind(foreign.workspaceId).first<{id:string}>())!.id

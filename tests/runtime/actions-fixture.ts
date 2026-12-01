@@ -10,7 +10,7 @@ type Call = (path: string, body?: unknown, options?: { auth?: boolean; method?: 
 
 async function operator(workspaceId: string, name: string) {
   const operatorId = crypto.randomUUID(), sessionId = crypto.randomUUID(), token = opaqueToken(), now = new Date().toISOString()
-  await env.DB.prepare("INSERT INTO operators(id,workspace_id,email,display_name,is_setup_operator,created_at,updated_at) VALUES(?,?,?,?,0,?,?)").bind(operatorId, workspaceId, `${operatorId}@operators.example.test`, name, now, now).run()
+  await env.DB.prepare("INSERT INTO operators(id,workspace_id,email,display_name,is_setup_operator,created_at,updated_at,role) VALUES(?,?,?,?,0,?,?,'owner')").bind(operatorId, workspaceId, `${operatorId}@operators.example.test`, name, now, now).run()
   await env.DB.prepare("INSERT INTO oa_sessions(id,token_hash,operator_id,operator_version,kind,created_at,expires_at) VALUES(?,?,?,1,'native',?,?)").bind(sessionId, await hashToken(env.SESSION_SECRET, 'session', token), operatorId, Date.now(), Date.now() + 3600000).run()
   return { operatorId, sessionId, token }
 }

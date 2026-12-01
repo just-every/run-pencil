@@ -60,7 +60,7 @@ contract(['ROLE-001'], 'five native workspace roles enforce operator routes and 
   const call = checked(owner)
   const admin = await invite(owner, 'admin', 'role-admin@example.test')
   const editor = await invite(owner, 'editor', 'role-editor@example.test')
-  const analyst = await invite(owner, 'analyst', 'role-analyst@example.test')
+  const analyst = await invite(admin.request, 'analyst', 'role-analyst@example.test')
   const viewer = await invite(owner, 'viewer', 'role-viewer@example.test')
   const clients: Record<WorkspaceRole, Client> = { owner, admin: admin.request, editor: editor.request, analyst: analyst.request, viewer: viewer.request }
   expect((await call<Operator[]>('/api/app/operators')).map(person => person.role).sort()).toEqual([...workspaceRoles].sort())
@@ -94,11 +94,14 @@ contract(['ROLE-001'], 'five native workspace roles enforce operator routes and 
     { path: '/api/app/actions', allowed: researchers, permission: 'manage actions' },
     { path: '/api/app/operators', allowed: managers, permission: 'manage operators' },
     { path: '/api/app/connections/task', allowed: managers, permission: 'manage connections' },
+    { path: '/api/app/connections/task', method: 'DELETE', data: {}, allowed: managers, permission: 'manage connections' },
     { path: scenario.path + '/retention', allowed: managers, permission: 'manage retention' },
     { path: '/api/app/audit', allowed: managers, permission: 'read audit log' },
     { path: '/api/app/workspace', method: 'PUT', data: { timeZone: 'UTC', sendingWindowStart: '09:00', sendingWindowEnd: '17:00' }, allowed: managers, permission: 'manage settings' },
   ]
   for (const role of all) {
+    const session = await checked(clients[role])('/auth/session')
+    expect(session).toMatchObject({ operator: { role } })
     for (const { path, method, data, allowed, permission } of cases) {
       const response = await clients[role](path, data, method)
       if (allowed.includes(role)) expect(response.status, `${role} ${path}`).toBe(200)

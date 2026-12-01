@@ -26,12 +26,10 @@ contract(['GOV-003','DATA-002','PART-002','BASE-DATA-002'],'owner opt-in gives o
     expect((await other.call(path)).status).toBe(404)
     expect((await f.call(path,{days:30,legalHold:false,version:0,confirmAutomaticDeletion:false},'PUT')).status).toBe(403)
     expect((await current()).days).toBeNull()
-    await env.DB.prepare("UPDATE oa_operators SET role='member' WHERE id=?").bind(f.operatorId).run()
-    await env.DB.prepare('UPDATE oa_sessions SET operator_version=(SELECT version FROM oa_operators WHERE id=operator_id) WHERE operator_id=?').bind(f.operatorId).run()
+    await env.DB.prepare("UPDATE operators SET role='editor' WHERE id=?").bind(f.operatorId).run()
     expect((await f.call(path)).status).toBe(403)
     expect((await f.call(path,{days:null,legalHold:true,version:0,confirmAutomaticDeletion:false},'PUT')).status).toBe(403)
-    await env.DB.prepare("UPDATE oa_operators SET role='owner' WHERE id=?").bind(f.operatorId).run()
-    await env.DB.prepare('UPDATE oa_sessions SET operator_version=(SELECT version FROM oa_operators WHERE id=operator_id) WHERE operator_id=?').bind(f.operatorId).run()
+    await env.DB.prepare("UPDATE operators SET role='owner' WHERE id=?").bind(f.operatorId).run()
     const ids:string[]=[]
     const start=async()=>{const r=await f.call(`/api/public/flows/${f.slug}/sessions`,{deviceClass:'desktop',source:'direct'});expect(r.status).toBe(201);return r.json() as Promise<any>}
     for(let i=0;i<6;i++){

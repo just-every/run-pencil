@@ -22,8 +22,8 @@ const seroval = require(require.resolve('seroval', { paths: [serverDependencies]
 const { defaultSerovalPlugins } = require(require.resolve('@tanstack/router-core', { paths: [serverDependencies] }))
 const rpcHeaders = { Origin: origin, 'Sec-Fetch-Site': 'same-origin', 'x-tsr-serverFn': 'true', Accept: 'application/json' }
 
-async function login(request: APIRequestContext) {
-  const email = operatorEmail()
+async function login(request: APIRequestContext, role: 'admin' | 'owner' = 'admin') {
+  const email = operatorEmail(role)
   expect((await request.post('/auth/magic-link', { headers: appHeaders, data: { email } })).status()).toBe(202)
   const inbox = await developmentInbox(path => request.get(path, { headers: devKeyHeaders }), email)
   const response = await request.post('/auth/confirm', { headers: { Origin: new URL(process.env.PENCIL_E2E_BASE_URL!).origin }, data: { token: inbox.messages[0].magicLinkToken },  maxRedirects: 0 })
@@ -187,5 +187,5 @@ contract('DIST-020', 'emitted Worker serves revision previews and canonical-only
 contract(['DIST-020','BASE-DATA-001'], 'owner browser backup restores preview image bytes with the same archive checksum', async ({page,request},info) => {
   test.setTimeout(120_000)
   const {previewBackupJourney}=await import('./preview-backup-journey')
-  await previewBackupJourney(page,request,await login(request),info.project.name)
+  await previewBackupJourney(page,request,await login(request, 'owner'),info.project.name)
 })

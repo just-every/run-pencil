@@ -11,7 +11,7 @@ import { devKeyHeaders } from '../helpers/dev-key.mjs'
 export const logo = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jU1sAAAAASUVORK5CYII=', 'base64')
 export async function signInBrand(page: Page) {
   const origin = process.env.PENCIL_E2E_BASE_URL!
-  const email = operatorEmail()
+  const email = operatorEmail('owner')
   expect((await page.request.post('/auth/magic-link', { headers: { Origin: origin }, data: { email } })).status()).toBe(202)
   const inbox = await developmentInbox(path => page.request.get(path, { headers: devKeyHeaders }), email)
   expect(inbox.messages).toHaveLength(1)

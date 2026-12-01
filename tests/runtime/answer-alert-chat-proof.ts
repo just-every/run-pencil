@@ -13,8 +13,7 @@ const accepted=async<T>(response:Response,status=200)=>{expect(response.status,a
 export async function proveAnswerAlertChat() {
   expect((await fetch(receiver+'/__control/reset',{method:'POST',body:'{}'})).status).toBe(200)
   const f=await actionsHttp({},'alert-chat-'+crypto.randomUUID().slice(0,6))
-  await env.DB.prepare("UPDATE oa_operators SET role='owner' WHERE id=?").bind(f.lead.operatorId).run()
-  await env.DB.prepare('UPDATE oa_sessions SET operator_version=(SELECT version FROM oa_operators WHERE id=operator_id) WHERE operator_id=?').bind(f.lead.operatorId).run()
+  await env.DB.prepare("UPDATE operators SET role='owner' WHERE id=?").bind(f.lead.operatorId).run()
   const slug='synthetic-pencil-chat-alert-'+crypto.randomUUID(),title='Synthetic chat answer alert'
   const flow=await accepted<{id:string}>(await f.call('/api/app/flows',{title,slug}),201),base='/api/app/flows/'+flow.id
   ownNotificationFixture({flow:{flowId:flow.id}})

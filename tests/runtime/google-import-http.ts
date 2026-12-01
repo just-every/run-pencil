@@ -7,10 +7,10 @@ import type { ImportInput, ImportReview } from '../../src/core/features/importin
 // Each request comes from its own address so a fixture's many calls never share one per-minute public rate window.
 let serial = 0
 export type ImportJob = { id: string; state: string; checkpoint: number; total: number }
-export async function googleHttp(workspace = crypto.randomUUID()) {
+export async function googleHttp(workspace = crypto.randomUUID(), role: 'admin' | 'owner' = 'admin') {
   const operatorId = crypto.randomUUID(), sessionId = crypto.randomUUID(), token = opaqueToken(), now = new Date().toISOString()
   await env.DB.prepare("INSERT OR IGNORE INTO workspaces(id,name,time_zone,sending_window_start,sending_window_end,created_at,updated_at) VALUES(?,'Google route proof','UTC','09:00','17:00',?,?)").bind(workspace, now, now).run()
-  await env.DB.prepare("INSERT INTO operators(id,workspace_id,email,display_name,is_setup_operator,created_at,updated_at) VALUES(?,?,?,'Route importer',0,?,?)").bind(operatorId, workspace, `${operatorId}@example.test`, now, now).run()
+  await env.DB.prepare("INSERT INTO operators(id,workspace_id,email,display_name,is_setup_operator,created_at,updated_at,role) VALUES(?,?,?,'Route importer',0,?,?,?)").bind(operatorId, workspace, `${operatorId}@example.test`, now, now, role).run()
   await env.DB.prepare("INSERT INTO oa_sessions(id,token_hash,operator_id,operator_version,kind,created_at,expires_at) VALUES(?,?,?,1,'native',?,?)").bind(sessionId, await hashToken(env.SESSION_SECRET, 'session', token), operatorId, Date.now(), Date.now() + 3600000).run()
   const app = createWorkerApp(undefined, createPencilPlatform('http://localhost', env))
   const call = (path: string, body?: unknown, options: { auth?: boolean; method?: string; accept?: string; origin?: string } = {}) => app.request(`http://localhost${path}`, { method: options.method ?? (body === undefined ? 'GET' : 'POST'), headers: { Host: 'localhost', Origin: options.origin ?? 'http://localhost', Cookie: options.auth === false ? '' : `operator_session_local_80=${token}`, 'Content-Type': 'application/json', 'CF-Connecting-IP': `198.18.${(++serial >> 8) & 255}.${serial & 255}`, ...(options.accept ? { Accept: options.accept } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })

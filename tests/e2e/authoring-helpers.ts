@@ -20,7 +20,7 @@ export async function signInEmptyWorkspace(page: Page) {
   const now = new Date().toISOString()
   try {
     db.prepare(`INSERT INTO workspaces(id,name,time_zone,sending_window_start,sending_window_end,created_at,updated_at) VALUES (?,'Synthetic business','UTC','09:00','17:00',?,?)`).run(workspace, now, now)
-    db.prepare(`INSERT INTO operators(id,workspace_id,email,display_name,is_setup_operator,created_at,updated_at) VALUES (?,?,?,'Synthetic operator',0,?,?)`).run(ulid(), workspace, email, now, now)
+    db.prepare(`INSERT INTO operators(id,workspace_id,email,display_name,is_setup_operator,created_at,updated_at,role) VALUES (?,?,?,'Synthetic operator',0,?,?,'owner')`).run(ulid(), workspace, email, now, now)
   } finally { db.close() }
   await page.getByLabel('Operator email').fill(email)
   await page.getByRole('button', { name: /Send.*link/i }).click()

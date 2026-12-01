@@ -9,6 +9,6 @@ export function GoogleConnection(){
  <label className="inspector-field">Google OAuth client ID<input className="text-input" autoComplete="off" value={clientId} disabled={busy} required onChange={e=>setId(e.target.value)}/></label>
  <label className="inspector-field">Google OAuth client secret<input className="text-input" type="password" autoComplete="new-password" value={clientSecret} disabled={busy} required onChange={e=>setSecret(e.target.value)}/></label>
  <button className="secondary-button focus-ring" disabled={busy} type="submit">Connect Google</button></form>
- {connected?<button className="quiet-button focus-ring" type="button" disabled={busy} onClick={()=>{setBusy(true);void fetch('/api/app/connections/google',{method:'DELETE'}).then(r=>{if(!r.ok)throw new Error('Only the owner can disconnect Google.');setConnected(false)}).catch(e=>setError((e as Error).message)).finally(()=>setBusy(false))}}>Disconnect Google</button>:null}
+ {connected?<button className="quiet-button focus-ring" type="button" disabled={busy} onClick={()=>{setBusy(true);void fetch('/api/app/connections/google',{method:'DELETE'}).then(r=>{if(!r.ok)throw new Error('Owners and Admins can disconnect Google.');setConnected(false)}).catch(e=>setError((e as Error).message)).finally(()=>setBusy(false))}}>Disconnect Google</button>:null}
  {error?<p role="alert">{error}</p>:null}</section>
 }

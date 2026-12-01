@@ -20,7 +20,7 @@ export function OperatorAccess({ initialOperators, operatorId, actorRole }: { in
   const [needsRefresh, setNeedsRefresh] = useState(false)
   const [sessionEnded, setSessionEnded] = useState(false)
   const [needsEmailProof, setNeedsEmailProof] = useState(false)
-  useProtectUnsavedChanges(!!email || !!name)
+  useProtectUnsavedChanges(!!email || !!name || inviteRole !== 'editor')
   const { dirty } = useUnsavedChanges()
   const refresh = async (outcome?: Notice) => {
     try { setOperators(await api.operators()); setNeedsRefresh(false); setNotice(outcome) }

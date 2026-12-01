@@ -48,7 +48,7 @@ export function TaskConnection({ onSaved }: { onSaved: () => void }) {
     <h3 id="task-connection-title">Connection</h3>
     <label className="inspector-field">Task service<select className="text-input" value={isTodoist(url) ? 'todoist' : 'webhook'} disabled={!!busy || !connection} onChange={event => { setUrl(event.target.value === 'todoist' ? todoistEndpoint : ''); setApiKey(''); setTest(undefined); setNotice(undefined) }}><option value="todoist">Todoist · connect with your API token</option><option value="webhook">Custom receiver · advanced</option></select></label>
     <TaskSetup todoist={isTodoist(url)} />
-    <p className="muted">Only the installation owner can save, reset or test the connection.</p>
+    <p className="muted">Owners and Admins can save, reset or test the connection.</p>
     {connection ? <p className="muted">{connection.saved ? 'Using the saved connection for this workspace. It overrides deployment settings.' : connection.configured ? 'Using deployment settings. Saving here will override them.' : 'No connection is configured yet.'}{connection.hasKey ? ' A bearer key is configured; it is never shown here.' : ''}</p> : <p className="muted" role="status">{busy === 'load' ? 'Loading connection…' : 'Connection settings could not load.'}</p>}
     <form onSubmit={event => void save(event)}>
       <fieldset disabled={!!busy || !connection} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>

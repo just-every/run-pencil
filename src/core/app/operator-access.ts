@@ -5,7 +5,7 @@ type RouteRule = [permission: WorkspacePermission, paths: RegExp, methods?: read
 // Match the registered Hono route, not strings supplied as route parameters.
 // Rules are ordered from exceptions to their enclosing route family.
 const apiRules: RouteRule[] = [
-  ['manage installation as Owner', /^\/(?:backup\/[^/]+|payments(?:\/:responseId\/refund|\/reconcile)?)$/],
+  ['manage installation as Owner', /^\/(?:backup\/[^/]+|payments(?:\/:responseId\/refund|\/reconcile))$/],
   ['manage actions', /^\/operators\/options$/],
   ['manage operators', /^\/operators(?:\/:operatorId(?:\/role)?)?$/],
   ['manage settings', /^\/workspace$/, ['PUT']],
@@ -19,6 +19,7 @@ const apiRules: RouteRule[] = [
   ['publish flows', /^\/flows\/:flowId\/(?:publish|close|reopen|archive|restore)$/],
   ['manage distribution', /^\/(?:distribution\/|flows\/:flowId\/(?:distribution|collectors|qr|access|identity-links)(?:\/|$))/],
   ['export responses', /^\/(?:export-worker\.js|flows\/:flowId\/responses\/export(?:\/start)?)$/],
+  ['read response ledger', /^\/payments$/, ['GET', 'HEAD']],
   ['read response ledger', /^\/(?:flows\/:flowId\/(?:ledger|submissions(?:\/options|\/read|\/:responseId))|revisions\/:revisionId\/quarantine|responses\/:responseId\/versions(?:\/download)?)$/],
   ['manage responses', /^\/(?:flows\/:flowId\/submissions\/|responses\/:responseId(?:$|\/(?:release|quarantine)$))/],
   ['read flow results', /^\/(?:flows\/:flowId\/(?:devices|trends|crosstab|questions(?:\/compare|\/text)?|traffic|coding\/(?:answers|counts|crosstab|suggestions))|responses\/:responseId\/answers\/[^/]+\/codes\/[^/]+|codes|coding\/suggestions\/:[^/]+)$/],

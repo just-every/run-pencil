@@ -25,8 +25,7 @@ const receiverOrigin = 'http://127.0.0.1:9'
 
 contract(['INTEG-010', 'INTEG-015', 'DATA-002', 'RESP-021', 'INTEG-006'], 'signed response events verify, retry on one event ID, replay, disable with an alert and list undelivered responses without ever blocking collection', async () => {
   const f = await actionsHttp(aiBindings, 'hooks')
-  await env.DB.prepare("UPDATE oa_operators SET role='owner' WHERE id=?").bind(f.lead.operatorId).run()
-  await env.DB.prepare('UPDATE oa_sessions SET operator_version=(SELECT version FROM oa_operators WHERE id=operator_id) WHERE operator_id=?').bind(f.lead.operatorId).run()
+  await env.DB.prepare("UPDATE operators SET role='owner' WHERE id=?").bind(f.lead.operatorId).run()
   const received: Received[] = [], answers = new Map<string, Answer>()
   const actualFetch=globalThis.fetch.bind(globalThis)
   const network = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -54,8 +53,7 @@ contract(['INTEG-010', 'INTEG-015', 'DATA-002', 'RESP-021', 'INTEG-006'], 'signe
 
   // The owner registers an endpoint for this form; only the owner may, the address must be safe, and the secret is shown once.
   const member = await f.operator('Member operator'), asMember = f.as(member.token)
-  await env.DB.prepare("UPDATE oa_operators SET role='member' WHERE id=?").bind(member.operatorId).run()
-  await env.DB.prepare('UPDATE oa_sessions SET operator_version=(SELECT version FROM oa_operators WHERE id=operator_id) WHERE operator_id=?').bind(member.operatorId).run()
+  await env.DB.prepare("UPDATE operators SET role='editor' WHERE id=?").bind(member.operatorId).run()
   expect((await asMember('/api/app/webhooks', { url: `${receiverOrigin}/hook`, flowId: f.flowId })).status).toBe(403)
   for (const url of ['http://example.test/hook', 'https://user:pass@example.test/hook', 'https://example.test/hook?token=1', 'https://10.0.0.5/hook', 'not a url']) expect((await f.call('/api/app/webhooks', { url })).status, url).toBe(400)
   const created = await accepted<{ endpoint: { id: string; secretSet: boolean }; secret: string }>(await f.call('/api/app/webhooks', { url: `${receiverOrigin}/hook`, flowId: f.flowId }), 201)

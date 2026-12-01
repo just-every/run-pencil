@@ -17,11 +17,9 @@ export async function proveChatIntegrations(){
   try {
   await fetch(receiver+'/__control/reset',{method:'POST',body:JSON.stringify({mode:'ok'})})
   const f=await actionsHttp({},'chat-'+crypto.randomUUID().slice(0,6))
-  await env.DB.prepare("UPDATE oa_operators SET role='owner' WHERE id=?").bind(f.lead.operatorId).run()
-  await env.DB.prepare('UPDATE oa_sessions SET operator_version=(SELECT version FROM oa_operators WHERE id=operator_id) WHERE operator_id=?').bind(f.lead.operatorId).run()
+  await env.DB.prepare("UPDATE operators SET role='owner' WHERE id=?").bind(f.lead.operatorId).run()
   const member=await f.operator('Chat member'),asMember=f.as(member.token)
-  await env.DB.prepare("UPDATE oa_operators SET role='member' WHERE id=?").bind(member.operatorId).run()
-  await env.DB.prepare('UPDATE oa_sessions SET operator_version=(SELECT version FROM oa_operators WHERE id=operator_id) WHERE operator_id=?').bind(member.operatorId).run()
+  await env.DB.prepare("UPDATE operators SET role='editor' WHERE id=?").bind(member.operatorId).run()
   const signingSecret='synthetic-pencil-chat-signing-secret',botToken='synthetic-pencil-chat-bot',webhookUrl=receiver+'/teams'
   expect((await asMember('/api/app/connections/slack',{botToken,signingSecret},{method:'PUT'})).status).toBe(403)
   expect((await asMember('/api/app/connections/teams',{webhookUrl},{method:'PUT'})).status).toBe(403)

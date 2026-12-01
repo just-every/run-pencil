@@ -24,7 +24,7 @@ test('native removal erases delivered credentials and returns the removed operat
   const targetLogin = await request.post('/auth/confirm', { headers: { Origin: new URL(process.env.PENCIL_E2E_BASE_URL!).origin }, data: { token: messages[0].magicLinkToken },  maxRedirects: 0 })
   expect(targetLogin.status()).toBe(303)
   const targetCookie = targetLogin.headers()['set-cookie'].split(';')[0]
-  const removal = await request.delete(`/api/app/operators/${id}`, {  headers })
+  const removal = await request.delete(`/api/app/operators/${id}`, { headers: { ...headers, Cookie: ownerCookie } })
   expect(removal.status()).toBe(204)
   expect((await developmentInbox(path => request.get(path, { headers: devKeyHeaders }), email)).messages).toEqual([])
   expect((await request.get('/api/app/operators', { headers: { Cookie: targetCookie } })).status()).toBe(401)

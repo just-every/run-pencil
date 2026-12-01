@@ -13,11 +13,9 @@ contract('DIST-011','SMS invitations require recorded consent, use sealed owner 
  const f=await actionsHttp({},'sms-'+crypto.randomUUID().slice(0,8)),token='synthetic-pencil-27',mobile='+15555550101'
  const connection={accountId:'synthetic-pencil-1',authToken:token,fromNumber:'+15555550100',a2pState:'approved',apiOrigin:receiver}
  const accepted=async(response:Response,status=200)=>{expect(response.status,await response.clone().text()).toBe(status);return response.json() as Promise<any>}
- await env.DB.prepare("UPDATE oa_operators SET role='admin' WHERE id=?").bind(f.lead.operatorId).run()
- await env.DB.prepare('UPDATE oa_sessions SET operator_version=(SELECT version FROM oa_operators WHERE id=operator_id) WHERE operator_id=?').bind(f.lead.operatorId).run()
+ await env.DB.prepare("UPDATE operators SET role='editor' WHERE id=?").bind(f.lead.operatorId).run()
  expect((await f.call('/api/app/connections/sms',connection,{method:'PUT'})).status).toBe(403)
- await env.DB.prepare("UPDATE oa_operators SET role='owner' WHERE id=?").bind(f.lead.operatorId).run()
- await env.DB.prepare('UPDATE oa_sessions SET operator_version=(SELECT version FROM oa_operators WHERE id=operator_id) WHERE operator_id=?').bind(f.lead.operatorId).run()
+ await env.DB.prepare("UPDATE operators SET role='owner' WHERE id=?").bind(f.lead.operatorId).run()
  const status=await accepted(await f.call('/api/app/connections/sms',connection,{method:'PUT'}));expect(status).toMatchObject({saved:true,a2pState:'approved',fromNumber:connection.fromNumber});expect(JSON.stringify(status)).not.toContain(token)
  // Upgrade fixture: old sealed settings have no workspace binding; their original owner-save audit retains it.
  await env.DB.prepare("UPDATE integration_connections SET sealed=? WHERE kind='sms'").bind(await sealValue(env.SESSION_SECRET,'sms',connection)).run()

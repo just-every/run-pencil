@@ -18,8 +18,7 @@ export async function seedPrivacyForm(workspaceId: string, index: number) {
 export async function privacyGoogleFixture(receiver: string) {
   expect((await fetch(receiver + '/__control/reset', { method: 'POST', body: '{}' })).status).toBe(200)
   const f = await actionsHttp({}, 'privacy-request-' + crypto.randomUUID().slice(0, 8))
-  await env.DB.prepare("UPDATE oa_operators SET role='owner' WHERE id=?").bind(f.lead.operatorId).run()
-  await env.DB.prepare('UPDATE oa_sessions SET operator_version=(SELECT version FROM oa_operators WHERE id=operator_id) WHERE operator_id=?').bind(f.lead.operatorId).run()
+  await env.DB.prepare("UPDATE operators SET role='owner' WHERE id=?").bind(f.lead.operatorId).run()
   const start = await f.call('/api/app/connections/google/start', { clientId: 'synthetic-pencil-1', clientSecret: 'synthetic-pencil-2', authOrigin: receiver, tokenOrigin: receiver, apiOrigin: receiver })
   expect(start.status).toBe(200)
   const authorization = await start.json() as { authorizationUrl: string }

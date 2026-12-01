@@ -37,7 +37,7 @@ export function PaymentConnection() {
         <li>Paste the restricted key and the endpoint’s signing secret below.</li>
       </ol>
     </details>
-    <p className="muted">Only the installation owner can save, test or remove the connection. Saved values are encrypted, excluded from backups, and sent only to Stripe.</p>
+    <p className="muted">Owners and Admins can save, test or remove the connection. Saved values are encrypted, excluded from backups, and sent only to Stripe.</p>
     <form onSubmit={save}>
       <fieldset disabled={!!busy || !status} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
         <label className="inspector-field">Stripe restricted key<input className="text-input" type="password" required maxLength={260} autoComplete="new-password" placeholder="rk_test_…" value={secretKey} onChange={event => setSecretKey(event.target.value)} /></label>

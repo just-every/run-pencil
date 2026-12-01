@@ -11,10 +11,10 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | SITE-002 | Live answer path | published | done | `tests/e2e/site-hero.spec.ts` |
 | DOCS-001 | Documentation | published | done | `tests/e2e/docs-site.spec.ts` |
 | SHELL-001 | Operator shell | published | done | `tests/e2e/accessibility-foundation.spec.ts`; `tests/e2e/rendering-migration.spec.ts`; `tests/runtime/private-auth-freshness.worker.test.ts` |
-| OPER-001 | Equal operators | published | done | `tests/runtime/access-foundation.worker.test.ts` |
-| OPER-002 | Management | published | done | `tests/runtime/auth.worker.test.ts`; `tests/runtime/first-owner.worker.test.ts` |
+| OPER-001 | Equal operators | published | done | `migrations/core/0080_workspace_roles.sql`; `tests/runtime/access-foundation.worker.test.ts` |
+| OPER-002 | Management | published | done | `tests/runtime/auth.worker.test.ts`; `tests/runtime/first-owner.worker.test.ts`; `tests/runtime/workspace-roles.worker.test.ts`; `tests/e2e/workspace-roles.spec.ts` |
 | OPER-003 | Sign-in depends on mail | published | done | `tests/managed-mail.test.ts`; `tests/runtime/base-auth.worker.test.ts`; `tests/runtime/optional-configuration.worker.test.ts` |
-| ROLE-001 | Workspace roles | target | missing |  |
+| ROLE-001 | Workspace roles | target | done | `tests/runtime/workspace-roles.worker.test.ts`; `tests/e2e/workspace-roles.spec.ts`; `src/core/app/operator-access.ts`; `migrations/core/0080_workspace_roles.sql` |
 | ROLE-002 | Per-form access and folders | target | missing |  |
 | ROLE-003 | Single sign-on and provisioning | target | missing |  |
 | ROLE-004 | Builder collaboration | target | missing |  |
@@ -190,7 +190,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | GOV-002 | Data location | target | missing |  |
 | GOV-003 | Retention schedules | published | done | `src/core/features/retention/`; `migrations/core/0052_retention.sql`; `tests/runtime/retention-schedule.worker.test.ts`; `tests/e2e/retention.spec.ts`; `tests/runtime/calculations.worker.test.ts` |
 | GOV-004 | Sensitive fields | target | missing |  |
-| GOV-005 | Audit log viewer | target | partial | `src/core/features/audit/`; `src/core/features/audit/events.ts`; `tests/runtime/audit-viewer.worker.test.ts`; `tests/e2e/response-webhooks.spec.ts` |
+| GOV-005 | Audit log viewer | target | partial | `src/core/features/audit/`; `src/core/features/audit/events.ts`; `tests/runtime/audit-viewer.worker.test.ts`; `tests/e2e/response-webhooks.spec.ts`; `tests/runtime/workspace-roles.worker.test.ts` |
 | GOV-006 | Respondent privacy requests | target | done | `tests/runtime/resuming.worker.test.ts`; `tests/e2e/retention.spec.ts`; `tests/runtime/analysis-safety.worker.test.ts` |
 | GOV-007 | Marketing and messaging consent | target | partial | `src/core/shared/marketingConsent.ts`; `tests/runtime/new-question-types.worker.test.ts`; `src/core/features/results/ui/ConsentRecords.tsx`; `src/core/features/flows/ui/MarketingOptInSettings.tsx`; `tests/runtime/foundation.worker.test.ts`; `tests/e2e/closed-flow.spec.ts` |
 | IMPORT-001 | Reviewed definition | published | done | `tests/e2e/form-import.spec.ts`; `tests/e2e/google-forms-import.spec.ts`; `tests/runtime/form-import.worker.test.ts` |

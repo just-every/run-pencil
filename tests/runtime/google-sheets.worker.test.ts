@@ -13,11 +13,9 @@ contract(['INTEG-001','INTEG-015','INTEG-016'],'Google OAuth seals owner tokens 
  const accepted=async(response:Response,status=200)=>{expect(response.status,'Google proof HTTP status').toBe(status);return response.status===204?undefined:response.json() as Promise<any>}
  const config={clientId:'synthetic-pencil-2',clientSecret:'synthetic-pencil-google-secret',authOrigin:receiver,tokenOrigin:receiver,apiOrigin:receiver}
  const captured=async()=>(await (await fetch(receiver+'/__control/state')).json()) as {requests:Array<{path:string;body:string}>;sheets:Record<string,string[][]>}
- await env.DB.prepare("UPDATE oa_operators SET role='admin' WHERE id=?").bind(f.lead.operatorId).run()
- await env.DB.prepare('UPDATE oa_sessions SET operator_version=(SELECT version FROM oa_operators WHERE id=operator_id) WHERE operator_id=?').bind(f.lead.operatorId).run()
+ await env.DB.prepare("UPDATE operators SET role='editor' WHERE id=?").bind(f.lead.operatorId).run()
  expect((await f.call('/api/app/connections/google/start',config)).status).toBe(403)
- await env.DB.prepare("UPDATE oa_operators SET role='owner' WHERE id=?").bind(f.lead.operatorId).run()
- await env.DB.prepare('UPDATE oa_sessions SET operator_version=(SELECT version FROM oa_operators WHERE id=operator_id) WHERE operator_id=?').bind(f.lead.operatorId).run()
+ await env.DB.prepare("UPDATE operators SET role='owner' WHERE id=?").bind(f.lead.operatorId).run()
  const start=await accepted(await f.call('/api/app/connections/google/start',config)),authorization=new URL(start.authorizationUrl)
  expect(authorization.searchParams.get('code_challenge_method')).toBe('S256');expect(authorization.searchParams.get('code_challenge')).toMatch(/^[\w-]{43}$/)
  const grant=await fetch(authorization.href,{redirect:'manual'});expect(grant.status).toBe(302)
@@ -38,8 +36,7 @@ contract(['INTEG-001','INTEG-015','INTEG-016'],'Google OAuth seals owner tokens 
  }
  await probeConnection()
  const custody=await storedConnection();expect(custody).not.toBeNull()
- await env.DB.prepare("UPDATE oa_operators SET role='admin' WHERE id=?").bind(f.owner.operatorId).run()
- await env.DB.prepare('UPDATE oa_sessions SET operator_version=(SELECT version FROM oa_operators WHERE id=operator_id) WHERE operator_id=?').bind(f.owner.operatorId).run()
+ await env.DB.prepare("UPDATE operators SET role='editor' WHERE id=?").bind(f.owner.operatorId).run()
  const beforeRefusal=(await captured()).requests
  expect((await f.as(f.owner.token)(connection,undefined,{method:'DELETE'})).status).toBe(403)
  expect(await storedConnection()).toEqual(custody)

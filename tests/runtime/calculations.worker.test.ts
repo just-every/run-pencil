@@ -28,7 +28,7 @@ async function accepted<T>(response: Response, status = 200): Promise<T> {
 }
 
 async function fixture(withGate = false) {
-  const f = await googleHttp(), slug = `calculation-${crypto.randomUUID()}`
+  const f = await googleHttp(undefined, 'owner'), slug = `calculation-${crypto.randomUUID()}`
   const { id } = await accepted<{ id: string }>(await f.call('/api/app/flows', { title: 'Order quote', slug }), 201)
   const base = `/api/app/flows/${id}`
   const read = async () => accepted<BuilderDraft>(await f.call(`${base}/draft`))
@@ -234,12 +234,11 @@ contract(['LOGIC-003', 'PAY-001', 'NOTIFY-003', 'DIST-017', 'GOV-003'], 'exclude
 
   // PAY-001 inherits LOGIC-003: each branch charges the server-computed total on Stripe Checkout.
   const p = await fixture(), flowId = p.base.split('/').at(-1)!
-  const role = async (value: 'owner' | 'member') => {
-    await env.DB.prepare('UPDATE oa_operators SET role=? WHERE id=?').bind(value, p.operatorId).run()
-    await env.DB.prepare('UPDATE oa_sessions SET operator_version=(SELECT version FROM oa_operators WHERE id=operator_id) WHERE operator_id=?').bind(p.operatorId).run()
+  const role = async (value: 'owner' | 'editor') => {
+    await env.DB.prepare('UPDATE operators SET role=? WHERE id=?').bind(value, p.operatorId).run()
   }
   const connection = { secretKey: stripeKey, webhookSecret }
-  await role('member')
+  await role('editor')
   expect((await p.call('/api/app/connections/payment', connection, { method: 'PUT' })).status).toBe(403)
   await role('owner')
   expect(await accepted(await p.call('/api/app/connections/payment', connection, { method: 'PUT' }))).toMatchObject({ saved: true, mode: 'test', restricted: true })
@@ -347,8 +346,7 @@ contract(['LOGIC-003', 'PAY-001', 'NOTIFY-003', 'DIST-017', 'GOV-003'], 'exclude
   try {
     vi.setSystemTime(new Date('2026-10-01T08:00:00.000Z'))
     const q = await fixture(), qid = (await q.read()).flow.id
-    await env.DB.prepare("UPDATE oa_operators SET role='owner' WHERE id=?").bind(q.operatorId).run()
-    await env.DB.prepare('UPDATE oa_sessions SET operator_version=(SELECT version FROM oa_operators WHERE id=operator_id),expires_at=? WHERE operator_id=?').bind(Date.parse('2099-01-01'), q.operatorId).run()
+    await env.DB.prepare('UPDATE oa_sessions SET expires_at=? WHERE operator_id=?').bind(Date.parse('2099-01-01'), q.operatorId).run()
     await accepted(await q.call('/api/app/connections/payment', connection, { method: 'PUT' }))
     const qpay = (await accepted<{ step: { id: string } }>(await q.call(`${q.base}/draft/steps`, {
       expectedVersion: (await q.read()).flow.draftVersion,
@@ -499,7 +497,7 @@ contract('LOGIC-003', 'calculates typed hidden inputs, arithmetic, calendar diff
 }, 60_000)
 
 contract('LOGIC-003', 'a BMI from two decimal answers gates a branch and publishes', async () => {
-  const f = await googleHttp(), slug = `bmi-${crypto.randomUUID()}`
+  const f = await googleHttp(undefined, 'owner'), slug = `bmi-${crypto.randomUUID()}`
   const { id } = await accepted<{ id: string }>(await f.call('/api/app/flows', { title: 'Health check', slug }), 201)
   const base = `/api/app/flows/${id}`, read = async () => accepted<BuilderDraft>(await f.call(`${base}/draft`))
   for (const step of [
@@ -560,7 +558,6 @@ contract(['PAY-002','PAY-005','PAY-003','PAY-004'], 'preserves signed tax and di
     legacyDb.prepare("INSERT INTO response_payments(response_id,step_id,completion_step_id,provider,livemode,state,attempt,amount,currency,lines_json,payment_intent_id,provider_amount,state_changed_at,created_at,updated_at) VALUES(?,?,?,'stripe',0,'paid',1,900,'usd','[]',?,900,?,?,?)").bind(legacyId,legacyId,legacyId,legacyId,changed,legacyStamp,changed),
   ])
   await applyD1Migrations(legacyDb,__PENCIL_CORE_MIGRATIONS__)
-  await legacyDb.prepare("UPDATE oa_operators SET role='owner' WHERE id=?").bind(legacyId).run()
   await legacyDb.prepare("INSERT INTO oa_sessions(id,token_hash,operator_id,operator_version,kind,created_at,expires_at) SELECT ?,?,id,version,'native',?,? FROM oa_operators WHERE id=?").bind(legacyId,await hashToken(env.SESSION_SECRET,'session',legacyToken),Date.now(),Date.now()+3600000,legacyId).run()
   const legacyApp=createWorkerApp(undefined,createPencilPlatform('http://localhost',{...env,DB:legacyDb}))
   const legacyCall=(path:string,data:unknown,method='POST')=>legacyApp.request('http://localhost'+path,{method,headers:{Host:'localhost',Origin:'http://localhost',Cookie:'operator_session_local_80='+legacyToken,'Content-Type':'application/json'},body:JSON.stringify(data)})
@@ -609,8 +606,7 @@ contract(['PAY-002','PAY-005','PAY-003','PAY-004'], 'preserves signed tax and di
   // PAY-005: the same public response/payment doors, with no extra registration.
   const f=await fixture()
   const role=async(value:string)=>{
-    await env.DB.prepare('UPDATE oa_operators SET role=? WHERE id=?').bind(value,f.operatorId).run()
-    await env.DB.prepare('UPDATE oa_sessions SET operator_version=(SELECT version FROM oa_operators WHERE id=operator_id) WHERE operator_id=?').bind(f.operatorId).run()
+    await env.DB.prepare('UPDATE operators SET role=? WHERE id=?').bind(value,f.operatorId).run()
   }
   await role('owner')
   await accepted(await f.call('/api/app/connections/payment',{secretKey:stripeKey,webhookSecret},{method:'PUT'}))
@@ -625,7 +621,7 @@ contract(['PAY-002','PAY-005','PAY-003','PAY-004'], 'preserves signed tax and di
   expect(await deliver(await stripeEvent('charge.succeeded',{id:'synthetic-pencil-1',payment_intent:paid.payment_intent,payment_method_details:{type:'card',card:{last4:'4242',number:'never-retain'}}}))).toMatchObject({outcome:'applied'})
   const refundPath=`/api/app/payments/${receipt.responseId}/refund`
   expect((await f.call(refundPath,{amount:4001,confirm:true})).status).toBe(400)
-  await role('member')
+  await role('editor')
   expect((await f.call(refundPath,{amount:1000,confirm:true})).status).toBe(403)
   expect((await f.call('/api/app/payments/reconcile',{period:new Date().toISOString().slice(0,10)})).status).toBe(403)
   expect((await f.call('/api/app/payments')).status).toBe(200)

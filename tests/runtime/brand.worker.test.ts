@@ -187,7 +187,7 @@ contract('DIST-020', 'upgrading existing publications freezes their logo preview
 })
 
 contract(['BASE-DATA-001','DATA-001','DIST-020'], 'owner backup carries immutable R2 share images, checks their bytes and refuses missing attachment custody', async () => {
-  const f = await previewFixture()
+  const f = await previewFixture('owner')
   expect((await f.save({...f.settings,linkPreview:{image:previewImage}})).status).toBe(200)
   expect((await f.publish()).status).toBe(201)
   const saved = (await f.read()).formSettings!.linkPreview!.image!
