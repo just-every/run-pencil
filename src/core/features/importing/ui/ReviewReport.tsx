@@ -3,9 +3,11 @@ import { type ColumnMapping, type ImportReview } from '../model'
 import { reportText, typeLabel } from './report-labels'
 import { ImportStructure } from './ImportStructure'
 export function ReviewReport({ review, columns, change, busy }: { review: ImportReview; columns: ColumnMapping[]; change: (value: ColumnMapping[]) => void; busy: boolean }) {
+  const typeformColumns = new Map(review.typeform?.columns.map(column => [`/csv/columns/${column.column}`, column]))
   return <section aria-labelledby="mapping-heading">
     <h2 id="mapping-heading">Review the mapping</h2>
     <p>{review.title} · {review.questions.length} questions · {review.responseCount} valid response rows</p>
+    {review.typeform && review.headers.length > 0 ? <p>{review.typeform.responses.input} source response rows · {review.typeform.responses.rejected} with errors · {review.typeform.answers} mapped answers</p> : null}
     <ImportStructure questions={review.questions} />
     {review.google ? <div className="quiet-panel" style={{padding:'1rem'}}><p>{review.google.mode === 'csv-only' ? 'CSV-only reconstruction' : 'Google Forms definition'} · {review.google.dateOrder ?? 'Choose date order'} · {review.google.timeZone ?? 'Choose Sheet time zone'}</p>{review.google.firstTimestamp ? <p>First: {review.google.firstTimestamp.local} → {review.google.firstTimestamp.utc}</p> : null}{review.google.lastTimestamp ? <p>Last: {review.google.lastTimestamp.local} → {review.google.lastTimestamp.utc}</p> : null}</div> : null}
     <p className="muted">{review.source === 'surveymonkey' ? "Every source element’s outcome is listed below. Imported responses keep their source times; editing the draft leaves those historical answers unchanged." : "Every field and logic jump is listed below. Historical responses stay anonymous on an immutable imported revision. Editing the new draft does not change those answers."}</p>
@@ -21,7 +23,7 @@ export function ReviewReport({ review, columns, change, busy }: { review: Import
         </label>
       })}</fieldset> : null}
     <div role="list" aria-label="Field and logic mapping report">{review.report.map((item, index) => <div role="listitem" className="quiet-panel" style={{ padding: review.source === 'surveymonkey' ? '.65rem .8rem' : '1rem', marginTop: review.source === 'surveymonkey' ? '.4rem' : '.65rem', overflowWrap: 'anywhere' }} key={index}>
-      <strong>{reportText(item.label, review)} · {typeLabel(item.sourceType)}</strong><p><span className="badge">{item.state === 'unsupported' ? 'Left out' : item.state === 'changed' ? 'Changed' : 'Imported'}</span> {reportText(item.change, review)}</p><p>{reportText(item.reason, review)}</p><details><summary className="focus-ring">Source details</summary><small className="muted" style={{fontSize:13}}>{item.location}</small></details>
+      <strong>{reportText(item.label, review)} · {typeLabel(item.sourceType)}</strong><p><span className="badge">{item.state === 'unsupported' ? 'Left out' : item.state === 'changed' ? 'Changed' : 'Imported'}</span> {reportText(item.change, review)}</p><p>{typeformColumns.has(item.location) ? `${typeformColumns.get(item.location)!.nonblank} nonblank cells. ${typeformColumns.get(item.location)!.reason}` : reportText(item.reason, review)}</p><details><summary className="focus-ring">Source details</summary><small className="muted" style={{fontSize:13}}>{item.location}</small></details>
     </div>)}</div>
     <RowErrors key={review.fingerprint} errors={review.rowErrors} />
   </section>

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { Hono } from 'hono'
+import type { Context, Hono } from 'hono'
 import type { WorkerEnvironment } from '../../app/environment'
 import { validateInput, resourceId } from '../../shared/validation'
 import { FormImports } from './service'
@@ -8,6 +8,7 @@ import { reviewMediaType, reviewStream } from './review-stream'
 import { validateImportInput } from './validated-input'
 import type { ImportInput } from './model'
 import { importFiles as files, sourceInputIssue } from './input-schema'
+import { TypeformWorkspaceImport, typeformWorkspaceInput } from './typeform-workspace'
 import { retrieveTypeformDefinition, typeformRequest } from './typeform-definition'
 export function registerImportRoutes(app: Hono<WorkerEnvironment>) {
   const service = (context: any) => new FormImports(context.get('platform').databaseBinding, context.get('operatorSession'), context.get('services').previewAssets)
@@ -17,6 +18,19 @@ export function registerImportRoutes(app: Hono<WorkerEnvironment>) {
   app.post('/api/app/imports/typeform/definition', validateImportInput(typeformRequest), async c => {
     c.header('Cache-Control', 'no-store')
     return c.json(await retrieveTypeformDefinition(c.req.valid('json')))
+  })
+  const roster = (context: Context<WorkerEnvironment>) =>
+    new TypeformWorkspaceImport(context.get('platform').databaseBinding, context.get('operatorSession'))
+  app.post('/api/app/imports/typeform/workspace/review', validateImportInput(typeformWorkspaceInput), async c => {
+    c.header('Cache-Control', 'no-store')
+    return c.json(await roster(c).review(c.req.valid('json')))
+  })
+  app.post('/api/app/imports/typeform/workspace/commit', validateImportInput(typeformWorkspaceInput.extend({
+    fingerprint: z.string().regex(/^[a-f0-9]{64}$/), acknowledged: z.literal(true),
+  })), async c => {
+    c.header('Cache-Control', 'no-store')
+    const input = c.req.valid('json')
+    return c.json(await roster(c).commit(input, input.fingerprint))
   })
   app.post('/api/app/imports/review', validateImportInput(files.superRefine(sourceInputIssue)), async c => {
     const input = c.req.valid('json')

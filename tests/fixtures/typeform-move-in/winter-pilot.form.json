@@ -1,0 +1,75 @@
+{
+  "id": "Ret1Re24",
+  "title": "2025 winter service pilot",
+  "type": "form",
+  "settings": {
+    "language": "en",
+    "is_public": false,
+    "meta": {
+      "allow_indexing": false
+    }
+  },
+  "workspace": {
+    "href": "https://api.typeform.com/workspaces/01JGHQ1AX5MG7P1KQZ30X8TFBK"
+  },
+  "theme": {
+    "href": "https://api.typeform.com/themes/northstar"
+  },
+  "_links": {
+    "display": "https://northstar.example.com/to/Ret1Re24"
+  },
+  "fields": [
+    {
+      "id": "P1LoTftVbzNA",
+      "ref": "name",
+      "title": "Your name",
+      "type": "short_text",
+      "properties": {},
+      "validations": {
+        "required": true
+      }
+    },
+    {
+      "id": "P1LoTftVbzNB",
+      "ref": "summary",
+      "title": "How could we improve the pilot?",
+      "type": "long_text",
+      "properties": {},
+      "validations": {
+        "required": false
+      }
+    },
+    {
+      "id": "P1LoTftVbzNC",
+      "ref": "email",
+      "title": "Email address for this response",
+      "type": "email",
+      "properties": {},
+      "validations": {
+        "required": false
+      }
+    },
+    {
+      "id": "P1LoTftVbzND",
+      "ref": "proof",
+      "title": "Attach a photo of the issue",
+      "type": "file_upload",
+      "properties": {},
+      "validations": {
+        "required": false
+      }
+    }
+  ],
+  "thankyou_screens": [
+    {
+      "id": "Endwinter",
+      "ref": "winter",
+      "title": "Thank you for helping with the pilot.",
+      "type": "thankyou_screen",
+      "properties": {
+        "show_button": false,
+        "share_icons": false
+      }
+    }
+  ]
+}

@@ -14,6 +14,11 @@ export type GoogleReview = { mode: 'definition' | 'csv-only'; timeZone?: string;
 export type ImportInput = { source?: ImportSource; definition: string; csv: string; plannedAt?: string; columns?: ColumnMapping[]; google?: GoogleSettings }
 export type RowError = { row: number; column: string; message: string }
 export type ParsedResponse = { row: number; startedAt: string | null; submittedAt: string; answers: Record<string, unknown>; context?: import('../../shared/hiddenFields').ResponseContext }
-export type ImportReview = { source?: ImportSource; google?: GoogleReview; settings?: FormSettings; plannedAt: string; fingerprint: string; flowId: string; title: string; report: ReportItem[]; headers: string[]; forbiddenColumns: number[]; columns: ColumnMapping[]; questions: ImportStep[]; rowErrors: RowError[]; responseCount: number; lossRequired: boolean; alreadyImported: boolean; heldByOtherOperator: boolean; jobId?: string; jobState?: string; pendingCustody?: string }
+export type TypeformReceipt = {
+  responses: { input: number; ready: number; rejected: number }
+  answers: number
+  columns: { column: number; nonblank: number; skipped: boolean; reason: string }[]
+}
+export type ImportReview = { source?: ImportSource; google?: GoogleReview; typeform?: TypeformReceipt; settings?: FormSettings; plannedAt: string; fingerprint: string; flowId: string; title: string; report: ReportItem[]; headers: string[]; forbiddenColumns: number[]; columns: ColumnMapping[]; questions: ImportStep[]; rowErrors: RowError[]; responseCount: number; lossRequired: boolean; alreadyImported: boolean; heldByOtherOperator: boolean; jobId?: string; jobState?: string; pendingCustody?: string }
 export const forbiddenColumn = (name: string) => /(^|[^a-z])(network|ip|ipv4|ipv6)([^a-z]|$)|ipaddress|networkid/i.test(name)
 export const googleIdentity = (title: string) => /^(?:email address|respondent email|verified(?: email(?: address)?| identity| account)?|workspace(?: email(?: address)?| identity| account)?|username)$/i.test(title.trim())

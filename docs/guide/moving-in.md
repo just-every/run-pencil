@@ -50,6 +50,26 @@ You can also call the Forms REST API from an Apps Script project in your own acc
 
 If you already have a JSON definition from Typeform's [Retrieve form API](https://www.typeform.com/developers/create/reference/retrieve-form/), you can choose that file instead. File review never retrieves an external image; the report names an image reference that needs the connection action or a separate upload in the share panel. Fetching a definition and image creates no import history, form or responses; normal review and acknowledgement still come first.
 
+### Move Typeform files in with an agent
+
+The included script calls Pencil with a signed-in browser session. It reviews all supplied files by default and prints a JSON-lines receipt with source row counts, valid and rejected rows, native answer counts, and a count and reason for each skipped column. With `--apply`, it uses the reviewed fingerprint, continues each form's durable job and reconciles the result against the response ledger. The same files are recognized on replay. Provide the same reviewed column mapping on each run if you overrode a suggestion.
+
+Supply a file from [Retrieve form](https://www.typeform.com/developers/create/reference/retrieve-form/) and its matching Typeform Results CSV. Repeat `--definition` and `--responses` in matching order for multiple forms. Pass an empty string for a form without responses if a later form has a CSV. For a complete workspace move, use `--inventory forms.json` with a single complete [Retrieve forms](https://www.typeform.com/developers/create/reference/retrieve-forms/) API page. The script stops before writes if a definition is missing, extra or duplicated. To override a column suggestion, pass `--columns` in the same order with a JSON array of the `{ "column": 0, "target": "skip" }` mappings printed by the review. Back up the installation before applying.
+
+```sh
+node scripts/typeform-move-in.mjs --base http://127.0.0.1:8787 \
+  --storage-state pencil-session.json \
+  --definition feedback.json --responses feedback.csv
+```
+
+Use Playwright storage state from the authorized Pencil browser session and keep it private. Review the receipt, then rerun with `--apply` to acknowledge the reported omissions. The script uses the native import review, commit and resume routes. An agent already driving a signed-in browser can call those routes using that browser's session and the Pencil origin.
+
+For a single Typeform workspace moving into a dedicated Pencil workspace, add `--workspace workspace.json` with the saved [Retrieve workspace JSON](https://www.typeform.com/developers/create/reference/retrieve-workspace/). Review and commit use `POST /api/app/imports/typeform/workspace/review` and `/commit`. The review body has `workspace` (the original file text) and `activeOwners` (1-based positions in its `members` array). Commit also takes the returned `fingerprint` and `acknowledged: true`. A current Pencil owner session is required.
+
+Pass `--active-owner POSITION` only for each Typeform workspace owner whose active status the company can verify. A matching existing active owner is counted as carried. New confirmed owners enter with active Pencil workspace ownership and can use ordinary sign-in. Import creates no sign-in links, invitations, sessions or messages. The Typeform API's generic `member` role does not distinguish Can edit from Can view, and invitation status is absent. The receipt identifies those rows, duplicate identities and conflicting existing access. A repeated roster will not reinstate removed access. Response email answers remain historical answers. The roster contains workspace operators only.
+
+Imported forms start as drafts. Review the source's collection state and publish those meant to accept new responses. Keep retired forms offline. Old Typeform links need to be replaced separately. A saved CSV may contain columns deleted from the current form definition. Review names those columns and counts their omitted cells. File-upload links and the historical Ending label are reported separately. The original Typeform ZIP has a different schema from the documented workspace and form API files used here.
+
 ## Import and review
 
 1. On **Your flows**, choose **Import a form**.

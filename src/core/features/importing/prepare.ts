@@ -23,6 +23,7 @@ import { googleSource } from './google-source'
 import { googleTime } from './google-time'
 import { googleIdentity } from './google-fields'
 import { otherChoiceId } from './choice-response'
+import { typeformReceipt } from './typeform-receipt'
 import { canonicalHash } from '../../../base/import-kit/src/provenance/canonical-hash'
 export function prepareImport(input: ImportInput, workspaceId: string, hashPayload = canonicalHash) {
   const definitionBytes = Buffer.byteLength(input.definition), csvBytes = Buffer.byteLength(input.csv)
@@ -62,7 +63,17 @@ export function prepareImport(input: ImportInput, workspaceId: string, hashPaylo
   definition = {}
   const csv = csvRows(normalizedCsv), firstRow = csv.next().value, headers: string[] = firstRow?.cells ?? [], errors = rowErrorStore()
   errors.push(...(firstRow?.errors ?? []))
-  function* admittedRows() { for (const row of csv) { if (row.row - 1 > limits.responses.perRevision) throw new ValidationError('CSV exceeds the configured responses-per-revision limit. Nothing was written.'); yield row } }
+  const typeformCounts = google || monkey ? undefined : headers.map(() => 0)
+  let sourceRowCount = 0, answerCount = 0
+  function* admittedRows() {
+    for (const row of csv) {
+      if (++sourceRowCount > limits.responses.perRevision) throw new ValidationError('CSV exceeds the configured responses-per-revision limit. Nothing was written.')
+      if (typeformCounts) for (let i = 0; i < headers.length && i < row.cells.length; i++) {
+        if (row.cells[i] !== '') typeformCounts[i]++
+      }
+      yield row
+    }
+  }
   const forbiddenColumns = headers.flatMap((header, column) => forbiddenSource(header, forbidden) || googleParsed?.hardColumns.has(column) ? [column] : [])
   const columns = input.columns?.map(column => ({ ...column })) ?? monkeyParsed?.columns ?? googleParsed?.columns ?? suggestColumns(headers, form, forbiddenColumns)
   if (columns.length !== headers.length || new Set(columns.map(c => c.column)).size !== headers.length || columns.some(c => c.column < 0 || c.column >= headers.length)) throw new ValidationError('Review exactly one mapping for each CSV column.')
@@ -90,6 +101,7 @@ export function prepareImport(input: ImportInput, workspaceId: string, hashPaylo
   if (googleParsed) form.report.push({ location: '/google/interpretation', label: 'Google response interpretation', sourceType: 'operator settings', state: 'changed', change: `${googleParsed.review.dateOrder ?? 'Date order required'} · ${googleParsed.review.timeZone ?? 'Sheet time zone required'}`, reason: 'Sheet timestamps use this explicit zone and reviewed date order. Ambiguous and nonexistent local times are refused. Checkbox answers require unambiguous whole option labels.' })
   for (const response of mapResponses(admittedRows(), headers, form, columns, errors, forbiddenColumns, time ? { time, dateOrder: googleParsed!.review.dateOrder } : undefined)) {
     if(monkeyParsed && Object.keys(monkeyParsed.contexts[response.row-2]?.hidden ?? {}).length) response.context=monkeyParsed.contexts[response.row-2]
+    if (typeformCounts) answerCount += Object.keys(response.answers).length
     responses.add(response)
   }
   form.report.push({ location: '/custody', label: 'Original files', sourceType: 'artifact', state: 'unsupported', change: 'Original bytes not retained', reason: 'Only source hashes, safe mapping records and imported answers are retained. Keep your original files privately; hidden and network/IP values are discarded.' })
@@ -111,5 +123,8 @@ export function prepareImport(input: ImportInput, workspaceId: string, hashPaylo
   // Invalid rows retain locations and diagnostics, never unreviewed or skipped values.
   const { rejected, rowErrors } = errors.finish()
   source.records = sourceRecords(formRecord,responses,rejected,csvHash,hashPayload,monkey ? 'responses-bulk.json' : 'responses.csv')
-  return { ...(monkey ? {sourceName:'surveymonkey' as const} : {}), ...(googleParsed ? { sourceName: 'google-forms' as const, google: googleParsed.review } : {}), plannedAt, form, previewUpload, flowId, namespace, digest, source, effects, headers, columns, forbiddenColumns, rowErrors, responseCount: responses.length, mapping: { version: mappingVersion, map: (r: SourceRecord) => ({ effects: effectFor(r), unmapped: r.kind === 'form' ? form.report.filter(i => i.state !== 'imported').map(i => ({ field: i.location, reason: i.reason })) : [], ...(r.kind === 'rejected-row' ? { rejection: 'CSV row is invalid; inspect every listed row error.' } : {}) }) } }
+  const typeform = typeformCounts && typeformReceipt(form, headers, columns, typeformCounts, {
+    input: sourceRowCount, ready: responses.length, rejected: sourceRowCount - responses.length,
+  }, answerCount)
+  return { typeform, ...(monkey ? {sourceName:'surveymonkey' as const} : {}), ...(googleParsed ? { sourceName: 'google-forms' as const, google: googleParsed.review } : {}), plannedAt, form, previewUpload, flowId, namespace, digest, source, effects, headers, columns, forbiddenColumns, rowErrors, responseCount: responses.length, mapping: { version: mappingVersion, map: (r: SourceRecord) => ({ effects: effectFor(r), unmapped: r.kind === 'form' ? form.report.filter(i => i.state !== 'imported').map(i => ({ field: i.location, reason: i.reason })) : [], ...(r.kind === 'rejected-row' ? { rejection: 'CSV row is invalid; inspect every listed row error.' } : {}) }) } }
 }

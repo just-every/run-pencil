@@ -1,1 +1,2 @@
 tests/fixtures/form-import/google-*.csv -text whitespace=cr-at-eol
+tests/fixtures/typeform-move-in/*.csv -text whitespace=cr-at-eol

@@ -1,0 +1,55 @@
+{
+  "id": "01JGHQ1AX5MG7P1KQZ30X8TFBK",
+  "account_id": "01JGHQ1AX56TTCQKC9SZCXN5HN",
+  "name": "Northstar Bicycle Co.",
+  "shared": true,
+  "members": [
+    {
+      "email": "ella.morin@example.com",
+      "name": "Ella Morin",
+      "role": "owner"
+    },
+    {
+      "email": "renata.silva@example.com",
+      "name": "Renata da Silva",
+      "role": "owner"
+    },
+    {
+      "email": "ake.lind@example.com",
+      "name": "Åke Lind",
+      "role": "owner"
+    },
+    {
+      "email": "mina.kwon@example.com",
+      "name": "민아 권",
+      "role": "owner"
+    },
+    {
+      "email": "sofia.garcia@example.com",
+      "name": "Sofía García",
+      "role": "member"
+    },
+    {
+      "email": "zoe.fischer@example.com",
+      "name": "Zoë Fischer",
+      "role": "member"
+    },
+    {
+      "email": "mateo.avila@example.com",
+      "name": "Mateo Ávila",
+      "role": "member"
+    },
+    {
+      "email": "amina.ndiaye@example.com",
+      "name": "Amina Ndiaye",
+      "role": "owner"
+    }
+  ],
+  "self": {
+    "href": "https://api.typeform.com/workspaces/01JGHQ1AX5MG7P1KQZ30X8TFBK"
+  },
+  "forms": {
+    "count": 2,
+    "href": "https://api.typeform.com/forms?workspace_id=01JGHQ1AX5MG7P1KQZ30X8TFBK"
+  }
+}

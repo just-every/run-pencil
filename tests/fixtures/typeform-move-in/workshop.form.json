@@ -1,0 +1,175 @@
+{
+  "id": "B1k3Ride",
+  "title": "Northstar workshop feedback",
+  "type": "form",
+  "settings": {
+    "language": "en",
+    "is_public": true,
+    "meta": {
+      "allow_indexing": false
+    }
+  },
+  "workspace": {
+    "href": "https://api.typeform.com/workspaces/01JGHQ1AX5MG7P1KQZ30X8TFBK"
+  },
+  "theme": {
+    "href": "https://api.typeform.com/themes/northstar"
+  },
+  "_links": {
+    "display": "https://northstar.example.com/to/B1k3Ride"
+  },
+  "fields": [
+    {
+      "id": "SmHqByXsSCvD",
+      "ref": "name",
+      "title": "Your name",
+      "type": "short_text",
+      "properties": {
+        "description": "Enter the name on your booking."
+      },
+      "validations": {
+        "required": true
+      }
+    },
+    {
+      "id": "kRZWx7asnP4e",
+      "ref": "email",
+      "title": "Email address for this response",
+      "type": "email",
+      "properties": {},
+      "validations": {
+        "required": false
+      }
+    },
+    {
+      "id": "aQQmX8nv5usM",
+      "ref": "summary",
+      "title": "What happened on your visit?",
+      "type": "long_text",
+      "properties": {
+        "description": "You can include as much detail as you like."
+      },
+      "validations": {
+        "required": false
+      }
+    },
+    {
+      "id": "Lm1bvyBkJe4k",
+      "ref": "services",
+      "title": "What did you use?",
+      "type": "multiple_choice",
+      "properties": {
+        "allow_multiple_selection": true,
+        "allow_other_choice": false,
+        "choices": [
+          {
+            "id": "chNR1",
+            "ref": "repair",
+            "label": "Repairs, fitting & tuning"
+          },
+          {
+            "id": "chNR2",
+            "ref": "parts",
+            "label": "Pièces détachées"
+          },
+          {
+            "id": "chNR3",
+            "ref": "class",
+            "label": "Workshop class"
+          }
+        ]
+      },
+      "validations": {
+        "required": false
+      }
+    },
+    {
+      "id": "pSms6s7j6ak9",
+      "ref": "visit",
+      "title": "Visit date",
+      "type": "date",
+      "properties": {
+        "structure": "DDMMYYYY",
+        "separator": "/"
+      },
+      "validations": {
+        "required": false
+      }
+    },
+    {
+      "id": "GNNwXZD9gPcK",
+      "ref": "score",
+      "title": "How likely are you to recommend us?",
+      "type": "nps",
+      "properties": {},
+      "validations": {
+        "required": false
+      }
+    },
+    {
+      "id": "Wa98CkVjbLfU",
+      "ref": "again",
+      "title": "Would you return?",
+      "type": "yes_no",
+      "properties": {},
+      "validations": {
+        "required": true
+      }
+    }
+  ],
+  "thankyou_screens": [
+    {
+      "id": "Endthanks",
+      "ref": "thanks",
+      "title": "Thanks for helping us improve.",
+      "type": "thankyou_screen",
+      "properties": {
+        "show_button": false,
+        "share_icons": false
+      }
+    },
+    {
+      "id": "Endfollowup",
+      "ref": "followup",
+      "title": "Thanks for letting us know.",
+      "type": "thankyou_screen",
+      "properties": {
+        "show_button": false,
+        "share_icons": false
+      }
+    }
+  ],
+  "hidden": [
+    "region"
+  ],
+  "logic": [
+    {
+      "type": "field",
+      "ref": "again",
+      "actions": [
+        {
+          "action": "jump",
+          "details": {
+            "to": {
+              "type": "thankyou",
+              "value": "followup"
+            }
+          },
+          "condition": {
+            "op": "is",
+            "vars": [
+              {
+                "type": "field",
+                "value": "again"
+              },
+              {
+                "type": "constant",
+                "value": false
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
