@@ -15,7 +15,7 @@ export function googleSource(input:ImportInput,definition:Record<string,any>,sco
   const hardColumns=new Set<number>(), hardReasons=new Map<number,string>(), counts=headers.map(()=>0), observations=headers.map(()=>new Set<string>()), onlyDriveFiles=headers.map(()=>true)
   // A definition can establish that a heading such as "Feedback on delivery" is a real question.
   const knownQuestions = new Set(form.steps.filter(step => step.kind === 'question').map(step => step.prompt))
-  const omitted = (header: string) => !knownQuestions.has(header) && googleOmission(header)
+  const omitted = (header: string) => googleOmission(header, knownQuestions.has(header))
   const grid=(header:string)=>gridNames.has(header)||/\s\[[^\]]+\]$/.test(header)
   const metadata=(header:string)=>googleIdentity(header)||omitted(header)||grid(header)||/^timestamp$/i.test(header)||forbiddenColumn(header)||forbidden.has(header.toLowerCase())||hardNames.has(header)
   for(const [i,header] of headers.entries()) if(omitted(header)||hardNames.has(header)||forbiddenColumn(header)||forbidden.has(header.toLowerCase())) { hardColumns.add(i); hardReasons.set(i, hardNames.has(header)||/(?:file upload|uploaded files?)/i.test(header) ? 'File-upload answers and Drive links are never imported.' : omitted(header) ? 'Quiz Score, correct answers and feedback are never imported.' : 'Hidden and network/IP metadata is never imported.') }

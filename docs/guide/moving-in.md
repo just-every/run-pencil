@@ -19,13 +19,13 @@ If a request fails, use **Refresh history** to inspect durable progress. A faile
 
 ## Get a Google Forms response CSV
 
-Open the form in Google Forms, choose **Responses → More → Download responses (.csv)**. If the form has a linked response Sheet, you can instead open that Sheet and choose **File → Download → Comma-separated values (.csv)**. Google's [response help](https://support.google.com/docs/answer/139706?hl=en) describes the CSV download and linked Sheet.
+Open the form in Google Forms, choose **Responses → More → Download responses (.csv)**. If Forms downloads a ZIP, extract the CSV and pass that file to Pencil. If the form has a linked response Sheet, you can instead open that Sheet and choose **File → Download → Comma-separated values (.csv)**. Google's [response help](https://support.google.com/docs/answer/139706?hl=en) describes the CSV download and linked Sheet.
 
 ### Set the source Sheet time zone
 
-Every Google CSV import needs the time zone from the source response Sheet. Open that Sheet, choose **File → Settings**, and note the time zone. In Pencil, choose its corresponding IANA time zone. Do this even when you downloaded the CSV from Forms. Before importing, compare the first and last timestamp preview in Pencil with the response Sheet.
+Every Google CSV import needs the source IANA time zone. For a linked Sheet, find the time zone under **File → Settings**. For a direct Forms download, choose the source zone that agrees with the GMT offsets printed in the CSV. Before applying, compare the earliest and latest timestamps in the preview with the original export.
 
-Pencil infers date order from timestamps when their values make it clear, such as a day greater than 12 or a year-first value. If timestamps do not establish one order, choose it explicitly: day/month/year (DMY), month/day/year (MDY) or year/month/day (YMD). Conflicting or invalid dates are listed as errors. Correct daylight-saving gaps or overlaps in the source; Pencil does not shift an ambiguous local time.
+Pencil infers date order from timestamps when their values make it clear, such as a day greater than 12 or a year-first value. If timestamps do not establish one order, choose it explicitly: day/month/year (DMY), month/day/year (MDY) or year/month/day (YMD). Conflicting or invalid dates are listed as errors. A Forms download can include a GMT offset on each timestamp. Pencil checks it against the selected zone and uses it to distinguish repeated clocks during a daylight-saving transition. A linked Sheet may supply only the local clock time. Resolve gaps, ambiguous times and offset conflicts before applying. The importer recognizes the English submission heading `Timestamp`. Date answers need a four-digit year. For a numeric column with more precision than Pencil can store, choose text to preserve the original digits.
 
 With a Google definition, a checkbox CSV cell can hold several selections as whole labels joined by comma and space. Pencil splits on that delimiter only when every label matches one definition option unambiguously. A label containing the separator, or a value with an ambiguous split, is reported for correction. With CSV-only import there is no complete option list; choose only observed whole values. Combined checkbox cells stay opaque whole values because their separate selections cannot be reliably recovered without the definition. Repeated column headings also need an explicit mapping for each column; Pencil does not guess which same-named question you intended.
 
@@ -54,14 +54,14 @@ Use the actual source time zone and date order. Omit `--definition` for a
 CSV-only reconstruction, or omit `--responses` and the locale flags for
 structure alone. Add `--title` to name a CSV-only draft. The command reviews
 one form at a time and produces a JSON-lines report with response counts,
-nonblank cells by zero-based column, omissions and row errors. Review makes
+nonblank cells and mapped source IDs by zero-based column, the interpreted date order and time zone, the earliest and latest timestamps, omissions and row errors with their columns. Review makes
 no writes. Once you accept the report, run the same command with
 `--planned-at` and `--approve` set to its `plannedAt` and `fingerprint` values.
 The command checks that approval against the files and mapping, continues the
 durable job and checks the native draft, closed historical revision and
-results ledger before returning its receipt. If interrupted, use the same
+results ledger before returning its receipt. The receipt counts source definition questions and options, imported responses and nonblank cells in each column. It includes the reviewed reasons for omissions. If interrupted, use the same
 approved command to continue. Re-running the files after completion verifies
-the original mapping and counts and returns the same job without writing.
+the original mapping and counts and returns the same job without writing. If someone subsequently edits the draft questions, the receipt flags the difference and preserves the edit.
 
 When a CSV heading is repeated or a linked Sheet still contains a deleted
 question, pass a reviewed `--mapping` JSON file. Its `columns` object maps

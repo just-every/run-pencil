@@ -30,6 +30,18 @@ export function suggestColumns(headers: string[], form: ImportForm, forbiddenCol
     return { column, target }
   })
 }
+// Expand the native JSON number to plain decimal so formatting (including exponent
+// notation for small numbers) doesn't affect comparison with the source cell.
+const plainDecimal = new Intl.NumberFormat('en-US', { useGrouping: false, maximumSignificantDigits: 21 })
+function preservesDecimal(source: string, number: number): boolean {
+  const [whole, fraction = ''] = source.replace(/^-/, '').split('.')
+  const [storedWhole, storedFraction = ''] = plainDecimal.format(Math.abs(number)).split('.')
+  const sourceWhole = whole.replace(/^0+/, '') || '0'
+  // A large double can print the original decimal while representing a different integer.
+  if (Math.abs(number) > Number.MAX_SAFE_INTEGER && sourceWhole !== BigInt(Math.abs(number)).toString()) return false
+  return sourceWhole === storedWhole && fraction.startsWith(storedFraction) &&
+    !/[1-9]/.test(fraction.slice(storedFraction.length))
+}
 function answer(value: string, step: ImportStep, google?: { dateOrder?: GoogleSettings['dateOrder'] }): unknown {
   if (step.questionType === 'matrix') {
     try { return JSON.parse(value) } catch { throw new Error('A matrix answer needs a JSON object keyed by its reviewed row IDs.') }
@@ -42,13 +54,15 @@ function answer(value: string, step: ImportStep, google?: { dateOrder?: GoogleSe
     return step.questionType === 'consent' ? { accepted: yes, statement: step.settings.statement } : yes
   }
   if (['number', 'rating', 'nps'].includes(step.questionType!)) {
-    if (!/^-?(?:\d+\.?\d*|\.\d+)$/.test(value) || !Number.isFinite(Number(value))) throw new Error('Use an unformatted finite number.')
-    return Number(value)
+    const number = Number(value)
+    if (!/^-?(?:\d+\.?\d*|\.\d+)$/.test(value) || !Number.isFinite(number)) throw new Error('Use an unformatted finite number.')
+    if (google && !preservesDecimal(value, number)) throw new Error('This value loses precision as a native number. Map the column as text to retain it exactly.')
+    return number
   }
   if (step.questionType === 'date') {
     if (!google || calendarDate(value)) return value
     const parts = /^(\d{1,4})[/-](\d{1,2})[/-](\d{1,4})$/.exec(value)
-    if (!parts || !google.dateOrder) throw new Error('Use a calendar date with the reviewed date order or YYYY-MM-DD.')
+    if (!parts || !google.dateOrder || parts[google.dateOrder === 'YMD' ? 1 : 3].length !== 4) throw new Error('Use a four-digit year with the reviewed date order or YYYY-MM-DD.')
     const [a,b,c] = parts.slice(1).map(Number), order = google.dateOrder
     return `${String(order === 'YMD' ? a : c).padStart(4,'0')}-${String(order === 'MDY' ? a : b).padStart(2,'0')}-${String(order === 'DMY' ? a : order === 'YMD' ? c : b).padStart(2,'0')}`
   }

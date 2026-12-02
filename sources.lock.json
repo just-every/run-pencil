@@ -1069,7 +1069,7 @@
       "executable": false
     },
     "docs/guide/moving-in.md": {
-      "sha256": "192daf3f0cd0b45f9f926220b8f9e9caba80c9c57c9aa2c9b1ebcff5bb26f2a2",
+      "sha256": "d58d2d5aaec443942cad8cefc0a36b38b099897824028ca52c5134af1ada2733",
       "executable": false
     },
     "docs/guide/overview.md": {
@@ -2521,7 +2521,11 @@
       "executable": false
     },
     "scripts/google-forms-move-in.mjs": {
-      "sha256": "462d310cc55081f9c2df39cf1c76c86c6ff1246ea8dd49dcff5d97de3592aa26",
+      "sha256": "a02238e846ff3d02b378d13b25b93dd72a4780283177573c1f900bd3f6c6ddf9",
+      "executable": false
+    },
+    "scripts/google-forms-receipt.mjs": {
+      "sha256": "f30a45b335df1625df5cee771b9be2be50db82c8e3d5334b920907ff77b2fc61",
       "executable": false
     },
     "scripts/install-chromium-deps.py": {
@@ -6349,7 +6353,7 @@
       "executable": false
     },
     "src/core/features/importing/google-fields.ts": {
-      "sha256": "561856d4c91e1691018304978c6b820b24cb3ff0b60348e9b0ea39aa87158d5d",
+      "sha256": "577babd9f0fa3bc33cf16bc08674adbaac9311cac9bfd5ba1a3f4549f3567784",
       "executable": false
     },
     "src/core/features/importing/google-logic.ts": {
@@ -6357,11 +6361,11 @@
       "executable": false
     },
     "src/core/features/importing/google-source.ts": {
-      "sha256": "4ee98dfc05c490f125002455d36bfef710f0757e876ea9dd088453c075e893fb",
+      "sha256": "1fa18f496ddb3a632f6d1c03ba819915a9fc33d3907be78af79a2431a9a3f4ad",
       "executable": false
     },
     "src/core/features/importing/google-time.ts": {
-      "sha256": "a0777ca074168cb0902e7fddc941b536a7c2b952f0c776f80a7a1560cb815fc2",
+      "sha256": "95a20ff329974986ad561790ad938782b439ed6631e06d334bd0086c8e1a87cf",
       "executable": false
     },
     "src/core/features/importing/google-validation.ts": {
@@ -6417,7 +6421,7 @@
       "executable": false
     },
     "src/core/features/importing/response-mapping.ts": {
-      "sha256": "493b89c5f3beb2b841ff305f6c3bc167cd4455eae7a73def63eb5f9cd20f33a6",
+      "sha256": "6fbab352f7f47d504f1ca04b008bce730edcd7450529d68f36482cffa1c4d433",
       "executable": false
     },
     "src/core/features/importing/response-store.ts": {
@@ -8829,7 +8833,11 @@
       "executable": false
     },
     "tests/e2e/google-forms-move-in.spec.ts": {
-      "sha256": "ee9c65e9be59d15b9fe5e8e54ef2579de3b85f3335a005ef5fd49b7858692065",
+      "sha256": "86fa0dd09774d1b10747d7fea313ed81cfbeed6e0cd8ba8ad78d80437f305b20",
+      "executable": false
+    },
+    "tests/e2e/google-forms-receipt.spec.ts": {
+      "sha256": "2e20404071d8247fbd81c8558501d0557a6fabc662a194f84f9a448fc8ca49b2",
       "executable": false
     },
     "tests/e2e/google-import-helpers.ts": {
@@ -9229,7 +9237,7 @@
       "executable": false
     },
     "tests/fixtures/google-forms-move-in/README.md": {
-      "sha256": "135d80ed31c08d42fb6c9dc4b832d26a0d817b19aa361971a24b0f2231b64fe0",
+      "sha256": "f1d45f8b8515ff88cda067b4a506bc9a081dfb55b3a3c65e638abaadf38b3e82",
       "executable": false
     },
     "tests/fixtures/google-forms-move-in/winter.forms.json": {
@@ -9241,7 +9249,7 @@
       "executable": false
     },
     "tests/fixtures/google-forms-move-in/winter.responses.csv": {
-      "sha256": "b9e01c2ce8e579a40ae98d3149c0e79cbfc2c405432ef2e862df2887c2f63359",
+      "sha256": "ef95fe4b8f6ab9511639290347eba0fd515511b8e7e339ace05c59385c99a123",
       "executable": false
     },
     "tests/fixtures/question-groups.ts": {
@@ -9262,6 +9270,10 @@
     },
     "tests/fixtures/wordpress/theme/style.css": {
       "sha256": "2b73e3abfdc92d8d852cf6e96defb3138851ecfb0967334c391f849b1b69d25f",
+      "executable": false
+    },
+    "tests/google-forms-transport.test.ts": {
+      "sha256": "be9403e2ebcc3de660e466e42b9852aeb0b760270ba8b610783244f32ef7bbab",
       "executable": false
     },
     "tests/helpers/answer-alert-capture.ts": {
@@ -9600,8 +9612,12 @@
       "sha256": "aa9e86c94d573f7fbaaef4c2dd602422f63f4965efe86236f635c4dd83073a4a",
       "executable": false
     },
+    "tests/runtime/google-answer-fidelity.worker.test.ts": {
+      "sha256": "a1fa08a90a01b51c5c4691285f45958e84a090c8797307555235279b56988da6",
+      "executable": false
+    },
     "tests/runtime/google-form-import.worker.test.ts": {
-      "sha256": "05655646089a8c48a8a3507c97946209b16f8a37be42bce9c4ece318a8c1e26b",
+      "sha256": "f3dc5e079d4bf2fd1c74432922d7e8b61033ed6291351edd9ab4407e2d5777ce",
       "executable": false
     },
     "tests/runtime/google-import-http.ts": {

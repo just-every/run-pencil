@@ -2,11 +2,11 @@ import { readFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { request } from '@playwright/test'
+import { MoveInError, reconcile, reviewReceipt } from './google-forms-receipt.mjs'
 
 const imports = '/api/app/imports'
 const flows = '/api/app/flows'
 const emit = (event) => process.stdout.write(JSON.stringify(event) + '\n')
-class MoveInError extends Error {}
 
 async function readSource(path) {
   const bytes = await readFile(path)
@@ -21,7 +21,7 @@ function selectColumns(review, overrides) {
   const knownColumns = new Map(review.columns.map(column => [String(column.column), column]))
   const questionIds = new Map(review.questions.map(question => [question.sourceId, question.id]))
   for (const [column, sourceId] of Object.entries(overrides)) {
-    if (!knownColumns.has(column) || review.forbiddenColumns.includes(Number(column))) {
+    if (!knownColumns.has(column) || (sourceId !== 'skip' && review.forbiddenColumns.includes(Number(column)))) {
       throw new MoveInError(`Column ${column} is unavailable for mapping.`)
     }
     const target = ['skip', 'submittedAt'].includes(sourceId) ? sourceId : questionIds.get(sourceId)
@@ -31,80 +31,25 @@ function selectColumns(review, overrides) {
   return [...knownColumns.values()]
 }
 
-function reviewReceipt(review) {
-  const { rows, columns } = review.google.inventory
-  const mapping = new Map(review.columns.map(({ column, target }) => [column, target]))
-  return {
-    flowId: review.flowId,
-    jobId: review.jobId,
-    fingerprint: review.fingerprint,
-    plannedAt: review.plannedAt,
-    rows: { in: rows, planned: review.responseCount, blocked: rows - review.responseCount },
-    columns: columns.map(({ column, nonblank, omittedReason }) => ({
-      column, in: nonblank, target: mapping.get(column), ...(omittedReason ? { omittedReason } : {}),
-    })),
-    changes: review.report.filter(item => item.state !== 'imported' && !item.location.startsWith('/csv/columns/'))
-      .map(({ location, state, sourceType, reason }) => ({ location, state, sourceType, reason })),
-    errors: review.rowErrors.map(({ row, message }) => ({ row, message })),
-  }
-}
-
-async function reconcile(call, review, job, draft, replay) {
-  const path = `${flows}/${review.flowId}`
-  const ledger = await call(`${path}/ledger?source=imported`)
-  const revision = ledger.revisions.find(revision => revision.number === 1)
-  if (!revision) throw new MoveInError('The closed historical revision is missing.')
-  const questions = await call(`${path}/questions?source=imported&revisionId=${revision.id}`)
-  const current = draft.steps.filter(step => step.kind === 'question')
-  const history = questions.filter(question => question.questionType)
-  const expectedCurrent = review.questions.filter(question => !question.historicalOnly)
-  const historyById = new Map(history.map(question => [question.id, question]))
-  const inventory = review.google.inventory
-  const targets = new Map(review.columns.map(({ column, target }) => [column, target]))
-  const columns = inventory.columns.map(({ column, nonblank, omittedReason }) => {
-    const target = targets.get(column)
-    const question = historyById.get(target)
-    const carried = target === 'submittedAt' ? ledger.total : question?.answered ?? 0
-    const reportedNotCarried = omittedReason ? nonblank : 0
-    const mismatch = carried + reportedNotCarried === nonblank ? undefined
-      : target !== 'submittedAt' && !question ? 'The expected historical question is missing.'
-      : 'The native results differ from the reviewed source cell count.'
-    return {
-      column, in: nonblank, carried, reportedNotCarried,
-      ...(omittedReason ? { reason: omittedReason } : {}),
-      ...(mismatch ? { mismatch } : {}),
-    }
-  })
-  const counts = {
-    forms: { in: 1, carried: draft.flow.id === review.flowId ? 1 : 0, reportedNotCarried: 0 },
-    draftQuestions: { planned: expectedCurrent.length, carried: current.length },
-    historicalQuestions: { planned: review.questions.length, carried: history.length },
-    choices: {
-      planned: review.questions.reduce((n, question) => n + question.choices.length, 0),
-      carried: history.reduce((n, question) => n + question.choices.length, 0),
-    },
-    responses: { in: inventory.rows, carried: ledger.total, reportedNotCarried: 0 },
-    columns,
-  }
-  const reconciled = counts.forms.carried === 1 && ledger.total === inventory.rows &&
-    current.length === expectedCurrent.length && expectedCurrent.every(question => current.some(step => step.id === question.id)) &&
-    history.length === review.questions.length && review.questions.every(question => historyById.get(question.id)?.choices.length === question.choices.length) &&
-    columns.every(column => column.carried + column.reportedNotCarried === column.in)
-  return { stage: 'receipt', flowId: review.flowId, jobId: job.id, revisionId: revision.id, replay, reconciled, counts }
-}
-
 export async function moveGoogleForms(client, {
   origin, definition = '', csv = '', google = {}, columns = {}, plannedAt, approval, report = emit,
 }) {
   const start = performance.now()
   const call = async (path, data) => {
     const method = data === undefined ? 'GET' : 'POST'
-    const response = await client.fetch(path, { method, data, headers: { Origin: origin }, maxRedirects: 0, timeout: 30_000 })
+    const operation = `${method} ${path.split('?')[0]}`
     try {
-      if (!response.ok()) throw new MoveInError(`${method} ${path.split('?')[0]} returned HTTP ${response.status()}.`)
-      return await response.json()
-    } finally {
-      await response.dispose()
+      const response = await client.fetch(path, { method, data, headers: { Origin: origin }, maxRedirects: 0, timeout: 30_000 })
+      try {
+        if (!response.ok()) throw new MoveInError(`${operation} returned HTTP ${response.status()}.`)
+        return await response.json()
+      } finally {
+        await response.dispose()
+      }
+    } catch (error) {
+      if (error instanceof MoveInError) throw error
+      // Playwright's transport diagnostics can contain the native session cookie.
+      throw new MoveInError(`${operation} did not return a usable response. Check Pencil availability and import history before retrying.`)
     }
   }
   try {
@@ -115,25 +60,25 @@ export async function moveGoogleForms(client, {
     const draft = review.alreadyImported ? await call(draftPath) : undefined
     const mapping = selectColumns(review, columns)
     if (draft || Object.keys(columns).length > 0) {
-      input.plannedAt = draft?.flow.createdAt ?? review.plannedAt
+      input.plannedAt = plannedAt ?? draft?.flow.createdAt ?? review.plannedAt
       review = await call(`${imports}/review`, { ...input, columns: mapping })
     }
     report({ stage: 'review', ...reviewReceipt(review) })
     if (review.rowErrors.length || review.responseCount !== review.google.inventory.rows) {
       throw new MoveInError('The export has blocked rows. Resolve the reported issues before applying. No new records were written.')
     }
+    if (approval && approval !== review.fingerprint) throw new MoveInError('Approval does not match this review. No new records were written.')
     if (draft) {
       const job = await call(`${imports}/${review.jobId}`)
       if (job.fingerprint !== review.fingerprint) {
         throw new MoveInError('These files already have a completed job with a different mapping. The original import remains in place.')
       }
-      const receipt = await reconcile(call, review, job, draft, true)
+      const receipt = await reconcile(call, review, job, draft, true, definition)
       report(receipt)
-      if (!receipt.reconciled) throw new MoveInError('The existing import differs from its reviewed counts.')
+      if (!receipt.reconciled) throw new MoveInError('The existing import differs from the reviewed mapping or counts. Inspect the receipt.')
       return receipt
     }
     if (!approval) return review
-    if (approval !== review.fingerprint) throw new MoveInError('Approval does not match this review. No new records were written.')
     let job = review.jobId && review.jobState !== 'preparation-interrupted'
       ? await call(`${imports}/${review.jobId}`)
       : await call(`${imports}/commit`, { ...input, columns: review.columns, plannedAt: review.plannedAt, fingerprint: approval, acknowledged: true })
@@ -150,9 +95,9 @@ export async function moveGoogleForms(client, {
       job = next
       report({ stage: 'job', jobId: job.id, state: job.state, completed: job.checkpoint, total: job.total })
     }
-    const receipt = await reconcile(call, review, job, await call(draftPath), false)
+    const receipt = await reconcile(call, review, job, await call(draftPath), false, definition)
     report(receipt)
-    if (!receipt.reconciled) throw new MoveInError('The completed import differs from its reviewed counts.')
+    if (!receipt.reconciled) throw new MoveInError('The completed import differs from the reviewed mapping or counts. Inspect the receipt.')
     return receipt
   } finally {
     report({ stage: 'elapsed', seconds: Math.round(performance.now() - start) / 1000 })

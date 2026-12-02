@@ -130,4 +130,72 @@ contract(['IMPORT-002', 'IMPORT-003', 'IMPORT-004'], 'explicit Google historical
   }
   expect((await f.commit(input)).job.id).toBe(job.id)
   expect(await counts()).toEqual(after)
+
+  const tenant = await googleHttp()
+  for (const resource of ['draft', 'ledger', 'questions']) {
+    const denied = await tenant.call(`/api/app/flows/${review.flowId}/${resource}`)
+    expect(denied.status).toBe(404)
+    expect(await denied.text()).not.toContain('mara@example.com')
+  }
+  expect((await tenant.call(`/api/app/imports/${job.id}`)).status).toBe(400)
+  expect(await (await tenant.call('/api/app/imports')).json()).toEqual([])
+  const independent = await tenant.review(input)
+  expect(independent.alreadyImported).toBe(false)
+  expect(independent.heldByOtherOperator).toBe(false)
+  expect(independent.flowId).not.toBe(review.flowId)
+}, 90_000)
+
+contract(['IMPORT-002', 'IMPORT-003'], 'a matching question title cannot turn Google quiz metadata into a historical answer', async () => {
+  const f = await googleHttp()
+  const titles = ['Score', 'Entry [Feedback]', 'Answer key [Entry]', 'Feedback on delivery']
+  const input: ImportInput = {
+    source: 'google-forms',
+    definition: JSON.stringify({
+      info: { title: 'Workshop quiz' }, settings: { quizSettings: { isQuiz: true } },
+      items: titles.map((title, i) => ({
+        itemId: `item${i}`, title, questionItem: { question: { questionId: `q${i}`, textQuestion: {} } },
+      })),
+    }),
+    csv: quoteCsv([['Timestamp', ...titles], ['10/29/2025 12:31:10', 'private-grade', 'private-feedback', 'private-key', 'Arrived safely']]),
+    google: { timeZone: 'UTC', dateOrder: 'MDY' },
+  }
+  const initial = await f.review(input)
+  const columns = initial.columns.map(c => c.column === 0 ? c : { ...c, target: initial.questions[c.column - 1].id })
+  const reviewed = await f.review({ ...input, columns })
+  expect(reviewed.forbiddenColumns).toEqual([1, 2, 3])
+  expect(reviewed.columns.slice(1).map(c => c.target)).toEqual(['skip', 'skip', 'skip', initial.questions[3].id])
+  expect(reviewed.google?.inventory.columns.slice(1, 4)).toEqual([1, 2, 3].map(column => ({
+    column, nonblank: 1, omittedReason: expect.any(String),
+  })))
+  await f.commit({ ...input, columns }, reviewed)
+  const stored = await allStoredData()
+  expect(stored).toContain('Arrived safely')
+  for (const marker of ['private-grade', 'private-feedback', 'private-key']) expect(stored).not.toContain(marker)
+}, 90_000)
+
+contract(['IMPORT-002', 'IMPORT-003'], 'direct Google download offsets distinguish the two submissions during a repeated local hour', async () => {
+  const f = await googleHttp()
+  const input: ImportInput = {
+    source: 'google-forms', definition: simpleGoogleJson, google: { timeZone: 'America/New_York' },
+    csv: quoteCsv([
+      ['Timestamp', 'Answer'],
+      ['2025/11/02 1:30:15 AM GMT-4', 'Before the change'],
+      ['2025/11/02 1:30:15 AM GMT-5', 'After the change'],
+    ]),
+  }
+  const review = await f.review(input)
+  expect(review.rowErrors).toEqual([])
+  await f.commit(input, review)
+  const times = (await env.DB.prepare('SELECT completed_at FROM responses WHERE flow_id=? ORDER BY completed_at')
+    .bind(review.flowId).all<{ completed_at: string }>()).results
+  expect(times.map(row => row.completed_at)).toEqual(['2025-11-02T05:30:15.000Z', '2025-11-02T06:30:15.000Z'])
+
+  for (const time of ['2025/11/02 1:30:15 AM', '2025/11/02 1:30:15 AM GMT+5:99', '2025/11/02 1:30:15 AM GMT+4']) {
+    const wrong = { ...input, csv: quoteCsv([['Timestamp', 'Answer'], [time, 'Needs review']]) }
+    const blocked = await f.review(wrong)
+    expect(blocked.responseCount).toBe(0)
+    expect(blocked.rowErrors).toContainEqual(expect.objectContaining({ row: 2, column: 'Timestamp' }))
+    expect((await f.call('/api/app/imports/commit', { ...wrong, plannedAt: blocked.plannedAt, fingerprint: blocked.fingerprint, acknowledged: true })).status).toBe(400)
+    expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM flows WHERE id=?').bind(blocked.flowId).first()).toEqual({ n: 0 })
+  }
 }, 90_000)

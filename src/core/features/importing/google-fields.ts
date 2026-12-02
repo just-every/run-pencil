@@ -4,7 +4,13 @@ import { forbiddenColumn, type GoogleQuestion, type ImportForm, type ImportStep,
 import { validateGoogleDefinition } from './google-validation'
 import { googleLogic, type GoogleSection, type GoogleNavigation } from './google-logic'
 export { googleIdentity } from './model'
-export const googleOmission = (title: string) => /(?:^(?:score|total score|quiz score|feedback|correct answers?|answer key)(?:\b|\s*\[)|\[(?:score|feedback|correct answers?|answer key)\]$)/i.test(title.trim()) || /(?:file upload|uploaded files?)/i.test(title)
+const quizHeading = /^(?:score|total score|quiz score|feedback|correct answers?|answer key)(?:$|\s*[:[(])|\[(?:score|feedback|correct answers?|answer key)\]$/i
+export function googleOmission(title: string, declaredQuestion: boolean) {
+  const heading = title.trim()
+  // Even a declared question may collide with a grade column from a different revision.
+  if (quizHeading.test(heading)) return true
+  return !declaredQuestion && (/^(?:score|total score|quiz score|feedback|correct answers?|answer key)\b/i.test(heading) || /(?:file upload|uploaded files?)/i.test(heading))
+}
 export function googleStep(scope: string, sourceId: string, title: string, type: QuestionType = 'short_text', selected?: GoogleQuestion): ImportStep {
   const step: ImportStep = { id: stableId(scope,JSON.stringify(['question',sourceId])), sourceId, sourceType: 'Google question', kind:'question', questionType: selected?.type ?? type, prompt:title, helperText:null, required:false, settings:{}, choices:[], next:null }
   if (selected) {

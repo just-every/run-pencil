@@ -10,8 +10,10 @@ There are no live account exports or credentials in this fixture.
   question. It includes two current questions named Site, one pair of identical
   response rows, a long quoted answer, a multiline answer, a text URL, date
   answers, blank answers and repeated respondent addresses.
-- Winter is a closed form with 48 rows from the Forms CSV download. Its source
-  zone is Asia/Kathmandu. Twelve answers reference individual Drive uploads.
+- Winter is a closed form with 48 synthetic rows in the direct Forms download
+  format. Its timestamps use a year-first date, a 12-hour clock and the printed
+  GMT offset for Asia/Kathmandu, as in this [walkthrough of a test-form CSV download](https://ogforms.app/blog/how-to-see-and-download-google-forms-responses).
+  Twelve answers reference individual Drive uploads.
   The export contains the references while the actual bytes live in Drive.
 - The two mapping files are Pencil instructions. They map the two Site
   columns by confirmed question ID and keep collected addresses and the

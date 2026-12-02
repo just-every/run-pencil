@@ -2,7 +2,7 @@ import { calendarDate } from '../../shared/questionTypes'
 import { csvRows } from './csv'
 import type { ColumnMapping, GoogleReview, GoogleSettings } from './model'
 type Order = NonNullable<GoogleSettings['dateOrder']>
-const parts = (value: string) => /^(\d{1,4})[/-](\d{1,2})[/-](\d{1,4})(?:[ ,T]+)(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s+(AM|PM))?$/i.exec(value.trim())
+const parts = (value: string) => /^(\d{1,4})[/-](\d{1,2})[/-](\d{1,4})(?:[ ,T]+)(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s+(AM|PM))?(?:\s+(GMT)(?:([+-])(\d{1,2})(?::(\d{2}))?)?)?$/i.exec(value.trim())
 export function googleTime(csv: string, columns: ColumnMapping[], settings: GoogleSettings, review: GoogleReview) {
   const evidence = new Set<Order>()
   for (const row of csvRows(csv)) {
@@ -37,12 +37,22 @@ export function googleTime(csv: string, columns: ColumnMapping[], settings: Goog
     if (p[7]) { if (hour < 1 || hour > 12) throw new Error('Invalid 12-hour clock time.'); hour = hour % 12 + (p[7].toUpperCase() === 'PM' ? 12 : 0) }
     if ((order === 'YMD' ? p[1] : p[3]).length !== 4 || !calendarDate(date) || hour > 23 || minute > 59 || second > 59) throw new Error('Invalid calendar date or clock time for the selected date order.')
     const local = wall({year,month,day,hour,minute,second})
-    if (!offsets.has(date)) {
-      const values = new Set<number>()
-      for (let h = -48; h <= 48; h += 6) { const instant = local + h * 3600000; values.add(wall(localParts(instant)) - instant) }
-      offsets.set(date, [...values])
+    const [gmt, sign, offsetHour, offsetMinute] = p.slice(8)
+    let candidates: number[]
+    if (gmt) {
+      const hours = Number(offsetHour ?? 0), minutes = Number(offsetMinute ?? 0)
+      if (hours > 23 || minutes > 59) throw new Error('Invalid GMT offset in the Google Forms timestamp.')
+      candidates = [(sign === '-' ? -1 : 1) * (hours * 60 + minutes) * 60_000]
+    } else {
+      if (!offsets.has(date)) {
+        const values = new Set<number>()
+        for (let h = -48; h <= 48; h += 6) { const instant = local + h * 3600000; values.add(wall(localParts(instant)) - instant) }
+        offsets.set(date, [...values])
+      }
+      candidates = offsets.get(date)!
     }
-    const matches = offsets.get(date)!.map(offset => local - offset).filter(instant => wall(localParts(instant)) === local)
+    const matches = candidates.map(offset => local - offset).filter(instant => wall(localParts(instant)) === local)
+    if (gmt && !matches.length) throw new Error('The Google Forms timestamp offset disagrees with the selected source time zone.')
     if (matches.length !== 1) throw new Error(matches.length ? 'Ambiguous local time during a time-zone overlap; correct the source timestamp.' : 'Nonexistent local time during a time-zone transition; correct the source timestamp.')
     const utc = new Date(matches[0]).toISOString()
     if (submitted) { const stamp = { local: `${date} ${String(hour).padStart(2,'0')}:${p[5]}:${String(second).padStart(2,'0')} ${settings.timeZone}`, utc }; if (!review.firstTimestamp || utc < review.firstTimestamp.utc) review.firstTimestamp = stamp; if (!review.lastTimestamp || utc > review.lastTimestamp.utc) review.lastTimestamp = stamp }
