@@ -6,7 +6,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 
 | Clause | Title | Kind | Status | Evidence paths |
 | --- | --- | --- | --- | --- |
-| HOME-001 | Public landing | published | done | `tests/e2e/accessibility-foundation.spec.ts`; `tests/e2e/business-brand.spec.ts`; `tests/e2e/installed-home.spec.ts` |
+| HOME-001 | Public landing | published | done | `tests/e2e/accessibility-foundation.spec.ts`; `tests/e2e/business-brand.spec.ts`; `tests/e2e/installed-home.spec.ts`; `tests/local/setup.spec.ts` |
 | SITE-001 | Product page | published | done | `tests/e2e/site-page.spec.ts` |
 | SITE-002 | Live answer path | published | done | `tests/e2e/site-hero.spec.ts` |
 | DOCS-001 | Documentation | published | done | `tests/e2e/docs-site.spec.ts` |

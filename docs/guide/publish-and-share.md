@@ -100,7 +100,7 @@ The embedded form runs in an isolated frame. The page around it cannot read answ
 
 ## A form on your home page
 
-You can show one open flow at your Pencil address itself, at `/`. In **Settings**, under **Business branding**, choose it as the **Public landing flow**. Only open flows are listed. With **No public landing**, `/` shows the Pencil Lobby: **Finish setup** until the owner has completed first-run setup, then **Sign in**. The Lobby uses the installation’s Pencil name; your saved business branding appears on respondent forms. If the chosen flow later closes, visitors see the closed page, and if it is archived or missing, `/` is not found, exactly like its own link.
+You can show one open flow at your Pencil address itself, at `/`. In **Settings**, under **Business branding**, choose it as the **Public landing flow**. Only open flows are listed. With **No public landing**, `/` shows the Pencil Lobby. It offers **Finish setup** until the owner has completed first-run setup, then **Sign in** for signed-out visitors or **Open app** for signed-in operators. The Lobby uses the installation’s Pencil name; your saved business branding appears on respondent forms. If the chosen flow later closes, visitors see the closed page, and if it is archived or missing, `/` is not found, exactly like its own link.
 
 The landing page shows a small **Operator sign in** link for you and your team. It shows a "Powered by Pencil" credit only if you switch that on in the source (`showPoweredByCredit` in `src/ext/config.ts`). It is off by default.
 

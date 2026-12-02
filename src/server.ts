@@ -78,7 +78,13 @@ async function fetchPencil(request: Request, bindings: WorkerBindings, execution
     if (path === '/') {
       const brand = await services.brand.get()
       if (!brand.publicFlowSlug) {
-        const lobby = await lobbyResponse(request, home, { ...identity, installedHome: 'lobby', deployment: brand.configured ? brand.name : identity.deployment }, claimed)
+        const lobby = await lobbyResponse(
+          request,
+          home,
+          { ...identity, installedHome: 'lobby', deployment: brand.configured ? brand.name : identity.deployment },
+          claimed,
+          sessionRequest => services.auth.getSession(sessionRequest),
+        )
         if (lobby) return lobby
       }
     }

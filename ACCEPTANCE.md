@@ -18,7 +18,7 @@ RSLT-006 remains done with a table-only guarantee; its displayed note copy is co
 
 ### Landing
 
-- HOME-001 — Public landing — done. Tagged tests: `tests/e2e/accessibility-foundation.spec.ts`, `tests/e2e/business-brand.spec.ts`, `tests/e2e/installed-home.spec.ts`, `tests/e2e/rendering-migration.spec.ts`, `tests/e2e/review-corrections.spec.ts`, `tests/runtime/brand.worker.test.ts`.
+- HOME-001 — Public landing — done. Tagged tests: `tests/e2e/accessibility-foundation.spec.ts`, `tests/e2e/business-brand.spec.ts`, `tests/e2e/installed-home.spec.ts`, `tests/e2e/rendering-migration.spec.ts`, `tests/e2e/review-corrections.spec.ts`, `tests/runtime/brand.worker.test.ts`. Evidence: `tests/e2e/accessibility-foundation.spec.ts`, `tests/e2e/business-brand.spec.ts`, `tests/e2e/installed-home.spec.ts`, `tests/local/setup.spec.ts`
 
 ### Product site
 

@@ -36,7 +36,7 @@ The status table at the end lists every clause with its status and evidence path
 
 ## Landing
 
-- **HOME-001 — Public landing.** By the owner's 12 October 2026 decision, `/` serves Base's shared Lobby when no public landing flow is selected (Finish setup until the owner confirms first-run setup, then Sign in; `GET /setup/state` answers the same claim state), and `/pencil` redirects to `/`. An explicitly selected open published flow keeps its canonical respondent experience and admission checks at `/`. A later closed flow shows the standard closed page; an archived or missing flow returns 404, just as its direct link does. Business branding follows BRAND-001. The optional default-off static `Powered by Pencil · runeditrun.com` credit remains available. A selected respondent landing contains no vendor marketing, pricing, invented metrics, testimonials, or third-party requests.
+- **HOME-001 — Public landing.** By the owner's 12 October 2026 decision, `/` serves Base's shared Lobby when no public landing flow is selected and `/pencil` redirects to `/`. The Lobby offers Finish setup until the owner confirms first-run setup. Once claimed, it offers Sign in to signed-out visitors and Open app to operators with a valid session. `GET /setup/state` reports the same claim state. An explicitly selected open published flow keeps its canonical respondent experience and admission checks at `/`. A later closed flow shows the standard closed page; an archived or missing flow returns 404, just as its direct link does. Business branding follows BRAND-001. The optional default-off static `Powered by Pencil · runeditrun.com` credit remains available. A selected respondent landing contains no vendor marketing, pricing, invented metrics, testimonials, or third-party requests.
 
 ## Product site
 
@@ -797,7 +797,7 @@ These totals are computed from the current Status rows; done targets remain dist
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
-| `HOME-001` | Public landing | published | done | `tests/e2e/accessibility-foundation.spec.ts`, `tests/e2e/business-brand.spec.ts`, `tests/e2e/installed-home.spec.ts` |  |
+| `HOME-001` | Public landing | published | done | `tests/e2e/accessibility-foundation.spec.ts`, `tests/e2e/business-brand.spec.ts`, `tests/e2e/installed-home.spec.ts`, `tests/local/setup.spec.ts` |  |
 | `SITE-001` | Product page | published | done | `tests/e2e/site-page.spec.ts` |  |
 | `SITE-002` | Live answer path | published | done | `tests/e2e/site-hero.spec.ts` — “the note card retains its complete question and answer follow-ups without JavaScript, by pointer and keyboard, and with reduced motion” |  |
 | `DOCS-001` | Documentation | published | done | `tests/e2e/docs-site.spec.ts` |  |

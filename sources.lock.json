@@ -825,7 +825,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "9ff7580af2018cdfea37ecf961e6d718f9ecd68c6a331b05eba5e6440f264f8d",
+      "sha256": "70571c7333f5ba1ab03dda2b9cd6862fc6d81811304212447182a453ecd7ea43",
       "executable": false
     },
     "agent-surface.json": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dbd7b800b4377018e0e69b5c450112de0a76caa2214e8882505b907f651f19e7",
+      "sha256": "c143f16a79b44af4477e357360f8cb8e2551f5c0a1715a3267db67364b502315",
       "executable": false
     },
     "DEMO.md": {
@@ -897,7 +897,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "9980408330f1817f4d403f3f249907aac76f1eb4d33cdd48b24ff96a0411c5bc",
+      "sha256": "09a872d3d7072f5139979091c8263e4e700e27430400d621c8d01f16aba443e0",
       "executable": false
     },
     "docs/contract-changes-20261002.json": {
@@ -1061,7 +1061,7 @@
       "executable": false
     },
     "docs/guide/install.md": {
-      "sha256": "3041c212a7c84c3f94fb3c5acd8d49b7d40f2924f19cb533c390d8f5158d2c88",
+      "sha256": "cf83087573e2a7e388b836204211328c41622954ad539423cb2388cdd04ae6ea",
       "executable": false
     },
     "docs/guide/invitations.md": {
@@ -1081,7 +1081,7 @@
       "executable": false
     },
     "docs/guide/publish-and-share.md": {
-      "sha256": "41e2b6b275577e3a8b30634bc4e47fba1943165ea1931587d2026591bb460389",
+      "sha256": "a021a297c0730d96288eb5d1083bad5dff6868769d4a55b03c37618cd8859f1e",
       "executable": false
     },
     "docs/guide/results.md": {
@@ -1117,7 +1117,7 @@
       "executable": false
     },
     "HANDOVER.md": {
-      "sha256": "6ef4aca4d5908206de417a6cb98ada4c065bc6a056eaab08874101ddc1e67bc4",
+      "sha256": "f5a42ce843cae32067405ec0f5d5dda21869b241041681d3f35a57ca6f21e5b4",
       "executable": false
     },
     "integrations/wordpress/pencil.php": {
@@ -1533,7 +1533,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "9568bff44d296ec32d939925bc203268ba2a4db50a54dfa37b79f8de385ce13c",
+      "sha256": "fabe8165e39317ee3e3ccbb8662c508f5a46f32bf7a1a862d4023669fbc55def",
       "executable": false
     },
     "RELEASE.json": {
@@ -8597,7 +8597,7 @@
       "executable": false
     },
     "src/server.ts": {
-      "sha256": "629cb39908797616229906b0767bda4199eac11d95dca86090bb0ce42e0031f0",
+      "sha256": "8122007883a05edec1891e5b660329c633d83e95be831b80a242b19b62d8aeae",
       "executable": false
     },
     "src/site/client-plugin.ts": {
@@ -8881,7 +8881,7 @@
       "executable": false
     },
     "tests/e2e/installed-home.spec.ts": {
-      "sha256": "823cacc2ab1342374ca4aadc3b2e15c9cede4c37a0546975adf41d7616f1fe49",
+      "sha256": "8b0403f7bd7647df516a88a168bb04cb93f68cfd3051944ea31b2b58c3d9bd77",
       "executable": false
     },
     "tests/e2e/invitation-choice-proof.ts": {
@@ -9349,7 +9349,7 @@
       "executable": false
     },
     "tests/local/setup.spec.ts": {
-      "sha256": "d472c72f0cdff04a2952dc5084a9c01f5d9e99e8ee7a305fb26284f5a5187f01",
+      "sha256": "4dba1afd82965e379250584b3cb486f8d919f406f2648e7f09ee0850ad62472a",
       "executable": false
     },
     "tests/managed-mail.test.ts": {

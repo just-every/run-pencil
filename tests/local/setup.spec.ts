@@ -51,6 +51,11 @@ test('fresh rer owner finishes setup before hydration, then collects a response 
       await page.evaluate(() => document.fonts.ready)
       await page.screenshot({ path: join(process.env.PENCIL_BRAND_SHOTS, `pencil-${viewport.width}.png`) })
     }
+    await page.goto(app.origin + '/')
+    const openApp = page.getByRole('link', { name: 'Open app', exact: true })
+    await expect(openApp).toHaveAttribute('href', '/app')
+    await openApp.click()
+    await expect(page).toHaveURL(app.origin + '/app')
     await page.goto(app.origin + '/setup'); await expect(page).toHaveURL(app.origin + '/app')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     // Under rer dev the product pages hydrate, and so does the sandboxed (Origin: null) embed on an allowed loopback host.
