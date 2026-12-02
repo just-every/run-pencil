@@ -2,11 +2,11 @@ import type { FirstRunContent } from '@runeditrun/rer/modules/first-run'
 import { ulid } from 'ulid'
 import { validateRevisionGraph } from '../features/flows/graph'
 import { linearTemplateStructure, type TemplateQuestion } from '../features/flows/templates'
-import { primaryWorkspaceId } from '../features/workspace/service'
+import { primaryWorkspaceId, validateWorkspaceSetup } from '../features/workspace/service'
+import { ValidationError } from '../shared/errors'
 import { evaluateFlowPolicies } from '../shared/flowPolicies'
 import { choiceLimit } from '../shared/formLimits'
 import { formSettings } from '../shared/hiddenFields'
-import { canonicalTimeZone } from '../shared/ianaTimeZone'
 import { resolveLinkPreview } from '../shared/linkPreview'
 import { mountServerExtensions } from './mountExtensions.server'
 
@@ -15,9 +15,10 @@ const slug = 'customer-feedback'
 function feedbackQuestions(offers: unknown): TemplateQuestion[] {
   const topics = new Map<string, string>()
   if (Array.isArray(offers)) {
-    for (const offer of offers) {
+    for (const [index, offer] of offers.entries()) {
       if (typeof offer?.name !== 'string') continue
       const label = offer.name.trim()
+      if (label.includes('\u0000')) throw new ValidationError(`Feedback topic ${index + 1} contains a null character. Remove it and retry setup.`)
       if (label && label.length <= 160 && !topics.has(label.toLocaleLowerCase())) topics.set(label.toLocaleLowerCase(), label)
     }
   }
@@ -30,12 +31,8 @@ function feedbackQuestions(offers: unknown): TemplateQuestion[] {
 }
 
 export async function applyFirstRun(db: D1Database, content: FirstRunContent) {
-  if (typeof content.name !== 'string' || !content.name.trim()) return
-
-  const name = content.name.trim().replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, 100)
-    .replace(/[\uD800-\uDBFF]$/, '').trimEnd()
-  if (!name) return
-  const timeZone = typeof content.timeZone === 'string' ? canonicalTimeZone(content.timeZone) ?? content.timeZone : 'UTC'
+  if (await db.prepare('SELECT 1 FROM workspaces LIMIT 1').first()) return
+  const { name, timeZone } = validateWorkspaceSetup(content.name, content.timeZone)
   const now = new Date().toISOString()
   const title = `${name} feedback`
   const flowId = ulid()

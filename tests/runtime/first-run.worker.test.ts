@@ -10,7 +10,7 @@ beforeAll(() => applyD1Migrations(env.DB, __PENCIL_CORE_MIGRATIONS__))
 
 const content = {
   name: 'Juniper Bicycle Repair',
-  timeZone: 'America/Denver',
+  timeZone: 'US/Mountain',
   offers: [{ name: 'Bike tune-ups' }, { name: 'Flat tire repairs' }, { name: 'BIKE TUNE-UPS' }],
 }
 const origin = 'http://localhost:4310'
@@ -29,7 +29,7 @@ contract(['HOME-001', 'WS-001', 'BRAND-001', 'DASH-001', 'FLOW-001'], 'company s
   const savedFlow = await env.DB.prepare("SELECT id, status, draft_version FROM flows WHERE slug = 'customer-feedback'").first()
   expect(savedFlow).toMatchObject({ status: 'open', draft_version: 1 })
   expect(await env.DB.prepare('SELECT name, time_zone, public_flow_slug, first_run_completed_at FROM workspaces').first()).toMatchObject({
-    name: content.name, time_zone: content.timeZone, public_flow_slug: 'customer-feedback', first_run_completed_at: expect.any(String),
+    name: content.name, time_zone: 'America/Denver', public_flow_slug: 'customer-feedback', first_run_completed_at: expect.any(String),
   })
   expect(await count('flows')).toBe(1)
   expect(await count('flow_revisions')).toBe(2)
@@ -61,6 +61,7 @@ contract('DASH-001', 'the demo bypasses the hook and an existing empty workspace
   expect(await db.prepare("SELECT name FROM sqlite_schema WHERE name = 'rer_first_run'").first()).toBeNull()
   await db.prepare("INSERT INTO workspaces (id, name, time_zone, created_at, updated_at) VALUES ('manual', 'Staff workspace', 'UTC', '2026-12-02', '2026-12-02')").run()
   await applyFirstRun(db, content)
+  await applyFirstRun(db, { ...content, name: 'a'.repeat(101), timeZone: '+05:30' })
   expect(await db.prepare('SELECT name, first_run_completed_at FROM workspaces').first()).toEqual({
     name: 'Staff workspace', first_run_completed_at: null,
   })
