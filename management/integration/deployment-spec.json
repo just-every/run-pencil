@@ -496,6 +496,12 @@
       "name": "0079_agent_door_legacy_principals.sql",
       "sha256": "e02d300e4934ddcbd25019ad9a8e7ef1c9f1cc71390b149d5c685ee41fe9a7d9",
       "sql": "-- Before 0.2.104, Business credentials saved consent but no principal source.\n-- Local credentials never carry consent. Restore only that missing provenance\n-- on held Business calls so the existing execution-time stop guard applies.\n-- Do not infer a Business from today's pairing or rewrite historical audits.\nUPDATE agent_door_approvals\nSET saved=json_set(saved,'$.principal.source','business')\nWHERE state='pending'\n  AND json_type(saved,'$.principal')='object'\n  AND json_extract(saved,'$.principal.source') IS NULL\n  AND json_type(saved,'$.principal.consent')='text'\n  AND length(trim(json_extract(saved,'$.principal.consent')))>0;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0080_roster_retirement.sql",
+      "sha256": "4a9829fe645d9958df14e59cf48e4d4565ad8dc2aa4fe5adabdc8e0b46922184",
+      "sql": "-- Keep only value-free digests and the prior invite number so roster sync honors erasure.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

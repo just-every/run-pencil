@@ -22,7 +22,7 @@ export function pencilAgentDoor(bindings: WorkerBindings, platform: PencilPlatfo
   const settings = createBusinessSettings({ db: bindings.DB,
     trust: trust ? { v: 1, issuer: trust.issuer, audience: trust.appOrigin, subject: trust.installationId, keys: trust.publicKeys } : null,
     business: { settings: 1, values: ['display_name'] }, team: { ownerEmail, async prepare() {
-      throw new Error('Pencil has not declared Business team reconciliation')
+      throw new Error('Pencil has not declared team reconciliation')
     } } })
   const door = createAgentDoor({ seed: 'pencil', name: publicSeedConfig.productName, specialist: 'form-design',
     db: bindings.DB, origin: platform.configuration.appOrigin, trust, capabilities,

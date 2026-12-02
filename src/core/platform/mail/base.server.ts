@@ -1,5 +1,3 @@
-// The transport implementation is unchanged maintained Base source.
-// @ts-expect-error Base publishes JavaScript without TypeScript declarations.
 import { createMailSender } from '../../../base/mail/index.mjs'
 import type { MailSender } from '../../../base/operator-auth/index.mjs'
 import type { MailConfiguration } from './index'

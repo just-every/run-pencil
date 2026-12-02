@@ -1,4 +1,3 @@
-// @ts-expect-error Maintained Base mail source publishes JavaScript without declarations.
 import { MailValidationError } from '../../../base/mail/index.mjs'
 const configurationCodes: Record<string,string> = {
   api_key_required: 'MAIL_API_KEY', invalid_api_key: 'MAIL_API_KEY', invalid_provider: 'MAIL_PROVIDER',

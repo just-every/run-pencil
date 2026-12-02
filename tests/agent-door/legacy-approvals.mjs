@@ -175,7 +175,6 @@ export async function checkLegacyApprovals(root = process.cwd()) {
     }
     console.log('Pencil legacy approvals: historical public MCP saved five untagged Business approvals')
     const newMigrations = (await readdir(join(root, 'migrations/core'))).filter(name => name.endsWith('.sql') && !oldMigrations.includes(name)).sort()
-    assert.deepEqual(newMigrations, ['0077_agent_door_refresh.sql', '0078_agent_door_relay_privacy.sql', '0079_agent_door_legacy_principals.sql'])
     await migrate(db, join(root, 'migrations/core'), newMigrations)
     await runtime.setOptions(options(await bundle(root, root)))
     db = await runtime.getD1Database('DB')

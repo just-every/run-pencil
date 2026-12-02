@@ -548,6 +548,7 @@ Target.
 5. A token in a query string is refused and not logged.
 6. Revoking consent in the seed or in Business refuses the next call within 60 seconds.
 7. After unpairing, Business tokens are refused and the seed's own sign-in still works.
+8. Before a signed policy binds the paired authority, or while the paired settings fail to show that authority running, its access token returns 401.
 
 #### BASE-AGENT-005 — An agent acts as a person in a role, never more
 

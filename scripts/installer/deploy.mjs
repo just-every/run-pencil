@@ -15,13 +15,12 @@ export function pencilDeploy(lifecycle) {
   }
   const previous = process.env.PENCIL_MAIL_PROVIDER;
   const selected = previous ?? process.env.MAIL_PROVIDER;
-  // rer is a Business's relay: MAIL_FROM and MAIL_RELAY_URL are its public settings, MAIL_API_KEY its private binding,
-  // and deploy.json's MAIL_RECIPIENTS=owner mails the owner alone.
   if (selected !== undefined && !providers.includes(selected)) throw Error('PENCIL_MAIL_PROVIDER must be sendgrid, resend, rer or none (mail off).');
   if (previous !== undefined && process.env.MAIL_PROVIDER !== undefined && previous !== process.env.MAIL_PROVIDER) {
    throw Error('PENCIL_MAIL_PROVIDER and MAIL_PROVIDER disagree. Set one provider consistently.');
   }
-  let provider = selected ?? 'sendgrid';
+  // With no chosen or deployed provider, let rer acquire a sender for the first deploy.
+  let provider = selected;
   if (!context.options.dryRun && process.env.CLOUDFLARE_ACCOUNT_ID?.trim() && process.env.CLOUDFLARE_API_TOKEN?.trim()) {
    const api = cloudflare({ accountId: process.env.CLOUDFLARE_ACCOUNT_ID, token: process.env.CLOUDFLARE_API_TOKEN });
    const settings = await workerSettings(api, ownerWorkerName('just-every/pencil', context.options.environment ?? 'production'));
@@ -34,6 +33,7 @@ export function pencilDeploy(lifecycle) {
     provider = inherited;
    }
   }
+  if (provider === undefined) return deploy(context);
   process.env.PENCIL_MAIL_PROVIDER = provider;
   try { return await deploy(context); }
   finally {

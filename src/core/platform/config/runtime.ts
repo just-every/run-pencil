@@ -157,7 +157,7 @@ export function readRuntimeConfiguration(requestUrl: string, environment: Worker
       ? { kind: 'none', from: environment.MAIL_FROM?.trim() || '' }
       : environment.MAIL_PROVIDER === 'rer'
       ? { kind: 'rer', apiKey: environment.MAIL_API_KEY!.trim(), from: environment.MAIL_FROM!.trim(), relayUrl: environment.MAIL_RELAY_URL!,
-        // MAIL_RECIPIENTS=owner: the relay is a Business's, which mails its owner alone (the deployed SEED_ADMIN_EMAIL).
+        // MAIL_RECIPIENTS=owner restricts delivery to the deployed SEED_ADMIN_EMAIL.
         owner: environment.MAIL_RECIPIENTS === 'owner' ? environment.SEED_ADMIN_EMAIL!.trim().toLowerCase() : null }
       : { kind: environment.MAIL_PROVIDER as 'resend' | 'sendgrid', apiKey: environment.MAIL_API_KEY!.trim(), from: environment.MAIL_FROM!.trim() },
     task: readTaskDestination(environment, false),
