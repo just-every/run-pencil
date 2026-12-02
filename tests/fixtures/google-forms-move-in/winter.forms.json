@@ -1,0 +1,76 @@
+{
+  "formId": "1ExampleNorthlineReturns",
+  "info": {
+    "title": "Northline winter returns (closed)",
+    "documentTitle": "Northline winter returns (closed)"
+  },
+  "settings": {
+    "emailCollectionType": "VERIFIED"
+  },
+  "revisionId": "000000ab",
+  "responderUri": "https://docs.google.com/forms/d/e/1ExampleNorthlineReturns/viewform",
+  "items": [
+    {
+      "itemId": "00000006",
+      "title": "Return reason",
+      "questionItem": {
+        "question": {
+          "questionId": "0000006a",
+          "choiceQuestion": {
+            "type": "DROP_DOWN",
+            "options": [
+              {
+                "value": "Damaged"
+              },
+              {
+                "value": "Wrong item"
+              },
+              {
+                "value": "Late arrival"
+              },
+              {
+                "value": "Changed mind"
+              }
+            ]
+          },
+          "required": true
+        }
+      }
+    },
+    {
+      "itemId": "00000007",
+      "title": "Notes",
+      "questionItem": {
+        "question": {
+          "questionId": "0000006b",
+          "textQuestion": {
+            "paragraph": true
+          }
+        }
+      }
+    },
+    {
+      "itemId": "00000008",
+      "title": "Inspection photo",
+      "questionItem": {
+        "question": {
+          "questionId": "0000006c",
+          "fileUploadQuestion": {
+            "folderId": "1ExampleReturnsUploadFolder",
+            "types": [
+              "IMAGE"
+            ],
+            "maxFiles": 1,
+            "maxFileSize": "10485760"
+          }
+        }
+      }
+    }
+  ],
+  "publishSettings": {
+    "publishState": {
+      "isPublished": true,
+      "isAcceptingResponses": false
+    }
+  }
+}

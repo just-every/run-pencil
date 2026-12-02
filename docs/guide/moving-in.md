@@ -35,6 +35,57 @@ The read-only Google Forms API method [`forms.get`](https://developers.google.co
 
 You can also call the Forms REST API from an Apps Script project in your own account using Google's [UrlFetchApp setup guide](https://developers.google.com/workspace/forms/api/guides/apps-script-setup). The Forms REST API is not available as an Apps Script advanced service; Google's [comparison guide](https://developers.google.com/workspace/forms/api/guides/compare-rest-apps-script) documents the `UrlFetchApp` route. The Try it method is the shorter path. Keep all authorization in your account and give Pencil only the saved JSON file.
 
+## Move Google Forms files in with your agent
+
+From a Pencil checkout with its locked dependencies installed, use
+`scripts/google-forms-move-in.mjs` with a native operator session for the
+destination workspace. Give it a private Playwright storage-state file
+from that signed-in session. The same operator reviews, continues and
+reconciles the import. Take a Pencil backup first if the workspace already
+holds data.
+
+```sh
+node scripts/google-forms-move-in.mjs --base "$PENCIL_ORIGIN" \
+  --storage-state "$PENCIL_OPERATOR_STATE" --definition feedback.forms.json \
+  --responses feedback.responses.csv --time-zone America/New_York --date-order MDY
+```
+
+Use the actual source time zone and date order. Omit `--definition` for a
+CSV-only reconstruction, or omit `--responses` and the locale flags for
+structure alone. Add `--title` to name a CSV-only draft. The command reviews
+one form at a time and produces a JSON-lines report with response counts,
+nonblank cells by zero-based column, omissions and row errors. Review makes
+no writes. Once you accept the report, run the same command with
+`--planned-at` and `--approve` set to its `plannedAt` and `fingerprint` values.
+The command checks that approval against the files and mapping, continues the
+durable job and checks the native draft, closed historical revision and
+results ledger before returning its receipt. If interrupted, use the same
+approved command to continue. Re-running the files after completion verifies
+the original mapping and counts and returns the same job without writing.
+
+When a CSV heading is repeated or a linked Sheet still contains a deleted
+question, pass a reviewed `--mapping` JSON file. Its `columns` object maps
+zero-based column numbers to definition `questionId` values, `submittedAt`
+or `skip`. Its optional `questions` array can set the type for a
+`csv:<column>` question. With a supplied definition, set
+`"historicalOnly": true` to keep that field in the historical revision.
+The example keeps a collected Email Address in column 1 as historical data.
+
+```json
+{
+  "questions": [{"sourceId": "csv:1", "type": "email", "historicalOnly": true}],
+  "columns": {"3": "00000066", "4": "00000067"}
+}
+```
+
+These Google Forms exports can contain response addresses. Access and
+subscription grants are absent from the files. Explicitly mapped addresses stay in private historical
+answers. The command creates no contacts, invitations, sessions or mail.
+Drive upload references from an omitted file question are counted and
+reported. Original file contents remain in Drive. The new form stays a draft
+until an authorized operator checks the public path and publishes it. Source
+publication settings and Google responder links are reported separately.
+
 ## Get Typeform files
 
 **The responses (optional).** In your Typeform account, open the form's results, select the responses you need and export them as CSV. Typeform explains this in [Export your responses](https://help.typeform.com/hc/en-us/articles/360029253572-Export-your-responses) and [Working with your responses](https://help.typeform.com/hc/en-us/articles/360029253732-Working-with-your-responses). Keep the **Start Date** and **Submit Date** columns, because every imported response needs its submission time.

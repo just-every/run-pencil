@@ -1,0 +1,95 @@
+{
+  "formId": "1ExampleNorthlineDelivery",
+  "info": {
+    "title": "Northline delivery feedback",
+    "documentTitle": "Northline delivery feedback"
+  },
+  "settings": {
+    "emailCollectionType": "RESPONDER_INPUT"
+  },
+  "revisionId": "000000ab",
+  "responderUri": "https://docs.google.com/forms/d/e/1ExampleNorthlineDelivery/viewform",
+  "items": [
+    {
+      "itemId": "00000001",
+      "title": "Feedback on delivery",
+      "description": "Tell us what worked and what we should change.",
+      "questionItem": {
+        "question": {
+          "questionId": "00000065",
+          "textQuestion": {
+            "paragraph": true
+          },
+          "required": true
+        }
+      }
+    },
+    {
+      "itemId": "00000002",
+      "title": "Site",
+      "description": "Where the parcel started.",
+      "questionItem": {
+        "question": {
+          "questionId": "00000066",
+          "textQuestion": {},
+          "required": true
+        }
+      }
+    },
+    {
+      "itemId": "00000003",
+      "title": "Site",
+      "description": "Where the parcel arrived.",
+      "questionItem": {
+        "question": {
+          "questionId": "00000067",
+          "textQuestion": {},
+          "required": true
+        }
+      }
+    },
+    {
+      "itemId": "00000004",
+      "title": "Follow-up channels",
+      "description": "Select the channels you used.",
+      "questionItem": {
+        "question": {
+          "questionId": "00000068",
+          "choiceQuestion": {
+            "type": "CHECKBOX",
+            "options": [
+              {
+                "value": "Email"
+              },
+              {
+                "value": "Telephone"
+              },
+              {
+                "value": "In person"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "itemId": "00000005",
+      "title": "Handover date",
+      "questionItem": {
+        "question": {
+          "questionId": "00000069",
+          "dateQuestion": {
+            "includeYear": true
+          }
+        }
+      }
+    }
+  ],
+  "publishSettings": {
+    "publishState": {
+      "isPublished": true,
+      "isAcceptingResponses": true
+    }
+  },
+  "linkedSheetId": "1ExampleNorthlineSheet"
+}

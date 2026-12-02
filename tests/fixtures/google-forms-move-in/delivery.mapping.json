@@ -1,0 +1,18 @@
+{
+  "questions": [
+    {
+      "sourceId": "csv:1",
+      "type": "email",
+      "historicalOnly": true
+    },
+    {
+      "sourceId": "csv:7",
+      "type": "long_text",
+      "historicalOnly": true
+    }
+  ],
+  "columns": {
+    "3": "00000066",
+    "4": "00000067"
+  }
+}

@@ -92,3 +92,42 @@ contract(['IMPORT-002', 'IMPORT-004'], 'CSV-only public route preserves whole la
   expect((await f.commit(input)).job.id).toBe(job.id)
   expect(await allStoredData()).not.toContain(skippedIdentity)
 }, 90_000)
+
+contract(['IMPORT-002', 'IMPORT-003', 'IMPORT-004'], 'explicit Google historical columns stay in the closed revision without creating people or effects', async () => {
+  const f = await googleHttp()
+  const definition = JSON.stringify({ info: { title: 'Return feedback' }, items: [
+    { itemId: 'current-item', title: 'Feedback on delivery', questionItem: { question: { questionId: 'current-question', textQuestion: { paragraph: true } } } },
+    { itemId: 'file-item', title: 'Proof of delivery', questionItem: { question: { questionId: 'file-question', fileUploadQuestion: { folderId: 'sample' } } } },
+  ] })
+  const input: ImportInput = {
+    source: 'google-forms', definition,
+    csv: quoteCsv([['Timestamp', 'Feedback on delivery', 'Email Address', 'Old collection point', 'Proof of delivery'],
+      ['10/29/2025 12:31:10', 'Já chegou', 'mara@example.com', 'Balcão', 'https://drive.google.com/open?id=ExampleFile']]),
+    google: { timeZone: 'America/New_York', dateOrder: 'MDY', questions: [
+      { sourceId: 'csv:2', type: 'email', historicalOnly: true }, { sourceId: 'csv:3', type: 'long_text', historicalOnly: true },
+    ] },
+  }
+  const before = await counts()
+  const review = await f.review(input)
+  expect(review.google?.inventory).toEqual({ rows: 1, columns: [
+    { column: 0, nonblank: 1 }, { column: 1, nonblank: 1 }, { column: 2, nonblank: 1 }, { column: 3, nonblank: 1 },
+    { column: 4, nonblank: 1, omittedReason: expect.stringContaining('File-upload') },
+  ] })
+  const { job } = await f.commit(input, review)
+  const questions = (await env.DB.prepare(`SELECT v.state, s.prompt FROM flow_steps s JOIN flow_revisions v ON v.id=s.revision_id
+    WHERE v.flow_id=? AND s.kind='question' ORDER BY v.number,s.position`).bind(review.flowId).all()).results
+  expect(questions).toEqual([
+    { state: 'published', prompt: 'Feedback on delivery' }, { state: 'published', prompt: 'Email Address' },
+    { state: 'published', prompt: 'Old collection point' }, { state: 'draft', prompt: 'Feedback on delivery' },
+  ])
+  const answers = (await env.DB.prepare(`SELECT a.value_json AS value FROM response_answers a JOIN responses r ON r.id=a.response_id
+    WHERE r.flow_id=? AND r.participant_id IS NULL AND r.notification_eligible=0`).bind(review.flowId).all<{ value: string }>()).results
+  expect(answers.map(row => JSON.parse(row.value)).sort()).toEqual(['Balcão', 'Já chegou', 'mara@example.com'])
+  expect(await allStoredData()).not.toContain('ExampleFile')
+  const after = await counts()
+  for (const table of ['operators', 'distribution_contacts', 'invitation_participants', 'respondent_sessions', 'response_outbox', 'notification_deliveries', 'mail_deliveries', 'local_mail_outbox', 'rer_mail_development_outbox']) {
+    expect(after[table], table).toBe(before[table])
+  }
+  expect((await f.commit(input)).job.id).toBe(job.id)
+  expect(await counts()).toEqual(after)
+}, 90_000)

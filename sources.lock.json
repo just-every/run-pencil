@@ -765,7 +765,7 @@
   ],
   "files": {
     ".gitattributes": {
-      "sha256": "e79cc944b0a9e712d447131e376f8d849c70b2347c14da2c1c1a941a12342e76",
+      "sha256": "19db75dd45cadc23ba2eb483e2e2318060ef06c8d070f16e1fa292d29c84c3d9",
       "executable": false
     },
     ".github/assets/banner-dark.webp": {
@@ -1069,7 +1069,7 @@
       "executable": false
     },
     "docs/guide/moving-in.md": {
-      "sha256": "e0160581ebf74b118422faf6379176905f356e81b51a1e6d9ca2c3ef75a4d4c0",
+      "sha256": "192daf3f0cd0b45f9f926220b8f9e9caba80c9c57c9aa2c9b1ebcff5bb26f2a2",
       "executable": false
     },
     "docs/guide/overview.md": {
@@ -2518,6 +2518,10 @@
     },
     "scripts/generate-social-card.mjs": {
       "sha256": "5285d97517b2f3ee148a96775c41161456e3893a10125fc6cd83bbd14246f3e0",
+      "executable": false
+    },
+    "scripts/google-forms-move-in.mjs": {
+      "sha256": "462d310cc55081f9c2df39cf1c76c86c6ff1246ea8dd49dcff5d97de3592aa26",
       "executable": false
     },
     "scripts/install-chromium-deps.py": {
@@ -6329,7 +6333,7 @@
       "executable": false
     },
     "src/core/features/importing/effects.ts": {
-      "sha256": "11b0e47fdd63f5f15425a049104cb637050c52cdb66b9396b4ccc566e5bc30fe",
+      "sha256": "17307137003209e35314744f2fc5af86a8f1bd01ab1fe0464e33a65bfacc313d",
       "executable": false
     },
     "src/core/features/importing/erasure-decision.ts": {
@@ -6353,7 +6357,7 @@
       "executable": false
     },
     "src/core/features/importing/google-source.ts": {
-      "sha256": "ff0b72e2a3b1bcb9ede305fa8c3f053efa84b7228c3b2dfc53a24a429d33295e",
+      "sha256": "4ee98dfc05c490f125002455d36bfef710f0757e876ea9dd088453c075e893fb",
       "executable": false
     },
     "src/core/features/importing/google-time.ts": {
@@ -6365,7 +6369,7 @@
       "executable": false
     },
     "src/core/features/importing/graph-report.ts": {
-      "sha256": "4bd8534009b152f12144d6594d978663145f8fa1a57770a86c55a7facd381cd1",
+      "sha256": "a2ce7351540c724c26fb5273869e328c22ed0a50c682c71a996c86cbb277fd72",
       "executable": false
     },
     "src/core/features/importing/index.ts": {
@@ -6373,7 +6377,7 @@
       "executable": false
     },
     "src/core/features/importing/input-schema.ts": {
-      "sha256": "b727c60d5ea9605b346c86b2a257ee4a49dfd1f133e1a0c3cda2ce725c00f4d4",
+      "sha256": "10bf16721a4c76a648b28d31a097a8fa0cf41d4cf514e433e1e9c4882b16181a",
       "executable": false
     },
     "src/core/features/importing/logic.ts": {
@@ -6381,7 +6385,7 @@
       "executable": false
     },
     "src/core/features/importing/model.ts": {
-      "sha256": "326e1b15e07cc6170be3fe2595d6fad4f963815f1c28a2e3e9a4868e1b8be871",
+      "sha256": "3f931859e5131bb8d02e4694fc7e52581a745cacab0ba034be0be63af214dfd1",
       "executable": false
     },
     "src/core/features/importing/native-chunks.ts": {
@@ -6409,7 +6413,7 @@
       "executable": false
     },
     "src/core/features/importing/prepare.ts": {
-      "sha256": "8b08a4dbc88cb88c2c9a1d98afc99dfe2342692e64be2f54920fc7bfc2e2c07b",
+      "sha256": "c2573486018b8bb7aa66231ae00057ba9b6ce40c234e8c5a07aeb58cc5d59dc5",
       "executable": false
     },
     "src/core/features/importing/response-mapping.ts": {
@@ -8824,6 +8828,10 @@
       "sha256": "80c3c9e625cdf4d1a84261062f560ee68d318b46677ea311f62e86faf6d9fc46",
       "executable": false
     },
+    "tests/e2e/google-forms-move-in.spec.ts": {
+      "sha256": "ee9c65e9be59d15b9fe5e8e54ef2579de3b85f3335a005ef5fd49b7858692065",
+      "executable": false
+    },
     "tests/e2e/google-import-helpers.ts": {
       "sha256": "d9dbd3f9d057a0a9a2c4ff8aca72b23b0d8f0a56d6325029d391466a176b342c",
       "executable": false
@@ -9208,6 +9216,34 @@
       "sha256": "e783e9b83ec18885f2bfc940291622483a638648bcdafacb9aefd3975e8c3a80",
       "executable": false
     },
+    "tests/fixtures/google-forms-move-in/delivery.forms.json": {
+      "sha256": "fc5382055c5689e95707c4ee3486c897a86cd92bc8fa8ff56dd8e07a846ef4c8",
+      "executable": false
+    },
+    "tests/fixtures/google-forms-move-in/delivery.mapping.json": {
+      "sha256": "65adf357f43db7a3107cce2d7600c90bae1b5899ad80fb5c102c02c11ca8f329",
+      "executable": false
+    },
+    "tests/fixtures/google-forms-move-in/delivery.responses.csv": {
+      "sha256": "072caa08063e78ec14f1ee3e889962fa98ab4b3eb6c1f1a63f5bab6cb05ef331",
+      "executable": false
+    },
+    "tests/fixtures/google-forms-move-in/README.md": {
+      "sha256": "135d80ed31c08d42fb6c9dc4b832d26a0d817b19aa361971a24b0f2231b64fe0",
+      "executable": false
+    },
+    "tests/fixtures/google-forms-move-in/winter.forms.json": {
+      "sha256": "ddd412d4c5d2daf61e22ec5117e0a23d4968c57c7b1211a42ffe2b2fc01bd9cc",
+      "executable": false
+    },
+    "tests/fixtures/google-forms-move-in/winter.mapping.json": {
+      "sha256": "94a1e9d6d208ec4d97be00457499b900ed859672334056b2471f6c8fc500d01d",
+      "executable": false
+    },
+    "tests/fixtures/google-forms-move-in/winter.responses.csv": {
+      "sha256": "b9e01c2ce8e579a40ae98d3149c0e79cbfc2c405432ef2e862df2887c2f63359",
+      "executable": false
+    },
     "tests/fixtures/question-groups.ts": {
       "sha256": "09c44d397cddfcfac514f580602e7c5856a91b2db675ea7279d683e588596081",
       "executable": false
@@ -9565,7 +9601,7 @@
       "executable": false
     },
     "tests/runtime/google-form-import.worker.test.ts": {
-      "sha256": "1ef1ca90dab067947d068ccdb8f9f7f36d665d8d6494abdf9b96fa2fd564f5e7",
+      "sha256": "05655646089a8c48a8a3507c97946209b16f8a37be42bce9c4ece318a8c1e26b",
       "executable": false
     },
     "tests/runtime/google-import-http.ts": {

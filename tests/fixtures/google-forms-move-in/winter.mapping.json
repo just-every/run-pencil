@@ -1,0 +1,9 @@
+{
+  "questions": [
+    {
+      "sourceId": "csv:1",
+      "type": "email",
+      "historicalOnly": true
+    }
+  ]
+}

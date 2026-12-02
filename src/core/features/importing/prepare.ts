@@ -72,6 +72,7 @@ export function prepareImport(input: ImportInput, workspaceId: string, hashPaylo
       if (c.target === 'skip' || forbiddenColumns.includes(c.column)) continue
       if (c.target === 'startedAt' || c.target === 'submittedAt' && !/^timestamp$/i.test(headers[c.column].trim())) throw new ValidationError('Google response exports supply only the original Timestamp submission column; choose that column explicitly.')
       const question = form.steps.find(s => s.kind === 'question' && s.id === c.target)
+      if (question?.historicalOnly && question.sourceId !== `csv:${c.column}`) throw new ValidationError('A history-only question must map to its original CSV column.')
       if (c.choice && (!question || c.choice !== otherChoiceId(question))) throw new ValidationError('Google separate columns can map only to a defined Other write-in; fixed selections use one question column.')
       const key = c.choice ? `${c.target}:${c.choice}` : c.target
       if (assigned.has(key)) throw new ValidationError('More than one column maps to this answer or timestamp. Review each column explicitly.')
@@ -83,6 +84,12 @@ export function prepareImport(input: ImportInput, workspaceId: string, hashPaylo
     const prohibited = forbiddenColumns.includes(c.column)
     if (prohibited) { c.target = 'skip'; delete c.choice }
     if (google && googleIdentity(headers[c.column]) && c.target !== 'skip' && form.steps.find(s => s.id === c.target)?.questionType !== 'email') throw new ValidationError('Collected identity can only be explicitly mapped to an ordinary email question.')
+    if (googleParsed) {
+      const omittedReason = c.target === 'skip'
+        ? googleParsed.hardReasons.get(c.column) ?? googleParsed.omittedReasons.get(c.column) ?? 'Skipped by the reviewed mapping.'
+        : undefined
+      googleParsed.review.inventory.columns.push({ column: c.column, nonblank: googleParsed.counts[c.column], ...(omittedReason ? { omittedReason } : {}) })
+    }
     form.report.push({ location: `/csv/columns/${c.column}`, label: prohibited && (!google || forbiddenSource(headers[c.column], forbidden)) ? 'Private source column' : headers[c.column], sourceType: 'CSV column', state: c.target === 'skip' ? 'unsupported' : 'imported', change: c.target === 'skip' ? 'Never imported' : c.target, reason: google ? `${googleParsed!.counts[c.column]} nonblank cells ${c.target === 'skip' ? 'skipped' : 'mapped'}. ${prohibited ? googleParsed!.hardReasons.get(c.column) ?? 'Private metadata is never imported.' : googleIdentity(headers[c.column]) && c.target !== 'skip' ? 'Explicitly retained as ordinary email answer data only; never contacts, invitations, sessions or notifications.' : c.target === 'skip' ? googleParsed!.skipReasons.get(c.column) ?? 'Skipped by the reviewed mapping.' : 'Blank cells stay unanswered; native limits apply.'}` : prohibited ? 'Hidden and network/IP source identities are discarded before storage and cannot be mapped.' : c.target === 'skip' ? 'Skipped by the reviewed column mapping.' : 'Column mapping reviewed by the operator; blank cells remain unanswered.' })
   }
   const responses = responseStore()
