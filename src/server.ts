@@ -1,5 +1,8 @@
 // Demo mode (Base modules/demo) first, so it guards fetch before any other module loads; without RER_DEMO=1 it changes nothing.
 import { withDemo } from './base/demo/index.mjs'
+import { withFirstRun } from '@runeditrun/rer/modules/first-run'
+import firstRun from './first-run.json'
+import { applyFirstRun } from './core/app/first-run'
 import { isFormDocument } from './core/features/link-preview/head'
 import { seedDemo } from './demo'
 import { editorPolicy } from './core/platform/management'
@@ -24,7 +27,7 @@ import { pencilAgentDoor } from './agent-door/index.ts'
 const HASHED_ASSET = /^\/assets\/[^/]+-[A-Za-z0-9_-]{8}\.[A-Za-z0-9]+$/
 // public/: the declared theme (rer-theme.css) and the files it names, served at stable paths by the installer and the confirmation page.
 const PUBLIC_THEME_FILE = /^\/(?:rer-theme\.css|fonts\/[A-Za-z0-9.-]+\.woff2|brand\/[A-Za-z0-9.-]+\.svg)$/
-// The owner has claimed this installation once first-run setup at /setup is confirmed.
+// The owner has claimed this installation once first-run setup is completed.
 const claimed = claimedWhen('SELECT 1 FROM workspaces WHERE first_run_completed_at IS NOT NULL LIMIT 1')
 
 /** A built file as Pencil serves it: never sniffed, readable cross-origin, and kept for good when content-hashed. */
@@ -134,4 +137,9 @@ async function fetchPencil(request: Request, bindings: WorkerBindings, execution
     return new Response(request.method === 'HEAD' ? null : response.body, { status: response.status, headers })
 }
 
-export default withDemo(worker, { seed: seedDemo })
+export default withDemo(withFirstRun<WorkerBindings, typeof worker>(worker, {
+  content: Reflect.get(firstRun, 'content'),
+  async apply(bindings: WorkerBindings, content) {
+    if (bindings.SEED_SAMPLE_DATA !== 'true') await applyFirstRun(bindings.DB, content)
+  },
+}), { seed: seedDemo })

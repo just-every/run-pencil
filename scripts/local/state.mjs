@@ -1,4 +1,4 @@
-import { readdir, lstat, writeFile } from 'node:fs/promises';
+import { readdir, lstat, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { selectLocalState } from '@runeditrun/rer/local/state';
@@ -46,5 +46,10 @@ export async function prepare({ root, input }) {
  await databasePath(root);
  await privateDirectory(root, ['.wrangler', 'state']);
  const name = input?.APP_NAME?.trim();
- if (name) await writeFile(join(root, 'src/branding.json'), JSON.stringify({ name }, null, 2) + '\n');
+ if (name) {
+  const path = join(root, 'src/branding.json');
+  const text = await readFile(path, 'utf8');
+  const branding = JSON.parse(text);
+  if (branding.name !== name) await writeFile(path, JSON.stringify({ ...branding, name }, null, 2) + '\n');
+ }
 }

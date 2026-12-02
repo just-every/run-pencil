@@ -40,3 +40,23 @@ test('sign-in authorization and dev identity never travel: export drops every se
     plant('oa_dev_credentials', { credential: 'oa_tokens' }, 'DEV_DATA');
   } finally { if (f.db.isOpen) f.db.close(); rmSync(f.dir, { recursive: true }); }
 });
+
+test('first-run bookkeeping stays outside the portable schema and the restored database', () => {
+  const f = fixture(db => {
+    db.exec("CREATE TABLE rer_first_run (hash TEXT PRIMARY KEY NOT NULL, applied_at TEXT NOT NULL)");
+    db.prepare('INSERT INTO rer_first_run VALUES (?, ?)').run('installer-content-hash', '2026-12-02');
+  });
+  try {
+    f.db.close();
+    exportData(f.source, f.archive);
+    const archive = JSON.parse(readFileSync(f.archive, 'utf8'));
+    assert.doesNotMatch(archive.payload.schema, /rer_first_run/);
+    assert.ok(!archive.payload.tables.some(table => table.name === 'rer_first_run'));
+    importData(f.archive, f.target);
+    const db = new DatabaseSync(f.target);
+    try {
+      assert.equal(db.prepare("SELECT name FROM sqlite_schema WHERE name = 'rer_first_run'").get(), undefined);
+      assert.equal(db.prepare('SELECT name FROM workspaces').get().name, 'Recovery');
+    } finally { db.close(); }
+  } finally { if (f.db.isOpen) f.db.close(); rmSync(f.dir, { recursive: true }); }
+});

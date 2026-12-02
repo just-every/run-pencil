@@ -11,7 +11,7 @@ export const flowTemplates = [...originalTemplates.map(item => ({ ...item, categ
 export const starterTemplateIds: ReadonlySet<string> = new Set(originalTemplates.map(item => item.id))
 export type FlowTemplateId = string
 
-type TemplateQuestion = { prompt: string; questionType: 'single_choice' | 'rating' | 'nps' | 'long_text' | 'short_text' | 'email' | 'csat' | 'ces'; labels?: string[]; questionSettings?: Record<string, unknown> }
+export type TemplateQuestion = { prompt: string; questionType: 'single_choice' | 'dropdown' | 'rating' | 'nps' | 'long_text' | 'short_text' | 'email' | 'csat' | 'ces'; labels?: string[]; helperText?: string; questionSettings?: Record<string, unknown> }
 const originalQuestions: Record<string, TemplateQuestion[]> = {
   feedback: [
     { prompt: 'How was your visit?', questionType: 'single_choice', labels: ['Great', 'Good', 'Could be better'] },
@@ -60,15 +60,20 @@ export function templatePreview(template: FlowTemplateId) {
   return { prompt, questionType, labels, branching: !originalQuestions[template] && (labels.length > 0 || ['csat', 'ces'].includes(questionType)) }
 }
 
-export function templateStructure(template: FlowTemplateId, revisionId: string, now: string) {
-  const definitions = questionsFor(template)
+export function linearTemplateStructure(definitions: TemplateQuestion[], revisionId: string, now: string) {
   const ids = Array.from({ length: definitions.length + 1 }, () => ulid())
   const steps = ids.map((id, position) => {
     const question = definitions[position]
-    return { id, revisionId, stableId: ulid(), position, kind: question ? 'question' as const : 'completion' as const, questionType: question?.questionType ?? null, prompt: question?.prompt ?? 'Thank you. Your response has been received.', helperText: null, required: (!!question && position === 0) || question?.questionType === 'email', nextStepStableId: null as string | null, questionSettingsJson: question?.questionSettings ? JSON.stringify(question.questionSettings) : null, createdAt: now, updatedAt: now }
+    return { id, revisionId, stableId: ulid(), position, kind: question ? 'question' as const : 'completion' as const, questionType: question?.questionType ?? null, prompt: question?.prompt ?? 'Thank you. Your response has been received.', helperText: question?.helperText ?? null, required: (!!question && position === 0) || question?.questionType === 'email', nextStepStableId: null as string | null, questionSettingsJson: question?.questionSettings ? JSON.stringify(question.questionSettings) : null, createdAt: now, updatedAt: now }
   })
   steps.forEach((step, position) => { step.nextStepStableId = steps[position + 1]?.stableId ?? null })
   const choices = definitions.flatMap((question, index) => (question.labels ?? []).map((label, position) => ({ id: ulid(), stepId: ids[index], stableId: ulid(), value: label.toLowerCase().replaceAll(' ', '-'), label, position, createdAt: now, updatedAt: now })))
+  return { steps, choices }
+}
+
+export function templateStructure(template: FlowTemplateId, revisionId: string, now: string) {
+  const definitions = questionsFor(template)
+  const { steps, choices } = linearTemplateStructure(definitions, revisionId, now)
   const branching = !originalQuestions[template] && (definitions[0].labels?.length || ['csat', 'ces'].includes(definitions[0].questionType))
   const rules = branching ? [{ id: ulid(), revisionId, sourceStepStableId: steps[0].stableId, destinationStepStableId: steps[2].stableId, predicateKind: choices.length ? 'equals' as const : 'greater_than' as const, expectedValueJson: JSON.stringify(choices.length ? choices[0].stableId : definitions[0].questionType === 'csat' ? 3 : 4), position: 0, createdAt: now, updatedAt: now }] : []
   if (branching) steps[1].nextStepStableId = steps.at(-1)!.stableId
