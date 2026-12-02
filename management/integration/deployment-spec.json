@@ -499,9 +499,9 @@
     },
     {
       "binding": "DB",
-      "name": "0080_score_follow_ups.sql",
-      "sha256": "06d899dd443661fc6d9421a2ddfc3f1fef2775d3f4fe809c5ef43f96a6262599",
-      "sql": "-- The active rule belongs to the form. Existing work keeps the deadline and score at release.\nALTER TABLE flows ADD COLUMN follow_up_metric TEXT CHECK(follow_up_metric IN ('nps','csat','ces'));\nALTER TABLE flows ADD COLUMN follow_up_threshold INTEGER;\nALTER TABLE flows ADD COLUMN follow_up_hours INTEGER CHECK(follow_up_hours BETWEEN 1 AND 8760);\nALTER TABLE flows ADD COLUMN follow_up_assignee TEXT REFERENCES operators(id) ON DELETE SET NULL;\n\nALTER TABLE submission_workflows ADD COLUMN follow_up_metric TEXT CHECK(follow_up_metric IN ('nps','csat','ces'));\nALTER TABLE submission_workflows ADD COLUMN follow_up_score INTEGER;\nALTER TABLE submission_workflows ADD COLUMN due_at TEXT;\nALTER TABLE submission_workflows ADD COLUMN contacted_at TEXT;\nALTER TABLE submission_workflows ADD COLUMN closed_at TEXT;\nALTER TABLE submission_workflows ADD COLUMN outcome TEXT;\n"
+      "name": "0080_roster_retirement.sql",
+      "sha256": "4a9829fe645d9958df14e59cf48e4d4565ad8dc2aa4fe5adabdc8e0b46922184",
+      "sql": "-- Keep only value-free digests and the prior invite number so roster sync honors erasure.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

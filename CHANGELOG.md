@@ -1,8 +1,14 @@
 # Release notes
 
+## 0.7.3 — 2026-12-02
+
+Use the application name saved during setup (`src/branding.json`) in the signed-in header, setup page, browser title, and operator sign-in and invitation emails. Long names wrap cleanly at phone widths while keeping Dev/Demo labels visible. Pins `@runeditrun/rer` 0.2.175 and updates the shared agent door and mail adapters. First deploys can use the relay sender supplied by rer when no mail provider is selected.
+
+Back up Pencil 0.7.2 before updating in place. Apply the pending migration through the normal upgrade runner. It creates an empty table so roster sync can honor erasures.
+
 ## 0.7.2 — 2026-12-01
 
-Pencil 0.7.2 takes Run Edit Run's Business relay mail. Deploy with `MAIL_PROVIDER=rer`, the `MAIL_FROM` and `MAIL_RELAY_URL` the Business assigned and its `MAIL_API_KEY`: the owner's sign-in links, response notices and Daily digests go through Base's owner relay sender, and mail to anyone else is refused before it is sent and shows as failed. SendGrid, Resend and mail off (`none`) are unchanged.
+Pencil 0.7.2 accepts Run Edit Run relay mail. Deploy with `MAIL_PROVIDER=rer`, the assigned `MAIL_FROM` and `MAIL_RELAY_URL` and a matching `MAIL_API_KEY`. The owner's sign-in links, response notices and Daily digests go through Base's owner relay sender. Mail to anyone else is refused before it is sent and shows as failed. SendGrid, Resend and mail off (`none`) are also available.
 
 Back up Pencil 0.7.1 before updating in place. 0.7.2 adds no migration and pins rer 0.2.143.
 

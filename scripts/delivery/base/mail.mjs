@@ -1,13 +1,16 @@
 import {keys, strings} from './bindings.mjs';
 
 const publicNames = ['MAIL_PROVIDER', 'MAIL_FROM', 'MAIL_RELAY_URL'];
-const providerLabels = {rer: 'RER managed mail', resend: 'Resend', sendgrid: 'SendGrid', cloudflare: 'Cloudflare Email Sending'};
+export const providerLabels = {rer: 'RER managed mail', resend: 'Resend', sendgrid: 'SendGrid', cloudflare: 'Cloudflare Email Sending'};
 
-/** Empty defaults leave the single MAIL_FROM input unconfigured. Never choose between senders. */
+// A seed's deploy template marks a value its installer fills in as `__NAME__` (Slate: MAIL_FROM = "__MAIL_FROM__").
+const templatePlaceholder = value => /^__[A-Z][A-Z0-9_]*__$/.test(value.trim());
+
+/** Empty defaults and template placeholders leave the single MAIL_FROM input unconfigured. Never choose between senders. */
 export function validateMailSenders(sources) {
   let sender;
   for (const source of sources) {
-    if (typeof source.value !== 'string' || !source.value.trim()) continue;
+    if (typeof source.value !== 'string' || !source.value.trim() || templatePlaceholder(source.value)) continue;
     if (sender && sender.value !== source.value) {
       throw Object.assign(Error(`Conflicting MAIL_FROM senders: ${sender.source} (${JSON.stringify(sender.value)}) and ${source.source} (${JSON.stringify(source.value)}). Declare one sender consistently.`), {code:'mail_sender_conflict'});
     }
@@ -25,7 +28,7 @@ export function publicMailSender(spec) {
 /** Managed mail is an explicit capability, independent of direct provider adapters. */
 export function usesManagedMail(mail) {
   if (mail === undefined) return false;
-  keys(mail, ['providers'], 'mail');
+  keys(mail, ['providers', 'credentialSecretNames'], 'mail');
   const providers = strings(mail.providers, 'mail providers', /^(rer|resend|sendgrid|cloudflare)$/);
   if (!providers.length) throw Error('Mail requires at least one provider');
   return providers.includes('rer');

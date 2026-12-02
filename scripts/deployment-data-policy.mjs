@@ -21,6 +21,8 @@ const retained = {
   bs_audit: 'id actor action field changed_at',
   bs_logo: 'singleton sha256 type bytes',
   bs_overrides: 'field value actor changed_at',
+  // Value-free retirement markers preserve roster erasure across restoration.
+  bs_retired: 'digest invite erasure_id',
   bs_settings: 'singleton rev document applied_at stopped token owner_id',
   bs_team: 'email operator_id invite state business_id business_role',
   chat_form_links: 'id workspace_id flow_id platform settings_json updated_at',

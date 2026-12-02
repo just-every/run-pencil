@@ -25,7 +25,7 @@ export function pencilPeople(db: D1Database, services: PencilServices) {
     async businessStopped() {
       const state = await db.prepare('SELECT stopped,owner_id FROM bs_settings WHERE singleton=1')
         .first<{ stopped: number; owner_id: string | null }>()
-      // Missing state or pairing never grants Business admission.
+      // Missing state or pairing never admits a connected agent.
       return !(state?.stopped === 0 && typeof state.owner_id === 'string' && state.owner_id.length > 0)
     },
     async sponsor({ sub }) {

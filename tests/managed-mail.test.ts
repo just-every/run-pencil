@@ -130,7 +130,7 @@ contract(['OPER-003', 'NOTIFY-002', 'NOTIFY-003', 'NOTIFY-004', 'BASE-SECRET-001
     console.log(`Emitted Worker mail: MAIL_PROVIDER=rer; configured sender=${bindings.MAIL_FROM}; senderError=null; immediate sent after 429 due retry; daily digest sent; relay owns From (no from override); sign-in POST + exact relay payload; redirect=manual; 302 rejected/provider_redirected (0 followed); 401 owner-visible rejection; private details excluded.`)
   } finally { await runtime.dispose() }
 
-  // A Business relay (rer deploy's MAIL_RECIPIENTS=owner) mails the owner alone: an invitation
+  // With MAIL_RECIPIENTS=owner, the relay mails the owner alone: an invitation
   // to anyone else is refused before any request and recorded as a permanent failure.
   const business = await emittedWorker({ ...bindings, MAIL_RECIPIENTS: 'owner' }, async (request: Request) => {
     sends.push({ url: request.url, method: request.method, headers: request.headers, body: await request.text() })

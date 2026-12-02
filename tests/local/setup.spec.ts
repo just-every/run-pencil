@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 // @ts-expect-error Test fixture drives the real public CLI in an isolated copy.
 import { installation } from '../helpers/rer-installation.mjs'
 import { createServer } from 'node:http'
-import { readFile } from 'node:fs/promises'
+import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 // A business website on another loopback origin that pastes the owner's saved script snippet.
 async function websiteWith(snippet: string) {
@@ -18,7 +18,10 @@ test('fresh rer owner finishes setup before hydration, then collects a response 
   const opened = [context]
   let runtime, host
   try {
-    const setup = await app.run(['setup', '--owner-email', 'synthetic-setup@example.test', '--owner-name', 'Synthetic owner', '--port', String(app.port)])
+    const brandName = 'Ashgrove Commercial Joinery & Design'
+    const answersPath = join(app.root, '.rer-setup-answers.json')
+    await writeFile(answersPath, JSON.stringify({ APP_NAME: brandName }), { mode: 0o600 })
+    const setup = await app.run(['setup', '--owner-email', 'synthetic-setup@example.test', '--owner-name', 'Synthetic owner', '--answers', '.rer-setup-answers.json', '--port', String(app.port)]).finally(() => rm(answersPath, { force: true }))
     expect(setup.code).toBe(0)
     // With JavaScript off, exchange the private RER_OPEN key as the bootstrap page does, then use its one-click owner link.
     const key = /^RER_DEV_KEY=(\S+)$/m.exec(await readFile(join(app.root, '.rer/local/dev-key.env'), 'utf8'))![1]
@@ -40,6 +43,14 @@ test('fresh rer owner finishes setup before hydration, then collects a response 
     const completed = page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === '/setup')
     await page.getByRole('button', { name: 'Finish setup' }).click(); expect((await completed).status()).toBe(303)
     await expect(page).toHaveURL(app.origin + '/app')
+    await expect(page.locator('.operator-header .pencil-wordmark [data-rer-name]')).toHaveText(brandName)
+    const appTitle = await page.title()
+    expect(appTitle.includes(brandName) && !appTitle.includes('Pencil')).toBe(true)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    if (process.env.PENCIL_BRAND_SHOTS) {
+      await page.evaluate(() => document.fonts.ready)
+      await page.screenshot({ path: join(process.env.PENCIL_BRAND_SHOTS, `pencil-${viewport.width}.png`) })
+    }
     await page.goto(app.origin + '/setup'); await expect(page).toHaveURL(app.origin + '/app')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     // Under rer dev the product pages hydrate, and so does the sandboxed (Origin: null) embed on an allowed loopback host.

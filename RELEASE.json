@@ -1,12 +1,17 @@
 {
-  "version": "0.7.2",
-  "previousVersion": "0.7.1",
-  "date": "2026-12-01",
+  "version": "0.7.3",
+  "previousVersion": "0.7.2",
+  "date": "2026-12-02",
   "contractChanges": {},
   "proseChanges": [],
   "extensionPointChanges": [],
-  "migrations": [],
+  "migrations": [
+    {
+      "id": "0080_roster_retirement.sql",
+      "buyerSteps": "Back up first. Apply through the normal upgrade runner, preserving the previous migration ledger."
+    }
+  ],
   "breaking": false,
-  "publicReleaseNotes": "Pencil 0.7.2 takes Run Edit Run's Business relay mail. Deploy with `MAIL_PROVIDER=rer`, the `MAIL_FROM` and `MAIL_RELAY_URL` the Business assigned and its `MAIL_API_KEY`: the owner's sign-in links, response notices and Daily digests go through Base's owner relay sender, and mail to anyone else is refused before it is sent and shows as failed. SendGrid, Resend and mail off (`none`) are unchanged.\n\nBack up Pencil 0.7.1 before updating in place. 0.7.2 adds no migration and pins rer 0.2.143.",
-  "agentUpdateInstructions": "Back up Pencil 0.7.1 before updating in place. 0.7.2 adds no migration and pins rer 0.2.143; deploy the new source with the existing receipt and secrets. To use a Run Edit Run Business's relay, deploy with MAIL_PROVIDER=rer, MAIL_FROM, MAIL_RELAY_URL and MAIL_API_KEY: deploy.json fixes MAIL_RECIPIENTS=owner, so only SEED_ADMIN_EMAIL is mailed and every other recipient is refused before a request. Keep existing provider configuration where the workspace needs mail to others."
+  "publicReleaseNotes": "Use the application name saved during setup (`src/branding.json`) in the signed-in header, setup page, browser title, and operator sign-in and invitation emails. Long names wrap cleanly on phones while keeping Dev/Demo markers visible. Pins `@runeditrun/rer` 0.2.175. First deploys can use the relay sender supplied by rer when no mail provider is selected. An additive migration allows rosters to remember erasures as value-free digests.\n\nBack up Pencil 0.7.2 before updating in place and apply the pending migration using the normal upgrade runner.",
+  "agentUpdateInstructions": "Preserve src/branding.json, existing customizations and the applied migration ledger when upgrading. Back up first, then rebuild and apply the pending migration."
 }

@@ -5,7 +5,7 @@ import { pencilDeploy } from './deploy.mjs';
 import { features, product } from './ui/seed.mjs';
 import { portability } from '../local/portability.mjs';
 import { localOwners, prepare } from '../local/state.mjs';
-import { applyPendingMigrations } from '../local/migrations.mjs';
+import { applyPendingMigrations, migrateLocal } from '../local/migrations.mjs';
 
 const production = context => {
  if (!Number.isInteger(context.runtimePort) || context.runtimePort < 1) throw Error('The local production runtime requires its internal port.');
@@ -17,9 +17,9 @@ export const lifecycle = localInstaller({
  features, node: '22.20.0', tools: ['node', 'pnpm'], prepare, localOwner: localOwners,
  secrets: { file: '.dev.vars', originKey: 'APP_ORIGIN', keepExisting: true,
   values: ({ input, origin }) => ({ APP_ORIGIN: origin, SEED_ADMIN_EMAIL: input.SEED_ADMIN_EMAIL, PENCIL_LOCAL_DEVELOPMENT: 'true', SEED_SAMPLE_DATA: 'false', MAIL_PROVIDER: 'local', MAIL_FROM: 'auth@localhost.test' }) },
- build: ['pnpm', ['run', 'build:app']],
- // `rer demo` migrates its own fresh state folder, never the checkout's .wrangler/state.
- migrate: ({ demo }) => ['pnpm', ['exec', 'wrangler', 'd1', 'migrations', 'apply', 'DB', '--local', '--persist-to', demo?.state ?? '.wrangler/state', '--config', 'dist/server/wrangler.json']],
+ // Setup needs the built Worker to claim its owner. Explicit builds still typecheck it.
+ build: ({ verb }) => verb === 'build' ? ['pnpm', ['run', 'build:app']] : ['pnpm', ['exec', 'vite', 'build']],
+ migrate: migrateLocal,
  start: production,
  owner: { existingOwnerViaSignIn: true, returnTo: '/setup' },
  signIn: { emailKey: 'SEED_ADMIN_EMAIL', returnTo: '/setup' },
@@ -28,8 +28,9 @@ export const { install } = lifecycle;
 export const commandAdapter = createCommandAdapter(lifecycle, {
  product: product.name, setup: { manifestFile: 'rer-setup.json' }, browserModule: 'scripts/installer/ui/seed.mjs',
  dev: developmentTarget, preview: production, verify: ['pnpm', ['run', 'verify:app']],
- // rer dev skips setup on an existing install: a pulled source's new migrations are applied before it serves.
+ // Preview also checks for migrations added since the last setup.
  localPrerequisites: applyPendingMigrations,
+ generatedOutputs: ['src/routeTree.gen.ts'],
  deploy: pencilDeploy(lifecycle), portability,
  // A deploy with MAIL_PROVIDER=none runs with mail off: the owner signs in with this command instead of an emailed link.
  mailOffSignIn: 'rer signin',
