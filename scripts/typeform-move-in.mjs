@@ -9,6 +9,21 @@ const emit = (stage, details) => process.stdout.write(JSON.stringify({ stage, ..
 const importPath = '/api/app/imports'
 const workspacePath = `${importPath}/typeform/workspace`
 
+async function readSource(path) {
+  const bytes = await readFile(path)
+  try {
+    // Keep a CSV BOM as part of the original file digest on replay.
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
+  } catch { throw new MoveInError('A source file contains invalid UTF-8. Convert the original file losslessly before importing.') }
+}
+
+async function readResponses(path) {
+  if (!path) return ''
+  const csv = await readSource(path)
+  if (!csv.trim()) throw new MoveInError('The named response file has no CSV header. Supply the export or explicitly confirm zero responses.')
+  return csv
+}
+
 async function moveIn() {
   const { values } = parseArgs({ options: {
     base: { type: 'string' },
@@ -26,24 +41,27 @@ async function moveIn() {
       values['active-owner'].length && !values.workspace || values.inventory && !values.definition.length) {
     throw new MoveInError('Supply --base, --storage-state and at least one --definition or --workspace. Pair --responses and --columns by definition order.')
   }
+  if (values.inventory && values.responses.length !== values.definition.length) {
+    throw new MoveInError('Pair every inventory definition with --responses. Pass an empty string to confirm that a form has no historical responses.')
+  }
   const base = new URL(values.base)
   if (base.href !== base.origin + '/' || base.protocol !== 'https:' && !(base.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(base.hostname))) {
     throw new MoveInError('Supply the HTTPS Pencil origin or a local HTTP origin.')
   }
   const files = await Promise.all(values.definition.map(async (file, index) => ({
     source: 'typeform',
-    definition: await readFile(file, 'utf8'),
-    csv: values.responses[index] ? await readFile(values.responses[index], 'utf8') : '',
-    ...(values.columns[index] ? { columns: JSON.parse(await readFile(values.columns[index], 'utf8')) } : {}),
+    definition: await readSource(file),
+    csv: await readResponses(values.responses[index]),
+    ...(values.columns[index] ? { columns: JSON.parse(await readSource(values.columns[index])) } : {}),
   })))
   const roster = values.workspace && {
-    workspace: await readFile(values.workspace, 'utf8'),
+    workspace: await readSource(values.workspace),
     activeOwners: values['active-owner'].map(row => {
       if (!/^\d+$/.test(row)) throw new MoveInError('Each --active-owner must be a 1-based members array position.')
       return Number(row)
     }),
   }
-  const inventory = values.inventory ? JSON.parse(await readFile(values.inventory, 'utf8')) : undefined
+  const inventory = values.inventory ? JSON.parse(await readSource(values.inventory)) : undefined
   const client = await request.newContext({ baseURL: base.origin, storageState: values['storage-state'] })
   try { await moveTypeform(client, { files, roster, inventory, apply: values.apply, origin: base.origin }) }
   finally { await client.dispose() }
@@ -78,10 +96,29 @@ export async function moveTypeform(client, { files, roster, inventory, apply, or
   }
   const started = performance.now()
   try {
-    if (inventory) reconcileInventory(inventory, files)
+    if (inventory !== undefined) reconcileInventory(inventory, files)
+    if (roster && files.length) {
+      const workspace = JSON.parse(roster.workspace)
+      if (inventory && workspace.forms?.count !== undefined && workspace.forms.count !== inventory.total_items) {
+        throw new MoveInError('The form inventory count differs from the source workspace. Check the complete export before applying.')
+      }
+      for (const file of files) {
+        const href = JSON.parse(file.definition).workspace?.href
+        const link = typeof href === 'string' && URL.canParse(href) ? new URL(href) : null
+        if (!link || link.protocol !== 'https:' || !/^api(?:\.eu)?\.typeform\.com$/.test(link.hostname) ||
+            typeof workspace.id !== 'string' || link.pathname !== `/workspaces/${workspace.id}`) {
+          throw new MoveInError('A definition does not identify the workspace in the supplied roster. Check the source files before applying.')
+        }
+      }
+    }
     const reviews = []
     for (const [index, file] of files.entries()) {
-      const review = await call(`${importPath}/review`, file)
+      let review = await call(`${importPath}/review`, file)
+      const originalTime = review.typeform.originalPlannedAt
+      if (originalTime && originalTime !== review.plannedAt &&
+          (review.typeform.replayMapping === 'unverified' || review.jobState === 'preparation-interrupted')) {
+        review = await call(`${importPath}/review`, { ...file, plannedAt: originalTime })
+      }
       reviews.push(review)
       emit('form-review', {
         file: index + 1, flowId: review.flowId, alreadyImported: review.alreadyImported, receipt: review.typeform,
@@ -97,6 +134,9 @@ export async function moveTypeform(client, { files, roster, inventory, apply, or
     if (reviews.some(review => review.heldByOtherOperator && !review.alreadyImported)) throw new MoveInError('The creating operator must resume an unfinished import before this move can proceed.')
     if (reviews.some(review => review.rowErrors.length)) throw new MoveInError('A Typeform response needs correction. No files were applied.')
     if (!apply) return
+    if (reviews.some(review => (review.jobId || review.alreadyImported) && review.typeform.replayMapping !== 'matched')) {
+      throw new MoveInError('The supplied mapping could not be matched to the existing import. Check the original mapping and import history.')
+    }
     // Every file's review succeeds before any apply. Each file has its own
     // durable checkpoint; rerunning resumes a job left by a lost connection.
     for (const [index, review] of reviews.entries()) {

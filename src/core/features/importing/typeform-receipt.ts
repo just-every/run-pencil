@@ -1,3 +1,4 @@
+import { canonicalHash } from '../../../base/import-kit/src/provenance/canonical-hash'
 import type { ColumnMapping, ImportForm, ReportItem, TypeformReceipt } from './model'
 
 export function typeformReceipt(
@@ -33,4 +34,10 @@ function typeformColumnReason(item: ReportItem, header: string, known: Set<strin
   return known.has(header)
     ? 'Excluded by the reviewed column mapping. Choose the intended question or option to import it.'
     : 'No current supported question or option matches this column. A saved export can include a deleted or renamed question.'
+}
+
+// The durable job already stores an operation key. Keep the normalized column
+// order: changing split-choice order can change the imported answer array.
+export function typeformOperation(namespace: string, columns: ColumnMapping[], plannedAt: string) {
+  return `${namespace}/${canonicalHash(columns)}/${plannedAt}`
 }

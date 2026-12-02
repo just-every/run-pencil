@@ -1069,7 +1069,7 @@
       "executable": false
     },
     "docs/guide/moving-in.md": {
-      "sha256": "68a8f3c834e7b83d48e0630eee2a7281e7aa3125f2e09a585377f0dd9a060e03",
+      "sha256": "95e86f0cec712a5eaf575f0c3b1467a8af1ccd3835af28de7d5d574c4834554e",
       "executable": false
     },
     "docs/guide/overview.md": {
@@ -2641,7 +2641,7 @@
       "executable": false
     },
     "scripts/typeform-move-in.mjs": {
-      "sha256": "94cafd521825a00006591df551c25209287e92930b9761cfa10078478aeae9a8",
+      "sha256": "4086916b82b55fcabb72247097e7abd179e597f8bc88e6d0e58e62186e1bf8bb",
       "executable": false
     },
     "scripts/update-time-zone-names.mjs": {
@@ -6385,7 +6385,7 @@
       "executable": false
     },
     "src/core/features/importing/model.ts": {
-      "sha256": "c39a4bc83dfb1823ee8c88ffb82047d26ad5447c99fb458d5e2105b396c69f43",
+      "sha256": "263827ef016d5c2e5bc3f73628e89eed7b9e7950b490ecd6433301ed85d31197",
       "executable": false
     },
     "src/core/features/importing/native-chunks.ts": {
@@ -6417,7 +6417,7 @@
       "executable": false
     },
     "src/core/features/importing/response-mapping.ts": {
-      "sha256": "493b89c5f3beb2b841ff305f6c3bc167cd4455eae7a73def63eb5f9cd20f33a6",
+      "sha256": "770d755b4d4f2acdd36f93bd0269f98a5c0755ebc781b7bed9bb737f94432615",
       "executable": false
     },
     "src/core/features/importing/response-store.ts": {
@@ -6453,7 +6453,7 @@
       "executable": false
     },
     "src/core/features/importing/service.ts": {
-      "sha256": "44b4939f77c05888e7a0bb9e0469fb30c2b6ad39c26b9a21426876ff55260013",
+      "sha256": "b0bffe768bcb7e3e7e01dd744bcce83b3983e7e136c0bf226bab4a10c08f373b",
       "executable": false
     },
     "src/core/features/importing/source-privacy.ts": {
@@ -6485,11 +6485,11 @@
       "executable": false
     },
     "src/core/features/importing/typeform-receipt.ts": {
-      "sha256": "2e177b9d6dc66f1fa04f65e066a20434944a71241c0d1f3e2446f843425dac31",
+      "sha256": "c02f13a3b8d39bd34e07f1a80038ed94c7878a93968b19ea0084c445c19197e7",
       "executable": false
     },
     "src/core/features/importing/typeform-workspace.ts": {
-      "sha256": "619e9d1b393ab322f0c175676660c249dbdfe3ca56b561f4e879d0abd2aaf3cd",
+      "sha256": "d1f3d4dbe9ec486c824492dee7ddc9f71d6cb9d37b24f74ea6124bcf80625d75",
       "executable": false
     },
     "src/core/features/importing/ui/api.ts": {
@@ -9140,6 +9140,10 @@
       "sha256": "e9d14a9cc90f1b40aea32f81c78845d56a6cceed716c593f99de0a034cc44e73",
       "executable": false
     },
+    "tests/e2e/typeform-move-in.spec.ts": {
+      "sha256": "f69683fd345ae202f0517ce8bfad2accf61a38581f640063118cb1043e44dadd",
+      "executable": false
+    },
     "tests/e2e/wordpress-embed.ts": {
       "sha256": "15fe66828ecc4cf6ecd40041dd4adf61c9e88fcb8de0c8355b092194c1bc6c53",
       "executable": false
@@ -9857,7 +9861,7 @@
       "executable": false
     },
     "tests/runtime/typeform-move-in.worker.test.ts": {
-      "sha256": "e654606fe2356366176170c9296875dc284ac9db3516855034ccbc424259d8b6",
+      "sha256": "e6e5ddd1f743c5fa9762e9521685b819023300b1853d011306f3ef18ac7fe6ae",
       "executable": false
     },
     "tests/runtime/upgrades.worker.test.ts": {
@@ -9894,6 +9898,10 @@
     },
     "tests/shared-report-scenario.ts": {
       "sha256": "80ed2e3b59ee5b95894e6f949a448cb73fb080fc3aea81fa0a5cc550b52be6bd",
+      "executable": false
+    },
+    "tests/typeform-move-in.test.mjs": {
+      "sha256": "9358f2fd668ef2ba79b24ae0d165c0e4239526c28819a5caecb23086dcaf9d2e",
       "executable": false
     },
     "tsconfig.app.json": {

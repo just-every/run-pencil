@@ -15,6 +15,8 @@ export type ImportInput = { source?: ImportSource; definition: string; csv: stri
 export type RowError = { row: number; column: string; message: string }
 export type ParsedResponse = { row: number; startedAt: string | null; submittedAt: string; answers: Record<string, unknown>; context?: import('../../shared/hiddenFields').ResponseContext }
 export type TypeformReceipt = {
+  replayMapping?: 'matched' | 'different' | 'unverified'
+  originalPlannedAt?: string
   responses: { input: number; ready: number; rejected: number }
   answers: number
   columns: { column: number; nonblank: number; skipped: boolean; reason: string }[]

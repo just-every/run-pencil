@@ -30,6 +30,18 @@ export function suggestColumns(headers: string[], form: ImportForm, forbiddenCol
     return { column, target }
   })
 }
+// Compare decimal quantities before and after native JSON number encoding. This
+// accepts ordinary decimal fractions while rejecting changes to source digits.
+function decimalQuantity(value: string) {
+  const [mantissa, exponent] = value.toLowerCase().split('e')
+  const [whole, fraction = ''] = mantissa.replace(/^-/, '').split('.')
+  const digits = (whole + fraction).replace(/^0+/, '')
+  if (!digits) return '0'
+  let end = digits.length
+  while (digits[end - 1] === '0') end--
+  return (value.startsWith('-') ? '-' : '') + digits.slice(0, end) + 'e' +
+    (Number(exponent ?? 0) - fraction.length + digits.length - end)
+}
 function answer(value: string, step: ImportStep, google?: { dateOrder?: GoogleSettings['dateOrder'] }): unknown {
   if (step.questionType === 'matrix') {
     try { return JSON.parse(value) } catch { throw new Error('A matrix answer needs a JSON object keyed by its reviewed row IDs.') }
@@ -43,7 +55,9 @@ function answer(value: string, step: ImportStep, google?: { dateOrder?: GoogleSe
   }
   if (['number', 'rating', 'nps'].includes(step.questionType!)) {
     if (!/^-?(?:\d+\.?\d*|\.\d+)$/.test(value) || !Number.isFinite(Number(value))) throw new Error('Use an unformatted finite number.')
-    return Number(value)
+    const number = Number(value)
+    if (decimalQuantity(value) !== decimalQuantity(String(number))) throw new Error('This number loses precision in Pencil. Keep its exact digits as text or correct the mapping.')
+    return number
   }
   if (step.questionType === 'date') {
     if (!google || calendarDate(value)) return value
@@ -99,8 +113,9 @@ export function* mapResponses(rows: Iterable<CsvRow>, headers: string[], form: I
             if (value !== '') { part.ids.push(mapping.choice); part.otherText = value }
             continue
           }
-          if (!value || value === '0' || value === 'false') continue
-          if (!['1', 'true', step.choices.find(c => c.id === mapping.choice)!.label].includes(value)) throw new Error('Choice cell must be blank, 0/1, true/false, or the exact selected label.')
+          const label = step.choices.find(c => c.id === mapping.choice)!.label
+          if (!value || (value !== label && (value === '0' || value === 'false'))) continue
+          if (!['1', 'true', label].includes(value)) throw new Error('Choice cell must be blank, 0/1, true/false, or the exact selected label.')
           part.ids.push(mapping.choice)
         } else {
           if (assigned.has(step.id)) throw new Error('More than one column maps to this answer.')
