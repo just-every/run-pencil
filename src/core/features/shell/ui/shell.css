@@ -1,5 +1,5 @@
 /* The operator shell: lockup, Flows, Audience, Actions and Settings with the landing's yellow current-page stroke, and Sign out at the far right. */
-.operator-header > .control-tooltip { flex: 0 1 auto; min-width: 0; max-width: 260px; }
+.operator-header > .control-tooltip { flex: 0 1 auto; min-width: 0; max-width: clamp(220px, 28vw, 400px); }
 .pencil-wordmark { display: inline-flex; flex: 0 1 auto; min-width: 0; max-width: 100%; align-items: center; gap: 10px; color: var(--ink); font-size: clamp(17px, 4.5vw, 24px); font-weight: 600; letter-spacing: -0.035em; line-height: 1.08; text-decoration: none; }
 .pencil-wordmark [data-rer-name] { min-width: 0; overflow-wrap: anywhere; }
 .pencil-mark { flex: none; }
@@ -8,7 +8,7 @@
 /* The signed-in app's main column is pure white whatever the canvas token (owner, 30 Oct); panels, quiet panels and fields keep their hairline or sunk tone. */
 .operator-content { background: var(--canvas); }
 .operator-header, .operator-content { width: min(100% - 2 * var(--page-gutter), var(--page-max)); margin-inline: auto; }
-.operator-header { display: flex; min-height: 72px; align-items: center; gap: 32px; border-bottom: 1px solid var(--line); }
+.operator-header { display: flex; min-height: 72px; align-items: center; gap: 32px; padding-block: 8px; border-bottom: 1px solid var(--line); }
 .operator-nav { display: flex; align-items: center; gap: 40px; font-size: 16px; }
 .operator-nav a {
   padding-block: 6px;
