@@ -1,7 +1,7 @@
 name: Verify candidate
 on:
   push:
-    branches: [main, 'cloud/**']
+    branches: [main, 'cloud/**', 'sd/**']
     tags: ['v*']
   schedule:
     - cron: '23 3 * * 1'
