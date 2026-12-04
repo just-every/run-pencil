@@ -1,5 +1,5 @@
 {
-  "description": "Synthetic 0.7.2: the 0.7.0 fixture rows (the 0.5.0 rows plus 0.7.0 collector attribution and a named QR collector, a submission status, workflow, tag and note, an open-text code and its assignment, a view counter and an email-restricted form) on the released 0.7.2 schema, 0000 to 0079. 0.7.3 adds no migration.",
+  "description": "Synthetic 0.7.2: the 0.7.0 fixture rows (the 0.5.0 rows plus 0.7.0 collector attribution and a named QR collector, a submission status, workflow, tag and note, an open-text code and its assignment, a view counter and an email-restricted form) on the released 0.7.2 schema, 0000 to 0079.",
   "checks": [
     {
       "kind": "sample-row",

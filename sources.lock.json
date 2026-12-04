@@ -2601,7 +2601,7 @@
       "executable": false
     },
     "scripts/release-upgrade-inputs.mjs": {
-      "sha256": "703620467dc88600810a6976a8675e92b1c194b836ab9f0844f7f1504eca1c90",
+      "sha256": "fd8bf06d101d5ef2d7c73db3d599fad978255c15d8971ee1cc1c90b75a4d591b",
       "executable": false
     },
     "scripts/run-browser-checks.mjs": {
@@ -9881,7 +9881,7 @@
       "executable": false
     },
     "tests/runtime/upgrades.worker.test.ts": {
-      "sha256": "1b234b154aef410b34542fe0f31141fbce46b51493d0b76f55f897d94c2a780c",
+      "sha256": "f02867a42ec5a0e9cfaaeca794a684140be211b851e1555fa69cd670e9ee5bf9",
       "executable": false
     },
     "tests/runtime/upgrades/0.7.0.json": {
@@ -9901,7 +9901,7 @@
       "executable": false
     },
     "tests/runtime/upgrades/0.7.2.json": {
-      "sha256": "1187269b1a945b493043192842930236b362571c98df35796e4d4f7e622fe5bc",
+      "sha256": "dd17073240b14f252d49616baa5cb574d6fae332ad96a2aeb1eca14620f7dea8",
       "executable": false
     },
     "tests/runtime/upgrades/0.7.2.sql": {
