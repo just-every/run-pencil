@@ -6,7 +6,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 
 | Clause | Title | Kind | Status | Evidence paths |
 | --- | --- | --- | --- | --- |
-| HOME-001 | Public landing | published | done | `tests/e2e/accessibility-foundation.spec.ts`; `tests/e2e/business-brand.spec.ts`; `tests/e2e/installed-home.spec.ts` |
+| HOME-001 | Public landing | published | done | `tests/e2e/accessibility-foundation.spec.ts`; `tests/e2e/business-brand.spec.ts`; `tests/e2e/installed-home.spec.ts`; `tests/runtime/first-run.worker.test.ts` |
 | SITE-001 | Product page | published | done | `tests/e2e/site-page.spec.ts` |
 | SITE-002 | Live answer path | published | done | `tests/e2e/site-hero.spec.ts` |
 | DOCS-001 | Documentation | published | done | `tests/e2e/docs-site.spec.ts` |
@@ -18,17 +18,17 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | ROLE-002 | Per-form access and folders | target | missing |  |
 | ROLE-003 | Single sign-on and provisioning | target | missing |  |
 | ROLE-004 | Builder collaboration | target | missing |  |
-| WS-001 | Workspace time zone | published | done | `tests/e2e/publication-zone.spec.ts`; `tests/runtime/access-foundation.worker.test.ts`; `tests/runtime/analysis-safety.worker.test.ts` |
+| WS-001 | Workspace time zone | published | done | `tests/e2e/publication-zone.spec.ts`; `tests/runtime/access-foundation.worker.test.ts`; `tests/runtime/analysis-safety.worker.test.ts`; `tests/runtime/first-run.worker.test.ts` |
 | WS-002 | Sending hours | published | done | `tests/runtime/access-foundation.worker.test.ts`; `tests/runtime/distribution.worker.test.ts`; `tests/runtime/feedback-digest.worker.test.ts` |
 | WS-003 | Optional externals are configuration, not degradation | published | done | `tests/e2e/review-corrections.spec.ts`; `tests/runtime/optional-configuration.worker.test.ts` |
-| BRAND-001 | Saved business identity | published | done | `tests/e2e/business-brand.spec.ts`; `tests/runtime/brand.worker.test.ts` |
+| BRAND-001 | Saved business identity | published | done | `tests/e2e/business-brand.spec.ts`; `tests/runtime/brand.worker.test.ts`; `tests/runtime/first-run.worker.test.ts` |
 | BRAND-002 | Form design themes | target | partial | `src/core/features/brand/brand.ts`; `public/fonts/`; `tests/runtime/brand.worker.test.ts`; `tests/e2e/business-brand.spec.ts` |
-| DASH-001 | First flow | published | done | `tests/runtime/first-owner.worker.test.ts` |
+| DASH-001 | First flow | published | done | `tests/runtime/first-owner.worker.test.ts`; `tests/runtime/first-run.worker.test.ts` |
 | DASH-002 | Flow list | published | done | `tests/runtime/feedback-attention.worker.test.ts`; `tests/runtime/foundation.worker.test.ts`; `tests/runtime/journey.worker.test.ts` |
 | TMPL-001 | Template gallery | target | partial | `tests/runtime/first-owner.worker.test.ts`; `tests/e2e/templates.spec.ts` |
 | TMPL-002 | Team templates | target | done | `src/core/features/flows/team-templates.ts`; `tests/runtime/team-templates.worker.test.ts`; `tests/e2e/team-templates.spec.ts` |
 | AI-001 | Generate a form from a prompt or a document | target | partial | `tests/runtime/feedback-rewrites.worker.test.ts`; `tests/e2e/analysis.spec.ts`; `tests/runtime/studio-scenario.ts`; `tests/e2e/studio-journey.ts`; `tests/runtime/feedback-rewrites.worker.test.ts`; `tests/runtime/studio-scenario.ts`; `tests/e2e/analysis.spec.ts`; `tests/e2e/studio-journey.ts` |
-| FLOW-001 | Lifecycle | published | done | `tests/runtime/foundation.worker.test.ts` |
+| FLOW-001 | Lifecycle | published | done | `tests/runtime/foundation.worker.test.ts`; `tests/runtime/first-run.worker.test.ts` |
 | FLOW-002 | Ordered steps | published | done | `tests/e2e/journey.spec.ts` |
 | FLOW-003 | Question types | published | done | `tests/e2e/new-question-types.spec.ts`; `tests/runtime/new-question-types.worker.test.ts` |
 | FLOW-004 | Saved edits | published | done | `tests/e2e/review-corrections.spec.ts` |

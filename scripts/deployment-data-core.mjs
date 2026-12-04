@@ -10,6 +10,7 @@ import { refuseDevRows } from './deployment-data-dev.mjs';
 import { checkedLedger, ledger, kitLedger, kitLedgerSQL, hashedLedger, hashedLedgerSQL, platformLedger, platformLedgerSQL, keepsHistory, ledgerDefinition, sameLedger, validateLedger } from './deployment-data-ledger.mjs';
 import { failure } from './deployment-data-errors.mjs';
 import { canonicalSchema } from './deployment-data-schema.mjs';
+import { productSchemaNames, schemaQuery } from './deployment-data-sql.mjs';
 import { tableRows } from './deployment-data-values.mjs';
 import { archiveObject, objectBytes, requireObjectReferences } from './deployment-data-objects.mjs';
 export { failure } from './deployment-data-errors.mjs';
@@ -101,13 +102,13 @@ export function trustedReferenceMetadata(history = ledger) {
   return structuredClone(referenceMetadata.get(key));
 }
 export function schema(database) {
-  return JSON.stringify(database.prepare("SELECT type, name, tbl_name, sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT GLOB 'sqlite_*' AND name NOT IN ('_cf_METADATA','_cf_KV') AND name NOT IN ('d1_migrations','_rer_deploy_migrations','rer_migrations') ORDER BY type, name").all());
+  return JSON.stringify(database.prepare(schemaQuery).all());
 }
 export function canonicalDatabaseSchema(database) {
   return canonicalSchema(JSON.parse(schema(database)), trustedReferenceMetadata().schema);
 }
 export function inventory(database) {
-  return database.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT GLOB 'sqlite_*' AND name NOT IN ('_cf_METADATA','_cf_KV') AND name NOT IN ('d1_migrations','_rer_deploy_migrations','rer_migrations') ORDER BY name").all().map(({ name }) => ({ name, columns: database.prepare(`PRAGMA table_xinfo(${quote(name)})`).all().filter(column => column.hidden === 0).map(column => column.name) }));
+  return database.prepare(`SELECT name FROM sqlite_schema WHERE type = 'table' AND ${productSchemaNames} ORDER BY name`).all().map(({ name }) => ({ name, columns: database.prepare(`PRAGMA table_xinfo(${quote(name)})`).all().filter(column => column.hidden === 0).map(column => column.name) }));
 }
 export function encode(value) {
   if (value === null) return { type: 'null' };

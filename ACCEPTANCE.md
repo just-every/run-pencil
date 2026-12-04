@@ -18,7 +18,7 @@ RSLT-006 remains done with a table-only guarantee; its displayed note copy is co
 
 ### Landing
 
-- HOME-001 — Public landing — done. Tagged tests: `tests/e2e/accessibility-foundation.spec.ts`, `tests/e2e/business-brand.spec.ts`, `tests/e2e/installed-home.spec.ts`, `tests/e2e/rendering-migration.spec.ts`, `tests/e2e/review-corrections.spec.ts`, `tests/runtime/brand.worker.test.ts`.
+- HOME-001 — Public landing — done. Tagged tests: `tests/e2e/accessibility-foundation.spec.ts`, `tests/e2e/business-brand.spec.ts`, `tests/e2e/installed-home.spec.ts`, `tests/e2e/rendering-migration.spec.ts`, `tests/e2e/review-corrections.spec.ts`, `tests/runtime/brand.worker.test.ts`. Evidence: `tests/e2e/accessibility-foundation.spec.ts`, `tests/e2e/business-brand.spec.ts`, `tests/e2e/installed-home.spec.ts`, `tests/runtime/first-run.worker.test.ts`
 
 ### Product site
 
@@ -45,13 +45,13 @@ RSLT-006 remains done with a table-only guarantee; its displayed note copy is co
 
 ### Workspace
 
-- WS-001 — Workspace time zone — done. Tagged tests: `tests/e2e/publication-zone.spec.ts`, `tests/runtime/access-foundation.worker.test.ts`, `tests/runtime/analysis-safety.worker.test.ts`, `tests/runtime/feedback-digest.worker.test.ts`, `tests/runtime/foundation.worker.test.ts`.
+- WS-001 — Workspace time zone — done. Tagged tests: `tests/e2e/publication-zone.spec.ts`, `tests/runtime/access-foundation.worker.test.ts`, `tests/runtime/analysis-safety.worker.test.ts`, `tests/runtime/feedback-digest.worker.test.ts`, `tests/runtime/foundation.worker.test.ts`. Evidence: `tests/e2e/publication-zone.spec.ts`, `tests/runtime/access-foundation.worker.test.ts`, `tests/runtime/analysis-safety.worker.test.ts`, `tests/runtime/first-run.worker.test.ts`
 - WS-002 — Sending hours — done. Tagged tests: `tests/runtime/access-foundation.worker.test.ts`, `tests/runtime/distribution.worker.test.ts`, `tests/runtime/feedback-digest.worker.test.ts`.
 - WS-003 — Optional externals are configuration, not degradation — done. Tagged tests: `tests/e2e/review-corrections.spec.ts`, `tests/runtime/optional-configuration.worker.test.ts`.
 
 ### Business branding
 
-- BRAND-001 — Saved business identity — done. Tagged tests: `tests/e2e/business-brand.spec.ts`, `tests/runtime/brand.worker.test.ts`.
+- BRAND-001 — Saved business identity — done. Tagged tests: `tests/e2e/business-brand.spec.ts`, `tests/runtime/brand.worker.test.ts`. Evidence: `tests/e2e/business-brand.spec.ts`, `tests/runtime/brand.worker.test.ts`, `tests/runtime/first-run.worker.test.ts`
 
 ### Form design themes (target)
 
@@ -59,7 +59,7 @@ RSLT-006 remains done with a table-only guarantee; its displayed note copy is co
 
 ### Dashboard
 
-- DASH-001 — First flow — done. Tagged tests: `tests/runtime/first-owner.worker.test.ts`.
+- DASH-001 — First flow — done. Tagged tests: `tests/runtime/first-owner.worker.test.ts`. Evidence: `tests/runtime/first-owner.worker.test.ts`, `tests/runtime/first-run.worker.test.ts`
 - DASH-002 — Flow list — done. Tagged tests: `tests/runtime/feedback-attention.worker.test.ts`, `tests/runtime/foundation.worker.test.ts`, `tests/runtime/journey.worker.test.ts`.
 
 ### Templates and generated forms (target)
@@ -70,7 +70,7 @@ RSLT-006 remains done with a table-only guarantee; its displayed note copy is co
 
 ### Flows
 
-- FLOW-001 — Lifecycle — done. Tagged tests: `tests/runtime/foundation.worker.test.ts`. Evidence: `tests/runtime/foundation.worker.test.ts`
+- FLOW-001 — Lifecycle — done. Tagged tests: `tests/runtime/foundation.worker.test.ts`. Evidence: `tests/runtime/foundation.worker.test.ts`, `tests/runtime/first-run.worker.test.ts`
 - FLOW-002 — Ordered steps — done. Tagged tests: `tests/e2e/journey.spec.ts`.
 - FLOW-003 — Question types — done. Tagged tests: `tests/e2e/new-question-types.spec.ts`, `tests/runtime/new-question-types.worker.test.ts`.
 - FLOW-004 — Saved edits — done. Tagged tests: `tests/e2e/review-corrections.spec.ts`.

@@ -1,0 +1,9 @@
+{
+  "opens": "customer feedback at / and the staff dashboard at /app",
+  "takes": {
+    "offers": {
+      "label": "feedback topics",
+      "optional": true
+    }
+  }
+}

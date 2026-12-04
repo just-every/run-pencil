@@ -2649,7 +2649,16 @@
       },
       "originFiles": [
         "export/SEED-COMMAND-CONTRACT.md"
-      ]
+      ],
+      "adapted": {
+        "SEED-COMMAND-CONTRACT.md": "feb76ac8321ff1275168cce10009291721064738"
+      },
+      "acknowledged": {
+        "SEED-COMMAND-CONTRACT.md": {
+          "sha256": "bdb70ab74c4230ad749705448748ba494cb552826836fe05b357d1ea95271fb0",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/base/agent-door",
