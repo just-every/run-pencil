@@ -53,6 +53,8 @@ contract(['BASE-ACCESS-001','OPER-003','BASE-SECRET-001'], 'Base bootstraps once
     }
     expect(JSON.stringify(payload)).not.toContain(secret)
     expect(JSON.stringify(payload)).not.toContain('synthetic-mail-key')
+    const mailbox = () => env.DB.prepare('SELECT email FROM oa_owner_mailboxes').first()
+    expect(await mailbox()).toBeNull()
     const before = await counts()
     for (const method of ['GET','HEAD']) {
       const response = await raw(new Request(link, { method }))
@@ -62,12 +64,14 @@ contract(['BASE-ACCESS-001','OPER-003','BASE-SECRET-001'], 'Base bootstraps once
       if (method === 'HEAD') expect(document).toBe('')
       else { expect(document).toContain('Confirm sign-in to Pencil'); expect(document).toContain('This link works once') }
       expect(await counts()).toEqual(before)
+      expect(await mailbox()).toBeNull()
     }
     const responses = await Promise.all([run('/auth/confirm', { token }), run('/auth/confirm', { token })])
     expect(responses.map(response => response.status).sort()).toEqual([303,400])
     const cookie = responses.find(response => response.status === 303)!.headers.get('set-cookie')!
     expect(cookie).toContain('; Secure'); expect(cookie).toContain('HttpOnly'); expect(cookie).toContain('SameSite=Lax')
     expect(await env.DB.prepare('SELECT count(*) n FROM oa_sessions').first()).toEqual({ n: 2 })
+    expect(await mailbox()).toEqual({ email: 'first@example.test' })
     expect((await run('/api/app/dashboard', undefined, cookie.split(';')[0])).status).toBe(200)
     expect((await run('/auth/signout', {}, cookie.split(';')[0])).status).toBe(204)
     expect((await run('/api/app/dashboard', undefined, cookie.split(';')[0])).status).toBe(401)

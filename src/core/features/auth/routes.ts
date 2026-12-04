@@ -1,6 +1,6 @@
 import type { Hono } from 'hono'
-import { createOwnerMailProofHandler } from '@runeditrun/rer/modules/operator-auth'
-import { AuthError, createAuthHandler, securityHeaders } from '../../../base/operator-auth/index.mjs'
+import { createAuthHandler, createOwnerMailProofHandler, securityHeaders } from '@runeditrun/rer/modules/operator-auth'
+import { AuthError as InputError } from '../../../base/operator-auth/index.mjs'
 import { z } from 'zod'
 import { nativeAuthConfiguration } from './native-config'
 // @ts-expect-error The pinned rer owner-sign-in adapter is server-only JavaScript.
@@ -32,6 +32,7 @@ const postSchemas: Record<string, z.ZodType> = {
 const invalid = () => Response.json({ error: 'VALIDATION_ERROR', message: 'Invalid request body.' }, { status: 400, headers: securityHeaders() })
 // /auth/setup-complete: `rer setup` closes first setup once the owner exists when rer-setup.json declares dependencies;
 // Base answers it only to the local CLI's proof on loopback.
+const identityRoutes = new Set(['/auth/oidc/auth/start', '/auth/oidc/auth/callback', '/auth/oidc/auth/logout', '/auth/settings/identity'])
 const exposed = new Set(['/auth/bootstrap', '/auth/magic-link', '/auth/confirm', '/auth/owner-signin', '/auth/session', '/auth/signout', '/auth/setup-complete'])
 export function registerAuthRoutes(app: Hono<WorkerEnvironment>, services: PencilServices | RequestServices, runtime: RuntimeConfiguration | RequestConfiguration) {
   const getServices = typeof services === 'function' ? services : () => services
@@ -39,7 +40,7 @@ export function registerAuthRoutes(app: Hono<WorkerEnvironment>, services: Penci
   app.all('/auth/*', async context => {
     const proof = await ownerMailProof(context.req.raw, context.get('platform'))
     if (proof) return proof
-    if (!exposed.has(context.req.path)) return new Response('Not found', { status: 404, headers: securityHeaders() })
+    if (!exposed.has(context.req.path) && !(identityRoutes.has(context.req.path) && getRuntime(context).identity)) return new Response('Not found', { status: 404, headers: securityHeaders() })
     try {
       const query = readParameters(new URL(context.req.url).searchParams)
       if (context.req.method === 'POST') {
@@ -48,7 +49,7 @@ export function registerAuthRoutes(app: Hono<WorkerEnvironment>, services: Penci
         if (schema && !schema.safeParse(await readInput(context.req.raw.clone())).success) return invalid()
       }
     } catch (error) {
-      if (error instanceof AuthError && error.status !== 400) return Response.json({ error: error.code }, { status: error.status, headers: securityHeaders() })
+      if (error instanceof InputError && error.status !== 400) return Response.json({ error: error.code }, { status: error.status, headers: securityHeaders() })
       return invalid()
     }
     if (context.req.path === '/auth/owner-signin') return ownerSignInResponse(context.req.raw, context.get('platform').databaseBinding, nativeAuthConfiguration(getRuntime(context)))

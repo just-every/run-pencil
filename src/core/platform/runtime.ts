@@ -1,3 +1,4 @@
+import seed from '../../../seed.json'
 import { createDatabase, type PencilDatabase } from './db/repository'
 import { createD1BatchExecutor, type D1BatchExecutor } from './db/batch'
 import { readRuntimeConfiguration, type RuntimeConfiguration } from './config/runtime'
@@ -26,6 +27,8 @@ export type PencilPlatform = {
 
 export function createPencilPlatform(requestUrl: string, environment: WorkerBindings): PencilPlatform {
   const configuration = readRuntimeConfiguration(requestUrl, environment)
+  const deployment = deploymentHealth(environment)
+  const { fingerprint, versionId } = deployment.deployment
   return {
     database: createDatabase(environment.DB),
     databaseBinding: environment.DB,
@@ -33,11 +36,11 @@ export function createPencilPlatform(requestUrl: string, environment: WorkerBind
     databaseBatch: createD1BatchExecutor(environment.DB),
     configuration,
     management: readManagementConfiguration(environment),
-    deployment: deploymentHealth(environment),
+    deployment,
     mailProofDeployment: {
-      RER_DEPLOY_FINGERPRINT: environment.RER_DEPLOY_FINGERPRINT,
-      RER_DEPLOY_VERSION: environment.RER_DEPLOY_VERSION,
-      RER_VERSION: environment.RER_VERSION,
+      RER_DEPLOY_FINGERPRINT: fingerprint ?? undefined,
+      RER_DEPLOY_VERSION: environment.RER_RELEASE_DIGEST === undefined ? environment.RER_DEPLOY_VERSION : seed.version,
+      RER_VERSION: versionId ? { id: versionId } : undefined,
       RER_DEMO: environment.RER_DEMO,
       MAIL_PROVIDER: environment.MAIL_PROVIDER,
       MAIL_RELAY_URL: environment.MAIL_RELAY_URL,

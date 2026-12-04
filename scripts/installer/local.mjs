@@ -16,7 +16,7 @@ const production = context => {
 export const lifecycle = localInstaller({
  features, node: '22.20.0', tools: ['node', 'pnpm'], prepare, localOwner: localOwners,
  secrets: { file: '.dev.vars', originKey: 'APP_ORIGIN', keepExisting: true,
-  values: ({ input, origin }) => ({ APP_ORIGIN: origin, SEED_ADMIN_EMAIL: input.SEED_ADMIN_EMAIL, PENCIL_LOCAL_DEVELOPMENT: 'true', SEED_SAMPLE_DATA: 'false', MAIL_PROVIDER: 'local', MAIL_FROM: 'auth@localhost.test' }) },
+  values: ({ input, origin }) => ({ APP_ORIGIN: origin, SEED_ADMIN_EMAIL: input.SEED_ADMIN_EMAIL, IDENTITY_PROVIDER: input.IDENTITY_PROVIDER, PENCIL_LOCAL_DEVELOPMENT: 'true', SEED_SAMPLE_DATA: 'false', MAIL_PROVIDER: 'local', MAIL_FROM: 'auth@localhost.test' }) },
  // Setup needs the built Worker to claim its owner. Explicit builds still typecheck it.
  build: ({ verb }) => verb === 'build' ? ['pnpm', ['run', 'build:app']] : ['pnpm', ['exec', 'vite', 'build']],
  migrate: migrateLocal,

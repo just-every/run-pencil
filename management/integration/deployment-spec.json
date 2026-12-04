@@ -508,6 +508,18 @@
       "name": "0080_score_follow_ups.sql",
       "sha256": "06d899dd443661fc6d9421a2ddfc3f1fef2775d3f4fe809c5ef43f96a6262599",
       "sql": "-- The active rule belongs to the form. Existing work keeps the deadline and score at release.\nALTER TABLE flows ADD COLUMN follow_up_metric TEXT CHECK(follow_up_metric IN ('nps','csat','ces'));\nALTER TABLE flows ADD COLUMN follow_up_threshold INTEGER;\nALTER TABLE flows ADD COLUMN follow_up_hours INTEGER CHECK(follow_up_hours BETWEEN 1 AND 8760);\nALTER TABLE flows ADD COLUMN follow_up_assignee TEXT REFERENCES operators(id) ON DELETE SET NULL;\n\nALTER TABLE submission_workflows ADD COLUMN follow_up_metric TEXT CHECK(follow_up_metric IN ('nps','csat','ces'));\nALTER TABLE submission_workflows ADD COLUMN follow_up_score INTEGER;\nALTER TABLE submission_workflows ADD COLUMN due_at TEXT;\nALTER TABLE submission_workflows ADD COLUMN contacted_at TEXT;\nALTER TABLE submission_workflows ADD COLUMN closed_at TEXT;\nALTER TABLE submission_workflows ADD COLUMN outcome TEXT;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0081_linked_owner_identity.sql",
+      "sha256": "7dfbb26f48dbce0756a98c48530fdeae27413020989233ac353e83fcf034985f",
+      "sql": "-- Add the shared OIDC transaction, provider pin and dependency-link tables.\n-- Identity providers (OpenID Connect). Apply as a NEW numbered migration after\n-- the accounts schema. Every statement is IF NOT EXISTS, so a store that applied\n-- an earlier version of this file applies the current one again as its next\n-- migration and gains only what it lacks.\nCREATE TABLE IF NOT EXISTS oa_oidc_transactions (\n  state_hash TEXT PRIMARY KEY,\n  binding_hash TEXT NOT NULL,\n  config_hash TEXT NOT NULL,\n  payload TEXT NOT NULL,\n  expires_at INTEGER NOT NULL\n);\nCREATE INDEX IF NOT EXISTS oa_oidc_transactions_expiry ON oa_oidc_transactions(expires_at);\nCREATE TABLE IF NOT EXISTS oa_oidc_limits (\n  bucket TEXT PRIMARY KEY,\n  count INTEGER NOT NULL,\n  expires_at INTEGER NOT NULL\n);\n-- One pinned link per configured provider. Linking stores the issuer, JWKS URI,\n-- client id, endpoints and allowed algorithms; a changed configuration only\n-- records a pending re-link, which the owner completes with a step-up proof.\nCREATE TABLE IF NOT EXISTS oa_identity_providers (\n  provider_id TEXT PRIMARY KEY,\n  preset TEXT NOT NULL,\n  status TEXT NOT NULL CHECK(status IN ('linked','unlinked')),\n  issuer TEXT NOT NULL,\n  client_id TEXT NOT NULL,\n  jwks_uri TEXT NOT NULL,\n  authorization_endpoint TEXT NOT NULL,\n  token_endpoint TEXT NOT NULL,\n  algorithms TEXT NOT NULL,\n  token_auth_method TEXT NOT NULL,\n  response_iss INTEGER NOT NULL,\n  interface_version TEXT,\n  linked_at INTEGER NOT NULL,\n  pending_issuer TEXT,\n  pending_client_id TEXT,\n  pending_preset TEXT,\n  pending_at INTEGER,\n  jwks TEXT,\n  jwks_fetched_at INTEGER\n);\n-- Reachability per configured provider, linked or not. A provider that has\n-- failed discovery or JWKS for 5 minutes, or answered 404 or a DNS failure, is\n-- hidden from the sign-in page until a later check succeeds.\nCREATE TABLE IF NOT EXISTS oa_identity_provider_health (\n  provider_id TEXT PRIMARY KEY,\n  failing_since INTEGER,\n  hard_failure_at INTEGER,\n  checked_at INTEGER NOT NULL\n);\nCREATE TABLE IF NOT EXISTS rer_dependency_installation (\n singleton INTEGER PRIMARY KEY CHECK(singleton=1), sector_id TEXT NOT NULL UNIQUE\n);\nCREATE TABLE IF NOT EXISTS rer_dependency_link (\n interface TEXT PRIMARY KEY, issuer TEXT NOT NULL, client_id TEXT NOT NULL, metadata TEXT NOT NULL,\n needs_relink INTEGER NOT NULL DEFAULT 0, linked_at INTEGER NOT NULL\n);\nCREATE TABLE IF NOT EXISTS rer_dependency_pending (\n interface TEXT PRIMARY KEY, issuer TEXT NOT NULL, approved_by TEXT NOT NULL, expires_at INTEGER NOT NULL, approved_session TEXT NOT NULL, approved_version INTEGER NOT NULL, callbacks TEXT NOT NULL\n);\nCREATE TABLE IF NOT EXISTS rer_dependency_codes (\n digest TEXT PRIMARY KEY, created_at INTEGER NOT NULL CHECK(created_at>=0)\n);\n\nCREATE TABLE IF NOT EXISTS rer_dependency_keys (interface TEXT PRIMARY KEY, private_key TEXT NOT NULL);\n-- Existing pending approvals predate attempt fencing and must be renewed.\nALTER TABLE rer_dependency_pending ADD COLUMN attempt_id TEXT;\nDELETE FROM rer_dependency_pending;\nALTER TABLE rer_dependency_installation ADD COLUMN keys_sealed INTEGER NOT NULL DEFAULT 0 CHECK(keys_sealed IN (0,1));\n-- Nonsecret version history lets restored rows name an unavailable retired key\n-- without confusing ciphertext tampering or a wrong current secret with restore.\nALTER TABLE rer_dependency_installation ADD COLUMN key_ids TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(key_ids) AND json_type(key_ids)='array');\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0082_owner_mailboxes.sql",
+      "sha256": "5f3c2150c47fe1388a4682a4ad690d4849e86efcaad50e06415558ed3e4da3f9",
+      "sql": "-- A verified mailbox belongs to this installation's original active owner.\n-- Existing installations record proof on the next verified sign-in.\nCREATE TABLE oa_owner_mailboxes (\n operator_id TEXT PRIMARY KEY REFERENCES oa_operators(id) ON DELETE CASCADE,\n operator_version INTEGER NOT NULL,\n email TEXT NOT NULL\n);\nCREATE TRIGGER oa_owner_mailbox_address_changed AFTER UPDATE OF email ON oa_operators\n WHEN NEW.email<>OLD.email\n BEGIN DELETE FROM oa_owner_mailboxes WHERE operator_id=NEW.id; END;\nCREATE VIEW oa_mail_proof_owner AS\n SELECT o.id,o.version,o.email FROM oa_bootstrap b JOIN oa_operators o ON o.id=b.claim_id\n WHERE o.role='owner' AND o.status='active';\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
@@ -523,10 +535,12 @@
   },
   "secretNames": [
     "SESSION_SECRET",
+    "INSTALLATION_KEY",
     "SETUP_TOKEN"
   ],
   "optionalSecretNames": [
-    "MAIL_API_KEY"
+    "MAIL_API_KEY",
+    "INSTALLATION_KEY_PREVIOUS"
   ],
   "schedules": [
     "* * * * *"
@@ -535,7 +549,8 @@
   "healthPath": "/health",
   "recovery": "Preserve the private deployment receipt and ordered D1 migration ledger. Export before upgrades. Restore to an empty installation; imported historical responses never replay mail. Verify the owner, forms and retained responses before switching traffic.",
   "providerEffects": [
-    "outbound-mail"
+    "outbound-mail",
+    "identity-provider"
   ],
   "surfaces": {
     "app": {

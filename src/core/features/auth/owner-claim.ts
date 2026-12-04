@@ -3,7 +3,7 @@ import { productAdmission } from './product-admission'
 
 // Compose the verified native bootstrap with Pencil's mapping in the same real
 // D1 transaction. A product write failure rolls back the consumed claim too.
-export function ownerClaimDatabase(database: D1Database): D1Database {
+export function ownerClaimDatabase(database: D1Database, { allowOtherBatches = false } = {}): D1Database {
   const statements = new WeakMap<D1PreparedStatement, { native: D1PreparedStatement; sql: string; values: unknown[] }>()
   const statement = (native: D1PreparedStatement, sql: string, values: unknown[] = []): D1PreparedStatement => {
     const proxy = new Proxy(native, { get(target, key) {
@@ -20,6 +20,7 @@ export function ownerClaimDatabase(database: D1Database): D1Database {
       const records = batch.map(value => statements.get(value))
       if (records.some(value => !value)) throw new OwnerClaimError('auth_protocol_changed', 503)
       const claims = records.filter(value => value!.sql.startsWith('INSERT INTO oc_owner_claims('))
+      if (allowOtherBatches && claims.length === 0) return target.batch(records.map(value => value!.native))
       const owners = records.filter(value => value!.sql.startsWith('INSERT INTO oa_operators(id,email,display_name,role,status,created_at)'))
       const authId = owners[0]?.values[0]
       if (claims.length !== 1 || owners.length !== 1 || typeof authId !== 'string' || claims[0]!.values[6] !== authId) {

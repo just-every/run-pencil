@@ -80,10 +80,12 @@
       ],
       "secretNames": [
         "SESSION_SECRET",
+        "INSTALLATION_KEY",
         "SETUP_TOKEN"
       ],
       "providerEffects": [
-        "outbound-mail"
+        "outbound-mail",
+        "identity-provider"
       ],
       "surfaces": {
         "app": {
@@ -118,7 +120,8 @@
         ]
       },
       "optionalSecretNames": [
-        "MAIL_API_KEY"
+        "MAIL_API_KEY",
+        "INSTALLATION_KEY_PREVIOUS"
       ]
     }
   }

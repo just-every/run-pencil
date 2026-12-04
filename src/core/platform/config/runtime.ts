@@ -11,6 +11,11 @@ export type RuntimeConfiguration = {
   readonly sessionSecret: string
   readonly setupToken?: string
   readonly bootstrapAdminEmail?: string
+  readonly identity?: {
+    readonly provider?: string
+    readonly installationKey: string
+    readonly previousInstallationKey?: string
+  }
   readonly mail: MailConfiguration
   readonly task: TaskDestinationConfiguration
   readonly isLocalDevelopment: boolean
@@ -119,12 +124,18 @@ export function deploymentConfigurationErrors(requestUrl: string, environment: W
 export function readRuntimeConfiguration(requestUrl: string, environment: WorkerBindings): RuntimeConfiguration {
   const errors = deploymentConfigurationErrors(requestUrl, environment)
   if (errors.length > 0) throw new DeploymentConfigurationError(`Invalid deployment configuration: ${errors.join('; ')}.`)
+  const identity = environment.INSTALLATION_KEY ? {
+    provider: environment.IDENTITY_PROVIDER,
+    installationKey: environment.INSTALLATION_KEY,
+    previousInstallationKey: environment.INSTALLATION_KEY_PREVIOUS,
+  } : undefined
   if (isLocalDevelopmentRequest(requestUrl, environment)) {
     return {
       appOrigin: new URL(environment.APP_ORIGIN ?? requestUrl).origin,
       sessionSecret: environment.SESSION_SECRET!,
       setupToken: environment.SETUP_TOKEN,
       bootstrapAdminEmail: environment.SEED_ADMIN_EMAIL?.trim().toLowerCase(),
+      identity,
       mail: { kind: 'local-development' },
       task: readTaskDestination(environment, true),
       isLocalDevelopment: true,
@@ -153,6 +164,7 @@ export function readRuntimeConfiguration(requestUrl: string, environment: Worker
     sessionSecret: environment.SESSION_SECRET!,
     setupToken: environment.SETUP_TOKEN,
     bootstrapAdminEmail: environment.SEED_ADMIN_EMAIL!.trim().toLowerCase(),
+    identity,
     mail: environment.MAIL_PROVIDER === 'none'
       ? { kind: 'none', from: environment.MAIL_FROM?.trim() || '' }
       : environment.MAIL_PROVIDER === 'rer'

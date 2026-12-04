@@ -23,6 +23,7 @@ import { registerEmbeddingRoutes } from '../features/embedding/script'
 import { registerBrandRoutes } from '../features/brand/routes'
 import { registerImportRoutes } from '../features/importing/routes'
 import { AuthError } from '../../base/operator-auth/index.mjs'
+import { AuthError as PinnedAuthError } from '@runeditrun/rer/modules/operator-auth'
 import { opaqueEmbedCors } from './public-cors'
 import { registerDistributionRoutes } from '../features/distribution/routes'
 import { DeploymentConfigurationError } from '../platform/config/runtime'
@@ -169,7 +170,7 @@ export function createWorkerApp(services?: PencilServices, platform?: PencilPlat
   registerAnalysisRoutes(app, context => context.get('services'))
 
   app.onError((error, context) => {
-    if (error instanceof AuthError) return context.json({ error: error.code }, error.status as 403)
+    if (error instanceof AuthError || error instanceof PinnedAuthError) return context.json({ error: error.code }, error.status as 403)
     if (error instanceof HTTPException && error.status === 400) return invalidInput(context, 'json')
     if (error instanceof PencilError) return context.json({ error: error.code, message: error.message }, error.code === 'NOT_FOUND' ? 404 : error.code === 'RATE_LIMITED' ? 429 : error.code === 'FORBIDDEN' ? 403 : error.code === 'CONFLICT' ? 409 : 400)
     return context.json({ error: 'INTERNAL_ERROR', message: 'The request could not be completed. Retry or inspect deployment health.' }, 500)

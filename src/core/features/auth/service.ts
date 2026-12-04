@@ -2,12 +2,13 @@ import { ulid } from 'ulid'
 import type { AuditService } from '../audit'
 import { ConflictError, ForbiddenError, PencilError, ValidationError } from '../../shared/errors'
 import type { AuthRepository } from './repository'
-import { createOperatorAuth, type OperatorAuth, type MailSender } from '../../../base/operator-auth/index.mjs'
+import { createOperatorAuth, type OperatorAuth, type MailSender } from '@runeditrun/rer/modules/operator-auth'
 import { baseMailSender } from '../../platform/mail/base.server'
 import type { PencilPlatform } from '../../platform/runtime'
 import { sendAuthMail } from './mailDelivery'
 import { nativeAuthConfiguration } from './native-config'
 import { productAdmission } from './product-admission'
+import { ownerClaimDatabase } from './owner-claim'
 
 export type AuthRuntimeConfiguration = { readonly appOrigin: string }
 
@@ -31,7 +32,9 @@ export class AuthService {
   ) {
     this.binding = platform.databaseBinding
     const config = platform.configuration
-    const native = createOperatorAuth({ db: this.binding,
+    // OIDC can complete the first owner claim through its native callback.
+    const db = config.identity ? ownerClaimDatabase(this.binding, { allowOtherBatches: true }) : this.binding
+    const native = createOperatorAuth({ db,
       config: nativeAuthConfiguration(config),
       mailSender: { send: async message => {
         await this.attachTokenOperator(message.deliveryId)

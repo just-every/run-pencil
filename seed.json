@@ -272,6 +272,13 @@
   ],
   "externals": [
     {
+      "id": "identity-provider",
+      "required": false,
+      "why": "An owner-approved Auth dependency supplies verified operator identity for linked sign-in and first-owner claims.",
+      "data": ["installation origin and sector identifier", "signed client assertions and authorization codes"],
+      "adapters": []
+    },
+    {
       "id": "completion-destination",
       "required": false,
       "why": "An operator-approved destination is a separate business page; the browser navigates there after a committed response, using only the explicitly mapped URL parameters.",
@@ -478,6 +485,8 @@
       "/assets/",
       "/auth/",
       "/auth/owner-signin",
+      "/.well-known/rer-dependencies",
+      "/.well-known/rer-link/",
       "/f/",
       "/embed/",
       "/api/public/",

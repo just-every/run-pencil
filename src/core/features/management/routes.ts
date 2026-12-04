@@ -3,11 +3,17 @@ import { createOwnerClaimHandler, OwnerClaimError } from '../../../base/owner-cl
 import type { WorkerEnvironment } from '../../app/environment'
 import { nativeAuthConfiguration, ownerClaimDatabase } from '../auth'
 import { editorConfiguration } from '../../platform/management'
+import { claimLinkedOwner, identityDependencyResponse } from './identity-dependencies.server'
 
 export function registerManagementRoutes(app: Hono<WorkerEnvironment>) {
+  app.on('ALL', ['/auth/dependencies/*', '/.well-known/rer-dependencies', '/.well-known/rer-link/*'], async context => {
+    const response = await identityDependencyResponse(context.req.raw, context.get('platform'), context.get('services').auth.native)
+    return response ?? context.notFound()
+  })
   app.all('/auth/owner-claim', async context => {
     const platform = context.get('platform'), config = platform.configuration, admission = platform.management.ownerClaim
     try {
+      if (!admission.publicKeys) return await claimLinkedOwner(context.req.raw, platform) ?? context.notFound()
       if (admission.appOrigin !== config.appOrigin) throw new OwnerClaimError('invalid_configuration', 503)
       const response = await createOwnerClaimHandler({
         db: ownerClaimDatabase(platform.databaseBinding),

@@ -35,6 +35,8 @@ export async function sendAuthMail(sender: MailSender, message: MailMessage, con
     const outcome = ['rejected', 'rate_limited', 'uncertain'].includes(result?.status) ? result.status : 'invalid_sender_result'
     await failure(outcome, result?.code && diagnosticCodes.has(result.code) ? result.code : undefined)
   }
-  // Preserve the sender's outcome: Base owns failed-token revocation and errors.
+  // Pencil revokes the credential when delivery cannot be confirmed. Base
+  // handles revocation on a sender exception in the same way as a refusal.
+  if (result?.status === 'uncertain') throw new Error('Sign-in mail delivery was not confirmed.')
   return result
 }

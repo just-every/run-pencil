@@ -146,6 +146,7 @@ const retained = {
   oa_external_identities: 'issuer subject operator_id',
   oa_limits: 'key window count',
   oa_operators: 'id email display_name role status version created_at',
+  oa_owner_mailboxes: 'operator_id operator_version email',
   oa_owner_signins: 'id token_hash operator_id operator_version created_at expires_at consumed_at',
   oa_sessions: 'id token_hash operator_id operator_version kind source_token_id created_at expires_at revoked_at',
   oa_tokens: 'id token_hash kind operator_id operator_version issuer_id issuer_version return_to created_at expires_at consumed_at revoked_at',
@@ -160,6 +161,15 @@ const retained = {
   oa_provider_session_pins: 'session_id provider_id issuer client_id linked_at',
   // Ephemeral app-local provider setup attempts: the schema travels, rows never do.
   oa_setup_links: 'interface attempt_id expires_at owner_id owner_version session_id completed',
+  oa_oidc_transactions: 'state_hash binding_hash config_hash payload expires_at',
+  oa_oidc_limits: 'bucket count expires_at',
+  oa_identity_providers: 'provider_id preset status issuer client_id jwks_uri authorization_endpoint token_endpoint algorithms token_auth_method response_iss interface_version linked_at pending_issuer pending_client_id pending_preset pending_at jwks jwks_fetched_at',
+  oa_identity_provider_health: 'provider_id failing_since hard_failure_at checked_at',
+  rer_dependency_installation: 'singleton sector_id keys_sealed key_ids',
+  rer_dependency_link: 'interface issuer client_id metadata needs_relink linked_at',
+  rer_dependency_pending: 'interface issuer approved_by expires_at approved_session approved_version callbacks attempt_id',
+  rer_dependency_codes: 'digest created_at',
+  rer_dependency_keys: 'interface private_key',
   oc_idp_grants: 'issuer client_id jti subject sector_id',
   // Consumed claim identity and the one-time owner grant are durable admission and replay state, never a bearer token.
   oc_owner_claims: 'singleton jti installation_id email issued_at expires_at consumed_at operator_id session_id completed',
@@ -290,7 +300,12 @@ const excludedCaptureTables = new Set(['notification_timer', 'local_mail_outbox'
 // Sign-in authorization never travels: sessions (native, dev, review, provider), sign-in and invitation links, step-up
 // challenges, minted API credentials and the provider bindings of those sessions. A restore cannot revive a session that
 // was signed out or revoked after the backup, so everyone signs in again. Operators, roles and the audit history stay.
-export const authorizationTables = new Set(['agent_door_agents', 'agent_door_approvals', 'agent_door_calls', 'agent_door_relay', 'agent_door_retired_refs', 'agent_door_reviews', 'agent_door_state', 'bs_settings', 'bs_team', 'bs_assert', 'saved_report_shares','access_challenges','session_access','oa_sessions', 'oa_tokens', 'oa_owner_signins', 'oa_credentials', 'oa_step_up_challenges', 'oa_provider_sessions', 'oa_provider_session_pins', 'operator_sessions', 'auth_magic_links']);
+export const authorizationTables = new Set([
+  // The destination keeps its own provider connection and signing custody. The
+  // sector and consumed-code history still travel for continuity and replay refusal.
+  'oa_oidc_transactions', 'oa_oidc_limits', 'oa_identity_providers', 'oa_identity_provider_health', 'oa_owner_mailboxes',
+  'rer_dependency_link', 'rer_dependency_pending', 'rer_dependency_keys',
+'agent_door_agents', 'agent_door_approvals', 'agent_door_calls', 'agent_door_relay', 'agent_door_retired_refs', 'agent_door_reviews', 'agent_door_state', 'bs_settings', 'bs_team', 'bs_assert', 'saved_report_shares','access_challenges','session_access','oa_sessions', 'oa_tokens', 'oa_owner_signins', 'oa_credentials', 'oa_step_up_challenges', 'oa_provider_sessions', 'oa_provider_session_pins', 'operator_sessions', 'auth_magic_links']);
 export const rowsNeverTravel = name => excludedCaptureTables.has(name) || authorizationTables.has(name);
 export function refuseAuthorization(table, rows) {
   if (authorizationTables.has(table.name) && rows.length) throw failure('LIVE_AUTHORIZATION', 'Archive holds sign-in authorization (sessions, sign-in or invitation links, or credentials). Export again from the source; sign-in authorization never travels.');

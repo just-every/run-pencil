@@ -2,11 +2,11 @@
 
 ## 0.7.4 — 2026-12-04
 
-Pencil pins rer 0.2.191 and refreshes its shared company-agent door. Deployment smoke can check owner mail through the RER relay and reports when mail is explicitly off. The inherited agent instructions cover setup, deployment and taking a later update.
+Pencil pins rer 0.2.191 and refreshes its shared company-agent door. Pencil can link Auth for ordinary sign-in. Deployment smoke checks the RER relay after an owner confirms their ordinary email sign-in or completes a verified linked owner claim. It reports when mail is explicitly off. The inherited agent instructions cover setup, deployment and taking a later update.
 
 Setup with a company profile gives a fresh workspace the company’s name and time zone. It publishes an editable anonymous feedback form with optional topics from the company’s offerings. The owner opens directly to the dashboard, and the public form is available at `/`.
 
-Back up Pencil 0.7.3 before applying `0080_score_follow_ups.sql` through the normal upgrade runner. It adds staff follow-up rules and outcomes for low-scoring submissions.
+Back up Pencil 0.7.3 before applying `0080_score_follow_ups.sql` through the normal upgrade runner. It adds staff follow-up rules and outcomes for low-scoring submissions. The upgrade runner also applies `0081_linked_owner_identity.sql` for Auth link and sign-in state and `0082_owner_mailboxes.sql` for verified owner mailbox proof.
 
 ## 0.7.3 — 2026-12-02
 

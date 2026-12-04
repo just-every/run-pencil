@@ -99,7 +99,7 @@ Only the last step shows that email really arrives. A successful response from y
 
 Enter your email at `/signin` and choose **Send magic link**. The link in the email opens a confirmation page, and nothing happens until you choose **Confirm**. A link works once and expires after 15 minutes. Sign-in sessions last up to 30 days, and **Sign out** ends yours immediately. Pencil keeps no passwords.
 
-From the checkout that deployed Pencil, run `rer smoke --environment NAME --company-name NAME` to check the recorded Worker. For a live RER relay, Pencil uses the completed installation identity claim to verify the owner. Smoke reports the relay’s acceptance ID. With `MAIL_PROVIDER=none`, smoke reports that owner mail was skipped.
+From the checkout that deployed Pencil, run `rer smoke --environment NAME --company-name NAME` to check the recorded Worker. For a new installation with the optional Auth dependency, complete approved linking and claim the installation with the provider’s verified owner grant. Once linked, the Auth option appears at `/signin`. After a plain signed installation claim, the owner uses **Send magic link** at `/signin` and confirms the email to establish mailbox proof. Existing owners can do this without repeating setup. Smoke reports the relay’s acceptance ID once the owner is verified. With `MAIL_PROVIDER=none`, smoke reports that owner mail was skipped.
 
 ## Set up email
 

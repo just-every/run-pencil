@@ -41,6 +41,9 @@ export interface WorkerBindings {
   readonly AI_INPUT_USD_PER_MILLION_TOKENS?: string
   readonly AI_OUTPUT_USD_PER_MILLION_TOKENS?: string
   readonly SESSION_SECRET?: string
+  readonly IDENTITY_PROVIDER?: string
+  readonly INSTALLATION_KEY?: string
+  readonly INSTALLATION_KEY_PREVIOUS?: string
   readonly SETUP_TOKEN?: string
   readonly PENCIL_LOCAL_DEVELOPMENT?: string
   /** Local runtimes only: a loopback Stripe stand-in for tests (PAY-001). Deployments always use api.stripe.com. */

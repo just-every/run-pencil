@@ -10,7 +10,7 @@ const origin = 'https://pencil.example.test'
 const setup = 'synthetic-mail-off-setup-token-at-least-32-characters'
 // A Business has no mail provider: MAIL_PROVIDER=none, and no sender or key is bound.
 const bindings = { ...env, APP_ORIGIN: origin, SESSION_SECRET: 'synthetic-mail-off-session-secret-at-least-32-characters',
-  SETUP_TOKEN: setup, SEED_ADMIN_EMAIL: 'owner@example.test', MAIL_PROVIDER: 'none', MAIL_API_KEY: undefined, MAIL_FROM: undefined,
+  SETUP_TOKEN: setup, INSTALLATION_KEY: 'a1'.repeat(32), SEED_ADMIN_EMAIL: 'owner@example.test', MAIL_PROVIDER: 'none', MAIL_API_KEY: undefined, MAIL_FROM: undefined,
   PENCIL_LOCAL_DEVELOPMENT: 'false', SEED_SAMPLE_DATA: 'false',
   RER_DEPLOY_FINGERPRINT: 'synthetic-mail-off-deployment', RER_DEPLOY_VERSION: '0.7.4',
   RER_VERSION: { id: 'synthetic-mail-off-worker' } } as unknown as WorkerBindings
@@ -22,7 +22,14 @@ contract(['WS-003', 'OPER-003'], 'with mail off a Pencil deployment is ready wit
   const fetcher = vi.spyOn(globalThis, 'fetch')
   try {
     expect((await call('/health')).status).toBe(200)
+    const approval = { issuer: 'https://identity.example.test', interface: 'oidc-provider@1' }
+    expect((await call('/auth/dependencies/setup', { ...approval, token: 'invalid' })).status).toBe(403)
+    expect((await call('/auth/dependencies/setup', { ...approval, token: setup })).status).toBe(200)
+    const declaration = await call('/.well-known/rer-dependencies')
+    expect(declaration.status).toBe(200)
+    expect(await declaration.json()).toMatchObject({ claim: true, dependencies: [{ interface: 'oidc-provider@1' }] })
     expect((await call('/auth/bootstrap', { token: setup, displayName: 'Owner' })).status).toBe(303)
+    expect((await call('/auth/dependencies/setup', { ...approval, token: setup })).status).toBe(409)
     const proof = await worker.fetch(new Request(origin + '/auth/rer-mail-proof', { method: 'HEAD' }), bindings, {} as ExecutionContext)
     expect(proof.status).toBe(200)
     expect(proof.headers.get('rer-mail-proof')).toBe('rer-mail-proof/1')

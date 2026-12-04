@@ -8,6 +8,7 @@ import { seedDemo } from './demo'
 import { editorPolicy } from './core/platform/management'
 import { decodePublicSlug } from './core/app/public-slug'
 import { AuthError } from './base/operator-auth/index.mjs'
+import { AuthError as PinnedAuthError } from '@runeditrun/rer/modules/operator-auth'
 import { invalidCapabilityPath } from './core/app/capability-paths'
 import { runScheduledMaintenance } from './core/app/maintenance'
 import { publicRequestRateLimitResponse } from './core/app/public-paths'
@@ -22,6 +23,7 @@ import { staticAssetResponse } from './base/static-assets'
 import { claimedWhen, setupStateResponse } from './base/setup-state'
 import { identity } from './identity'
 import { continueNotifications } from './core/app/request-notifications'
+import { isIdentityDependencyPath } from './core/features/management/identity-dependencies.server'
 import { pencilAgentDoor } from './agent-door/index.ts'
 
 const HASHED_ASSET = /^\/assets\/[^/]+-[A-Za-z0-9_-]{8}\.[A-Za-z0-9]+$/
@@ -69,7 +71,7 @@ async function fetchPencil(request: Request, bindings: WorkerBindings, execution
       const response = await pencilAgentDoor(bindings, platform, services).handle(request)
       if (response) return response
     }
-    if ((path === '/setup' && request.method === 'POST') || path === '/embed.js' || path === '/health' || path === '/api' || path.startsWith('/api/') || path === '/auth' || path.startsWith('/auth/')) {
+    if ((path === '/setup' && request.method === 'POST') || path === '/embed.js' || path === '/health' || path === '/api' || path.startsWith('/api/') || path === '/auth' || path.startsWith('/auth/') || isIdentityDependencyPath(path)) {
       return workerApp.fetch(request, bindings, execution)
     }
     let services
@@ -88,7 +90,7 @@ async function fetchPencil(request: Request, bindings: WorkerBindings, execution
     if (path === '/app' || path.startsWith('/app/')) {
       let session
       try { session = await services.auth.getSession(request) } catch (error) {
-        if (error instanceof AuthError) return new Response('Forbidden', { status: 403 })
+        if (error instanceof AuthError || error instanceof PinnedAuthError) return new Response('Forbidden', { status: 403 })
         throw error
       }
       if (!session) {
@@ -131,8 +133,8 @@ async function fetchPencil(request: Request, bindings: WorkerBindings, execution
       const slug = decodePublicSlug(path.slice(3))
       if (slug && (await services.previews.document(slug,path,new URL(request.url).search,new URL(request.url).origin))?.indexable) headers.set('X-Pencil-Indexable','true')
     }
-    // /setup's native forms POST to this origin, whose exact Origin check needs the browser to send it; no-referrer would send Origin: null.
-    headers.set('Referrer-Policy', path === '/setup' ? 'same-origin' : 'no-referrer')
+    // Setup and linked sign-in forms use exact same-origin POSTs.
+    headers.set('Referrer-Policy', path === '/setup' || (path === '/signin' && platform.configuration.identity) ? 'same-origin' : 'no-referrer')
     headers.set('X-Content-Type-Options', 'nosniff')
     return new Response(request.method === 'HEAD' ? null : response.body, { status: response.status, headers })
 }

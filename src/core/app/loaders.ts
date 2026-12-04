@@ -65,14 +65,15 @@ export const loadSignIn = createServerFn({ method: 'GET' }).handler(async () => 
   const { requestServices } = await import('../platform/request.server')
   const { services, platform, request } = await requestServices()
   const { mountServerExtensions } = await import('./mountExtensions.server')
-  if (await services.auth.needsBootstrap()) throw redirect({ to: '/setup' })
   const session = await services.auth.getSession(request)
   if (session) {
     const { unfinishedOwnerSetup } = await import('../features/workspace/setup')
     throw redirect({ to: await unfinishedOwnerSetup(services, request) ? '/setup' : '/app' })
   }
+  const provider = (await services.auth.native.providers?.list())?.find(provider => provider.id === 'auth' && provider.visible)
+  if (!provider && await services.auth.needsBootstrap()) throw redirect({ to: '/setup' })
   // Never read an operator's email here: the form is prefilled only from a link's login_hint (routes/signin.tsx).
-  return { config: mountServerExtensions().publicSeedConfig, local: platform.configuration.isLocalDevelopment }
+  return { config: mountServerExtensions().publicSeedConfig, local: platform.configuration.isLocalDevelopment, identityProvider: provider?.label }
 })
 
 export const loadSetup = createServerFn({ method: 'GET' }).handler(async () => {
