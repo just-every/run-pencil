@@ -159,7 +159,7 @@
         "rer",
         "import"
       ],
-      "effects": "After confirmation validate the complete archive and atomically restore into an empty canonical local database without replaying mail.",
+      "effects": "Validate the complete archive and atomically restore into an empty canonical local database without replaying mail.",
       "inputs": [
         "package.json",
         "scripts/installer/local.mjs",

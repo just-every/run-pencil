@@ -179,14 +179,13 @@ export any data you need to keep before resetting. Export saves under
 `./exports/x.rer`, and absolute paths inside this checkout's `exports/`, are
 accepted. An absolute path outside the checkout is also accepted. Export
 refuses other paths in the checkout, `..` segments, unsafe symlinks and any
-path served by the app. Import requires an empty destination and `--yes`
-confirms the restore.
+path served by the app. Import requires an empty destination and an explicit archive path.
 
 ```sh
 rer verify
 rer reset --yes
 rer export --output exports/installation.rer
-rer import --input exports/installation.rer --yes
+rer import --input exports/installation.rer
 rer deploy
 rer describe
 ```

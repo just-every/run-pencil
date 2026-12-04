@@ -111,7 +111,7 @@ For an archive created by local `rer export`, use a fresh matching-source checko
 
 ```sh
 rer install
-rer import --input exports/pencil-backup.rer --yes
+rer import --input exports/pencil-backup.rer
 rer setup --owner-email you@example.com --owner-name "Your Name"
 rer dev
 ```

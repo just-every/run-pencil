@@ -95,7 +95,7 @@ rer dev --stop
 rer preview --stop
 rer export --output exports/installation.rer
 rer reset --yes
-rer import --input exports/installation.rer --yes
+rer import --input exports/installation.rer
 rer setup --owner-email owner@example.com --owner-name Owner
 ```
 

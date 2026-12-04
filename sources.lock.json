@@ -845,7 +845,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "a735c812f89c320367c0d99c91dd733a2188edbbdc95115dfe08e0a4ed727f2a",
+      "sha256": "6990b6079a0f228407c4f83e7832cd157b1ad63056991eec196b2607d5f237cf",
       "executable": false
     },
     "BASELINE.md": {
@@ -1041,7 +1041,7 @@
       "executable": false
     },
     "docs/guide/backup.md": {
-      "sha256": "3041cffdb10e0d9c9cf64d9b352ffd79a84ca6291f69cf54c19808a8f7da5022",
+      "sha256": "aba34bbafc1a3c7071f7f3e24baed53c7d357022b110b1c37ea7eed1e3dfae5e",
       "executable": false
     },
     "docs/guide/branching.md": {
@@ -1097,7 +1097,7 @@
       "executable": false
     },
     "docs/LOCAL-DATA-RECOVERY.md": {
-      "sha256": "380086421aec917fdcce1a9a6d051251a42371c44896bf08ee973f06c80d5097",
+      "sha256": "0fc89e176db51c929eef2611f4690c3f37d5e0913ca6c3f9d9d9b83139e36247",
       "executable": false
     },
     "docs/moving.md": {
@@ -1473,11 +1473,11 @@
       "executable": false
     },
     "OPERATIONS.json": {
-      "sha256": "87d852e28bddfabff3a8549d61e9f98f36317b28fe829b50bcadc252e5756f11",
+      "sha256": "85ed0478b17d9dfc6e5bf2d4a8da05cc11e55ae8ba0fc69e3141a1f499fcde7f",
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "dcb004925b16360b0c3f8df0c0637d8b2b1091c16f44b40a6fb7f63a6fbe3505",
+      "sha256": "2c9bd8e862a7b2a0a703d6f6abad216035077fee3aad46bed1178f6819e1c698",
       "executable": false
     },
     "package.json": {
@@ -1537,7 +1537,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "306ede58e083ba8829ce6749c271e2f376fa030240428d25dd1ca9c388da2bc6",
+      "sha256": "0e26bcc35e5c1ba56c5a701b1481c9a962d068db662a47be8b77750bc1812845",
       "executable": false
     },
     "RELEASE.json": {
@@ -1553,7 +1553,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "9e94b2038fd6840cf3bbd702ce350a45aa66f088b0eceda5793d9a73f508a557",
+      "sha256": "d8125c46df5b8750ee6e09e92909c62e0e28e9d97f34e77d2a5869b0125d6858",
       "executable": false
     },
     "sample-data/auroraCoffee.ts": {
@@ -2685,7 +2685,7 @@
       "executable": false
     },
     "SEED-COMMAND-CONTRACT.md": {
-      "sha256": "bdb70ab74c4230ad749705448748ba494cb552826836fe05b357d1ea95271fb0",
+      "sha256": "aa3d766573688f71f571f8be85afde5342ffe3680920a4b11f8b0653254151d2",
       "executable": false
     },
     "seed.json": {
@@ -9397,7 +9397,7 @@
       "executable": false
     },
     "tests/local-cli/rer-journey.test.mjs": {
-      "sha256": "bc0dc50b5163981b2592be7083587f6349ac876ea5b008cc5fc1f6778ece87b6",
+      "sha256": "41578a61f61a65cdc4c92c9af2be18b9b71cec2859a8cde33badb7676362c4f8",
       "executable": false
     },
     "tests/local/setup.spec.ts": {
