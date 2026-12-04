@@ -1,5 +1,5 @@
 // The archive's existing reviewed rules, without filesystem or SQLite imports.
-export { classify, sanitize, rowsNeverTravel, refuseAuthorization } from './deployment-data-policy.mjs';
+export { classify, sanitize, rowsNeverTravel, refuseAuthorization, normalizeOwnerHistory } from './deployment-data-policy.mjs';
 export { refuseDevRows } from './deployment-data-dev.mjs';
 export { quote, schemaQuery, rowExpression } from './deployment-data-sql.mjs';
 export { assertLedgerShape, validateLedger } from './deployment-data-ledger.mjs';

@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { classify, sanitize, refuseAuthorization } from './deployment-data-policy.mjs';
+import { classify, sanitize, refuseAuthorization, normalizeOwnerHistory } from './deployment-data-policy.mjs';
 import { refuseDevRows } from './deployment-data-dev.mjs';
 import { checkedLedger, ledger, kitLedger, kitLedgerSQL, hashedLedger, hashedLedgerSQL, platformLedger, platformLedgerSQL, keepsHistory, ledgerDefinition, sameLedger, validateLedger } from './deployment-data-ledger.mjs';
 import { failure } from './deployment-data-errors.mjs';
@@ -146,7 +146,7 @@ export function populate(database, archive, { existing = false } = {}) {
     const triggers = database.prepare("SELECT name,sql FROM sqlite_schema WHERE type='trigger'").all();
     for (const trigger of triggers) database.exec(`DROP TRIGGER ${quote(trigger.name)}`);
     for (const statement of initializedReplacement(archive.payload.tables)) database.exec(statement.sql);
-    for (const table of kept ? archive.payload.tables : [archive.payload.d1Migrations, ...archive.payload.tables]) {
+    for (const table of (kept ? archive.payload.tables : [archive.payload.d1Migrations, ...archive.payload.tables]).map(normalizeOwnerHistory)) {
       const insert = database.prepare(`INSERT INTO ${quote(table.name)} (${table.columns.map(quote).join(',')}) VALUES (${table.columns.map(() => '?').join(',')})`);
       for (const row of table.rows) insert.run(...row.map(decode));
     }
@@ -199,6 +199,11 @@ export function validate(archive) {
     for (const table of [ledger, ...parsed.payload.tables]) for (const row of table.rows) {
       if (row.length !== table.columns.length) throw failure('INVALID_ROW', 'Archive row width differs from its table.');
       row.forEach(decode);
+    }
+    const restoredTables = parsed.payload.tables.map(normalizeOwnerHistory);
+    if (restoredTables.some((table, index) => table !== parsed.payload.tables[index])) {
+      parsed.payload.tables = restoredTables;
+      parsed.sha256 = hash(JSON.stringify(parsed.payload));
     }
     parsed.payload.tables.forEach(table => { classify(table); refuseAuthorization(table, table.rows); refuseDevRows(table, table.rows); if (JSON.stringify(sanitize(table)) !== JSON.stringify(table)) throw failure('PRIVATE_CREDENTIAL', 'Archive contains excluded plaintext credentials.'); });
     populate(expected, parsed);

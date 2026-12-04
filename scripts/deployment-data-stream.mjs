@@ -7,7 +7,7 @@ import { closeSync, openSync, mkdtempSync, rmSync, writeSync, fsyncSync } from '
 import { dirname, join } from 'node:path';
 import { archiveSchema, canonicalDatabaseSchema, cell, decode, failure, initialize, integrity, inventory, keptHistory, metadata, quote, readTable, schema, trustedReferenceMetadata } from './deployment-data-core.mjs';
 import { checkedLedger, keepsHistory, validateLedger } from './deployment-data-ledger.mjs';
-import { classify, sanitize, rowsNeverTravel, refuseAuthorization } from './deployment-data-policy.mjs';
+import { classify, sanitize, rowsNeverTravel, refuseAuthorization, hasOwnerHistory, normalizeOwnerHistory } from './deployment-data-policy.mjs';
 import { refuseDevRows } from './deployment-data-dev.mjs';
 import { readArchiveJSON } from './deployment-data-json.mjs';
 import { objectBytes, objectReferences } from './deployment-data-objects.mjs';
@@ -17,6 +17,9 @@ export function privateDatabase(path) {
   const db = new DatabaseSync(path);
   db.exec('PRAGMA cache_size=-4096; PRAGMA temp_store=FILE');
   return db;
+}
+function sortKey(cells) {
+  return Buffer.from(cells, 'utf16le').swap16();
 }
 export function createStore(parent) {
   const directory = mkdtempSync(join(parent, '.pencil-restore-'));
@@ -29,8 +32,7 @@ export function createStore(parent) {
     return {
       directory, db,
       add(table, ordinal, row, cells = JSON.stringify(row)) {
-        const key = Buffer.from(cells, 'utf16le'); key.swap16();
-        insert.run(table, ordinal, cells, key);
+        insert.run(table, ordinal, cells, sortKey(cells));
       },
       *strings(table) {
         for (const row of db.prepare('SELECT cells FROM rows WHERE table_number=? ORDER BY sort_key,ordinal').iterate(table)) yield row.cells;
@@ -148,6 +150,25 @@ export function validateStore(store) {
     return path;
   } finally { database.close(); }
 }
+function normalizeStoredOwnerHistory(store) {
+  store.db.exec('CREATE TEMP TABLE owner_history AS SELECT * FROM rows WHERE 0');
+  const stage = store.db.prepare('INSERT INTO owner_history VALUES(?,?,?,?)');
+  let changed = false;
+  for (const [index, table] of store.payload.tables.entries()) {
+    if (!hasOwnerHistory(table.name)) continue;
+    let ordinal = 0;
+    for (const row of store.rows(index)) {
+      const record = { ...table, rows: [row] };
+      const normalized = normalizeOwnerHistory(record);
+      changed ||= normalized !== record;
+      const cells = JSON.stringify(normalized.rows[0]);
+      stage.run(index, ordinal++, cells, sortKey(cells));
+    }
+    store.db.prepare('DELETE FROM rows WHERE table_number=?').run(index);
+  }
+  store.db.exec('INSERT INTO rows SELECT * FROM owner_history; DROP TABLE owner_history');
+  if (changed) store.sha256 = storeDigest(store);
+}
 export function readStore(path) {
   const store = createStore(dirname(path)); store.db.exec('BEGIN');
   try {
@@ -168,6 +189,9 @@ export function readStore(path) {
     if (store.payload.objects !== undefined && !store.db.prepare('SELECT count(*) n FROM objects').get().n) throw failure('CONTENT_MISMATCH', 'An empty attachment inventory must be omitted.');
     store.db.exec('COMMIT');
     if (storeDigest(store) !== store.sha256) throw failure('CONTENT_MISMATCH', 'Archive content digest mismatch.');
+    store.db.exec('BEGIN');
+    normalizeStoredOwnerHistory(store);
+    store.db.exec('COMMIT');
     store.validated = validateStore(store);
     return store;
   } catch (error) { store.close(); throw error; }

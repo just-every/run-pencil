@@ -171,7 +171,7 @@ const retained = {
   rer_dependency_codes: 'digest created_at',
   rer_dependency_keys: 'interface private_key',
   oc_idp_grants: 'issuer client_id jti subject sector_id',
-  // Consumed claim identity and the one-time owner grant are durable admission and replay state, never a bearer token.
+  // Keep consumption history separately from the fields used for mail authorization.
   oc_owner_claims: 'singleton jti installation_id email issued_at expires_at consumed_at operator_id session_id completed',
   operator_auth_links: 'operator_id auth_id',
   operator_sessions: 'id operator_id token_hash expires_at last_active_at revoked_at created_at updated_at',
@@ -255,8 +255,17 @@ const retained = {
   form_import_revisions: 'revision_id flow_id source_digest mapping_version',
 };
 const nul = { type: 'null' };
+const emptyText = { type: 'text', value: '' };
+const zero = { type: 'integer', value: '0' };
+const restoredOwnerHistory = {
+  // Base treats a completed native claim joined to an IdP grant as mailbox proof.
+  oc_owner_claims: { completed: zero, session_id: emptyText },
+  // Only issuer, client_id and jti enforce uniqueness in the grant ledger.
+  oc_idp_grants: { subject: emptyText, sector_id: emptyText },
+};
 const captured = { local_mail_outbox: ['message_json'], rer_mail_development_outbox: ['message'], rer_ai_development_outbox: ['record'] };
 export const exclusions = {
+  ...restoredOwnerHistory,
   chat_form_links: {armed:{type:'integer',value:'0'}},
   answer_alert_deliveries: { armed: {type:'integer',value:'0'} },
   google_sheet_links: { armed: {type:'integer',value:'0'} },
@@ -309,6 +318,15 @@ export const authorizationTables = new Set([
 export const rowsNeverTravel = name => excludedCaptureTables.has(name) || authorizationTables.has(name);
 export function refuseAuthorization(table, rows) {
   if (authorizationTables.has(table.name) && rows.length) throw failure('LIVE_AUTHORIZATION', 'Archive holds sign-in authorization (sessions, sign-in or invitation links, or credentials). Export again from the source; sign-in authorization never travels.');
+}
+export const hasOwnerHistory = name => Object.hasOwn(restoredOwnerHistory, name);
+export function normalizeOwnerHistory(table) {
+  if (!hasOwnerHistory(table.name)) return table;
+  if (table.rows.some((row, index) => index && JSON.stringify(table.rows[index - 1]) > JSON.stringify(row))) {
+    throw failure('CONTENT_MISMATCH', 'Owner history is not in canonical archive order.');
+  }
+  const normalized = sanitize(table);
+  return JSON.stringify(normalized.rows) === JSON.stringify(table.rows) ? table : normalized;
 }
 export function sanitize(table) {
   classify(table);

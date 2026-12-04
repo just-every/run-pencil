@@ -69,15 +69,16 @@ test('[DATA-001,BASE-DATA-001,IMPORT-004,BASE-OPS-003,LEDG-006,PAY-001] whole-da
     await (async () => {
       const assert = (await import('node:assert/strict')).default;
       const { DatabaseSync } = await import('node:sqlite');
-      const { readFileSync, rmSync } = await import('node:fs');
+      const { readFileSync, rmSync, writeFileSync } = await import('node:fs');
       const { join } = await import('node:path');
       const { initialize, importData, exportData, exportRemote, importRemote } = await import('./deployment-data.mjs');
+      const { hash, readTable, validate } = await import('./deployment-data-core.mjs');
       const { fixture, sqliteTransport, stamp } = await import('./deployment-data-test-helpers.mjs');
       await (async () => {
         const claim = {singleton:1,jti:'synthetic-consumed-claim',installation_id:'synthetic-installation',email:'operator@example.test',issued_at:100,expires_at:300,consumed_at:200,operator_id:'operator',session_id:'native-session',completed:1};
         const f=fixture(db=>{
           db.prepare('INSERT INTO oc_owner_claims('+Object.keys(claim).join(',')+') VALUES('+Object.keys(claim).map(()=>'?').join(',')+')').run(...Object.values(claim));
-          db.prepare('INSERT INTO oa_bootstrap VALUES(1,?,?)').run(claim.jti,claim.consumed_at);
+          db.prepare('INSERT INTO oa_bootstrap VALUES(1,?,?)').run(claim.operator_id,claim.consumed_at);
         }); const restored=new DatabaseSync(':memory:'); initialize(restored);
         const insert=(table,row)=>f.db.prepare(`INSERT INTO ${table} (${Object.keys(row).join(',')}) VALUES (${Object.keys(row).map(()=>'?').join(',')})`).run(...Object.values(row));
         const logo=Buffer.from(Array.from({length:256},(_,index)=>index));
@@ -123,9 +124,41 @@ test('[DATA-001,BASE-DATA-001,IMPORT-004,BASE-OPS-003,LEDG-006,PAY-001] whole-da
           assert.equal(restored.prepare('SELECT count(*) n FROM notification_attempts WHERE provider=? AND provider_code=?').get('sendgrid','RATE_LIMITED').n,4);
           assert.equal(restored.prepare('SELECT count(*) n FROM ik_provenance').get().n,1);
           assert.equal(restored.prepare('SELECT bytes FROM ik_originals').get().bytes,null);
-          assert.deepEqual({...restored.prepare('SELECT * FROM oc_owner_claims').get()},claim);
+          const historicalClaim = { ...claim, completed: 0, session_id: '' };
+          assert.deepEqual({...restored.prepare('SELECT * FROM oc_owner_claims').get()}, historicalClaim);
           assert.equal(restored.prepare('SELECT role FROM oa_operators WHERE id=?').get(claim.operator_id).role,'owner');
           assert.throws(()=>restored.prepare('INSERT INTO oc_owner_claims(singleton,jti,installation_id,email,issued_at,expires_at,consumed_at,operator_id,session_id) VALUES(1,?,?,?,?,?,?,?,?)').run('another','synthetic-installation',claim.email,100,300,200,'another','another'),/owner_claim_already_initialized/);
+          const grant = { issuer: 'https://idp.example.test', client_id: 'old-client', jti: claim.jti, subject: 'old-subject', sector_id: claim.installation_id };
+          insert('oc_idp_grants', grant);
+          const linked = join(f.dir, 'linked.json');
+          const portable = join(f.dir, 'linked-portable.json');
+          await exportRemote(portable, source.query);
+          const older = JSON.parse(readFileSync(portable, 'utf8'));
+          for (const table of older.payload.tables) {
+            if (table.name === 'oc_owner_claims' || table.name === 'oc_idp_grants') table.rows = readTable(f.db, table).rows;
+          }
+          older.sha256 = hash(JSON.stringify(older.payload));
+          writeFileSync(linked, JSON.stringify(older), { mode: 0o600 });
+          const expected = JSON.parse(readFileSync(portable, 'utf8'));
+          assert.notEqual(older.sha256, expected.sha256);
+          assert.deepEqual(validate(older), expected);
+          const converted = join(f.dir, 'linked-converted.sqlite');
+          const hosted = new DatabaseSync(':memory:');
+          initialize(hosted);
+          try {
+            assert.equal(importData(linked, converted).sha256, expected.sha256);
+            assert.equal((await importRemote(linked, sqliteTransport(hosted).query)).sha256, expected.sha256);
+            const local = new DatabaseSync(converted);
+            try {
+              for (const database of [local, hosted]) {
+                assert.deepEqual({...database.prepare('SELECT * FROM oc_owner_claims').get()}, historicalClaim);
+                assert.deepEqual({...database.prepare('SELECT * FROM oc_idp_grants').get()}, { ...grant, subject: '', sector_id: '' });
+                assert.equal(database.prepare('SELECT count(*) AS n FROM oc_owner_claims c JOIN oc_idp_grants g ON g.jti=c.jti AND g.sector_id=c.installation_id WHERE c.completed=1').get().n, 0);
+                assert.throws(() => database.prepare('INSERT INTO oc_idp_grants VALUES(?,?,?,?,?)').run(grant.issuer, 'another-client', grant.jti, grant.subject, grant.sector_id), /UNIQUE/);
+                assert.throws(() => database.prepare('INSERT INTO oc_idp_grants VALUES(?,?,?,?,?)').run(grant.issuer, grant.client_id, 'another-grant', grant.subject, grant.sector_id), /UNIQUE/);
+              }
+            } finally { local.close(); }
+          } finally { hosted.close(); }
         } finally {f.db.close();restored.close();rmSync(f.dir,{recursive:true});}
       })();
     })();

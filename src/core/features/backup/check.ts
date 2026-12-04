@@ -1,6 +1,6 @@
 import { backupArchive, backupRows, digest, type BackupSummary, type BackupTable } from './model'
 import manifest from 'virtual:pencil-backup-manifest'
-import { classify, sanitize, refuseAuthorization, refuseDevRows, validateLedger } from '../../../../scripts/deployment-data-browser-shared.mjs'
+import { classify, sanitize, refuseAuthorization, refuseDevRows, validateLedger, normalizeOwnerHistory } from '../../../../scripts/deployment-data-browser-shared.mjs'
 import { ValidationError } from '../../shared/errors'
 import { checkObject, requireObjectReferences } from '../../../../scripts/deployment-data-objects.mjs'
 
@@ -24,6 +24,11 @@ export async function checkBackup(value: unknown) {
   if (JSON.stringify(payload.migrations) !== JSON.stringify(manifest.migrations) || payload.schema !== manifest.schema) refuse('This backup needs its matching version of Pencil. Open Backup on the source version, or use that version to test restoration.')
   if (JSON.stringify(payload.tables.map(({name,columns}) => ({name,columns}))) !== JSON.stringify(manifest.tables)) refuse('The backup has a different table or column inventory.')
   validateLedger(payload.d1Migrations, manifest.migrations)
+  const restoredTables = payload.tables.map(normalizeOwnerHistory)
+  if (restoredTables.some((table, index) => table !== payload.tables[index])) {
+    payload.tables = restoredTables
+    archive.sha256 = await digest(payload)
+  }
   let records = 0
   for (const table of [payload.d1Migrations, ...payload.tables]) {
     classify(table)

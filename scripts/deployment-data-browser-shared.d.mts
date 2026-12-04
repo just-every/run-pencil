@@ -1,6 +1,7 @@
 import type { BackupTable, BackupCell } from '../src/core/features/backup/model';
 export function classify(table: {name: string; columns: string[]}): unknown;
 export function sanitize(table: BackupTable): BackupTable;
+export function normalizeOwnerHistory(table: BackupTable): BackupTable;
 export function rowsNeverTravel(name: string): boolean;
 export function refuseAuthorization(table: BackupTable, rows: BackupCell[][]): void;
 export function refuseDevRows(table: BackupTable, rows: BackupCell[][]): void;
