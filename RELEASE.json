@@ -58,6 +58,10 @@
     {
       "id": "0082_owner_mailboxes.sql",
       "buyerSteps": "Apply through the normal upgrade runner. Existing owners can confirm an ordinary sign-in email to establish mailbox proof without repeating setup."
+    },
+    {
+      "id": "0083_local_mail_authority.sql",
+      "buyerSteps": "Apply through the normal upgrade runner. The installation-local authority table starts empty. Confirm an ordinary sign-in email on each restored installation before checking its managed relay."
     }
   ],
   "breaking": false,

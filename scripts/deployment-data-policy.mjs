@@ -145,6 +145,7 @@ const retained = {
   oa_step_up_challenges: 'id token_hash session_id operator_id operator_version action return_to created_at expires_at consumed_at',
   oa_external_identities: 'issuer subject operator_id',
   oa_limits: 'key window count',
+  oa_local_mail_authority: 'operator_id operator_version claim_jti',
   oa_operators: 'id email display_name role status version created_at',
   oa_owner_mailboxes: 'operator_id operator_version email',
   oa_owner_signins: 'id token_hash operator_id operator_version created_at expires_at consumed_at',
@@ -255,10 +256,12 @@ const retained = {
   form_import_revisions: 'revision_id flow_id source_digest mapping_version',
 };
 const nul = { type: 'null' };
+// Child-first deletion also works when the restore connection enforces FKs.
+export const localMailAuthorityTables = Object.freeze(['oa_local_mail_authority', 'oa_owner_mailboxes']);
 const emptyText = { type: 'text', value: '' };
 const zero = { type: 'integer', value: '0' };
 const restoredOwnerHistory = {
-  // Base treats a completed native claim joined to an IdP grant as mailbox proof.
+  // Keep the held 0.2.191 runtime safe until Base's local-proof reader ships.
   oc_owner_claims: { completed: zero, session_id: emptyText },
   // Only issuer, client_id and jti enforce uniqueness in the grant ledger.
   oc_idp_grants: { subject: emptyText, sector_id: emptyText },
@@ -312,7 +315,8 @@ const excludedCaptureTables = new Set(['notification_timer', 'local_mail_outbox'
 export const authorizationTables = new Set([
   // The destination keeps its own provider connection and signing custody. The
   // sector and consumed-code history still travel for continuity and replay refusal.
-  'oa_oidc_transactions', 'oa_oidc_limits', 'oa_identity_providers', 'oa_identity_provider_health', 'oa_owner_mailboxes',
+  ...localMailAuthorityTables,
+  'oa_oidc_transactions', 'oa_oidc_limits', 'oa_identity_providers', 'oa_identity_provider_health',
   'rer_dependency_link', 'rer_dependency_pending', 'rer_dependency_keys',
 'agent_door_agents', 'agent_door_approvals', 'agent_door_calls', 'agent_door_relay', 'agent_door_retired_refs', 'agent_door_reviews', 'agent_door_state', 'bs_settings', 'bs_team', 'bs_assert', 'saved_report_shares','access_challenges','session_access','oa_sessions', 'oa_tokens', 'oa_owner_signins', 'oa_credentials', 'oa_step_up_challenges', 'oa_provider_sessions', 'oa_provider_session_pins', 'operator_sessions', 'auth_magic_links']);
 export const rowsNeverTravel = name => excludedCaptureTables.has(name) || authorizationTables.has(name);

@@ -1,4 +1,4 @@
-import { initializedPredicate } from './deployment-data-initialized.mjs';
+import { initializedPredicate, restoreOccupancyTables } from './deployment-data-initialized.mjs';
 import { Buffer } from 'node:buffer';
 import { randomBytes } from 'node:crypto';
 import { quote } from './deployment-data-sql.mjs';
@@ -15,11 +15,12 @@ export function destinationGuards(store, actualSchema, destinationHistory = stor
     guard(`(${schemaExpression})=?`, [actualSchema]),
     guard(`(SELECT json_group_array(json_object('cid',cid,'name',name,'type',type,'notnull',"notnull",'dflt_value',dflt_value,'pk',pk,'hidden',hidden)) FROM (${ledgerShapeQuery}))=?`, [JSON.stringify(ledgerDefinition(destinationHistory).shape)]),
     guard(history.sql, history.params),
-    ...store.payload.tables.map(table => { const expected = initializedPredicate(table); return guard(expected.sql, expected.params); }),
+    ...restoreOccupancyTables(store.payload.tables).map(table => { const expected = initializedPredicate(table); return guard(expected.sql, expected.params); }),
   ];
 }
 export function stagingPlan(store, trusted, restorePrefix) {
   const prefix = restorePrefix ?? `_pencil_restore_${randomBytes(12).toString('hex')}_`;
+  const restoreIdentity = store.restoreIdentity ?? store.sha256;
   // A kept ledger is never staged, dropped or renamed; the guards verify it in place.
   const kept = keepsHistory(store.payload.d1Migrations);
   const tables = kept ? [...store.payload.tables] : [store.payload.d1Migrations,...store.payload.tables];
@@ -32,7 +33,7 @@ export function stagingPlan(store, trusted, restorePrefix) {
   const stateSQL = `CREATE TABLE ${quote(stateName)} (singleton INTEGER PRIMARY KEY CHECK(singleton=1), archive_sha256 TEXT NOT NULL)`;
   const create = [
     { sql: stateSQL },
-    { sql: `INSERT INTO ${quote(stateName)} VALUES(1,?)`, params: [store.sha256] },
+    { sql: `INSERT INTO ${quote(stateName)} VALUES(1,?)`, params: [restoreIdentity] },
     ...allSchema.filter(row => row.type === 'table').map(row => ({ sql: renameSQL(row.sql, names) })),
     ...indexes.flatMap(row => [
       { sql: renameSQL(row.sql, { [row.name]: prefix + 'keep_' + row.name }) },
@@ -53,6 +54,7 @@ export function stagingPlan(store, trusted, restorePrefix) {
     ...views.map(row => ({ sql: `DROP VIEW ${quote(row.name)}` })),
     // Child-first drops leave every staged foreign key intact. ALTER TABLE
     // updates those references as each staged table takes its original name.
+    // This also clears destination-local mail proof with the empty staged tables.
     ...[...ordered].reverse().map(table => ({ sql: `DROP TABLE ${quote(table.name)}` })),
     ...ordered.map(table => ({ sql: `ALTER TABLE ${quote(names[table.name])} RENAME TO ${quote(table.name)}` })),
     ...views.map(row => ({ sql: row.sql })),
@@ -73,7 +75,7 @@ export function stagingPlan(store, trusted, restorePrefix) {
     ]),
     { type:'table',name:stateName,tbl_name:stateName,sql:stateSQL },
   ].sort((a,b)=>a.type<b.type?-1:a.type>b.type?1:a.name<b.name?-1:a.name>b.name?1:0);
-  return { ledgerName:store.payload.d1Migrations.name, probe:kept ? stateName : names[store.payload.d1Migrations.name], prefix, names, ordered, create, publish, cleanup, stateName, stagedSchema, sha256:store.sha256 };
+  return { ledgerName:store.payload.d1Migrations.name, probe:kept ? stateName : names[store.payload.d1Migrations.name], prefix, names, ordered, create, publish, cleanup, stateName, stagedSchema, sha256:restoreIdentity };
 
 }
 export async function stageRows(query, store, plan) {

@@ -1,4 +1,4 @@
-import { assertInitialized, initializedReplacement } from './deployment-data-initialized.mjs';
+import { assertInitialized, initializedReplacement, restoreOccupancyTables, clearLocalMailAuthority } from './deployment-data-initialized.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -13,6 +13,7 @@ import { canonicalSchema } from './deployment-data-schema.mjs';
 import { productSchemaNames, schemaQuery } from './deployment-data-sql.mjs';
 import { tableRows } from './deployment-data-values.mjs';
 import { archiveObject, objectBytes, requireObjectReferences } from './deployment-data-objects.mjs';
+import { bridgeMailAuthorityArchive } from './deployment-data-authority-bridge.mjs';
 export { failure } from './deployment-data-errors.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -145,6 +146,7 @@ export function populate(database, archive, { existing = false } = {}) {
     else database.exec(`DELETE FROM ${quote(archive.payload.d1Migrations.name)}`);
     const triggers = database.prepare("SELECT name,sql FROM sqlite_schema WHERE type='trigger'").all();
     for (const trigger of triggers) database.exec(`DROP TRIGGER ${quote(trigger.name)}`);
+    clearLocalMailAuthority(database);
     for (const statement of initializedReplacement(archive.payload.tables)) database.exec(statement.sql);
     for (const table of (kept ? archive.payload.tables : [archive.payload.d1Migrations, ...archive.payload.tables]).map(normalizeOwnerHistory)) {
       const insert = database.prepare(`INSERT INTO ${quote(table.name)} (${table.columns.map(quote).join(',')}) VALUES (${table.columns.map(() => '?').join(',')})`);
@@ -188,6 +190,11 @@ export function validate(archive) {
   }
   requireObjectReferences(parsed.payload.tables,objects);
   if (hash(JSON.stringify(parsed.payload)) !== parsed.sha256) throw failure('CONTENT_MISMATCH', 'Archive content digest mismatch.');
+  const bridged = bridgeMailAuthorityArchive(parsed.payload, trustedReferenceMetadata(parsed.payload.d1Migrations));
+  if (bridged !== parsed.payload) {
+    parsed.payload = bridged;
+    parsed.sha256 = hash(JSON.stringify(bridged));
+  }
   if (JSON.stringify(parsed.payload.migrations) !== JSON.stringify(metadata())) throw failure('MIGRATION_MISMATCH', 'Archive requires a different committed migration history.');
   const expected = new DatabaseSync(':memory:');
   try {
@@ -219,7 +226,7 @@ export function assertEmpty(database, archive) {
   if (canonicalDatabaseSchema(database) !== archive.payload.schema) throw failure('SCHEMA_MISMATCH', 'Destination schema differs; apply all migrations first.');
   validateLedger(readTable(database, ledger), metadata());
   if (!sameLedger(ledger, archive.payload.d1Migrations)) throw failure('MIGRATION_MISMATCH', 'Destination uses a different migration controller.');
-  assertInitialized(database, inventory(database));
+  assertInitialized(database, restoreOccupancyTables(inventory(database)));
 }
 export function summary(archive) {
   return { format: archive.payload.format, sha256: archive.sha256, tables: archive.payload.tables.length, records: archive.payload.tables.reduce((total, table) => total + table.rows.length, 0), effectsDispatched: false };

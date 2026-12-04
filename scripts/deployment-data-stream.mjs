@@ -1,4 +1,4 @@
-import { assertInitialized, initializedReplacement } from './deployment-data-initialized.mjs';
+import { assertInitialized, initializedReplacement, restoreOccupancyTables, clearLocalMailAuthority } from './deployment-data-initialized.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { rowExpression } from './deployment-data-sql.mjs';
 import { tableRows, readCells } from './deployment-data-values.mjs';
@@ -11,6 +11,7 @@ import { classify, sanitize, rowsNeverTravel, refuseAuthorization, hasOwnerHisto
 import { refuseDevRows } from './deployment-data-dev.mjs';
 import { readArchiveJSON } from './deployment-data-json.mjs';
 import { objectBytes, objectReferences } from './deployment-data-objects.mjs';
+import { bridgeMailAuthorityArchive, previousMailAuthorityArchive } from './deployment-data-authority-bridge.mjs';
 
 export function privateDatabase(path) {
   closeSync(openSync(path, 'wx', 0o600));
@@ -116,12 +117,13 @@ function checkHeader(store, expected) {
   p.tables.forEach(classify);
 }
 export function populateStore(database, store) {
-  assertInitialized(database, inventory(database));
+  assertInitialized(database, restoreOccupancyTables(inventory(database)));
   const triggers = database.prepare("SELECT name,sql FROM sqlite_schema WHERE type='trigger'").all();
   for (const trigger of triggers) database.exec(`DROP TRIGGER ${quote(trigger.name)}`);
   const kept = keepsHistory(store.payload.d1Migrations);
   if (kept) keptHistory(database, checkedLedger(database), store);
   else database.exec(`DELETE FROM ${quote(store.payload.d1Migrations.name)}`);
+  clearLocalMailAuthority(database);
   for (const statement of initializedReplacement(store.payload.tables)) database.exec(statement.sql);
   for (const [index, table] of [store.payload.d1Migrations, ...store.payload.tables].entries()) {
     if (kept && index === 0) continue;
@@ -173,7 +175,9 @@ export function readStore(path) {
   const store = createStore(dirname(path)); store.db.exec('BEGIN');
   try {
     const reference = trustedReferenceMetadata();
-    const limits = {migrations:reference.migrations.length,columns:reference.tables.map(table=>table.columns.length)};
+    const previous = previousMailAuthorityArchive(reference);
+    const limits = { migrations: reference.migrations.length,
+      columns: reference.tables.map((table, index) => Math.max(table.columns.length, previous?.tables[index]?.columns.length ?? 0)) };
     let previousTable = -1, previousRow;
     let previousObject;
     const parsed = archiveSchema.parse(readArchiveJSON(path, (table, ordinal, row) => {
@@ -190,6 +194,16 @@ export function readStore(path) {
     store.db.exec('COMMIT');
     if (storeDigest(store) !== store.sha256) throw failure('CONTENT_MISMATCH', 'Archive content digest mismatch.');
     store.db.exec('BEGIN');
+    const bridged = bridgeMailAuthorityArchive(store.payload, reference, previous);
+    if (bridged !== store.payload) {
+      const index = bridged.tables.findIndex((table, i) => table.name !== store.payload.tables[i]?.name);
+      // Shift staged rows without colliding with the row store's primary key.
+      store.db.prepare('UPDATE rows SET table_number=-table_number-1 WHERE table_number>=?').run(index);
+      store.db.exec('UPDATE rows SET table_number=-table_number WHERE table_number<0');
+      store.restoreIdentity = store.sha256;
+      store.payload = bridged;
+      store.sha256 = storeDigest(store);
+    }
     normalizeStoredOwnerHistory(store);
     store.db.exec('COMMIT');
     store.validated = validateStore(store);

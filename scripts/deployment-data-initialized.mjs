@@ -1,4 +1,5 @@
 import { failure } from './deployment-data-errors.mjs';
+import { localMailAuthorityTables } from './deployment-data-policy.mjs';
 import unicode from './search-unicode-data.json' with { type: 'json' };
 const encodedRows = rows => rows.map(row => row.map(value => ({ type: typeof value === 'number' ? 'integer' : 'text', value: String(value) })))
   .sort((a,b) => JSON.stringify(a) < JSON.stringify(b) ? -1 : JSON.stringify(a) > JSON.stringify(b) ? 1 : 0);
@@ -34,6 +35,11 @@ export function initializedReplacement(tables) {
   return tables.filter(table => initializedTable(table).rows.length).map(table => ({ sql: `DELETE FROM ${quote(table.name)}` }));
 }
 
+// Installation-local proof is replaceable on an otherwise empty target.
+export const restoreOccupancyTables = tables => tables.filter(table => !localMailAuthorityTables.includes(table.name));
+export function clearLocalMailAuthority(database) {
+  for (const name of localMailAuthorityTables) database.exec(`DELETE FROM ${quote(name)}`);
+}
 export function assertInitialized(database, tables) {
   for (const table of tables) {
     const expected = initializedPredicate(table);

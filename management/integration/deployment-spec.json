@@ -520,6 +520,12 @@
       "name": "0082_owner_mailboxes.sql",
       "sha256": "5f3c2150c47fe1388a4682a4ad690d4849e86efcaad50e06415558ed3e4da3f9",
       "sql": "-- A verified mailbox belongs to this installation's original active owner.\n-- Existing installations record proof on the next verified sign-in.\nCREATE TABLE oa_owner_mailboxes (\n operator_id TEXT PRIMARY KEY REFERENCES oa_operators(id) ON DELETE CASCADE,\n operator_version INTEGER NOT NULL,\n email TEXT NOT NULL\n);\nCREATE TRIGGER oa_owner_mailbox_address_changed AFTER UPDATE OF email ON oa_operators\n WHEN NEW.email<>OLD.email\n BEGIN DELETE FROM oa_owner_mailboxes WHERE operator_id=NEW.id; END;\nCREATE VIEW oa_mail_proof_owner AS\n SELECT o.id,o.version,o.email FROM oa_bootstrap b JOIN oa_operators o ON o.id=b.claim_id\n WHERE o.role='owner' AND o.status='active';\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0083_local_mail_authority.sql",
+      "sha256": "59092bc93f37cebfbdb9c94c0de479973d34c1d909062d1ca44d2859fdb99187",
+      "sql": "-- Installation-local proof of the current owner mailbox. Never backfill\n-- this table from a consumed claim or grant ledger. Apply after owner-mailboxes.\nCREATE TABLE IF NOT EXISTS oa_local_mail_authority (\n operator_id TEXT PRIMARY KEY REFERENCES oa_owner_mailboxes(operator_id) ON DELETE CASCADE,\n operator_version INTEGER NOT NULL,\n claim_jti TEXT UNIQUE\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

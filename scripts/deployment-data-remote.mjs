@@ -1,6 +1,6 @@
 import { sanitize } from './deployment-data-policy.mjs';
 import { erasureFence } from './deployment-data-journal.mjs';
-import { initializedPredicate } from './deployment-data-initialized.mjs';
+import { initializedPredicate, restoreOccupancyTables } from './deployment-data-initialized.mjs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { metadata, failure, quote, trustedReferenceMetadata } from './deployment-data-core.mjs';
@@ -95,7 +95,7 @@ export async function importRemote(archivePath, query = cloudflareClient(), jour
     if (journalPath) { privateArchivePath(journalPath); const later = readStore(journalPath); try { erasureFence(store, later); } finally { later.close(); } }
     // One read-only preflight preserves the no-write refusal. Preparation
     // repeats all guards atomically before creating any inert staging schema.
-    const preflight = await query([{ sql: schemaQuery }, { sql: ledgerShapeQuery }, ...expected.tables.map(table=>{ const expected = initializedPredicate(table); return { sql: `SELECT CASE WHEN (${expected.sql}) THEN 0 ELSE 1 END AS occupied`, params: expected.params }; })]);
+    const preflight = await query([{ sql: schemaQuery }, { sql: ledgerShapeQuery }, ...restoreOccupancyTables(expected.tables).map(table=>{ const expected = initializedPredicate(table); return { sql: `SELECT CASE WHEN (${expected.sql}) THEN 0 ELSE 1 END AS occupied`, params: expected.params }; })]);
     const destinationHistory = assertLedgerShape(preflight[1].results);
     if (!sameLedger(destinationHistory, store.payload.d1Migrations)) throw failure('MIGRATION_MISMATCH', 'Destination uses a different migration controller.'); canonicalSchema(preflight[0].results, expected.schema);
     if (preflight.slice(2).some(result=>result.results[0]?.occupied !== 0)) throw failure('NONEMPTY_TARGET', 'Destination contains application records; nothing was written.');

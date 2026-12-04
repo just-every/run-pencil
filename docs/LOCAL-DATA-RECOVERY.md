@@ -28,12 +28,14 @@ import refuses an archive that holds one. After a restore everyone signs in
 again with a fresh emailed link, whatever the session secret. Bootstrap ownership and invitation
 cancellations remain durable, so setup cannot create a second first owner.
 
-Restoring keeps the claim and grant identifiers needed to reject reuse. It
-clears the claim’s completed proof and the grant’s link to the old
-installation. The restored owner confirms a fresh ordinary sign-in email
-before managed relay smoke can send. Pencil checks the original checksum of
-an older matching-version archive before converting this history, so the
-restored copy can have a different checksum.
+Restoring keeps the claim and grant identifiers needed to reject reuse.
+The mailbox proof and installation-local mail authority travel as empty table
+inventories. A successful restore clears both on the destination, including
+when the archive predates the installation-local authority table. The owner
+confirms a fresh ordinary sign-in email before managed relay smoke can send.
+Pencil verifies the checksum and migration history of an older archive from
+the preceding schema before applying the additive mail-authority migration.
+The restored copy can have a different checksum.
 
 The explicit table/column classification in
 `scripts/deployment-data-policy.mjs` fails closed on unreviewed schema additions.
