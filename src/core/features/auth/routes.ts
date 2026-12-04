@@ -1,4 +1,5 @@
 import type { Hono } from 'hono'
+import { createOwnerMailProofHandler } from '@runeditrun/rer/modules/operator-auth'
 import { AuthError, createAuthHandler, securityHeaders } from '../../../base/operator-auth/index.mjs'
 import { z } from 'zod'
 import { nativeAuthConfiguration } from './native-config'
@@ -8,8 +9,17 @@ import { ownerSignInResponse } from './owner-signin.server.mjs'
 import { readInput, readParameters } from '../../../base/operator-auth/input.mjs'
 import type { WorkerEnvironment } from '../../app/environment'
 import type { RuntimeConfiguration } from '../../platform/config/runtime'
+import type { PencilPlatform } from '../../platform/runtime'
+import { baseMailSender } from '../../platform/mail/base.server'
 import type { PencilServices } from '../../app/services'
 import type { RequestServices, RequestConfiguration } from '../../app/request-context'
+
+const ownerMailProof = createOwnerMailProofHandler((platform: PencilPlatform) => ({
+  db: platform.databaseBinding,
+  config: nativeAuthConfiguration(platform.configuration),
+  mailSender: baseMailSender(platform.configuration.mail, platform.databaseBinding),
+  mailProofDeployment: platform.mailProofDeployment,
+}))
 
 const postSchemas: Record<string, z.ZodType> = {
   '/auth/magic-link': z.object({ email: z.string().trim().email(), returnTo: z.string().max(2048).optional() }).strict(),
@@ -27,6 +37,8 @@ export function registerAuthRoutes(app: Hono<WorkerEnvironment>, services: Penci
   const getServices = typeof services === 'function' ? services : () => services
   const getRuntime = typeof runtime === 'function' ? runtime : () => runtime
   app.all('/auth/*', async context => {
+    const proof = await ownerMailProof(context.req.raw, context.get('platform'))
+    if (proof) return proof
     if (!exposed.has(context.req.path)) return new Response('Not found', { status: 404, headers: securityHeaders() })
     try {
       const query = readParameters(new URL(context.req.url).searchParams)

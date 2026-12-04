@@ -53,6 +53,6 @@
     }
   ],
   "breaking": false,
-  "publicReleaseNotes": "Pencil pins rer 0.2.190, refreshes the shared company-agent door and inherits the current agent instructions from Base. Setup with a company profile creates a named workspace and an editable anonymous feedback form with optional topics from the company’s offerings. This release also adds staff follow-up for low-scoring submissions. Back up before upgrading and apply 0080_score_follow_ups.sql through the normal upgrade runner.",
+  "publicReleaseNotes": "Pencil pins rer 0.2.191, refreshes the shared company-agent door and inherits the current agent instructions from Base. The deployment smoke can check owner mail through the configured RER relay and reports when mail is explicitly off. Setup with a company profile creates a named workspace and an editable anonymous feedback form with optional topics from the company’s offerings. This release also adds staff follow-up for low-scoring submissions. Back up before upgrading and apply 0080_score_follow_ups.sql through the normal upgrade runner.",
   "agentUpdateInstructions": "Preserve company branding, first-run content, local customizations and the applied migration ledger. Back up and rehearse the upgrade on restored data before applying the score follow-up migration in place."
 }

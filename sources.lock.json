@@ -845,7 +845,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "6990b6079a0f228407c4f83e7832cd157b1ad63056991eec196b2607d5f237cf",
+      "sha256": "6ca8cdd554b039ff0cedbd4b2ee1bc4eb29af3bb991a487fa3bad96d4bb2c6e7",
       "executable": false
     },
     "BASELINE.md": {
@@ -853,7 +853,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "59732c71c20f1a43ae363a1306835496ab1b1055329f5343431ad13fe70195f6",
+      "sha256": "daa67a10a52c726b058d9de520736c4d9c399dd409d917f312e562f55d8a310d",
       "executable": false
     },
     "CLAIMS.md": {
@@ -1057,7 +1057,7 @@
       "executable": false
     },
     "docs/guide/hosting.md": {
-      "sha256": "846f05b4bb65455bb62b18ddaadbfa1c7d9d17100131eb2b5549d1b89f4b2dc6",
+      "sha256": "bf95eefa19e05a1eefc2bb6f4adc0bf8aac1d0414d932844ee8d2f081156ec2b",
       "executable": false
     },
     "docs/guide/install.md": {
@@ -1481,7 +1481,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "a4451845dead12b8327739e3c3a7fce38633dc01ca61c95a00adf44be7a9348d",
+      "sha256": "9780a68b172910376181f7b7a4c3273396be2dfef8ea4cf5873f4f8c20900e91",
       "executable": false
     },
     "playwright.admission.config.ts": {
@@ -1501,7 +1501,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "488575e0b5f99cedd8213aa459c25768ddbb113739dbf9d2734f1a42c96d6028",
+      "sha256": "e7a5709d328f31e4db8ebebd955730061197064641554278c39b704acf5f3939",
       "executable": false
     },
     "public/brand/band.svg": {
@@ -1541,7 +1541,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "5c963b18015b8092adc73c84bbd3315f426741d345ab8636d5c7401436e5ad4b",
+      "sha256": "809cef040c3adca53206d21709e23247fa725a1785ee818686dda3e6b7734951",
       "executable": false
     },
     "rer-project.json": {
@@ -5085,7 +5085,7 @@
       "executable": false
     },
     "src/core/app/environment.ts": {
-      "sha256": "b074013224fd4d68df4b7e4bb8ee870ab0c93a61d53095db9f774115fb3517b8",
+      "sha256": "d96d93075da5022e0403677696abf9cbcfabef151b5d0363d505f87e9e137c67",
       "executable": false
     },
     "src/core/app/first-run.ts": {
@@ -5533,7 +5533,7 @@
       "executable": false
     },
     "src/core/features/auth/routes.ts": {
-      "sha256": "d68fe88a161aeec0ba8ea64d9b0eb23d4926ebeff92271aa0f9907841006e64e",
+      "sha256": "a669ccdd75037841cbcafefa274ec56bf2a1b14893440696a749d8a7f5da5173",
       "executable": false
     },
     "src/core/features/auth/service.ts": {
@@ -8057,7 +8057,7 @@
       "executable": false
     },
     "src/core/platform/mail/base.server.ts": {
-      "sha256": "e84f4cbc92a1843f7aee66ec223af32a4bb2d41c78302188670bc4bda7a38a24",
+      "sha256": "c58183cd2a8f43b80eac1766d2536657132f5f1b487649b8e8d642d8cd921776",
       "executable": false
     },
     "src/core/platform/mail/erasure.ts": {
@@ -8069,7 +8069,7 @@
       "executable": false
     },
     "src/core/platform/mail/production.server.ts": {
-      "sha256": "1cb263c4e1a128ea23eb61e0d6dcbd8f909a96c72730ebc065332a460b68fb15",
+      "sha256": "3b12d33837dbc59a2d8920047d98a213355fed4a4c87f1511d67cd6cb574981d",
       "executable": false
     },
     "src/core/platform/management.ts": {
@@ -8085,7 +8085,7 @@
       "executable": false
     },
     "src/core/platform/runtime.ts": {
-      "sha256": "e28e47b47d099d8d675db02051663697815afa3d6be34abe5d652ea356d60124",
+      "sha256": "1305fec52e251fdb7a3c1bc7447121f3459db7b86879cc3c34b77c4333a6eeef",
       "executable": false
     },
     "src/core/shared/answerAlerts.ts": {
@@ -9709,7 +9709,7 @@
       "executable": false
     },
     "tests/runtime/mail-off.worker.test.ts": {
-      "sha256": "1a7636cc8ab34f418fd5d4fcc407c39480876ef80475ab6cad76c94dfae86b1f",
+      "sha256": "9b64c27cbdcfd8258667dbd61a665aeffcb1c984fdbd349109c695c51173908a",
       "executable": false
     },
     "tests/runtime/matrix-scenario.ts": {

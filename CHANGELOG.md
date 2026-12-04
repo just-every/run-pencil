@@ -2,7 +2,7 @@
 
 ## 0.7.4 — 2026-12-04
 
-Pencil pins rer 0.2.190 and refreshes its shared company-agent door. The inherited agent instructions cover setup, deployment and taking a later update.
+Pencil pins rer 0.2.191 and refreshes its shared company-agent door. Deployment smoke can check owner mail through the RER relay and reports when mail is explicitly off. The inherited agent instructions cover setup, deployment and taking a later update.
 
 Setup with a company profile gives a fresh workspace the company’s name and time zone. It publishes an editable anonymous feedback form with optional topics from the company’s offerings. The owner opens directly to the dashboard, and the public form is available at `/`.
 

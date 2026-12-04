@@ -11,7 +11,9 @@ const setup = 'synthetic-mail-off-setup-token-at-least-32-characters'
 // A Business has no mail provider: MAIL_PROVIDER=none, and no sender or key is bound.
 const bindings = { ...env, APP_ORIGIN: origin, SESSION_SECRET: 'synthetic-mail-off-session-secret-at-least-32-characters',
   SETUP_TOKEN: setup, SEED_ADMIN_EMAIL: 'owner@example.test', MAIL_PROVIDER: 'none', MAIL_API_KEY: undefined, MAIL_FROM: undefined,
-  PENCIL_LOCAL_DEVELOPMENT: 'false', SEED_SAMPLE_DATA: 'false' } as unknown as WorkerBindings
+  PENCIL_LOCAL_DEVELOPMENT: 'false', SEED_SAMPLE_DATA: 'false',
+  RER_DEPLOY_FINGERPRINT: 'synthetic-mail-off-deployment', RER_DEPLOY_VERSION: '0.7.4',
+  RER_VERSION: { id: 'synthetic-mail-off-worker' } } as unknown as WorkerBindings
 const call = (path: string, body?: unknown) => worker.fetch(new Request(origin + path, { method: body === undefined ? 'GET' : 'POST',
   headers: { Host: 'pencil.example.test', Origin: origin, 'CF-Connecting-IP': '192.0.2.77', 'Content-Type': 'application/json' },
   ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), bindings, {} as ExecutionContext)
@@ -21,6 +23,13 @@ contract(['WS-003', 'OPER-003'], 'with mail off a Pencil deployment is ready wit
   try {
     expect((await call('/health')).status).toBe(200)
     expect((await call('/auth/bootstrap', { token: setup, displayName: 'Owner' })).status).toBe(303)
+    const proof = await worker.fetch(new Request(origin + '/auth/rer-mail-proof', { method: 'HEAD' }), bindings, {} as ExecutionContext)
+    expect(proof.status).toBe(200)
+    expect(proof.headers.get('rer-mail-proof')).toBe('rer-mail-proof/1')
+    expect(proof.headers.get('rer-mail-proof-availability')).toBe('none')
+    const unapproved = await call('/auth/rer-mail-proof', {})
+    expect(unapproved.status).toBe(403)
+    expect(await unapproved.json()).toEqual({ error: 'invalid_mail_proof' })
     expect((await call('/auth/magic-link', { email: 'owner@example.test' })).status).toBe(202)
     expect(fetcher).not.toHaveBeenCalled()
     // What `rer signin` writes into the deployment's own D1: only the token's digest, for the active owner.

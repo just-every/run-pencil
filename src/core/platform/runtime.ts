@@ -6,6 +6,9 @@ import { readManagementConfiguration, type ManagementConfiguration } from './man
 import { deploymentHealth } from './deployment-health'
 import { readAiProvider, type AiProvider } from './ai/provider'
 
+type MailProofDeployment = Pick<WorkerBindings,
+  'RER_DEPLOY_FINGERPRINT' | 'RER_DEPLOY_VERSION' | 'RER_VERSION' | 'RER_DEMO' | 'MAIL_PROVIDER' | 'MAIL_RELAY_URL'>
+
 export type PencilPlatform = {
   readonly database: PencilDatabase
   readonly formAssets: R2Bucket
@@ -15,6 +18,7 @@ export type PencilPlatform = {
   readonly management: ManagementConfiguration
   /** Which source, release and Worker version answer /health. */
   readonly deployment: ReturnType<typeof deploymentHealth>
+  readonly mailProofDeployment: MailProofDeployment
   fetchAsset(request: Request): Promise<Response>
   /** ai.provider.v1 for analysis: off until configured (WS-003); a local runtime uses the dev client server.dev.ts supplies. */
   readonly ai: AiProvider
@@ -30,6 +34,14 @@ export function createPencilPlatform(requestUrl: string, environment: WorkerBind
     configuration,
     management: readManagementConfiguration(environment),
     deployment: deploymentHealth(environment),
+    mailProofDeployment: {
+      RER_DEPLOY_FINGERPRINT: environment.RER_DEPLOY_FINGERPRINT,
+      RER_DEPLOY_VERSION: environment.RER_DEPLOY_VERSION,
+      RER_VERSION: environment.RER_VERSION,
+      RER_DEMO: environment.RER_DEMO,
+      MAIL_PROVIDER: environment.MAIL_PROVIDER,
+      MAIL_RELAY_URL: environment.MAIL_RELAY_URL,
+    },
     fetchAsset: (request) => environment.ASSETS.fetch(request),
     ai: readAiProvider(environment, configuration.isLocalDevelopment),
   }

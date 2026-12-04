@@ -99,6 +99,8 @@ Only the last step shows that email really arrives. A successful response from y
 
 Enter your email at `/signin` and choose **Send magic link**. The link in the email opens a confirmation page, and nothing happens until you choose **Confirm**. A link works once and expires after 15 minutes. Sign-in sessions last up to 30 days, and **Sign out** ends yours immediately. Pencil keeps no passwords.
 
+From the checkout that deployed Pencil, run `rer smoke --environment NAME --company-name NAME` to check the recorded Worker. For a live RER relay, Pencil uses the completed installation identity claim to verify the owner. Smoke reports the relay’s acceptance ID. With `MAIL_PROVIDER=none`, smoke reports that owner mail was skipped.
+
 ## Set up email
 
 Pencil sends sign-in links, invitations and reminders, and new-response notices and Daily digests to operators. Managed hosting through RER supplies the RER mail relay without a separate provider account or API key. On a first direct Cloudflare deploy, leave the provider unset for rer to supply a relay sender when available. If the deploy reports mail is off, use `rer signin` to sign in as the hosted owner.

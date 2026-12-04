@@ -12,6 +12,7 @@ export interface WorkerBindings {
   // The deploy identity rer deploy binds and checks on /health (Base deployment-health).
   readonly RER_DEPLOY_SOURCE?: string
   readonly RER_DEPLOY_FINGERPRINT?: string
+  readonly RER_DEPLOY_VERSION?: string
   readonly RER_VERSION?: { id: string }
   /** Managed delivery binds the release digest and active Worker version. */
   readonly RER_RELEASE_DIGEST?: string
