@@ -2,13 +2,48 @@
   "version": "0.7.4",
   "previousVersion": "0.7.3",
   "date": "2026-12-04",
-  "contractChanges": {},
+  "contractChanges": {
+    "HOME-001": {
+      "change": "changed",
+      "summary": "Company setup selects its first feedback form at the public root. Staff can change the selection.",
+      "was": "The owner chose which published form to show at the public root.",
+      "now": "Company setup selects its first feedback form at the public root. Staff can change the selection."
+    },
+    "WS-001": {
+      "change": "changed",
+      "summary": "Company setup saves the supplied IANA time zone. Manual setup still offers the browser’s zone.",
+      "was": "The manual setup screen offered the browser’s time zone as an editable default.",
+      "now": "Company setup saves the supplied IANA time zone. Manual setup still offers the browser’s zone."
+    },
+    "BRAND-001": {
+      "change": "changed",
+      "summary": "Company setup can save the business name with Pencil’s neutral style before the owner opens the app.",
+      "was": "The operator supplied the workspace’s business name during manual setup.",
+      "now": "Company setup can save the business name with Pencil’s neutral style before the owner opens the app."
+    },
+    "DASH-001": {
+      "change": "changed",
+      "summary": "Company setup creates one feedback form with zero responses and optional company topics. Manual workspaces start empty.",
+      "was": "Fresh workspaces started with an empty dashboard.",
+      "now": "Company setup creates one feedback form with zero responses and optional company topics. Manual workspaces start empty."
+    },
+    "FLOW-001": {
+      "change": "changed",
+      "summary": "Operator-created flows begin in draft. Company setup creates a published first revision and a matching editable draft.",
+      "was": "New flows started in draft and opened when an operator published them.",
+      "now": "Operator-created flows begin in draft. Company setup creates a published first revision and a matching editable draft."
+    }
+  },
   "proseChanges": [
-    "HOME-001",
-    "WS-001",
-    "BRAND-001",
-    "DASH-001",
-    "FLOW-001"
+    {
+      "document": "README.md",
+      "section": "Run it on your computer",
+      "change": "changed",
+      "date": "2026-12-04",
+      "summary": "The installation guide documents setup with a company profile.",
+      "was": "The owner entered the business name and time zone on /setup.",
+      "now": "An owner can instead pass the company profile to rer setup and open a named workspace with an editable feedback form."
+    }
   ],
   "extensionPointChanges": [],
   "migrations": [
