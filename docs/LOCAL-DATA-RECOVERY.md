@@ -63,7 +63,7 @@ Archives containing non-redacted excluded credentials are rejected on import.
 
 ## Recovery commands
 
-Use the public rer contract: create the private ignored exports directory (0700), run `rer export --output exports/installation.rer`, and verify the archive before changing installations. After explicitly confirmed `rer reset --yes`, restore into an empty canonical local database with `rer import --input exports/installation.rer --yes`. Then prepare fresh private settings with the retained owner's email, start `rer dev` and sign in through its private `RER_OPEN` owner link. Native credential hashes and owner records remain; plaintext credentials, captured mail and old notification eligibility do not. Public rer remote transfer is refused; the separate maintained owner command below handles deployed D1. Read OPERATIONS.md for effects and reset inventory.
+Use the public rer contract: create the private ignored exports directory (0700), run `rer export --output exports/installation.rer`, and verify the archive before changing installations. After explicitly confirmed `rer reset --yes`, restore into an empty canonical local database with `rer import --input exports/installation.rer`. Then prepare fresh private settings with the retained owner's email, start `rer dev` and sign in through its private `RER_OPEN` owner link. Native credential hashes and owner records remain; plaintext credentials, captured mail and old notification eligibility do not. Public rer remote transfer is refused; the separate maintained owner command below handles deployed D1. Read OPERATIONS.md for effects and reset inventory.
 
 
 ## Deployed D1 recovery

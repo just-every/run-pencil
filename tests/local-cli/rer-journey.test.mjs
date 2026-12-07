@@ -37,14 +37,16 @@ test('real rer setup, one-click sign-in, preserved owner/settings, confirmed res
   await writeFile(join(app.root, '.rer/deploy/receipt.json'), 'Synthetic deployment receipt');
   assert.equal((await app.run(['export', '--output', 'exports/before.rer'])).code, 0);
   const before = JSON.parse(await readFile(join(app.root, 'exports/before.rer'), 'utf8'));
+  const occupied = await app.run(['import', '--input', 'exports/before.rer']);
+  assert.notEqual(occupied.code, 0, 'import refuses a populated destination');
+  assert.ok(occupied.output.includes('NONEMPTY_TARGET'), 'the refusal names the occupied destination');
   assert.equal((await app.run(['reset', '--yes'])).code, 0);
   assert.equal(await readFile(join(app.root, '.rer/deploy/receipt.json'), 'utf8'), 'Synthetic deployment receipt');
-  assert.notEqual((await app.run(['import', '--input', 'exports/before.rer'])).code, 0, 'import requires confirmation');
   await writeFile(join(app.root, 'exports/corrupt.rer'), '{"private":"SYNTHETIC-private-archived-answer"}', { mode: 0o600 });
   const refused = await app.run(['import', '--input', 'exports/corrupt.rer', '--yes']);
   assert.notEqual(refused.code, 0); assert.equal(refused.output.includes('SYNTHETIC-private-archived-answer'), false);
   await assert.rejects(stat(join(app.root, '.wrangler/state/v3')), { code: 'ENOENT' }, 'invalid archive creates no destination');
-  assert.equal((await app.run(['import', '--input', 'exports/before.rer', '--yes'])).code, 0);
+  assert.equal((await app.run(['import', '--input', 'exports/before.rer'])).code, 0, 'an explicit import restores into the empty destination');
   assert.equal((await app.run(['export', '--output', 'exports/after.rer'])).code, 0);
   const after = JSON.parse(await readFile(join(app.root, 'exports/after.rer'), 'utf8'));
   assert.deepEqual(after.payload, before.payload, 'complete retained payload round trips');

@@ -66,6 +66,8 @@ The global rer installation is the launcher. Inside this checkout, rer uses the 
 
 `rer dev` installs locked dependencies and prepares a local owner on first launch, without a separate setup command. Optional `rer setup --owner-email owner@example.com --owner-name Owner` prepares a local owner with your chosen details; reruns preserve existing owner, data and exact private settings. Dev prints its health-gated application URL and opens signed in: it prints `RER_SIGNED_IN` (who the browser will be) and `RER_OPEN`, a link for this computer that carries this checkout's private dev key in its fragment. Open it and the app signs you in as the local owner and takes you to **`/setup`** to finish your business name and time zone; finished setup enters the app. Open the private `RER_OPEN` link to continue as the owner in one click. Local mail is silently suppressed. Use `rer dev --as operator` or `--as signed-out` to select a different dev persona. The product name and title read **Pencil Dev**, without an injected bar or captured-mail inbox.
 
+For a company install, pass `rer setup --answers FILE` an owner-only JSON file with a `company` object. On a fresh database, Pencil saves the company name and IANA time zone, publishes an anonymous feedback form at `/` and `/f/customer-feedback`, and opens the owner at `/app`. The business name can be up to 100 characters and cannot contain control characters. Supply `company.offers` as objects with a `name` to offer those topics as an optional question. The form accepts feedback without asking for contact details. Staff can edit it in Builder, review submissions in Results, and change the home selection in Settings. Audit log records the installer publication. Existing workspaces keep their settings and forms.
+
 `rer demo` runs a disposable, signed-in **Pencil Demo** with the Aurora Coffee sample workspace. Public reads run for real; mail and third-party effects return success without sending. Demo state lives in `.rer/demo/` and is removed on stop; the owner's `.wrangler/state` is preserved.
 
 Read the guide at `/docs` on your copy (its source is [docs/guide](docs/guide/overview.md)); `/` is the Lobby (**Finish setup** until first-run setup is confirmed, then **Sign in**), with `/pencil` redirecting there. An explicitly selected public landing flow in Settings keeps its existing respondent experience at `/`; Pencil's product page is the run site, run-pencil.com, built by `rer build --site`; published forms also keep their `/f/<slug>` links.
@@ -93,7 +95,7 @@ rer dev --stop
 rer preview --stop
 rer export --output exports/installation.rer
 rer reset --yes
-rer import --input exports/installation.rer --yes
+rer import --input exports/installation.rer
 rer setup --owner-email owner@example.com --owner-name Owner
 ```
 

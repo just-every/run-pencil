@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.7.4 — 2026-12-04
+
+Pencil pins rer 0.2.208 and refreshes its shared company-agent door. The inherited agent instructions cover setup, deployment and taking a later update.
+
+Setup with a company profile gives a fresh workspace the company’s name and time zone. It publishes an editable anonymous feedback form with optional topics from the company’s offerings. The owner opens directly to the dashboard, and the public form is available at `/`.
+
+Back up Pencil 0.7.3 before applying `0080_score_follow_ups.sql` through the normal upgrade runner. It adds staff follow-up rules and outcomes for low-scoring submissions.
+
 ## 0.7.3 — 2026-12-02
 
 Use the application name saved during setup (`src/branding.json`) in the signed-in header, setup page, browser title, and operator sign-in and invitation emails. Long names wrap cleanly at phone widths while keeping Dev/Demo labels visible. Pins `@runeditrun/rer` 0.2.175 and updates the shared agent door and mail adapters. First deploys can use the relay sender supplied by rer when no mail provider is selected.

@@ -43,7 +43,7 @@ export function auditDetails(kind: string, json: string): AuditRow['details'] {
   const countKeys: Record<string, string[]> = {
     'action.created': ['actions'], 'action.edited': ['fields'],
     'action.state_changed': ['actions'], 'action.verdict_recorded': ['actions'],
-    'action.measurement_recorded': ['measurements'], 'segment.deleted': ['segments'], 'flow.published': ['revision'],
+    'action.measurement_recorded': ['measurements'], 'segment.deleted': ['segments'], 'flow.published': ['revision'], 'first_run.applied': ['revision'],
     'contact.erased': ['contacts', 'participants', 'responses', 'answers', 'deliveries', 'attempts', 'consentEvents', 'localMessages'],
     'submission.status_changed': ['fields'], 'submission.assignment_changed': ['fields'],
     'submission.tags_changed': ['fields'], 'submission.note_added': ['fields'],

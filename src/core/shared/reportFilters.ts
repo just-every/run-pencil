@@ -1,7 +1,7 @@
 /** The same response selection drives results, the ledger and exports. */
 export type LedgerFilter = {
   deviceClass?: 'mobile' | 'tablet' | 'desktop' | 'unknown'
-  codeId?: string; workflowStatus?: string; workflowAssignee?: string; workflowTag?: string
+  codeId?: string; followUp?: 'open' | 'closed'; workflowStatus?: string; workflowAssignee?: string; workflowTag?: string
   search?: string; collectorId?: string; revisionId?: string
   source?: 'direct' | 'embed' | 'invitation' | 'unknown' | 'imported'
   participantStatus?: 'eligible' | 'opted-out' | 'bounced'

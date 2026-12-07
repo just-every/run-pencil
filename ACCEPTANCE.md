@@ -10,7 +10,7 @@ Hosted upgrade acceptance from released 0.2.0 is also blocked: rer 0.2.1 refuses
 
 ## Target acceptance
 
-CONTRACT.md now describes the complete form and survey product Pencil is building towards, so a buyer of Typeform, SurveyMonkey, Jotform or Google Forms could switch. Its 120 release-wall clauses have 117 done, 3 partial and 0 missing Status rows: `pnpm verify:contract` requires every one of them to have a passing tagged test. Its 132 target and push-further clauses (25 done, 58 partial, 49 missing) are not yet part of that wall. Across all 252 clauses, 142 are done, 61 partial and 49 missing. A build round takes a target clause, makes its acceptance evidence below pass through the named public door, tags those tests with `contract('ID', …)`, declares the clause in a `seed.json` capability, rewrites it in the active form in CONTRACT.md and moves it to done here. Receiver fixtures stand in for paid or network providers (Stripe, Twilio, Google, Microsoft, HubSpot, Salesforce, Slack, Mailchimp and the AI provider) exactly as the existing task and AI receivers do; live-provider receipts remain separate evidence.
+CONTRACT.md now describes the complete form and survey product Pencil is building towards, so a buyer of Typeform, SurveyMonkey, Jotform or Google Forms could switch. Its 120 release-wall clauses have 117 done, 3 partial and 0 missing Status rows: `pnpm verify:contract` requires every one of them to have a passing tagged test. Its 132 target and push-further clauses (25 done, 59 partial, 48 missing) are not yet part of that wall. Across all 252 clauses, 142 are done, 62 partial and 48 missing. A build round takes a target clause, makes its acceptance evidence below pass through the named public door, tags those tests with `contract('ID', …)`, declares the clause in a `seed.json` capability, rewrites it in the active form in CONTRACT.md and moves it to done here. Receiver fixtures stand in for paid or network providers (Stripe, Twilio, Google, Microsoft, HubSpot, Salesforce, Slack, Mailchimp and the AI provider) exactly as the existing task and AI receivers do; live-provider receipts remain separate evidence.
 
 Each entry gives the clause, its status, and the evidence that proves it: for published done clauses the tagged test files that `rer verify` runs, and for target clauses the journey or test that proves or will prove it, with current evidence and remaining obligations. Done targets retain their target grouping until activated in the release wall.
 
@@ -18,7 +18,7 @@ RSLT-006 remains done with a table-only guarantee; its displayed note copy is co
 
 ### Landing
 
-- HOME-001 — Public landing — done. Tagged tests: `tests/e2e/accessibility-foundation.spec.ts`, `tests/e2e/business-brand.spec.ts`, `tests/e2e/installed-home.spec.ts`, `tests/e2e/rendering-migration.spec.ts`, `tests/e2e/review-corrections.spec.ts`, `tests/runtime/brand.worker.test.ts`.
+- HOME-001 — Public landing — done. Tagged tests: `tests/e2e/accessibility-foundation.spec.ts`, `tests/e2e/business-brand.spec.ts`, `tests/e2e/installed-home.spec.ts`, `tests/e2e/rendering-migration.spec.ts`, `tests/e2e/review-corrections.spec.ts`, `tests/runtime/brand.worker.test.ts`. Evidence: `tests/e2e/accessibility-foundation.spec.ts`, `tests/e2e/business-brand.spec.ts`, `tests/e2e/installed-home.spec.ts`, `tests/runtime/first-run.worker.test.ts`
 
 ### Product site
 
@@ -45,13 +45,13 @@ RSLT-006 remains done with a table-only guarantee; its displayed note copy is co
 
 ### Workspace
 
-- WS-001 — Workspace time zone — done. Tagged tests: `tests/e2e/publication-zone.spec.ts`, `tests/runtime/access-foundation.worker.test.ts`, `tests/runtime/analysis-safety.worker.test.ts`, `tests/runtime/feedback-digest.worker.test.ts`, `tests/runtime/foundation.worker.test.ts`.
+- WS-001 — Workspace time zone — done. Tagged tests: `tests/e2e/publication-zone.spec.ts`, `tests/runtime/access-foundation.worker.test.ts`, `tests/runtime/analysis-safety.worker.test.ts`, `tests/runtime/feedback-digest.worker.test.ts`, `tests/runtime/foundation.worker.test.ts`. Evidence: `tests/e2e/publication-zone.spec.ts`, `tests/runtime/access-foundation.worker.test.ts`, `tests/runtime/analysis-safety.worker.test.ts`, `tests/runtime/first-run.worker.test.ts`
 - WS-002 — Sending hours — done. Tagged tests: `tests/runtime/access-foundation.worker.test.ts`, `tests/runtime/distribution.worker.test.ts`, `tests/runtime/feedback-digest.worker.test.ts`.
 - WS-003 — Optional externals are configuration, not degradation — done. Tagged tests: `tests/e2e/review-corrections.spec.ts`, `tests/runtime/optional-configuration.worker.test.ts`.
 
 ### Business branding
 
-- BRAND-001 — Saved business identity — done. Tagged tests: `tests/e2e/business-brand.spec.ts`, `tests/runtime/brand.worker.test.ts`.
+- BRAND-001 — Saved business identity — done. Tagged tests: `tests/e2e/business-brand.spec.ts`, `tests/runtime/brand.worker.test.ts`. Evidence: `tests/e2e/business-brand.spec.ts`, `tests/runtime/brand.worker.test.ts`, `tests/runtime/first-run.worker.test.ts`
 
 ### Form design themes (target)
 
@@ -59,7 +59,7 @@ RSLT-006 remains done with a table-only guarantee; its displayed note copy is co
 
 ### Dashboard
 
-- DASH-001 — First flow — done. Tagged tests: `tests/runtime/first-owner.worker.test.ts`.
+- DASH-001 — First flow — done. Tagged tests: `tests/runtime/first-owner.worker.test.ts`. Evidence: `tests/runtime/first-owner.worker.test.ts`, `tests/runtime/first-run.worker.test.ts`
 - DASH-002 — Flow list — done. Tagged tests: `tests/runtime/feedback-attention.worker.test.ts`, `tests/runtime/foundation.worker.test.ts`, `tests/runtime/journey.worker.test.ts`.
 
 ### Templates and generated forms (target)
@@ -70,7 +70,7 @@ RSLT-006 remains done with a table-only guarantee; its displayed note copy is co
 
 ### Flows
 
-- FLOW-001 — Lifecycle — done. Tagged tests: `tests/runtime/foundation.worker.test.ts`. Evidence: `tests/runtime/foundation.worker.test.ts`
+- FLOW-001 — Lifecycle — done. Tagged tests: `tests/runtime/foundation.worker.test.ts`. Evidence: `tests/runtime/foundation.worker.test.ts`, `tests/runtime/first-run.worker.test.ts`
 - FLOW-002 — Ordered steps — done. Tagged tests: `tests/e2e/journey.spec.ts`.
 - FLOW-003 — Question types — done. Tagged tests: `tests/e2e/new-question-types.spec.ts`, `tests/runtime/new-question-types.worker.test.ts`.
 - FLOW-004 — Saved edits — done. Tagged tests: `tests/e2e/review-corrections.spec.ts`.
@@ -326,7 +326,7 @@ RSLT-006 remains done with a table-only guarantee; its displayed note copy is co
 - PROG-001 — Program setup — partial. Acceptance: a Worker test creates a quarterly NPS program and a transactional CSAT program for overlapping contacts and asserts the fatigue rule suppresses the second survey inside the window. Today: NPS questions and an NPS template ship (`src/core/features/flows/templates.ts`, `tests/runtime/new-question-types.worker.test.ts`); programs do not.
 - PROG-002 — Transactional triggers — missing. Acceptance: a Worker test posts a HappyToHelp "ticket solved" event twice and asserts one CSAT invitation after the delay, with the ticket ID on the response and in the per-agent CSAT report.
 - PROG-003 — Score tracking — missing. Acceptance: a Worker test seeds a quarter of responses and asserts weekly NPS, its margin of error and the per-agent CSAT table against hand-computed values.
-- PROG-004 — Closed-loop follow-up — missing. Acceptance: a Worker test submits an identified detractor and asserts a follow-up item, a ticket created at the help-desk receiver fixture with the confirmed fields only, and a closed item counted in the follow-up rate.
+- PROG-004 — Closed-loop follow-up — partial. Acceptance: a Worker test submits an identified detractor and asserts a follow-up item, a ticket created at the help-desk receiver fixture with the confirmed fields only, and a closed item counted in the follow-up rate. Today: Per-form NPS, CSAT and CES rules open an assigned submission at release with a fixed deadline. The assignee sees the current email follow-up permission and can record outreach or close an item without contact. Results shows the share of qualifying responses contacted by their deadline for the selected cohort. External ticket and CRM task delivery remains open. Evidence: `tests/runtime/submissions.worker.test.ts` — “released low scores open one assigned follow-up per response and Results counts permitted outreach by its deadline”, `tests/e2e/score-follow-ups.spec.ts` — “an operator sets a score rule, reviews anonymous feedback and reads its on-time rate” Gap: Sending confirmed fields to a help-desk ticket or CRM account task and its receiver-fixture proof remain open.
 
 ### Integrations
 

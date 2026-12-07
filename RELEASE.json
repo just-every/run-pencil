@@ -1,17 +1,58 @@
 {
-  "version": "0.7.3",
-  "previousVersion": "0.7.2",
-  "date": "2026-12-02",
-  "contractChanges": {},
-  "proseChanges": [],
+  "version": "0.7.4",
+  "previousVersion": "0.7.3",
+  "date": "2026-12-04",
+  "contractChanges": {
+    "HOME-001": {
+      "change": "changed",
+      "summary": "Company setup selects its first feedback form at the public root. Staff can change the selection.",
+      "was": "The owner chose which published form to show at the public root.",
+      "now": "Company setup selects its first feedback form at the public root. Staff can change the selection."
+    },
+    "WS-001": {
+      "change": "changed",
+      "summary": "Company setup saves the supplied IANA time zone. Manual setup still offers the browser’s zone.",
+      "was": "The manual setup screen offered the browser’s time zone as an editable default.",
+      "now": "Company setup saves the supplied IANA time zone. Manual setup still offers the browser’s zone."
+    },
+    "BRAND-001": {
+      "change": "changed",
+      "summary": "Company setup can save the business name with Pencil’s neutral style before the owner opens the app.",
+      "was": "The operator supplied the workspace’s business name during manual setup.",
+      "now": "Company setup can save the business name with Pencil’s neutral style before the owner opens the app."
+    },
+    "DASH-001": {
+      "change": "changed",
+      "summary": "Company setup creates one feedback form with zero responses and optional company topics. Manual workspaces start empty.",
+      "was": "Fresh workspaces started with an empty dashboard.",
+      "now": "Company setup creates one feedback form with zero responses and optional company topics. Manual workspaces start empty."
+    },
+    "FLOW-001": {
+      "change": "changed",
+      "summary": "Operator-created flows begin in draft. Company setup creates a published first revision and a matching editable draft.",
+      "was": "New flows started in draft and opened when an operator published them.",
+      "now": "Operator-created flows begin in draft. Company setup creates a published first revision and a matching editable draft."
+    }
+  },
+  "proseChanges": [
+    {
+      "document": "README.md",
+      "section": "Run it on your computer",
+      "change": "changed",
+      "date": "2026-12-04",
+      "summary": "The installation guide documents setup with a company profile.",
+      "was": "The owner entered the business name and time zone on /setup.",
+      "now": "An owner can instead pass the company profile to rer setup and open a named workspace with an editable feedback form."
+    }
+  ],
   "extensionPointChanges": [],
   "migrations": [
     {
-      "id": "0080_roster_retirement.sql",
-      "buyerSteps": "Back up first. Apply through the normal upgrade runner, preserving the previous migration ledger."
+      "id": "0080_score_follow_ups.sql",
+      "buyerSteps": "Back up first, then apply through the normal upgrade runner with the existing migration ledger."
     }
   ],
   "breaking": false,
-  "publicReleaseNotes": "Use the application name saved during setup (`src/branding.json`) in the signed-in header, setup page, browser title, and operator sign-in and invitation emails. Long names wrap cleanly on phones while keeping Dev/Demo markers visible. Pins `@runeditrun/rer` 0.2.175. First deploys can use the relay sender supplied by rer when no mail provider is selected. An additive migration allows rosters to remember erasures as value-free digests.\n\nBack up Pencil 0.7.2 before updating in place and apply the pending migration using the normal upgrade runner.",
-  "agentUpdateInstructions": "Preserve src/branding.json, existing customizations and the applied migration ledger when upgrading. Back up first, then rebuild and apply the pending migration."
+  "publicReleaseNotes": "Pencil pins rer 0.2.208, refreshes the shared company-agent door and inherits the current agent instructions from Base. An empty sign-out POST can end the hosted demo copy. Setup with a company profile creates a named workspace and an editable anonymous feedback form with optional topics from the company’s offerings. This release also adds staff follow-up for low-scoring submissions. Back up before upgrading and apply 0080_score_follow_ups.sql through the normal upgrade runner.",
+  "agentUpdateInstructions": "Preserve company branding, first-run content, local customizations and the applied migration ledger. Back up and rehearse the upgrade on restored data before applying the score follow-up migration in place."
 }

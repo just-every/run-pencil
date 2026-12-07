@@ -71,7 +71,7 @@ const retained = {
   respondent_saves: 'privacy_email_hash response_context_json session_id revision_id token_hash command_key delivery_id delivery_email delivery_state current_step_id answers_json participant_id response_id completion_step_id expires_at created_at updated_at',
   // Operator workflow and internal notes are private product history; response erasure cascades all sidecars.
   submission_statuses: 'id flow_id name created_at',
-  submission_workflows: 'response_id status_id assignee_id version updated_at',
+  submission_workflows: 'response_id status_id assignee_id version updated_at follow_up_metric follow_up_score due_at contacted_at closed_at outcome',
   submission_tags: 'response_id tag',
   submission_notes: 'id response_id text author_id created_at',
   submission_write_assertions: 'ok',
@@ -130,7 +130,7 @@ const retained = {
   revision_link_previews: 'revision_id preview_json',
   flow_revisions: 'form_settings_json id flow_id number state title published_at created_at updated_at is_current admission_closed_at admission_close_reason deadline_at deadline_time_zone target_completed_responses policy_snapshot_json invitation_reserved_count',
   flow_steps: 'id revision_id position kind question_type prompt helper_text required created_at updated_at stable_id next_step_stable_id question_settings_json',
-  flows: 'id workspace_id slug title status draft_version last_activity_at created_at updated_at',
+  flows: 'id workspace_id slug title status draft_version last_activity_at created_at updated_at follow_up_metric follow_up_threshold follow_up_hours follow_up_assignee',
   invitation_launches: 'id workspace_id revision_id command_key policy_json actor_operator_id created_at',
   invitation_participants: 'id launch_id workspace_id revision_id contact_id email_snapshot name_snapshot sms_mobile_snapshot delivery_status response_status completed_at completion_step_id created_at',
   local_dev_inbox: 'id to_email expires_at created_at',

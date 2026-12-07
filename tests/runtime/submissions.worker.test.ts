@@ -1,3 +1,4 @@
+import { scoreFollowUpProof } from './score-follow-up-proof'
 import { matureLoad } from './load-time-fixture'
 import { applyD1Migrations, env, SELF, type D1Migration } from 'cloudflare:test'
 import { beforeAll, expect } from 'vitest'
@@ -139,3 +140,5 @@ contract(['WORK-001', 'BASE-ACCESS-004', 'BASE-DATA-003', 'BASE-OPS-005', 'IMPOR
   expect(await allStoredData()).not.toContain(importedNote)
   expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([])
 }, 90000)
+
+contract(['PROG-004'], 'released low scores open one assigned follow-up per response and Results counts permitted outreach by its deadline', () => scoreFollowUpProof(call, request), 90000)

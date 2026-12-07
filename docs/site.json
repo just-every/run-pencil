@@ -36,7 +36,6 @@
     { "source": "CLAUDE.md", "reason": "A one-line pointer to AGENTS.md for coding agents" },
     { "source": "CONTRACT.md", "reason": "Product requirement clauses, for maintainers and reviewers" },
     { "source": "DIVERGENCE.md", "reason": "Record of design decisions that depart from the starting documents, for maintainers" },
-    { "source": "HANDOVER.md", "reason": "Maintainer orientation and the current verification scope" },
     { "source": "OPERATIONS.md", "reason": "Maintainer operating description; the owner steps are in Install and run locally, Hosting on Cloudflare and Backup and restore" },
     { "source": "README.md", "reason": "The repository front page, with developer verification commands; the docs home is Overview" },
     { "source": "docs/FIRST-RELEASE.md", "reason": "Release scope, upgrade migrations and evidence boundaries for maintainers; the owner view is in the guide pages" },

@@ -4,6 +4,14 @@ import { canonicalTimeZone } from '../../shared/ianaTimeZone'
 
 export const primaryWorkspaceId = '01K4Y1NH8N5DGBZX7HBDV00PEN'
 
+export function validateWorkspaceSetup(name: unknown, timeZone: unknown) {
+  const businessName = typeof name === 'string' ? name.trim() : ''
+  if (!businessName || businessName.length > 100 || /[\x00-\x1f\x7f]/.test(businessName)) throw new ValidationError('Enter a business name of at most 100 characters without control characters.')
+  const zone = typeof timeZone === 'string' ? canonicalTimeZone(timeZone) : undefined
+  if (!zone) throw new ValidationError('Choose a valid IANA time zone, such as UTC or Australia/Brisbane.')
+  return { name: businessName, timeZone: zone }
+}
+
 export type WorkspaceSettings = {
   readonly id: string
   readonly name: string
@@ -65,11 +73,8 @@ export class WorkspaceService {
   }
 
   async completeSetup(workspaceId: string, name: string, timeZone: string) {
-    name = name.trim(); timeZone = timeZone.trim()
-    if (!name || name.length > 100 || /[\x00-\x1f\x7f]/.test(name)) throw new ValidationError('Enter a business name of at most 100 characters.')
-    const zone = canonicalTimeZone(timeZone)
-    if (!zone) throw new ValidationError('Choose a valid IANA time zone, such as UTC or Australia/Brisbane.')
-    if (!await this.repository.completeSetup(workspaceId, name, zone, new Date().toISOString())) throw new NotFoundError('The operator workspace no longer exists.')
+    const profile = validateWorkspaceSetup(name, timeZone)
+    if (!await this.repository.completeSetup(workspaceId, profile.name, profile.timeZone, new Date().toISOString())) throw new NotFoundError('The operator workspace no longer exists.')
   }
 
   async updateSettings(input: { workspaceId: string; timeZone: string; sendingWindowStart: string; sendingWindowEnd: string; embedAllowedOrigins?: string[]; reminderDelayHours?:number }) {

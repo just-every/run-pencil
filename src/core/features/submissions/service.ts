@@ -1,3 +1,5 @@
+import type { FollowUpOutcome, FollowUpRule } from './follow-up-model'
+import { saveFollowUpRule, recordFollowUp } from './follow-ups'
 import { ulid } from 'ulid'
 import { submissionBatch, bulkSubmissions } from './write'
 import { readSubmissions, submissionDetail, submissionOptions } from './read'
@@ -7,7 +9,11 @@ export class SubmissionService {
   constructor(private readonly db: D1Database) {}
   options(workspaceId: string, flowId: string) { return submissionOptions(this.db, workspaceId, flowId) }
   read(workspaceId: string, flowId: string, responseIds: string[]) { return readSubmissions(this.db, workspaceId, flowId, submissionReadSchema.parse({ responseIds }).responseIds) }
-  detail(workspaceId: string, flowId: string, responseId: string, notesOffset = 0) { return submissionDetail(this.db, workspaceId, flowId, responseId, notesOffset) }
+  detail(workspaceId: string, flowId: string, responseId: string, notesOffset: number, operatorId: string) { return submissionDetail(this.db, workspaceId, flowId, responseId, notesOffset, operatorId) }
+  saveRule(workspaceId: string, flowId: string, operatorId: string, rule: FollowUpRule | null) { return saveFollowUpRule(this.db, workspaceId, flowId, operatorId, rule) }
+  recordOutcome(workspaceId: string, flowId: string, responseId: string, operatorId: string, input: FollowUpOutcome) {
+    return recordFollowUp(this.db, workspaceId, flowId, responseId, operatorId, input)
+  }
   async createStatus(workspaceId: string, flowId: string, operatorId: string, name: string): Promise<{ status: SubmissionStatus }> {
     name = submissionStatusSchema.parse({ name }).name
     const id = ulid(), now = new Date().toISOString()

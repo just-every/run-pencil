@@ -1,3 +1,4 @@
+import { openScoreFollowUp } from '../submissions'
 import { resultSummary, type LedgerFilter } from '../reporting'
 import { responseErasureStatements } from './erasure'
 import { ungovernedSaveSql } from '../retention'
@@ -240,6 +241,7 @@ export class ResponseRepository {
         .bind(answer.id, id, answer.stepId, answer.valueJson, answer.createdAt, answer.updatedAt, auditId)),
     ]
     if (!input.payment) statements.push(
+      openScoreFollowUp(this.binding, id, input.now, replaced, auditId),
       this.binding.prepare(`UPDATE invitation_participants SET response_status = 'completed', completed_at = ?, completion_step_id = ? WHERE id = (SELECT participant_id FROM responses WHERE id = ?) AND ${replaced}`).bind(input.now, input.completionStepId, id, auditId),
       this.binding.prepare(`UPDATE mail_deliveries SET status = 'cancelled', reason = 'Response completed.', updated_at = ? WHERE kind = 'reminder' AND status = 'pending' AND participant_id = (SELECT participant_id FROM responses WHERE id = ?) AND ${replaced}`).bind(input.now, id, auditId),
       this.binding.prepare(`UPDATE flow_revisions SET admission_closed_at = COALESCE(admission_closed_at, ?), admission_close_reason = COALESCE(admission_close_reason, 'target'), updated_at = ?
@@ -354,6 +356,7 @@ export class ResponseRepository {
         )
       `).bind(input.completedAt, input.completedAt, response.flowId, response.revisionId),
     ]
+    if (released && !input.payment) statements.push(openScoreFollowUp(this.binding, response.id, input.completedAt))
     statements.push(
       this.binding.prepare(`INSERT INTO audit_entries (id,workspace_id,kind,actor_operator_id,subject_type,subject_id,details_json,created_at)
         SELECT ?,workspace_id,'response.quarantined',NULL,'flow-revision',revision_id,json_object('defence',quarantine_reason),?
@@ -396,6 +399,7 @@ export class ResponseRepository {
             WHERE p.flow_id = r.flow_id AND p.mode = 'immediately' AND o.workspace_id = r.workspace_id
           ), 'digestOperatorIds', (SELECT json_group_array(json_object('operatorId',p.operator_id,'epoch',p.epoch)) FROM digest_preferences p JOIN operators o ON o.id=p.operator_id WHERE p.flow_id=r.flow_id AND p.enabled=1 AND o.workspace_id=r.workspace_id)), 'pending', ?, NULL, NULL, ?, ?, r.notification_eligible FROM responses r
         WHERE r.id = ? AND EXISTS (SELECT 1 FROM audit_entries WHERE id = ?)`).bind(`outbox-release-${input.responseId}`, `response.completed:${input.responseId}`, input.now, input.now, input.now, input.responseId, auditId),
+      openScoreFollowUp(this.binding, input.responseId, input.now, 'EXISTS(SELECT 1 FROM audit_entries WHERE id=?)', auditId),
     ])
     // Reporting triggers also write rows; identify the response transition itself.
     return results[1].results.length === 1 && results[1].results[0].id === input.responseId

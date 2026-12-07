@@ -14,6 +14,8 @@ declare const __PENCIL_UPGRADE_FIXTURE_QUERIES__: string[]
 declare const __PENCIL_UPGRADE_CHECKS__: UpgradeCheck[]
 
 let priorAudience:unknown,priorLaunches:unknown,priorConsent:unknown
+const workflowRows = 'SELECT response_id, status_id, assignee_id, version, updated_at FROM submission_workflows ORDER BY response_id'
+let priorWorkflows: unknown[]
 let priorResponses: Array<{ id: string; source: string; started_at: string | null; session_id: string; completed_at: string }>
 const hasUpgradeInput = __PENCIL_PREVIOUS_CORE_MIGRATIONS__.length > 0 && __PENCIL_UPGRADE_FIXTURE_QUERIES__.length > 0
 
@@ -35,6 +37,7 @@ describe.skipIf(!hasUpgradeInput)('declared release migration in a Workers D1 ru
     priorLaunches=(await env.DB.prepare('SELECT id,revision_id,command_key,policy_json FROM invitation_launches ORDER BY id').all()).results
     priorConsent=(await env.DB.prepare('SELECT * FROM contact_consent_events ORDER BY id').all()).results
     priorResponses=(await env.DB.prepare('SELECT id,source,started_at,session_id,completed_at FROM responses ORDER BY id').all<typeof priorResponses[number]>()).results
+    priorWorkflows = (await env.DB.prepare(workflowRows).all()).results
     await applyD1Migrations(env.DB, __PENCIL_CORE_MIGRATIONS__)
   })
 
@@ -43,6 +46,10 @@ describe.skipIf(!hasUpgradeInput)('declared release migration in a Workers D1 ru
     const launches=(await env.DB.prepare('SELECT id,revision_id,command_key,policy_json FROM invitation_launches ORDER BY id').all()).results
     const consent=(await env.DB.prepare('SELECT * FROM contact_consent_events ORDER BY id').all()).results
     expect(contacts).toEqual(priorAudience);expect(launches).toEqual(priorLaunches);expect(consent).toEqual(priorConsent)
+    expect(priorWorkflows.length).toBeGreaterThan(0)
+    expect((await env.DB.prepare(workflowRows).all()).results).toEqual(priorWorkflows)
+    expect(await env.DB.prepare('SELECT COUNT(*) FROM flows WHERE follow_up_metric IS NOT NULL').first('COUNT(*)')).toBe(0)
+    expect(await env.DB.prepare('SELECT COUNT(*) FROM submission_workflows WHERE due_at IS NOT NULL').first('COUNT(*)')).toBe(0)
     expect(priorResponses.length).toBeGreaterThan(0)
     expect((await env.DB.prepare('SELECT id,source,started_at,session_id,completed_at,device_class FROM responses ORDER BY id').all()).results).toEqual(priorResponses.map(response => ({ ...response, device_class: null })))
     expect(await env.DB.prepare("SELECT id FROM distribution_contacts WHERE id='erased-before-upgrade'").first()).toBeNull()

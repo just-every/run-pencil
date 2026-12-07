@@ -34,7 +34,7 @@ function fixture() {
   insert('oa_external_identities', { issuer: 'https://historical.example.test', subject: 'preserved-owner-association', operator_id: 'operator' });
   insert('local_fixture_initializations', { id: 'sample-data', initialized_at: stamp });
   insert('integration_connections', { kind: 'analysis', sealed: 'synthetic-private-ciphertext', updated_at: stamp });
-  insert('flows', { id: 'flow', workspace_id: 'workspace', slug: 'recovery-review', title: 'Synthetic recovery', status: 'closed', draft_version: 3, last_activity_at: stamp, created_at: stamp, updated_at: stamp });
+  insert('flows', { id: 'flow', workspace_id: 'workspace', slug: 'recovery-review', follow_up_metric: 'csat', follow_up_threshold: 2, follow_up_hours: 24, follow_up_assignee: 'operator', title: 'Synthetic recovery', status: 'closed', draft_version: 3, last_activity_at: stamp, created_at: stamp, updated_at: stamp });
   for (const [id, number, current] of [['old-revision', 1, 0], ['revision', 2, 1]]) {
     insert('flow_revisions', { id, flow_id: 'flow', number, state: 'published', title: `Revision ${number}`, published_at: stamp, created_at: stamp, updated_at: stamp, is_current: current, admission_closed_at: stamp, admission_close_reason: 'manual', policy_snapshot_json: '{"rule":"synthetic"}' });
     insert('revision_link_previews', { revision_id: id, preview_json: JSON.stringify({title: `Revision ${number}`, description: '', image: null, allowIndexing: false, background: '#fbfaf6'}) });
@@ -49,6 +49,8 @@ function fixture() {
   for(let number=1;number<=102;number++)insert('response_versions',{response_id:'completed',number,answers_json:JSON.stringify([{stepId:'question',value:`Synthetic answer ${number}`}]),context_json:JSON.stringify({prefill:{'stable-question':`version ${number}`},calculations:{total:number*2}}),created_at:stamp});
   insert('response_edit_links',{hash:'synthetic-pencil-edit-token-hash',response_id:'completed',version:1,expires_at:stamp,created_at:stamp});
   for(const kind of ['slack','teams'])insert('integration_connections',{kind,sealed:'synthetic-pencil-private-chat-ciphertext',updated_at:stamp});
+  insert('submission_workflows', { response_id: 'completed', status_id: 'done', assignee_id: 'operator', version: 2, updated_at: stamp,
+    follow_up_metric: 'csat', follow_up_score: 2, due_at: stamp, closed_at: stamp, outcome: 'Reviewed internally.' });
   insert('answer_alert_evaluations',{response_id:'completed',created_at:stamp});
   insert('answer_alert_deliveries',{id:'synthetic-pencil-alert',response_id:'completed',rule_id:'synthetic-pencil-rule',rule_name:'Synthetic rule',operator_id:'operator',status:'pending',idempotency_key:'synthetic-pencil-alert-key',attempts:1,first_attempt_at:stamp,last_attempt_at:stamp,available_at:stamp,armed:1,created_at:stamp,updated_at:stamp});
   insert('answer_alert_attempts',{id:'synthetic-pencil-alert-attempt',delivery_id:'synthetic-pencil-alert',ordinal:1,event:'started',created_at:stamp});
@@ -147,6 +149,8 @@ const archiveCase1 = { name: "full current-data roundtrip preserves prefill mark
     assert.deepEqual(database.prepare("SELECT number,answers_json,context_json FROM response_versions WHERE response_id='completed' ORDER BY number").all().map(row=>({number:row.number,answers:JSON.parse(row.answers_json),context:JSON.parse(row.context_json)})),Array.from({length:102},(_,index)=>({number:index+1,answers:[{stepId:'question',value:`Synthetic answer ${index+1}`}],context:{prefill:{'stable-question':`version ${index+1}`},calculations:{total:(index+1)*2}}})));
     assert.equal(database.prepare('SELECT count(*) AS n FROM response_edit_links').get().n,0);
     assert.deepEqual({...database.prepare("SELECT status,armed,attempts FROM answer_alert_deliveries WHERE id='synthetic-pencil-alert'").get()},{status:'pending',armed:0,attempts:1});
+    assert.equal(database.prepare("SELECT follow_up_hours FROM flows WHERE follow_up_assignee='operator' AND follow_up_metric='csat'").get().follow_up_hours, 24);
+    assert.equal(database.prepare("SELECT outcome FROM submission_workflows WHERE response_id='completed' AND closed_at=due_at AND contacted_at IS NULL").get().outcome, 'Reviewed internally.');
     assert.equal(database.prepare("SELECT count(*) AS n FROM answer_alert_evaluations WHERE response_id='completed'").get().n,1);
     assert.equal(database.prepare("SELECT count(*) AS n FROM answer_alert_attempts WHERE delivery_id='synthetic-pencil-alert'").get().n,1);
     assert.equal(database.prepare("SELECT armed FROM chat_form_links WHERE id='synthetic-pencil-chat-link'").get().armed,0);
