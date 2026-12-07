@@ -29,15 +29,22 @@ export function registerAuthRoutes(app: Hono<WorkerEnvironment>, services: Penci
   app.all('/auth/*', async context => {
     if (!exposed.has(context.req.path)) return new Response('Not found', { status: 404, headers: securityHeaders() })
     let request = context.req.raw
-    // The hosted demo forwards an empty POST when the visitor ends the copy.
-    if (context.req.path === '/auth/signout' && request.method === 'POST'
-      && request.body === null && !request.headers.has('content-type')) {
-      const headers = new Headers(request.headers)
-      headers.delete('content-length')
-      headers.set('content-type', 'application/json')
-      request = new Request(request, { headers, body: '{}' })
-    }
     try {
+      // The hosted demo forwards the sign-out POST as received. Its empty
+      // body can arrive as a stream at the application Worker.
+      if (context.req.path === '/auth/signout' && request.method === 'POST'
+        && !request.headers.has('content-type')) {
+        const body = request.body?.getReader()
+        const first = await body?.read()
+        if (first && !first.done) {
+          void body?.cancel().catch(() => {})
+          throw new AuthError('unsupported_media_type', 415)
+        }
+        const headers = new Headers(request.headers)
+        headers.delete('content-length')
+        headers.set('content-type', 'application/json')
+        request = new Request(request.url, { method: 'POST', headers, body: '{}' })
+      }
       const query = readParameters(new URL(request.url).searchParams)
       if (request.method === 'POST') {
         if ('token' in query) return invalid()

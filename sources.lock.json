@@ -5537,7 +5537,7 @@
       "executable": false
     },
     "src/core/features/auth/routes.ts": {
-      "sha256": "bdb66d902ba4e01ed51040df5ad4347c1eb100e87db4ea41f6b96195eb2ad74d",
+      "sha256": "d4b39425e184480b705a608e26dad3da542a9b50f494b05754dbe11d358a9c91",
       "executable": false
     },
     "src/core/features/auth/service.ts": {
@@ -9537,7 +9537,7 @@
       "executable": false
     },
     "tests/runtime/base-auth.worker.test.ts": {
-      "sha256": "3359530b9a0d92a3e543f8e713722b8d6c071383453bf004553e30a3324076ef",
+      "sha256": "fbbac8a2fb5e9d2d7ea835443fa632b0b0bdb5435d94172d9802804f5057c81d",
       "executable": false
     },
     "tests/runtime/brand.worker.test.ts": {
