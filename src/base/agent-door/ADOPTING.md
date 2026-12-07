@@ -1029,6 +1029,16 @@ fixture module and fail when their value or client is absent. Audit verification
 checks each client's own agent, sponsor, client ID and null Business consent;
 Business credential and consent negatives still use the Business credential.
 
+For a named write client that must be denied event reads, declare
+`"eventWitness": {"type":"record.changed","resourceScope":"records:read"}`
+on its journey step. Prepare a fresh record that the step will actually change.
+The verifier reads through the Business conformance principal using only
+`events:read` and the optional resource read scope. It checks that the write
+client gets HTTP 403 for the same method and that a new event names the
+declared type, the writer and its sponsor. Both reads participate in ordinary
+audit reconciliation. Steps without this declaration keep their caller's
+post-write event snapshot.
+
 The initial unanswered-policy round can return only clients: its refusal probes
 use unresolved arguments just as they do for `$from` references. Successful
 journeys require the real prepared values. Later preparation runs with the

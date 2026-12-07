@@ -28,19 +28,28 @@ export function registerAuthRoutes(app: Hono<WorkerEnvironment>, services: Penci
   const getRuntime = typeof runtime === 'function' ? runtime : () => runtime
   app.all('/auth/*', async context => {
     if (!exposed.has(context.req.path)) return new Response('Not found', { status: 404, headers: securityHeaders() })
+    let request = context.req.raw
+    // The hosted demo forwards an empty POST when the visitor ends the copy.
+    if (context.req.path === '/auth/signout' && request.method === 'POST'
+      && request.body === null && !request.headers.has('content-type')) {
+      const headers = new Headers(request.headers)
+      headers.delete('content-length')
+      headers.set('content-type', 'application/json')
+      request = new Request(request, { headers, body: '{}' })
+    }
     try {
-      const query = readParameters(new URL(context.req.url).searchParams)
-      if (context.req.method === 'POST') {
+      const query = readParameters(new URL(request.url).searchParams)
+      if (request.method === 'POST') {
         if ('token' in query) return invalid()
         const schema = postSchemas[context.req.path]
-        if (schema && !schema.safeParse(await readInput(context.req.raw.clone())).success) return invalid()
+        if (schema && !schema.safeParse(await readInput(request.clone())).success) return invalid()
       }
     } catch (error) {
       if (error instanceof AuthError && error.status !== 400) return Response.json({ error: error.code }, { status: error.status, headers: securityHeaders() })
       return invalid()
     }
-    if (context.req.path === '/auth/owner-signin') return ownerSignInResponse(context.req.raw, context.get('platform').databaseBinding, nativeAuthConfiguration(getRuntime(context)))
-    const response = await createAuthHandler(getServices(context).auth.native)(context.req.raw)
+    if (context.req.path === '/auth/owner-signin') return ownerSignInResponse(request, context.get('platform').databaseBinding, nativeAuthConfiguration(getRuntime(context)))
+    const response = await createAuthHandler(getServices(context).auth.native)(request)
     if (response?.status === 400 && response.headers.get('content-type')?.includes('application/json')) return invalid()
     if (response && context.req.path === '/auth/magic-link') {
       // Base revokes failed deliveries before reporting mail_unavailable. Exposing

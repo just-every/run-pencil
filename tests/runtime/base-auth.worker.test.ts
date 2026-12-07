@@ -68,9 +68,15 @@ contract(['BASE-ACCESS-001','OPER-003','BASE-SECRET-001'], 'Base bootstraps once
     const cookie = responses.find(response => response.status === 303)!.headers.get('set-cookie')!
     expect(cookie).toContain('; Secure'); expect(cookie).toContain('HttpOnly'); expect(cookie).toContain('SameSite=Lax')
     expect(await env.DB.prepare('SELECT count(*) n FROM oa_sessions').first()).toEqual({ n: 2 })
-    expect((await run('/api/app/dashboard', undefined, cookie.split(';')[0])).status).toBe(200)
-    expect((await run('/auth/signout', {}, cookie.split(';')[0])).status).toBe(204)
-    expect((await run('/api/app/dashboard', undefined, cookie.split(';')[0])).status).toBe(401)
+    const sessionCookie = cookie.split(';')[0]
+    const signOutWithoutBody = (requestOrigin: string) => raw(new Request(origin + '/auth/signout', {
+      method: 'POST',
+      headers: { Origin: requestOrigin, Cookie: sessionCookie },
+    }))
+    expect((await signOutWithoutBody('https://other.example.test')).status).toBe(403)
+    expect((await run('/api/app/dashboard', undefined, sessionCookie)).status).toBe(200)
+    expect((await signOutWithoutBody(origin)).status).toBe(204)
+    expect((await run('/api/app/dashboard', undefined, sessionCookie)).status).toBe(401)
     expect((await run('/api/app/dashboard', undefined, 'pencil_operator_session=old-credential')).status).toBe(401)
     expect((await run('/auth/operator/role', { operatorId: product!.id, role: 'admin' }, first)).status).toBe(404)
   } finally { fetcher.mockRestore() }
