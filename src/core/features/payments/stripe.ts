@@ -111,7 +111,7 @@ export function stripeClient(origin: string, secretKey: string) {
     },
     expireCheckoutSession: (id: string) => call<CheckoutSession>('POST', `/v1/checkout/sessions/${encodeURIComponent(id)}/expire`, new URLSearchParams()),
     retrieveCheckoutSession: (id: string) => call<CheckoutSession>('GET', `/v1/checkout/sessions/${encodeURIComponent(id)}`),
-    listCheckoutSessions: () => call<{ data: CheckoutSession[] }>('GET', '/v1/checkout/sessions?limit=1'),
+    checkListAccess: (resource: 'checkout/sessions' | 'charges' | 'refunds') => call<void>('GET', `/v1/${resource}?limit=1`),
   }
 }
 

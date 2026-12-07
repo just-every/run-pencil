@@ -136,5 +136,6 @@ export async function refundWebhook(repo: RefundRepository, payment: PaymentRow,
     }
   }
   // The refund list shows each Dashboard refund by id, even on an old webhook subscription.
-  return reconcile(repo, payment, stripe, {event, method, named, refundId})
+  const reported = refundId ? statusOf(event.type === 'refund.failed' ? 'failed' : object.status) : undefined
+  return reconcile(repo, payment, stripe, {event, method, named, refundId, reported})
 }

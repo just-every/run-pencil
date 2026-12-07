@@ -10,7 +10,7 @@ A refund can be requested again after Stripe rejects, fails or cancels it. Penci
 
 Back up Pencil 0.7.3 before applying `0080_score_follow_ups.sql` and `0081_refund_attempts.sql` through the normal upgrade runner. 0080 adds staff follow-up rules and outcomes for low-scoring submissions. 0081 keeps every recorded refund total and carries each open refund reservation forward. A reservation left by 0.7.3 stays until Stripe’s `refund.created` event names both that request and the refund it made. A `charge.refunded` event or a refund of the same amount does not release it. Stripe keeps events for 30 days, and `stripe events resend` delivers one again once the endpoint listens for `refund.created`. Pencil counts every refund Stripe has completed either way. With no such event the reservation stays. The guide’s refund section says how to establish what the request did before any refund is issued in the Stripe Dashboard.
 
-An existing Stripe webhook endpoint keeps working with the events it has. Adding `refund.created` and `refund.failed` to it is recommended. The restricted key needs write access to Refunds, which 0.7.3 refunds already used.
+An existing Stripe webhook endpoint keeps working with the events it has. Adding `refund.created` and `refund.failed` to it is recommended. The restricted key needs write access to Refunds (already used by 0.7.3 refunds) and read access to Charges.
 
 ## 0.7.3 — 2026-12-02
 

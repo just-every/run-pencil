@@ -202,9 +202,19 @@ export class PaymentService {
   async testConnection() {
     const connection = await this.connections.payment()
     if (!connection) throw new ValidationError('Save a Stripe key and webhook signing secret first.')
-    try { await stripeClient(this.options.apiOrigin, connection.secretKey).listCheckoutSessions() } catch (error) {
-      throw new ValidationError(!(error instanceof StripeRequestError) ? 'Stripe could not be reached. Try again.' : error.status === 401 ? 'Stripe refused the key. Check that it is complete and still active.'
-        : `Stripe refused the key (${error.status}${error.code ? `, ${error.code}` : ''}). Give the restricted key write access to Checkout Sessions.`)
+    const stripe = stripeClient(this.options.apiOrigin, connection.secretKey)
+    const checks = [
+      ['checkout/sessions', 'write access to Checkout Sessions'],
+      ['charges', 'read access to Charges'],
+      ['refunds', 'write access to Refunds'],
+    ] as const
+    for (const [resource, permission] of checks) {
+      try { await stripe.checkListAccess(resource) } catch (error) {
+        if (!(error instanceof StripeRequestError)) throw new ValidationError('Stripe could not be reached. Try again.')
+        if (error.status === 401) throw new ValidationError('Stripe refused the key. Check that it is complete and still active.')
+        if (error.status === 403) throw new ValidationError(`Give the restricted key ${permission}.`)
+        throw new ValidationError(`Stripe could not test the connection (${error.status}). Try again.`)
+      }
     }
     return { message: `Stripe accepted the ${connection.secretKey.startsWith('rk_') ? 'restricted' : 'secret'} key in ${connection.secretKey.includes('_live_') ? 'live' : 'test'} mode.` }
   }

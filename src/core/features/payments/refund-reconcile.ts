@@ -14,7 +14,7 @@ export const capturedAmount = (payment: PaymentRow) => payment.total ?? payment.
 /** What the Stripe event behind a read says for itself, beyond the list.
  * `refundId` identifies the subject of a refund event. `named` holds the request's idempotency key
  * and, for a creation event, the ID of the refund it created. */
-type Source = { event: RefundEvent; method?: { type?: string; last4?: string }; refundId?: string; named?: { key: string; refundId?: string } }
+type Source = { event: RefundEvent; method?: { type?: string; last4?: string }; refundId?: string; reported?: RefundStatus; named?: { key: string; refundId?: string } }
 
 const stale = { status: 400 as const, outcome: 'refund-list-stale' }
 const mismatch = { status: 400 as const, outcome: 'refund-mismatch' }
@@ -60,6 +60,9 @@ export async function reconcile(repo: RefundRepository, payment: PaymentRow, str
   const expected = [...attempts.map(row => row.stripe_id), ...known.map(row => row.stripe_id), source.refundId]
   if (expected.some(id => id && !refunds.some(refund => refund.id === id))) return stale
   if (!refunds.length && source.event.type === 'charge.refunded') return stale
+  // A refund event reports its refund's status. A list showing that refund at an earlier status is behind the event.
+  const order = { pending: 0, succeeded: 1, failed: 2, canceled: 2 }, subject = refunds.find(refund => refund.id === source.refundId)
+  if (subject && source.reported && order[statusOf(subject.status)] < order[source.reported]) return stale
   const settled = new Map<RefundAttempt, StripeRefund>(), others: StripeRefund[] = []
   for (const refund of refunds) {
     const key = refund.metadata?.pencil_refund_attempt

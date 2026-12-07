@@ -853,7 +853,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "3e4fcf73218ec9022041c2201408423630c8b07c865588945bfd97833c39863b",
+      "sha256": "47234cce722f9f141bb054c0144e3db3e1b1eba15ebc1c2584da69892de4b3fa",
       "executable": false
     },
     "CLAIMS.md": {
@@ -1545,7 +1545,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "1fcd8fbac9a808fb1d6ff4d7a602478933461dbc4e84218a81a0864a55e24261",
+      "sha256": "51e411654ecddcc85ce9f21c4752e5bc4659aca4e7bc8c19a3a8ee8d4ee96655",
       "executable": false
     },
     "rer-project.json": {
@@ -7001,7 +7001,7 @@
       "executable": false
     },
     "src/core/features/payments/refund-reconcile.ts": {
-      "sha256": "cfac216f0cfb2dbcfc005044dcd9a2ee8ba2578c0525276b27d4d7885d435257",
+      "sha256": "71fb87a4bf027f25218bac8bd27ff9b0b56d38ae88d31e0b5b2fe1246e5b1e17",
       "executable": false
     },
     "src/core/features/payments/refund-repository.ts": {
@@ -7009,7 +7009,7 @@
       "executable": false
     },
     "src/core/features/payments/refunds.ts": {
-      "sha256": "75929813fdb8de9061abbabf33ef6b20a12b39361b0606f2ca30099dc86fcd75",
+      "sha256": "e84609fb387707315ebecb19451b810dec66c34f299032d50482444c1d2cd5ed",
       "executable": false
     },
     "src/core/features/payments/repository.ts": {
@@ -7021,11 +7021,11 @@
       "executable": false
     },
     "src/core/features/payments/service.ts": {
-      "sha256": "3f92e45cb3b83f03facf992fd7db9ceeedba98e5bf8b890e788aa93a61be5eb3",
+      "sha256": "19ad026a2dbbbf42d723b8df969460a7b18a0d319330a6713382d4d419b85ce1",
       "executable": false
     },
     "src/core/features/payments/stripe.ts": {
-      "sha256": "0753515efc78de9eb0110c9eb8746d7163994e0f5c0a6862ff4354f1512df19b",
+      "sha256": "9ab653d57542d0755a3c0716ac65397e9dbf4bfbda9c67df74e99593f8937784",
       "executable": false
     },
     "src/core/features/payments/ui/index.ts": {
@@ -9825,7 +9825,11 @@
       "executable": false
     },
     "tests/runtime/refund-recovery.ts": {
-      "sha256": "02368ea82e1c5329631f6f3c3693679c5e733b6b662dce3c93f0664c6c2076a8",
+      "sha256": "30a9438c902d8054a9fc693cffcab92036b4a79c0bea542055b3f72754a993d9",
+      "executable": false
+    },
+    "tests/runtime/refund-status-lag.ts": {
+      "sha256": "7a6768a771f5aff2c726a14490dccd518e77d8aa44afd7a5cca8cd9ab4e149fc",
       "executable": false
     },
     "tests/runtime/refund-unresolved.ts": {
@@ -9893,7 +9897,7 @@
       "executable": false
     },
     "tests/runtime/stripe-receiver.global.ts": {
-      "sha256": "9dcb350c1045798a96fbae84edbbc5f9e9d9ad5e577f3e7a64cd4c412c944092",
+      "sha256": "0dc7119bbbd3f62f5cfc1c16df22a276bf381cf8b19041e8da8ab0a3d5f71747",
       "executable": false
     },
     "tests/runtime/studio-scenario.ts": {

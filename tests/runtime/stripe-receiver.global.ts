@@ -10,8 +10,9 @@ export type StripeSession = { invoice?:string;subscription?:string; id: string; 
 export type StripeRefundStatus = 'pending' | 'succeeded' | 'failed' | 'canceled'
 /** `server-error` and `rate-limited` fail before the endpoint runs, so Stripe keeps no result. `server-error-cached` fails inside it. */
 export type StripeRefundMode = StripeRefundStatus | 'server-error' | 'server-error-cached' | 'rate-limited' | 'drop' | 'drop-after-create' | 'slow'
-/** `stale` leaves the payment's refunds out of the list, and `omit` leaves out the named ones. `page-error` fails every page after the first. */
-export type StripeRefundListMode = { mode: 'ok' | 'stale' | 'page-error'; pageSize?: number; omit?: string[] }
+/** `stale` leaves the payment's refunds out of the list, and `omit` leaves out the named ones. `page-error` fails every page after the first.
+ * `asOf` serves earlier statuses for the named refunds in this payment's list while the charge stays current. */
+export type StripeRefundListMode = { mode: 'ok' | 'stale' | 'page-error'; pageSize?: number; omit?: string[]; asOf?: Record<string, StripeRefundStatus> }
 export type StripeRefund = { id: string; object: 'refund'; charge: string; payment_intent: string; amount: number; currency: 'usd'; created: number; status: StripeRefundStatus; metadata: Record<string, string> }
 /** A counts pending and succeeded refunds, B counts every refund, and C counts succeeded refunds. */
 export type StripeChargeRefundedModel = 'A' | 'B' | 'C'
@@ -163,7 +164,11 @@ export default async function setup(project: TestProject) {
       if (list.mode === 'page-error' && after) return json(response, 500, { error: { type: 'api_error', message: 'synthetic-pencil-c47-8' } })
       const rows = list.mode === 'stale' ? [] : refundsFor(intent).filter(refund => !list.omit?.includes(refund.id)).reverse()
       const start = after ? rows.findIndex(refund => refund.id === after) + 1 : 0
-      return json(response, 200, { object: 'list', data: rows.slice(start, start + size), has_more: start + size < rows.length })
+      const data = rows.slice(start, start + size).map(refund => {
+        const status = list.asOf?.[refund.id]
+        return status === undefined ? refund : { ...refund, status }
+      })
+      return json(response, 200, { object: 'list', data, has_more: start + size < rows.length })
     }
     if(request.method==='GET' && ['/v1/charges','/v1/refunds'].includes(url.pathname)) {
       const data = url.pathname === '/v1/refunds' ? refundsFor(null)
