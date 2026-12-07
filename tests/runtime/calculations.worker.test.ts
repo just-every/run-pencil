@@ -873,5 +873,4 @@ contract(['PAY-002','PAY-005','PAY-003','PAY-004'], 'preserves signed tax and di
     expect((await b.call(`/api/app/responses/${receipt.responseId}`,{},{method:'DELETE'})).status).toBe(204)
     expect(await env.DB.prepare('SELECT response_id FROM response_payments WHERE response_id=?').bind(receipt.responseId).first()).toBeNull()
   }
-
-})
+}, 90_000)

@@ -1,19 +1,28 @@
 import { env } from 'cloudflare:test'
 import { createWorkerApp } from '../../src/core/app/worker'
 import { createPencilPlatform } from '../../src/core/platform/runtime'
-import type { StripeRefund, StripeRefundListMode, StripeRefundMode, StripeRefundStatus, StripeRequest, StripeSession } from './stripe-receiver.global'
+import type { StripeCharge, StripeChargeRefundedModel, StripeRefund, StripeRefundListMode, StripeRefundMode, StripeRefundStatus, StripeRequest, StripeSession } from './stripe-receiver.global'
 
 // PAY-001 test edge only: the loopback Stripe stand-in from the global setup and events signed as Stripe signs them.
 const origin = (env as unknown as { STRIPE_API_ORIGIN: string }).STRIPE_API_ORIGIN
 // Marked example credentials: a short Stripe-shaped key and a signing secret named as examples.
 export const stripeKey = 'rk_test_example1'
 export const webhookSecret = 'whsec_example_worker_signing_secret'
-export type { StripeRefund, StripeRefundMode, StripeSession }
+export type { StripeChargeRefundedModel, StripeRefund, StripeRefundMode, StripeSession }
 
 export const stripe = {
   async state() { return (await fetch(`${origin}/__control/state`)).json() as Promise<{ requests: StripeRequest[]; sessions: Record<string, StripeSession>; refunds: StripeRefund[] }> },
   /** The respondent pays on the hosted page, or the session times out unpaid. */
   async settle(action: 'complete' | 'expire', id: string) { return (await fetch(`${origin}/__control/${action}/${id}`, { method: 'POST' })).json() as Promise<StripeSession> },
+  async charge(id: string) {
+    const response = await fetch(`${origin}/v1/charges/${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${stripeKey}` } })
+    if (!response.ok) throw new Error(`Could not read Stripe charge ${id}.`)
+    return response.json() as Promise<StripeCharge>
+  },
+  async setChargeRefundedModel(paymentIntent: string, model: StripeChargeRefundedModel) {
+    const response = await fetch(`${origin}/__control/charge-refunded-model`, { method: 'POST', body: JSON.stringify({ paymentIntent, model }) })
+    if (!response.ok) throw new Error(`Could not configure Stripe charge refunded model ${model}.`)
+  },
   async setRefundMode(paymentIntent: string, mode: StripeRefundMode) {
     const response = await fetch(`${origin}/__control/refund-mode`, { method: 'POST', body: JSON.stringify({ paymentIntent, mode }) })
     if (!response.ok) throw new Error(`Could not configure Stripe refund mode ${mode}.`)

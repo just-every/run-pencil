@@ -101,6 +101,7 @@ export async function refundWebhook(repo: RefundRepository, payment: PaymentRow,
   // A charge event can name the request that refunded the charge. It carries no refund, so it ties none to a request.
   let named: {key: string; refundId?: string} | undefined = event.type === 'charge.refunded' && requestKey ? {key: requestKey} : undefined
   if (event.type !== 'charge.refunded') {
+    if (!refundId) return {status: 400 as const, outcome: 'refund-mismatch'}
     const attempts = await repo.attempts(payment.responseId)
     const metadata = object.metadata as {pencil_refund_attempt?: unknown} | undefined
     const key = metadata?.pencil_refund_attempt ?? requestKey
@@ -108,10 +109,11 @@ export async function refundWebhook(repo: RefundRepository, payment: PaymentRow,
     // Stripe's creation event for a refund names the request that made it. Nothing else ties a refund to a 0.7.3
     // request, which sent its key and no metadata.
     const legacy = !attempt && event.type === 'refund.created' ? attempts.find(row => !row.stripe_id && legacyAttempt(row) && row.id === requestKey) : undefined
-    if ((attempt ?? legacy) && (!refundId || object.amount !== (attempt ?? legacy)!.amount || object.currency !== 'usd')) return {status: 400 as const, outcome: 'refund-mismatch'}
+    const matched = attempt ?? legacy
+    if (matched && (object.amount !== matched.amount || object.currency !== 'usd')) return {status: 400 as const, outcome: 'refund-mismatch'}
     if (attempt) {
       const status = statusOf(event.type === 'refund.failed' ? 'failed' : object.status)
-      return {status: 200 as const, outcome: await repo.apply(payment, event, [{key: attempt.id, stripeId: refundId!, status}])}
+      return {status: 200 as const, outcome: await repo.apply(payment, event, [{key: attempt.id, stripeId: refundId, status}])}
     }
     // The 0.7.3 request's refund may already count toward the total as one made elsewhere, so the refund list
     // moves it to the request in one step.
@@ -126,15 +128,13 @@ export async function refundWebhook(repo: RefundRepository, payment: PaymentRow,
   const type = details?.type === 'card' || details?.type === 'us_bank_account' ? details.type : undefined
   const digits = type && details?.[type]?.last4
   const method = {type, last4: typeof digits === 'string' && /^\d{4}$/.test(digits) ? digits : undefined}
-  let chargeTotal: number | undefined
   if (event.type === 'charge.refunded') {
-    const captured = capturedAmount(payment)
-    const counted = object.amount_refunded ?? (object.refunded === true ? captured : undefined)
-    if (typeof counted !== 'number' || !Number.isSafeInteger(counted) || counted < 0 || counted > captured) {
+    // A lifetime aggregate can exceed capture after earlier refunds fail. Only identified successes are booked.
+    const counted = object.amount_refunded ?? (object.refunded === true ? capturedAmount(payment) : undefined)
+    if (typeof counted !== 'number' || !Number.isSafeInteger(counted) || counted < 0) {
       return {status: 400 as const, outcome: 'invalid-refund-amount'}
     }
-    chargeTotal = counted
   }
   // The refund list shows each Dashboard refund by id, even on an old webhook subscription.
-  return reconcile(repo, payment, stripe, {event, method, named, refundId, chargeTotal})
+  return reconcile(repo, payment, stripe, {event, method, named, refundId})
 }

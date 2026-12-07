@@ -12,13 +12,24 @@ export const statusOf = (status: unknown): RefundStatus =>
 export const capturedAmount = (payment: PaymentRow) => payment.total ?? payment.providerAmount ?? payment.amount
 
 /** What the Stripe event behind a read says for itself, beyond the list.
- * `refundId` is the refund a refund event is about. `chargeTotal` is the amount a charge event reported when
- * it was made. `named` is the request an event says it came from, by idempotency key, with the
- * refund that request created when the event is that refund's creation. */
-type Source = { event: RefundEvent; method?: { type?: string; last4?: string }; refundId?: string; chargeTotal?: number; named?: { key: string; refundId?: string } }
+ * `refundId` identifies the subject of a refund event. `named` holds the request's idempotency key
+ * and, for a creation event, the ID of the refund it created. */
+type Source = { event: RefundEvent; method?: { type?: string; last4?: string }; refundId?: string; named?: { key: string; refundId?: string } }
 
 const stale = { status: 400 as const, outcome: 'refund-list-stale' }
 const mismatch = { status: 400 as const, outcome: 'refund-mismatch' }
+
+/** The charge may count successes, pending plus successes, or every refund ever created.
+ * If none fits, the pages and the current charge cannot describe the same refund history. */
+function fitsCharge(refunds: StripeRefund[], current: number) {
+  let succeeded = 0, pending = 0, all = 0
+  for (const refund of refunds) {
+    all += refund.amount
+    if (refund.status === 'succeeded') succeeded += refund.amount
+    if (refund.status === 'pending') pending += refund.amount
+  }
+  return current === succeeded || current === succeeded + pending || current === all
+}
 
 /** Bring one payment's refund attempts and total in line with Stripe's list of its refunds.
  *
@@ -30,29 +41,25 @@ const mismatch = { status: 400 as const, outcome: 'refund-mismatch' }
  *
  * The list can only add evidence. An attempt with no refund of its own stays reserved whatever the list omits
  * and however long ago it was requested: no refund listed is not a refund that failed. A list that lacks a
- * refund Pencil holds by id or the refund the event is about is incomplete. A nonempty list must agree with
- * the current charge total. An empty list is incomplete if the charge event counted refunds. The outside total
- * falls only when a refund Pencil counted by id fails, is canceled, or moves to the attempt that made it. */
+ * refund Pencil holds by id or the refund the event is about is incomplete. A nonempty list must fit a possible
+ * reading of the current charge total. A charge.refunded event itself is evidence of at least one refund.
+ * The outside total falls only when a refund Pencil counted by id fails, is canceled, or moves to the attempt that made it. */
 export async function reconcile(repo: RefundRepository, payment: PaymentRow, stripe: ReturnType<typeof stripeClient>, source: Source) {
   const intent = payment.paymentIntentId!
-  let refunds: StripeRefund[], currentTotal: number | undefined
+  let refunds: StripeRefund[]
   try {
     refunds = await stripe.refundsForIntent(intent)
     // Between the charge event and delivery, a refund can appear, fail, or be canceled.
     if (refunds.length) {
       const charge = refunds[0].charge
       if (!charge || refunds.some(refund => refund.charge !== charge)) return mismatch
-      currentTotal = await stripe.chargeRefunded(charge, intent)
+      if (!fitsCharge(refunds, await stripe.chargeRefunded(charge, intent))) return stale
     }
   } catch { return { status: 400 as const, outcome: 'refund-list-unavailable' } }
   const attempts = await repo.attempts(payment.responseId), known = await repo.others(payment.responseId)
   const expected = [...attempts.map(row => row.stripe_id), ...known.map(row => row.stripe_id), source.refundId]
   if (expected.some(id => id && !refunds.some(refund => refund.id === id))) return stale
-  const chargeRefunded = refunds.filter(refund => refund.status === 'pending' || refund.status === 'succeeded')
-    .reduce((sum, refund) => sum + refund.amount, 0)
-  if (currentTotal !== undefined && chargeRefunded !== currentTotal) return stale
-  // The event can still expose an empty list that is missing refund records.
-  if (!refunds.length && (source.chargeTotal ?? 0) > 0) return stale
+  if (!refunds.length && source.event.type === 'charge.refunded') return stale
   const settled = new Map<RefundAttempt, StripeRefund>(), others: StripeRefund[] = []
   for (const refund of refunds) {
     const key = refund.metadata?.pencil_refund_attempt

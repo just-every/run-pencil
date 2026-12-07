@@ -3,6 +3,7 @@ import { expect } from 'vitest'
 import { deliver, stripe, stripeEvent } from './payment-fixture'
 import { type Door, minute, posts, refundCases, settled } from './refund-cases'
 import { refundEvidence } from './refund-evidence'
+import { unresolvedRefunds } from './refund-unresolved'
 import { refundWebhookRecovery } from './refund-webhook-recovery'
 
 const hour = 3600
@@ -183,69 +184,6 @@ export async function refundRecovery(door: Door) {
     expect(await p.totals()).toEqual(settled(1000, 1))
     record[`never_ran_${mode}`] = { first, other, early, retry, totals: await p.totals() }
   }
-  // Stripe failed inside the request and keeps that 500 for the key. Stripe calls this outcome indeterminate.
-  // Every repeat inside the window gets the same 500. After the window nothing more is sent: neither a day nor
-  // a year nor an empty refund list releases the amount. A Dashboard refund made for another reason is booked
-  // beside it. The owner is told not to refund again until Stripe has shown what the request did.
-  {
-    const p = await payment(), first = await p.lost('server-error-cached', 1000)
-    await p.passes(minute)
-    const again = await p.refund(1000)
-    expect(again).toMatchObject({ status: 400, posts: 1, keys: first.keys })
-    expect(await p.totals()).toEqual(settled(0, 0))
-    await p.passes(25 * hour)
-    await stripe.expireRefundKeys(p.intent)
-    await stripe.refundOutsidePencil(p.intent, 300)
-    expect(await deliver(await p.chargeRefunded())).toMatchObject({ status: 200, outcome: 'applied' })
-    expect(await p.totals()).toEqual(settled(300, 1))
-    const held = await p.held([1000, 1000, 500])
-    expect(held.message).toContain(first.keys[0])
-    await p.passes(year)
-    await p.held([1000])
-    expect(await p.totals()).toEqual(settled(300, 1))
-    // The owner waits, as told. Stripe's incident recovery then creates the refund for that request, and its
-    // event carries the request's key. The ledger shows the one $10 refund the owner asked for, and the payment
-    // can be refunded again.
-    const late = await stripe.refundOutsidePencil(p.intent, 1000, undefined, { pencil_refund_attempt: first.keys[0]! })
-    expect(await deliver(await stripeEvent('refund.created', late))).toMatchObject({ status: 200, outcome: 'applied' })
-    expect(await p.totals()).toEqual(settled(1300, 2))
-    const next = await p.refund(500)
-    expect(next).toMatchObject({ status: 200, posts: 1 })
-    expect(await p.totals()).toEqual(settled(1800, 3))
-    record.cached_500_then_late_success = { first, again, held, intent: { asked: 1000, returnedByStripe: late.amount, refundsCarryingItsKey: (await p.refunds()).filter(row => row.metadata.pencil_refund_attempt === first.keys[0]).length }, next, totals: await p.totals() }
-  }
-  // The same late success with no event delivered. Stripe shows no refund for the payment, and the owner, as
-  // told, issues none. The owner's next request reads the late refund from Stripe's list: $10 asked, $10 returned.
-  {
-    const p = await payment(), first = await p.lost('server-error-cached', 1000)
-    await p.passes(25 * hour)
-    await stripe.expireRefundKeys(p.intent)
-    const held = await p.held([1000])
-    expect(await p.totals()).toEqual(settled(0, 0))
-    await stripe.refundOutsidePencil(p.intent, 1000, undefined, { pencil_refund_attempt: first.keys[0]! })
-    const retry = await p.refund(1000)
-    expect(retry).toMatchObject({ status: 200, posts: 0, message: expect.stringContaining('No second refund') })
-    expect(await p.totals()).toEqual(settled(1000, 1))
-    const returned = (await p.refunds()).filter(row => row.status === 'succeeded').reduce((sum, row) => sum + row.amount, 0)
-    record.cached_500_late_success_from_list = { held, intent: { asked: 1000, returnedByStripe: returned }, retry, totals: await p.totals() }
-  }
-  // Stripe never answers for the request. The amount stays reserved for good. Once Stripe has shown that the
-  // request made no refund, the owner refunds in the Stripe Dashboard, and Pencil books that refund from Stripe
-  // while still sending nothing itself.
-  {
-    const p = await payment(), first = await p.lost('drop', 1000)
-    await p.passes(25 * hour)
-    await stripe.expireRefundKeys(p.intent)
-    const held = await p.held([1000, 1000])
-    expect(held.message).toContain(first.keys[0])
-    await stripe.refundOutsidePencil(p.intent, 1000)
-    expect(await deliver(await p.chargeRefunded())).toMatchObject({ status: 200, outcome: 'applied' })
-    await p.passes(year)
-    await p.held([1000, 500])
-    expect(await p.totals()).toEqual(settled(1000, 1))
-    expect((await p.refunds()).some(row => row.metadata.pencil_refund_attempt === first.keys[0])).toBe(false)
-    record.never_answered_dashboard_refund = { held, totals: await p.totals() }
-  }
   // Stripe's refusal of a first request is an outcome: no money moved and the next request is a new one. A
   // refusal of a repeated request is not, because it cannot speak for the first send. That amount stays reserved
   // and the same key completes the refund once Stripe accepts it.
@@ -363,8 +301,11 @@ export async function refundRecovery(door: Door) {
     expect(await q.totals()).toEqual(settled(1000, 1))
     record.outside = { failedLater: await p.totals(), processing, pendingThenSucceeded: await q.totals() }
   }
-  Object.assign(record, await refundEvidence(payment))
-  await refundWebhookRecovery(payment)
+  for (const model of ['A', 'B', 'C'] as const) {
+    const modeledPayment = () => payment(model)
+    record[model] = { ...await unresolvedRefunds(modeledPayment), ...await refundEvidence(modeledPayment, model) }
+    await refundWebhookRecovery(modeledPayment, model)
+  }
   // Across every case the period reconciliation agrees with Stripe, and erasing a payment removes its refund records.
   let pencil = 0, refunded = 0
   for (const row of payments) { const totals = await row.totals(); pencil += totals.pencil; refunded += totals.stripe }
@@ -373,8 +314,8 @@ export async function refundRecovery(door: Door) {
   expect(reconciled).toMatchObject({ pencil: payments.length * 4000 - refunded, providerPaid: payments.length * 4000, providerRefunded: refunded, mismatch: false })
   record.reconciliation = reconciled
   for (const row of payments) expect((await door.call(`/api/app/responses/${row.responseId}`, {}, { method: 'DELETE' })).status).toBe(204)
-  const erased = payments.map(() => '?').join(','), ids = payments.map(row => row.responseId)
-  expect(await env.DB.prepare(`SELECT (SELECT COUNT(*) FROM payment_refund_attempts WHERE response_id IN (${erased})) AS attempts,
-    (SELECT COUNT(*) FROM payment_other_refunds WHERE response_id IN (${erased})) AS others`).bind(...ids, ...ids).first()).toEqual({ attempts: 0, others: 0 })
+  const ids = JSON.stringify(payments.map(row => row.responseId))
+  expect(await env.DB.prepare(`SELECT (SELECT COUNT(*) FROM payment_refund_attempts WHERE response_id IN (SELECT value FROM json_each(?1))) AS attempts,
+    (SELECT COUNT(*) FROM payment_other_refunds WHERE response_id IN (SELECT value FROM json_each(?1))) AS others`).bind(ids).first()).toEqual({ attempts: 0, others: 0 })
   return record
 }

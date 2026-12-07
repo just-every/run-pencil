@@ -1,5 +1,5 @@
 import { expect } from 'vitest'
-import { deliver, stripe, stripeEvent } from './payment-fixture'
+import { deliver, stripe, stripeEvent, type StripeChargeRefundedModel } from './payment-fixture'
 import { minute, type RefundCase, settled } from './refund-cases'
 import { mixedStatusRefunds } from './refund-mixed-status'
 
@@ -7,7 +7,7 @@ import { mixedStatusRefunds } from './refund-mixed-status'
  * both, never from a refund that merely fits. The amount counted for refunds made outside Pencil survives a list
  * that is empty or incomplete on the owner's route and on the webhook route, and falls only with a refund Pencil
  * counted by id, once. */
-export async function refundEvidence(payment: RefundCase) {
+export async function refundEvidence(payment: RefundCase, model: StripeChargeRefundedModel) {
   const record: Record<string, unknown> = {}
   const returned = async (p: Awaited<ReturnType<RefundCase>>, except: string[] = []) =>
     (await p.refunds()).filter(row => row.status === 'succeeded' && !except.includes(row.id)).reduce((sum, row) => sum + row.amount, 0)
@@ -25,6 +25,7 @@ export async function refundEvidence(payment: RefundCase) {
     expect(await deliver(await stripeEvent('refund.updated', failed))).toMatchObject({ status: 200, outcome: 'applied' })
     expect(await p.totals()).toEqual(settled(1000, 2))
     const held = await p.held([1000, 500])
+    expect(held.message).toContain(key)
     // The Dashboard refund's own creation event names no request of Pencil's, and an update is not a creation.
     expect(await deliver(await stripeEvent('refund.created', failed))).toMatchObject({ status: 200 })
     expect(await deliver(await stripeEvent('refund.updated', own, { request: named }))).toMatchObject({ status: 200 })
@@ -100,6 +101,28 @@ export async function refundEvidence(payment: RefundCase) {
     expect(await p.totals()).toEqual(settled(1000, 4))
     record.stale_owner_route = { empty, partial, held, totals: await p.totals() }
   }
+  // A recent, unbound reservation can retry once the complete Stripe list accounts for an unseen Dashboard refund.
+  {
+    const p = await payment()
+    await stripe.refundOutsidePencil(p.intent, 400)
+    expect(await deliver(await p.chargeRefunded())).toMatchObject({ status: 200, outcome: 'applied' })
+    const lost = await p.lost('server-error', 1000)
+    expect(lost).toMatchObject({ status: 400, posts: 1, keys: [expect.any(String)] })
+    const unseen = await stripe.refundOutsidePencil(p.intent, 200)
+    await stripe.setRefundList(p.intent, { mode: 'ok', omit: [unseen.id] })
+    await p.passes(2 * minute)
+    const shortList = await p.refund(1000)
+    const beforeRetry = await p.totals()
+    expect(shortList).toMatchObject({ status: 400, posts: 0, keys: [], message: expect.stringContaining('could not read') })
+    expect(beforeRetry).toEqual({ pencil: 400, stripe: 600, stripeRefunds: 2 })
+
+    await stripe.setRefundList(p.intent, { mode: 'ok' })
+    const retry = await p.refund(1000)
+    expect(retry).toMatchObject({ status: 200, posts: 1, keys: lost.keys })
+    const totals = await p.totals()
+    expect(totals).toEqual(settled(1600, 3))
+    record.short_list_open_unbound = { lost, shortList, beforeRetry, retry, totals }
+  }
   // The webhook route. The payment's only request was refused on its first send, so Pencil holds no refund of its
   // own. A $35 Dashboard refund is booked. Later events for it meet an empty list and are refused for redelivery.
   {
@@ -150,6 +173,6 @@ export async function refundEvidence(payment: RefundCase) {
     expect(await q.totals()).toEqual(settled(300, 2))
     record.total_booked_before_identity = { retry, totals: [await p.totals(), await q.totals()] }
   }
-  record.mixed_status_list = await mixedStatusRefunds(payment)
+  record.mixed_status_list = await mixedStatusRefunds(payment, model)
   return record
 }

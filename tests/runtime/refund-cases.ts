@@ -1,6 +1,6 @@
 import { env, type D1Migration } from 'cloudflare:test'
 import { expect } from 'vitest'
-import { stripe, stripeEvent } from './payment-fixture'
+import { stripe, stripeEvent, type StripeChargeRefundedModel } from './payment-fixture'
 
 declare const __PENCIL_CORE_MIGRATIONS__: D1Migration[]
 export type Door = {
@@ -15,8 +15,9 @@ export const posts = async (intent: string) => (await stripe.state()).requests.f
  * touched only to simulate records carried forward from Pencil 0.7.3 and time passing. */
 export function refundCases(door: Door) {
   const payments: Array<{ responseId: string; totals: () => Promise<{ pencil: number; stripe: number }> }> = []
-  const payment = async () => {
+  const payment = async (model: StripeChargeRefundedModel = 'A') => {
     const paid = await door.pay(), { responseId, intent, charge } = paid
+    await stripe.setChargeRefundedModel(intent, model)
     const refunds = async () => (await stripe.state()).refunds.filter(row => row.payment_intent === intent)
     const ledger = async () => {
       const row = (await (await door.call('/api/app/payments')).json() as { payments: Array<{ responseId: string; state: string; refundedAmount: number }> }).payments.find(row => row.responseId === responseId)!
@@ -32,11 +33,9 @@ export function refundCases(door: Door) {
       const rows = await refunds()
       return { pencil: (await ledger()).refunded, stripe: rows.filter(row => row.status === 'succeeded').reduce((sum, row) => sum + row.amount, 0), stripeRefunds: rows.length }
     }
-    /** Stripe's charge event, counting the refunds that are pending or succeeded as it is made. */
-    const chargeRefunded = async (request?: { id: string; idempotency_key: string }, at?: number) => stripeEvent('charge.refunded', {
-      id: charge, object: 'charge', payment_intent: intent,
-      amount_refunded: (await refunds()).filter(row => row.status === 'pending' || row.status === 'succeeded').reduce((sum, row) => sum + row.amount, 0),
-    }, { request, at })
+    /** Snapshot the current Charge under this payment's provider model when Stripe creates the event. */
+    const chargeRefunded = async (request?: { id: string; idempotency_key: string }, at?: number) =>
+      stripeEvent('charge.refunded', await stripe.charge(charge), { request, at })
     /** A partial refund Pencil 0.7.3 booked from the charge total, including its original ledger movement. */
     const partiallyRefundedBeforeUpgrade = async (amount: number, created: number) => {
       const carry = __PENCIL_CORE_MIGRATIONS__.find(row => row.name.startsWith('0081_'))!.queries

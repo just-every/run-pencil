@@ -13,6 +13,11 @@ export type StripeRefundMode = StripeRefundStatus | 'server-error' | 'server-err
 /** `stale` leaves the payment's refunds out of the list, and `omit` leaves out the named ones. `page-error` fails every page after the first. */
 export type StripeRefundListMode = { mode: 'ok' | 'stale' | 'page-error'; pageSize?: number; omit?: string[] }
 export type StripeRefund = { id: string; object: 'refund'; charge: string; payment_intent: string; amount: number; currency: 'usd'; created: number; status: StripeRefundStatus; metadata: Record<string, string> }
+/** A counts pending and succeeded refunds, B counts every refund, and C counts succeeded refunds. */
+export type StripeChargeRefundedModel = 'A' | 'B' | 'C'
+export type StripeCharge = { id: string; object: 'charge'; payment_intent: string | null; amount_refunded: number }
+
+const activeRefund = (refund: StripeRefund) => refund.status === 'pending' || refund.status === 'succeeded'
 
 function metadataFrom(form: Record<string, string>) {
   return Object.fromEntries(Object.entries(form).flatMap(([name, value]) => {
@@ -29,6 +34,7 @@ export default async function setup(project: TestProject) {
   const refundKeysRunning = new Set<string>()
   const refundModes = new Map<string, StripeRefundMode>()
   const refundLists = new Map<string, StripeRefundListMode>()
+  const chargeRefundedModels = new Map<string, StripeChargeRefundedModel>()
   let origin = ''
   const read = (request: IncomingMessage) => new Promise<string>(resolve => { let body = ''; request.setEncoding('utf8'); request.on('data', chunk => { body += chunk }); request.on('end', () => resolve(body)) })
   const json = (response: ServerResponse, status: number, value: unknown) => { response.writeHead(status, { 'content-type': 'application/json' }); response.end(JSON.stringify(value)) }
@@ -36,9 +42,14 @@ export default async function setup(project: TestProject) {
   const intentFor=(session:StripeSession)=>session.payment_intent??(session.invoice?'synthetic-pencil-'+(Number(session.invoice.split('-').at(-1))+1000):null)
   const chargeFor = (session: StripeSession) => `ch_test_${session.id.slice(8)}`
   const refundsFor = (intent: string | null) => [...refunds.values()].filter(refund => !intent || refund.payment_intent === intent)
-  const chargeRefundedAmount = (intent: string | null) => refundsFor(intent)
-    .filter(refund => refund.status === 'pending' || refund.status === 'succeeded')
-    .reduce((sum, refund) => sum + refund.amount, 0)
+  const charge = (session: StripeSession): StripeCharge => {
+    const intent = intentFor(session)
+    const model = intent === null ? 'A' : chargeRefundedModels.get(intent) ?? 'A'
+    const rows = intent === null ? [] : refundsFor(intent)
+    const counted = model === 'B' ? rows : rows.filter(model === 'C' ? refund => refund.status === 'succeeded' : activeRefund)
+    return { id: chargeFor(session), object: 'charge', payment_intent: intent,
+      amount_refunded: counted.reduce((sum, refund) => sum + refund.amount, 0) }
+  }
   const server = createServer(async (request, response) => {
     const body = await read(request), url = new URL(request.url ?? '/', origin)
     if (url.pathname === '/__control/refund-mode') {
@@ -50,6 +61,12 @@ export default async function setup(project: TestProject) {
     if (url.pathname === '/__control/refund-list') {
       const { paymentIntent, ...list } = JSON.parse(body) as StripeRefundListMode & { paymentIntent: string }
       refundLists.set(paymentIntent, list)
+      return json(response, 200, { configured: true })
+    }
+    if (url.pathname === '/__control/charge-refunded-model') {
+      const { paymentIntent, model } = JSON.parse(body) as { paymentIntent: string; model: StripeChargeRefundedModel }
+      if (model !== 'A' && model !== 'B' && model !== 'C') return refuse(response, 400, 'Unknown charge refund model.')
+      chargeRefundedModels.set(paymentIntent, model)
       return json(response, 200, { configured: true })
     }
     if (url.pathname === '/__control/expire-refund-keys') {
@@ -73,7 +90,7 @@ export default async function setup(project: TestProject) {
       return json(response, 200, { backdated: true })
     }
     if (url.pathname === '/__control/reset') {
-      sessions.clear(); keys.clear(); refunds.clear(); refundKeys.clear(); refundModes.clear(); refundLists.clear(); requests.length = 0
+      sessions.clear(); keys.clear(); refunds.clear(); refundKeys.clear(); refundModes.clear(); refundLists.clear(); chargeRefundedModels.clear(); requests.length = 0
       return json(response, 200, { reset: true })
     }
     if (url.pathname === '/__control/state') return json(response, 200, { requests, sessions: Object.fromEntries(sessions), refunds: [...refunds.values()] })
@@ -119,7 +136,9 @@ export default async function setup(project: TestProject) {
         if (mode === 'slow') await new Promise(resolve => setTimeout(resolve, 300))
         if (mode === 'server-error-cached') return json(response, 500, save(500, { error: { type: 'api_error', message: 'synthetic-pencil-c47-7' } }))
         const session = [...sessions.values()].find(row => row.payment_status === 'paid' && intentFor(row) === intent)
-        if (!session || !Number.isSafeInteger(amount) || amount < 1 || chargeRefundedAmount(intent) + amount > session.amount_total) return refuse(response, 400, 'Refund exceeds capture.')
+        // Pending and succeeded refunds reserve the capture regardless of how the charge reports them.
+        const reserved = refundsFor(intent).filter(activeRefund).reduce((sum, refund) => sum + refund.amount, 0)
+        if (!session || !Number.isSafeInteger(amount) || amount < 1 || reserved + amount > session.amount_total) return refuse(response, 400, 'Refund exceeds capture.')
         const refund: StripeRefund = {
           id: `re_test_${crypto.randomUUID().replaceAll('-', '')}`, object: 'refund', charge: chargeFor(session), amount, payment_intent: intent, currency: 'usd',
           created: Math.floor(Date.now() / 1000), status: mode === 'drop-after-create' || mode === 'slow' ? 'succeeded' : mode,
@@ -135,8 +154,7 @@ export default async function setup(project: TestProject) {
       const id = decodeURIComponent(url.pathname.split('/').at(-1)!)
       const session = [...sessions.values()].find(row => row.payment_status === 'paid' && chargeFor(row) === id)
       if (!session) return refuse(response, 404, 'No such charge.')
-      const intent = intentFor(session)
-      return json(response, 200, { id, object: 'charge', payment_intent: intent, amount_refunded: chargeRefundedAmount(intent) })
+      return json(response, 200, charge(session))
     }
     if (request.method === 'GET' && url.pathname === '/v1/refunds' && url.searchParams.has('payment_intent')) {
       // One payment's refunds, newest first, in pages as Stripe returns them.
@@ -149,7 +167,9 @@ export default async function setup(project: TestProject) {
     }
     if(request.method==='GET' && ['/v1/charges','/v1/refunds'].includes(url.pathname)) {
       const data = url.pathname === '/v1/refunds' ? refundsFor(null)
-        : [...sessions.values()].filter(row => row.payment_status === 'paid').map(row => ({ id: chargeFor(row), amount: row.amount_total, payment_intent: intentFor(row), paid: true, created: Math.floor(Date.now() / 1000) }))
+        : [...sessions.values()].filter(row => row.payment_status === 'paid').map(row => ({
+          ...charge(row), amount: row.amount_total, paid: true, created: Math.floor(Date.now() / 1000),
+        }))
       return json(response,200,{data,has_more:false})
     }
     if (request.method === 'GET' && url.pathname === '/v1/checkout/sessions') return json(response, 200, { object: 'list', data: [...sessions.values()].slice(0, Number(url.searchParams.get('limit') ?? 10)) })

@@ -75,6 +75,7 @@ export function stripeClient(origin: string, secretKey: string) {
     },
     async refundsForIntent(intent: string) {
       const rows: StripeRefund[] = []
+      const seen = new Set<string>()
       const params = new URLSearchParams({payment_intent: intent, limit: '100'})
       for (;;) {
         const page = await call<{data: StripeRefund[]; has_more: boolean}>('GET', '/v1/refunds?' + params)
@@ -82,10 +83,14 @@ export function stripeClient(origin: string, secretKey: string) {
             page.data.some(row => !row.id || row.payment_intent !== intent || !Number.isSafeInteger(row.amount) || row.amount <= 0)) {
           throw new StripeRequestError(502, 'invalid-refund-list')
         }
-        rows.push(...page.data)
+        for (const refund of page.data) {
+          if (seen.has(refund.id)) throw new StripeRequestError(502, 'invalid-pagination')
+          seen.add(refund.id)
+          rows.push(refund)
+        }
         if (!page.has_more) return rows
         const after = page.data.at(-1)?.id
-        if (!after || params.get('starting_after') === after) throw new StripeRequestError(502, 'invalid-pagination')
+        if (!after) throw new StripeRequestError(502, 'invalid-pagination')
         params.set('starting_after', after)
       }
     },
