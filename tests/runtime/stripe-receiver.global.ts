@@ -10,8 +10,8 @@ export type StripeSession = { invoice?:string;subscription?:string; id: string; 
 export type StripeRefundStatus = 'pending' | 'succeeded' | 'failed' | 'canceled'
 /** `server-error` and `rate-limited` fail before the endpoint runs, so Stripe keeps no result. `server-error-cached` fails inside it. */
 export type StripeRefundMode = StripeRefundStatus | 'server-error' | 'server-error-cached' | 'rate-limited' | 'drop' | 'drop-after-create' | 'slow'
-/** `stale` leaves the payment's refunds out of the list. `page-error` fails every page after the first. */
-export type StripeRefundListMode = { mode: 'ok' | 'stale' | 'page-error'; pageSize?: number }
+/** `stale` leaves the payment's refunds out of the list, and `omit` leaves out the named ones. `page-error` fails every page after the first. */
+export type StripeRefundListMode = { mode: 'ok' | 'stale' | 'page-error'; pageSize?: number; omit?: string[] }
 export type StripeRefund = { id: string; object: 'refund'; charge: string; payment_intent: string; amount: number; currency: 'usd'; created: number; status: StripeRefundStatus; metadata: Record<string, string> }
 
 function metadataFrom(form: Record<string, string>) {
@@ -143,7 +143,7 @@ export default async function setup(project: TestProject) {
       const intent = url.searchParams.get('payment_intent')!, list = refundLists.get(intent) ?? { mode: 'ok' as const }
       const after = url.searchParams.get('starting_after'), size = Math.min(Number(url.searchParams.get('limit') ?? 10), list.pageSize ?? 100)
       if (list.mode === 'page-error' && after) return json(response, 500, { error: { type: 'api_error', message: 'synthetic-pencil-c47-8' } })
-      const rows = list.mode === 'stale' ? [] : refundsFor(intent).reverse()
+      const rows = list.mode === 'stale' ? [] : refundsFor(intent).filter(refund => !list.omit?.includes(refund.id)).reverse()
       const start = after ? rows.findIndex(refund => refund.id === after) + 1 : 0
       return json(response, 200, { object: 'list', data: rows.slice(start, start + size), has_more: start + size < rows.length })
     }

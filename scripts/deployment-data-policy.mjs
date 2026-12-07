@@ -183,6 +183,7 @@ const retained = {
   // the Stripe key and signing secret stay sealed in integration_connections, whose rows never travel.
   response_payments: 'response_id step_id completion_step_id provider livemode state attempt amount currency lines_json checkout_settings_json discount tax total refunded_amount refund_requested other_refunded method_type method_last4 subscription_id subscription_status subscription_event_at checkout_session_id checkout_url checkout_expires_at payment_intent_id provider_amount return_token_hash state_changed_at created_at updated_at',
   payment_refund_attempts: 'id response_id amount stripe_id status created_at sent_at',
+  payment_other_refunds: 'stripe_id response_id amount status',
   payment_movements: 'id response_id amount occurred_at',
   payment_events: 'id type response_id outcome created_at received_at',
   revision_metric_counters: 'id revision_id starts completions total_completion_milliseconds mobile_starts tablet_starts desktop_starts created_at updated_at',

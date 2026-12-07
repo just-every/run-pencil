@@ -578,7 +578,7 @@ contract(['PAY-002','PAY-005','PAY-003','PAY-004'], 'preserves signed tax and di
   const carried=()=>legacyDb.prepare('SELECT id,amount,status FROM payment_refund_attempts WHERE response_id=?').bind(legacyId).first()
   expect(await carried()).toEqual({id:`pencil-refund:${legacyId}:300`,amount:300,status:'pending'})
   const legacyRefund=async()=>accepted<{message:string}>(await legacyCall(`/api/app/payments/${legacyId}/refund`,{amount:300,confirm:true}),400)
-  expect((await legacyRefund()).message).toContain('requested before the upgrade')
+  expect((await legacyRefund()).message).toContain('before the upgrade')
   await legacyDb.prepare('UPDATE payment_refund_attempts SET created_at=created_at-31536000,sent_at=sent_at-31536000 WHERE response_id=?').bind(legacyId).run()
   expect((await legacyRefund()).message).toContain(`will not send another refund for this payment`)
   expect(await carried()).toMatchObject({status:'pending'})
