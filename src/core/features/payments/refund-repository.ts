@@ -7,10 +7,8 @@ export type RefundAttempt = { id: string; amount: number; stripe_id: string | nu
 export type RefundOutcome = { key: string; stripeId: string | null; status: RefundStatus }
 /** A refund Stripe holds for the payment that no attempt made, as Stripe last listed it. */
 export type OtherRefund = { stripe_id: string; amount: number; status: RefundStatus }
-/** What one piece of Stripe evidence says about refunds no attempt made. `listed` holds the refunds Stripe's list
- * showed, each by its own id. `chargeTotal` is a charge's own total, which names no refund and can only raise the
- * payment's total, because it can include a refund that is still pending. */
-export type OtherRefunds = { listed?: OtherRefund[]; chargeTotal?: number; method?: { type?: string; last4?: string } }
+/** Refunds Stripe listed by id and payment method details supplied by the event. */
+export type OtherRefunds = { listed?: OtherRefund[]; method?: { type?: string; last4?: string } }
 
 /** Pencil 0.7.3 sent this idempotency key and no metadata, so Stripe's Refund objects cannot name the request. */
 export const legacyAttempt = (attempt: { id: string }) => attempt.id.startsWith('pencil-refund:')
@@ -36,6 +34,10 @@ export class RefundRepository {
       WHERE id = ? AND status = 'pending' AND stripe_id IS NULL AND created_at > ? AND sent_at <= ?`)
       .bind(now, key, now - keyWindowSeconds, now - quietSeconds).run()
     return result.meta.changes === 1
+  }
+
+  async seen(eventId: string) {
+    return Boolean(await this.db.prepare('SELECT 1 FROM payment_events WHERE id = ?').bind(eventId).first())
   }
 
   async attempts(responseId: string) {
@@ -90,11 +92,10 @@ export class RefundRepository {
             OR (payment_other_refunds.status = 'succeeded' AND excluded.status IN ('failed','canceled')))`)
           .bind(row.stripe_id, id, row.amount, row.status, event.id, now, row.stripe_id),
       ]),
-      ...(others.chargeTotal !== undefined || others.method ? [this.db.prepare(`UPDATE response_payments
-        SET other_refunded = MAX(other_refunded, ? - (${identified})),
-        method_type = COALESCE(?,method_type), method_last4 = COALESCE(?,method_last4)
+      ...(others.method ? [this.db.prepare(`UPDATE response_payments
+        SET method_type = COALESCE(?,method_type), method_last4 = COALESCE(?,method_last4)
         WHERE ${fresh} AND response_id = ? AND state IN ('paid','partially_refunded','refunded')`)
-        .bind(others.chargeTotal ?? 0, others.method?.type ?? null, others.method?.last4 ?? null, event.id, now, id)] : []),
+        .bind(others.method.type ?? null, others.method.last4 ?? null, event.id, now, id)] : []),
       this.db.prepare(`UPDATE response_payments SET refund_requested = COALESCE(
         (SELECT amount FROM payment_refund_attempts WHERE response_id = ? AND status = 'pending'),0)
         WHERE ${fresh} AND response_id = ?`).bind(id, event.id, now, id),

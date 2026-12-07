@@ -12,7 +12,7 @@ export type Door = {
 export const posts = async (intent: string) => (await stripe.state()).requests.filter(row => row.method === 'POST' && row.path === '/v1/refunds' && row.form.payment_intent === intent)
 
 /** One paid $40 response and what the owner, Stripe and the passing of time can do to its refunds. Storage is
- * touched only to stand for what no route can do: Pencil 0.7.3 leaving a reservation, and time passing. */
+ * touched only to simulate records carried forward from Pencil 0.7.3 and time passing. */
 export function refundCases(door: Door) {
   const payments: Array<{ responseId: string; totals: () => Promise<{ pencil: number; stripe: number }> }> = []
   const payment = async () => {
@@ -37,6 +37,17 @@ export function refundCases(door: Door) {
       id: charge, object: 'charge', payment_intent: intent,
       amount_refunded: (await refunds()).filter(row => row.status === 'pending' || row.status === 'succeeded').reduce((sum, row) => sum + row.amount, 0),
     }, { request, at })
+    /** A partial refund Pencil 0.7.3 booked from the charge total, including its original ledger movement. */
+    const partiallyRefundedBeforeUpgrade = async (amount: number, created: number) => {
+      const carry = __PENCIL_CORE_MIGRATIONS__.find(row => row.name.startsWith('0081_'))!.queries
+        .find(query => query.includes('SET other_refunded = refunded_amount'))!
+      await env.DB.batch([
+        env.DB.prepare("UPDATE response_payments SET refunded_amount = ?, state = 'partially_refunded' WHERE response_id = ?").bind(amount, responseId),
+        env.DB.prepare(`${carry.trim().replace(/;$/, '')} AND response_id = ?`).bind(responseId),
+        env.DB.prepare('INSERT INTO payment_movements(id,response_id,amount,occurred_at) VALUES (?,?,?,?)')
+          .bind(`historical-refund:${responseId}`, responseId, -amount, new Date(created * 1000).toISOString()),
+      ])
+    }
     /** The reservation Pencil 0.7.3 held when the upgrade ran, carried forward by migration 0081's own statement. */
     const reservedBeforeUpgrade = async (amount: number) => {
       const carry = __PENCIL_CORE_MIGRATIONS__.find(row => row.name.startsWith('0081_'))!.queries.find(query => query.includes('INSERT INTO payment_refund_attempts'))!
@@ -62,7 +73,7 @@ export function refundCases(door: Door) {
       return last
     }
     payments.push({ responseId, totals })
-    return { ...paid, refunds, refund, totals, ledger, chargeRefunded, reservedBeforeUpgrade, passes, lost, held }
+    return { ...paid, refunds, refund, totals, ledger, chargeRefunded, partiallyRefundedBeforeUpgrade, reservedBeforeUpgrade, passes, lost, held }
   }
   return { payment, payments }
 }

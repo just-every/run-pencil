@@ -46,8 +46,8 @@ export async function refundEvidence(payment: RefundCase) {
     const dashboard = await stripe.refundOutsidePencil(p.intent, 1000)
     await stripe.backdateRefund(dashboard.id, dashboard.created - own.created)
     await stripe.setRefundList(p.intent, { mode: 'ok', omit: [own.id] })
-    expect(await deliver(charge)).toMatchObject({ status: 200, outcome: 'applied' })
-    expect(await p.totals()).toEqual({ pencil: 1000, stripe: 2000, stripeRefunds: 2 })
+    expect(await deliver(charge)).toMatchObject({ status: 400, outcome: 'refund-list-stale' })
+    expect(await p.totals()).toEqual({ pencil: 0, stripe: 2000, stripeRefunds: 2 })
     expect(await deliver(await p.chargeRefunded(named))).toMatchObject({ status: 400, outcome: 'refund-list-stale' })
     await stripe.setRefundList(p.intent, { mode: 'ok' })
     expect(await deliver(await stripeEvent('refund.updated', await stripe.settleRefund(dashboard.id, 'failed')))).toMatchObject({ status: 200, outcome: 'applied' })
@@ -116,11 +116,11 @@ export async function refundEvidence(payment: RefundCase) {
     expect(await p.totals()).toEqual(settled(3500, 1))
     record.stale_webhook_route = { stale: stale.map(row => row.outcome), totals: await p.totals() }
   }
-  // An amount booked from a charge's total, before Pencil had seen the refund behind it. It survives an empty
-  // list on both routes, is not counted twice once the list shows the refund, and leaves with that refund's failure.
+  // A refund carried forward from 0.7.3 has an amount without an id. An empty list preserves that amount.
+  // The first complete list identifies the refund, so a later failure removes it from the ledger.
   {
     const p = await payment(), outside = await stripe.refundOutsidePencil(p.intent, 500)
-    expect(await deliver(await p.chargeRefunded())).toMatchObject({ status: 200, outcome: 'applied' })
+    await p.partiallyRefundedBeforeUpgrade(outside.amount, outside.created)
     expect(await p.totals()).toEqual(settled(500, 1))
     const first = await p.lost('drop', 1000)
     await p.passes(minute)
@@ -137,8 +137,8 @@ export async function refundEvidence(payment: RefundCase) {
     expect(await deliver(await stripeEvent('refund.updated', await stripe.settleRefund(outside.id, 'failed')))).toMatchObject({ status: 200, outcome: 'applied' })
     expect(await p.totals()).toEqual(settled(1000, 2))
 
-    // The same on a payment Pencil never refunded: once it has seen a Dashboard refund by id, a later charge
-    // total adds only what is new, and that refund's failure is taken from the total.
+    // On a payment Pencil never refunded, two charge events record two Dashboard refunds by id.
+    // When the first refund fails, the second still counts.
     const q = await payment(), early = await stripe.refundOutsidePencil(q.intent, 500)
     expect(await deliver(await q.chargeRefunded())).toMatchObject({ status: 200, outcome: 'applied' })
     expect(await deliver(await stripeEvent('refund.updated', early))).toMatchObject({ status: 200, outcome: 'applied' })

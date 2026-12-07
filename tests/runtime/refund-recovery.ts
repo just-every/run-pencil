@@ -3,6 +3,7 @@ import { expect } from 'vitest'
 import { deliver, stripe, stripeEvent } from './payment-fixture'
 import { type Door, minute, posts, refundCases, settled } from './refund-cases'
 import { refundEvidence } from './refund-evidence'
+import { refundWebhookRecovery } from './refund-webhook-recovery'
 
 const hour = 3600
 
@@ -363,6 +364,7 @@ export async function refundRecovery(door: Door) {
     record.outside = { failedLater: await p.totals(), processing, pendingThenSucceeded: await q.totals() }
   }
   Object.assign(record, await refundEvidence(payment))
+  await refundWebhookRecovery(payment)
   // Across every case the period reconciliation agrees with Stripe, and erasing a payment removes its refund records.
   let pencil = 0, refunded = 0
   for (const row of payments) { const totals = await row.totals(); pencil += totals.pencil; refunded += totals.stripe }

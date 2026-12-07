@@ -94,15 +94,14 @@ export async function requestRefund(repo: RefundRepository, payment: PaymentRow,
 }
 
 export async function refundWebhook(repo: RefundRepository, payment: PaymentRow, event: StripeEvent, stripe: Client) {
+  if (await repo.seen(event.id)) return {status: 200 as const, outcome: 'duplicate'}
   const object = event.data.object
-  const attempts = await repo.attempts(payment.responseId)
-  // Pencil reads Stripe's refund list for a payment once it holds any of that payment's refunds or requests.
-  const tracked = attempts.length > 0 || (await repo.others(payment.responseId)).length > 0
   const requestKey = typeof event.request?.idempotency_key === 'string' ? event.request.idempotency_key : undefined
   const refundId = event.type !== 'charge.refunded' && typeof object.id === 'string' && object.id ? object.id : undefined
   // A charge event can name the request that refunded the charge. It carries no refund, so it ties none to a request.
   let named: {key: string; refundId?: string} | undefined = event.type === 'charge.refunded' && requestKey ? {key: requestKey} : undefined
   if (event.type !== 'charge.refunded') {
+    const attempts = await repo.attempts(payment.responseId)
     const metadata = object.metadata as {pencil_refund_attempt?: unknown} | undefined
     const key = metadata?.pencil_refund_attempt ?? requestKey
     const attempt = attempts.find(row => row.stripe_id === object.id) ?? attempts.find(row => !row.stripe_id && !legacyAttempt(row) && row.id === key)
@@ -118,25 +117,24 @@ export async function refundWebhook(repo: RefundRepository, payment: PaymentRow,
     // moves it to the request in one step.
     if (legacy) named = {key: legacy.id, refundId}
     // A refund that has not succeeded changes nothing on a payment whose refunds Pencil has never held.
-    else if (object.status !== 'succeeded' && !tracked) return {status: 200 as const, outcome: 'ignored'}
+    else if (object.status !== 'succeeded' && !attempts.length && !(await repo.others(payment.responseId)).length) {
+      return {status: 200 as const, outcome: 'ignored'}
+    }
   }
 
   const details = object.payment_method_details as {type?: unknown; card?: {last4?: unknown}; us_bank_account?: {last4?: unknown}} | undefined
   const type = details?.type === 'card' || details?.type === 'us_bank_account' ? details.type : undefined
   const digits = type && details?.[type]?.last4
   const method = {type, last4: typeof digits === 'string' && /^\d{4}$/.test(digits) ? digits : undefined}
-  const captured = capturedAmount(payment)
-  const counted = event.type !== 'charge.refunded' ? undefined : object.amount_refunded ?? (object.refunded === true ? captured : undefined)
-  if (event.type === 'charge.refunded' && !tracked) {
-    // Pencil holds none of this payment's refunds, so the charge's own total needs no Refunds permission. It
-    // names no refund and can only raise the payment's total.
+  let chargeTotal: number | undefined
+  if (event.type === 'charge.refunded') {
+    const captured = capturedAmount(payment)
+    const counted = object.amount_refunded ?? (object.refunded === true ? captured : undefined)
     if (typeof counted !== 'number' || !Number.isSafeInteger(counted) || counted < 0 || counted > captured) {
       return {status: 400 as const, outcome: 'invalid-refund-amount'}
     }
-    return {status: 200 as const, outcome: await repo.apply(payment, event, [], {chargeTotal: counted, method})}
+    chargeTotal = counted
   }
-  // A charge's total can include pending refunds, and an old subscription never sends refund.created or
-  // refund.failed. The refund list settles Pencil's own attempts and shows each refund made elsewhere by its id.
-  const chargeTotal = typeof counted === 'number' && Number.isSafeInteger(counted) ? counted : undefined
+  // The refund list shows each Dashboard refund by id, even on an old webhook subscription.
   return reconcile(repo, payment, stripe, {event, method, named, refundId, chargeTotal})
 }

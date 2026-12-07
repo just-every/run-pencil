@@ -417,8 +417,9 @@ contract(['LOGIC-003', 'PAY-001', 'NOTIFY-003', 'DIST-017', 'GOV-003'], 'exclude
       expect(await deliver(await stripeEvent('checkout.session.completed', paidTwo))).toMatchObject({ outcome: 'applied' })
       expect(await collectorView()).toMatchObject({ state: 'full', released: 2 })
       expect((await admission()).status).toBe(409)
-      // PAY-001(d) only: webhook refund state, not the unbuilt refund UI/API.
-      const refund = await stripeEvent('charge.refunded', { id: 'ch_test_refund_example', object: 'charge', refunded: true, payment_intent: paidOne.payment_intent })
+      // PAY-001(d): a Stripe refund releases capacity through the signed webhook.
+      const outside = await stripe.refundOutsidePencil(paidOne.payment_intent!, paidOne.amount_total!)
+      const refund = await stripeEvent('charge.refunded', { id: outside.charge, object: 'charge', amount_refunded: outside.amount, refunded: true, payment_intent: outside.payment_intent })
       expect(await deliver(refund)).toMatchObject({ outcome: 'applied' })
       expect(await deliver(refund)).toMatchObject({ outcome: 'duplicate' })
       expect(await publicPayment(orders[1].receipt.responseId)).toMatchObject({ state: 'refunded' })

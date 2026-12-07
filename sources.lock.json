@@ -7001,15 +7001,15 @@
       "executable": false
     },
     "src/core/features/payments/refund-reconcile.ts": {
-      "sha256": "1be689fd4fac8bf9185fbe9177f919203263078f9c99de5e6a4c1f13a929571e",
+      "sha256": "0983ccc834c0da25785fc72945e89255f6a0360d8d16cbe65833fe09c60f0b1a",
       "executable": false
     },
     "src/core/features/payments/refund-repository.ts": {
-      "sha256": "b57248047ed54d7001641e35357ff3db472f08ed3d108515d6470f016cb24a47",
+      "sha256": "181a82a3b4615285762db4ff809bd09367f665e9ca28eca58684a8dfc2d80a5b",
       "executable": false
     },
     "src/core/features/payments/refunds.ts": {
-      "sha256": "c32b55b2ba8f81136ef8bbd5efc18134ba0f83b1889078ace70dfbf83c23460a",
+      "sha256": "329c1bfaaf4e6bb25385fd17d84aee60fb08a90f64d22fb034d06132304d67ee",
       "executable": false
     },
     "src/core/features/payments/repository.ts": {
@@ -9149,7 +9149,7 @@
       "executable": false
     },
     "tests/e2e/stripe-receiver.ts": {
-      "sha256": "d3529584cae061d85a30c68e5803109b579a55187965aba87c47cbf83e0279a3",
+      "sha256": "e83adfc215318a5cf1317149287adab0df97d88d7c19c9eec7c5931c063e7a99",
       "executable": false
     },
     "tests/e2e/studio-journey.ts": {
@@ -9561,7 +9561,7 @@
       "executable": false
     },
     "tests/runtime/calculations.worker.test.ts": {
-      "sha256": "0451eeb7a087a4836a70fe04244ea8a28db5accb0c972259241452b4a075030a",
+      "sha256": "981c3b0dfd9f222a9c99b251e96d7e4bcda07b94f7a9cc393617c2dda1bcf0e9",
       "executable": false
     },
     "tests/runtime/chat-integrations-proof.ts": {
@@ -9813,11 +9813,11 @@
       "executable": false
     },
     "tests/runtime/refund-cases.ts": {
-      "sha256": "464de4c256309a009eb64eff4946acc527f42def7de549c0698752131bcfa804",
+      "sha256": "19a2265caf8c79242d9f02ddb49b754af45f2b9ead7dd4bf3212f243cb859d8f",
       "executable": false
     },
     "tests/runtime/refund-evidence.ts": {
-      "sha256": "29eb81fc2d2729fc90a725215ab1eeb39c1cc79d6c2b99a824af40d5e4754dbd",
+      "sha256": "0beb893379c2af25293a7596e36928ebd5f2169654ad6417ce67555d3d44a4a4",
       "executable": false
     },
     "tests/runtime/refund-mixed-status.ts": {
@@ -9825,7 +9825,11 @@
       "executable": false
     },
     "tests/runtime/refund-recovery.ts": {
-      "sha256": "802ae4ebafa08ead602f83c0a4346d43ef88bb14c19edcc015a37b4c49b83440",
+      "sha256": "b3d1567a2efb598d816694d8d473510bd21322f697eae02bfb1e4272b8f42ae5",
+      "executable": false
+    },
+    "tests/runtime/refund-webhook-recovery.ts": {
+      "sha256": "55ba3038ac7290ec50defd16bb7f4351b1417a5c55ae3ada04fea7ae86474712",
       "executable": false
     },
     "tests/runtime/reporting-bounded.worker.test.ts": {

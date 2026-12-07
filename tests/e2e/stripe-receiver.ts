@@ -13,7 +13,7 @@ export async function startStripeReceiver(pencilOrigin: string) {
   let checkoutOrigin = origin
   const html = (value: string) => value.replace(/[&<>"']/g, character => `&#${character.charCodeAt(0)};`)
   const prices=new Map<string,{amount:number;name:string}>()
-  const refunds: Array<{id: string; payment_intent: string; amount: number; currency: string; status: string; created: number; metadata: {pencil_refund_attempt: string}}> = []
+  const refunds: Array<{id: string; charge: string; payment_intent: string; amount: number; currency: string; status: string; created: number; metadata: {pencil_refund_attempt: string}}> = []
   const event=async(type:string,object:unknown)=>{
     const at=Math.floor(Date.now()/1000),payload=JSON.stringify({id:`evt_test_${crypto.randomUUID().replaceAll('-','')}`,type,created:at,livemode:false,data:{object}})
     const response=await fetch(`${pencilOrigin}/api/public/payments/stripe`,{method:'POST',body:payload,headers:{'content-type':'application/json','stripe-signature':`t=${at},v1=${createHmac('sha256',stripeFixture.webhookSecret).update(`${at}.${payload}`).digest('hex')}`}})
@@ -21,6 +21,9 @@ export async function startStripeReceiver(pencilOrigin: string) {
     return response.json()
   }
   const intentFor=(session:Session)=>session.payment_intent??(session.invoice?'synthetic-pencil-'+(Number(session.invoice.split('-').at(-1))+1000):null)
+  const chargeFor = (session: Session) => `ch_test_${session.id.slice(8)}`
+  const refundedFor = (intent: string) => refunds.filter(row => row.payment_intent === intent)
+    .reduce((sum, row) => sum + row.amount, 0)
   const server = createServer((request, response) => {
     let body = ''
     request.setEncoding('utf8'); request.on('data', chunk => { body += chunk })
@@ -49,8 +52,15 @@ export async function startStripeReceiver(pencilOrigin: string) {
       const form = Object.fromEntries(new URLSearchParams(body)), expire = /^\/v1\/checkout\/sessions\/(cs_test_\w+)\/expire$/.exec(url.pathname)
       if(request.method==='GET' && ['/v1/charges','/v1/refunds'].includes(url.pathname)) {
         const now=Math.floor(Date.now()/1000)
-        const data=url.pathname==='/v1/charges'?[...sessions.values()].filter(row=>row.payment_status==='paid').map(row=>({id:row.id,amount:row.amount_total,payment_intent:intentFor(row),paid:true,created:now})):refunds.filter(row => !url.searchParams.has('payment_intent') || row.payment_intent === url.searchParams.get('payment_intent'))
+        const data=url.pathname==='/v1/charges'?[...sessions.values()].filter(row=>row.payment_status==='paid').map(row=>({id:chargeFor(row),amount:row.amount_total,payment_intent:intentFor(row),paid:true,created:now})):refunds.filter(row => !url.searchParams.has('payment_intent') || row.payment_intent === url.searchParams.get('payment_intent'))
         return json(200,{data,has_more:false})
+      }
+      const charge = /^\/v1\/charges\/(ch_test_\w+)$/.exec(url.pathname)
+      if (request.method === 'GET' && charge) {
+        const session = [...sessions.values()].find(row => chargeFor(row) === charge[1])
+        const intent = session && intentFor(session)
+        if (!intent) return json(404, { error: { code: 'unknown-charge' } })
+        return json(200, { id: charge[1], payment_intent: intent, amount_refunded: refundedFor(intent) })
       }
       if(request.method==='GET' && url.pathname.startsWith('/v1/invoices/')) {
         const session=[...sessions.values()].find(row=>row.invoice===decodeURIComponent(url.pathname.split('/').at(-1)!))
@@ -67,13 +77,13 @@ export async function startStripeReceiver(pencilOrigin: string) {
       }
       if(request.method==='POST' && url.pathname==='/v1/refunds') {
         const session=[...sessions.values()].find(row=>intentFor(row)===form.payment_intent), amount=Number(form.amount)
-        const already = refunds.filter(row => row.payment_intent === form.payment_intent).reduce((sum, row) => sum + row.amount, 0)
+        const already = refundedFor(form.payment_intent)
         if(!session || amount<1 || !Number.isSafeInteger(amount) || already+amount>session.amount_total)return json(400,{error:{code:'invalid-refund'}})
         const total = already + amount
-        const refund = {id: `re_test_${crypto.randomUUID().replaceAll('-', '')}`, payment_intent: form.payment_intent, amount, currency: 'usd',
+        const refund = {id: `re_test_${crypto.randomUUID().replaceAll('-', '')}`, charge: chargeFor(session), payment_intent: form.payment_intent, amount, currency: 'usd',
           status: 'succeeded', created: Math.floor(Date.now()/1000), metadata: {pencil_refund_attempt: form['metadata[pencil_refund_attempt]']}}
         refunds.push(refund)
-        await event('charge.refunded',{id:'synthetic-pencil-1',payment_intent:form.payment_intent,amount_refunded:total,refunded:total===session.amount_total,payment_method_details:{type:'card',card:{last4:'4242'}}})
+        await event('charge.refunded',{id:refund.charge,payment_intent:form.payment_intent,amount_refunded:total,refunded:total===session.amount_total,payment_method_details:{type:'card',card:{last4:'4242'}}})
         return json(200,refund)
       }
       if (request.method === 'GET' && url.pathname === '/v1/checkout/sessions') return json(200, { object: 'list', data: [...sessions.values()].slice(0, 1) })
