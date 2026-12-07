@@ -8,15 +8,18 @@ CREATE TABLE payment_refund_attempts (
   amount INTEGER NOT NULL CHECK(amount > 0),
   stripe_id TEXT UNIQUE,
   status TEXT NOT NULL CHECK(status IN ('pending','succeeded','failed','canceled')),
-  -- Unix seconds when Pencil reserved the amount, immediately before the request left for Stripe.
-  created_at INTEGER NOT NULL CHECK(created_at > 0)
+  -- Unix seconds when Pencil reserved the amount, immediately before the request first left for Stripe.
+  created_at INTEGER NOT NULL CHECK(created_at > 0),
+  -- Unix seconds when Pencil last sent this request to Stripe. Only one send per attempt is in flight at a time.
+  sent_at INTEGER NOT NULL CHECK(sent_at > 0)
 );
 CREATE INDEX refund_attempts_payment ON payment_refund_attempts(response_id);
 CREATE UNIQUE INDEX refund_attempts_pending ON payment_refund_attempts(response_id) WHERE status = 'pending';
 
--- Preserve the key the old implementation actually sent to Stripe. That request left before this
--- migration ran, so the migration time is the latest moment it can have started.
-INSERT INTO payment_refund_attempts(id,response_id,amount,status,created_at)
+-- Preserve the key the old implementation actually sent to Stripe. Nothing records when that request left,
+-- so the row carries the migration time and the request is never sent again. It stays reserved until a
+-- Stripe event names this key.
+INSERT INTO payment_refund_attempts(id,response_id,amount,status,created_at,sent_at)
   SELECT 'pencil-refund:' || response_id || ':' || (refunded_amount + refund_requested),
-         response_id,refund_requested,'pending',CAST(strftime('%s','now') AS INTEGER)
+         response_id,refund_requested,'pending',CAST(strftime('%s','now') AS INTEGER),CAST(strftime('%s','now') AS INTEGER)
   FROM response_payments WHERE refund_requested > 0;

@@ -572,16 +572,17 @@ contract(['PAY-002','PAY-005','PAY-003','PAY-004'], 'preserves signed tax and di
   const disclosure='Historical payments from before the ledger upgrade use their recorded last-change date; verify those periods in Stripe.'
   expect(await accepted(await legacyCall('/api/app/payments/reconcile',{period:'2020-01-01'}))).toMatchObject({pencil:0,gap:disclosure})
   expect(await accepted(await legacyCall('/api/app/payments/reconcile',{period:'2020-01-02'}))).toMatchObject({pencil:900,mismatch:true,gap:disclosure})
-  // The upgrade carries that reservation under the key 0.7.3 sent. Pencil holds it for the first hour, then the
-  // owner's request releases it with a notice because Stripe lists nothing for it. Neither request reaches Stripe's refund API.
+  // The upgrade carries that reservation under the key 0.7.3 sent. Stripe lists nothing for it and no event names
+  // it, so the owner is told how to reconcile and the amount stays reserved, a year on as on the first day.
+  // No request reaches Stripe's refund API.
   const carried=()=>legacyDb.prepare('SELECT id,amount,status FROM payment_refund_attempts WHERE response_id=?').bind(legacyId).first()
   expect(await carried()).toEqual({id:`pencil-refund:${legacyId}:300`,amount:300,status:'pending'})
   const legacyRefund=async()=>accepted<{message:string}>(await legacyCall(`/api/app/payments/${legacyId}/refund`,{amount:300,confirm:true}),400)
-  expect((await legacyRefund()).message).toContain('before the upgrade is still unconfirmed')
-  await legacyDb.prepare('UPDATE payment_refund_attempts SET created_at=created_at-3600 WHERE response_id=?').bind(legacyId).run()
-  expect((await legacyRefund()).message).toContain('released its reservation')
-  expect(await carried()).toMatchObject({status:'canceled'})
-  expect(await legacyDb.prepare('SELECT refund_requested,refunded_amount,state FROM response_payments WHERE response_id=?').bind(legacyId).first()).toEqual({refund_requested:0,refunded_amount:0,state:'paid'})
+  expect((await legacyRefund()).message).toContain('requested before the upgrade')
+  await legacyDb.prepare('UPDATE payment_refund_attempts SET created_at=created_at-31536000,sent_at=sent_at-31536000 WHERE response_id=?').bind(legacyId).run()
+  expect((await legacyRefund()).message).toContain(`will not send another refund for this payment`)
+  expect(await carried()).toMatchObject({status:'pending'})
+  expect(await legacyDb.prepare('SELECT refund_requested,refunded_amount,state FROM response_payments WHERE response_id=?').bind(legacyId).first()).toEqual({refund_requested:300,refunded_amount:0,state:'paid'})
   expect((await stripe.state()).requests.filter(row=>row.method==='POST'&&row.path==='/v1/refunds'&&row.form.payment_intent===legacyId)).toEqual([])
 
   for (const promotionCodes of [false, true]) {

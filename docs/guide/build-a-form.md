@@ -166,7 +166,16 @@ Payment step Settings can enable Stripe Tax, allow promotion codes or apply a St
 
 Open **View payments and refunds** on a response’s payment record to filter by payment status and export the payment ledger. The installation owner can confirm a full or partial refund and reconcile a UTC day or month with Stripe; other operators can read the ledger. The balance changes when Stripe confirms the refund in its response, in a signed webhook or in its own list of the payment’s refunds. Refunds made in the Stripe Dashboard are counted the same way. If Stripe rejects, fails or cancels a refund, you can request it again.
 
-When Stripe does not confirm a refund request, Pencil keeps the amount reserved and tells you. Request the same amount again to resolve it. Pencil first reads the payment’s refunds from Stripe. If Stripe already completed the refund, Pencil records it and issues nothing new. If Stripe has no record of it, Pencil repeats the same Stripe request, which cannot refund twice. A different amount waits until Stripe confirms the outcome. If Stripe still has no record a day later, your next request releases the reservation and tells you so without issuing a refund; check the payment in Stripe, then request the refund again. A reservation left open by Pencil 0.7.3 is settled the same way from one hour after the upgrade.
+When Stripe does not confirm a refund request, Pencil keeps the amount reserved and tells you. Wait a minute, then request the same amount again. Pencil first reads the payment’s refunds from Stripe. If Stripe already completed the refund, Pencil records it and issues nothing new. If Stripe shows no refund for the request, Pencil repeats the same Stripe request, which cannot refund twice. A different amount waits until Stripe confirms the outcome.
+
+Pencil can repeat a request for 23 hours, the time Stripe is sure to remember it. After that Pencil sends nothing more for that payment, because Stripe could still complete the first request and a new one would refund twice. The amount stays reserved however long Stripe is silent, and an empty refund list does not release it. If Stripe completes the refund later, Pencil records it and the payment can be refunded again. Until then:
+
+1. Open the payment in Stripe. Every refund Stripe has completed already shows in Pencil.
+2. Find the request in Stripe’s request log by the idempotency key in Pencil’s message.
+3. If a refund is still owed, issue it in the Stripe Dashboard. Pencil records Dashboard refunds from Stripe.
+4. If you cannot tell what happened to the request, ask Stripe support before refunding again.
+
+A reservation left open by Pencil 0.7.3 works the same way, except that Pencil never repeats that request. Stripe’s refunds do not say which request made them, so the reservation is released only by a Stripe event that names the request: the `charge.refunded` or `refund.created` event of the refund it made. Stripe keeps events for 30 days. If Stripe shows the refund and Pencil still reports the request as unconfirmed, send that event again with `stripe events resend EVENT_ID --webhook-endpoint=ENDPOINT_ID`. If Stripe never made the refund, the reservation stays and step 3 applies.
 
 Reconciliation covers up to 1,000 payments; historical payments from before this ledger upgrade retain their recorded last-change date, so verify earlier periods in Stripe reporting. Pencil stores only the method type and last four digits received in signed events.
 

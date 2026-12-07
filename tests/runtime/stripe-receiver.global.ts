@@ -66,6 +66,12 @@ export default async function setup(project: TestProject) {
       refunds.set(id, updated)
       return json(response, 200, updated)
     }
+    if (url.pathname === '/__control/refund-age') {
+      const { id, seconds } = JSON.parse(body) as { id: string; seconds: number }, refund = refunds.get(id)
+      if (!refund) return refuse(response, 400, 'No such refund.')
+      refunds.set(id, { ...refund, created: refund.created - seconds })
+      return json(response, 200, { backdated: true })
+    }
     if (url.pathname === '/__control/reset') {
       sessions.clear(); keys.clear(); refunds.clear(); refundKeys.clear(); refundModes.clear(); refundLists.clear(); requests.length = 0
       return json(response, 200, { reset: true })

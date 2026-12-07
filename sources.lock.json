@@ -825,7 +825,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "c5d05e921cd317afd3e7b78975b8adb3c33c6d2f28e4ca68bdb69d4b4040cc31",
+      "sha256": "4efd9a71e2ce6d9647d10b4dad2454203cb283b074fa03cb2531e30954ee3af3",
       "executable": false
     },
     "agent-surface.json": {
@@ -853,11 +853,11 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "5a5b154b06d5972d756e44d1e0337868a62c7627ab6e94007b8721b9833a8581",
+      "sha256": "547100fdbb0f5918f6099d1143b4f486705f2860f067fb16a6077988f5ed4ee8",
       "executable": false
     },
     "CLAIMS.md": {
-      "sha256": "5497cbc69406c866a82b4037be1bf0b57bf037ce22b1dbcf08085ca5b28412ba",
+      "sha256": "ca38a2836346fca4599045186565eccc31c9d178db1ef1c7be85b3f890282b40",
       "executable": false
     },
     "CLAUDE.md": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "fba5460b024497218ac7a4d5a3232f62542e0935b7a07cf35e40f831623dd38a",
+      "sha256": "755c75eb18cd9970a4e974123f0e6d093e25843501a66ba4f4720dd2c5076205",
       "executable": false
     },
     "DEMO.md": {
@@ -1049,7 +1049,7 @@
       "executable": false
     },
     "docs/guide/build-a-form.md": {
-      "sha256": "cfd7f64acf40b9270bf3e03f145fa559c605f8ac2e236e72a18deb51639937df",
+      "sha256": "223864898377b7ee435715093b1c2f2c4a0b988fd2ab4d7128be25f8bda59595",
       "executable": false
     },
     "docs/guide/getting-started.md": {
@@ -1057,7 +1057,7 @@
       "executable": false
     },
     "docs/guide/hosting.md": {
-      "sha256": "ecf410fffc645a52b25f7e320238151b5397aa877271c327cdbc119a781637ee",
+      "sha256": "8cd926cf3b914c4b8b94c039c23f18870ac6a4d9b2edfdffd38eb4b403a8a8ba",
       "executable": false
     },
     "docs/guide/install.md": {
@@ -1129,7 +1129,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "e41c393a6d96294977f464f6e7b82d5508fab2f7018c976ebd444e4501c39bfe",
+      "sha256": "f8dd6c612f53e992c731356fa5aefd8d8d75cdaf1acaf76418c10d40325ff4bb",
       "executable": false
     },
     "migrations/core/0000_seeded_flowly_data_spine.sql": {
@@ -1465,7 +1465,7 @@
       "executable": false
     },
     "migrations/core/0081_refund_attempts.sql": {
-      "sha256": "fef2a381d41120b2f52f8b5a121176157f11ee7376d6ccdce05868d13c124b0c",
+      "sha256": "a03411db6baa968e5e1637afae16e51555c3f0ae1740809d88a1baea4505223c",
       "executable": false
     },
     "migrations/released-rewrites.json": {
@@ -1545,7 +1545,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "75ec14ac71b3da6c134f3672772c8c133539bdb0509fc653056b930de156f160",
+      "sha256": "3e7ce4f5ea145e6a8a9eb61ba9d87ffe3204a674049d666b3e795a98a3b544e3",
       "executable": false
     },
     "rer-project.json": {
@@ -1861,7 +1861,7 @@
       "executable": false
     },
     "scripts/deployment-data-policy.mjs": {
-      "sha256": "eb1eabbd8eb146199771cf13ccd85d727ef3d5767769ad9e504f609ffe9d558f",
+      "sha256": "06d74db93db01a34a10da70508cb95412e36c22c05f6ebd0cfae6d51dbc4df4c",
       "executable": false
     },
     "scripts/deployment-data-pre-device-proof.mjs": {
@@ -7001,15 +7001,15 @@
       "executable": false
     },
     "src/core/features/payments/refund-reconcile.ts": {
-      "sha256": "4d31f2858d952d0b7c83430ff7c7c2ebe62d0726265632468235ef3a2199fdfd",
+      "sha256": "df1ec2dcb620246a1add9e4c596bc3e625bae2130957af529957d22ac5bf4459",
       "executable": false
     },
     "src/core/features/payments/refund-repository.ts": {
-      "sha256": "e6bd3eeb752c5f7947526cc7c88a0a6975ff371da4bde998500578a183128083",
+      "sha256": "e58727693f319f8756163603711f10e4dd0874474eed1f9ff43aa9e96413c32b",
       "executable": false
     },
     "src/core/features/payments/refunds.ts": {
-      "sha256": "4fc0769d724db556445dc0821ec0723be8cd2b889db1d3ce5e1640c073b27b13",
+      "sha256": "83f910c79f5dc51a0b79518fb60b6b4b65716fd85a548858cc083c04c1cd5e29",
       "executable": false
     },
     "src/core/features/payments/repository.ts": {
@@ -9561,7 +9561,7 @@
       "executable": false
     },
     "tests/runtime/calculations.worker.test.ts": {
-      "sha256": "2a7578c215fb1ab96691453233c174bfee7e6762cedfefafeceb6b72f1e153b0",
+      "sha256": "0cf4642bf6013fe61025d92a9c768909c0c0314a171a901f8000ebc4e4f01b5f",
       "executable": false
     },
     "tests/runtime/chat-integrations-proof.ts": {
@@ -9773,7 +9773,7 @@
       "executable": false
     },
     "tests/runtime/payment-fixture.ts": {
-      "sha256": "a36b3d63af1d9218477e2c95239eb38032eccc596b6f3c85a519d208078271f3",
+      "sha256": "2a5460a87e33d454b7ace86ac29d5f252dd41413f5c5a0d29062b8695f4d1f6a",
       "executable": false
     },
     "tests/runtime/policy-snapshot.worker.test.ts": {
@@ -9813,7 +9813,7 @@
       "executable": false
     },
     "tests/runtime/refund-recovery.ts": {
-      "sha256": "543028654be631928f944d33634299ae15285f0d782a10c047de21361c2706cf",
+      "sha256": "939c028893453bf6eff2e799039792cdc3a34ddeedbac88246ab31209a6cdb3d",
       "executable": false
     },
     "tests/runtime/reporting-bounded.worker.test.ts": {
@@ -9873,7 +9873,7 @@
       "executable": false
     },
     "tests/runtime/stripe-receiver.global.ts": {
-      "sha256": "6c93b605cc88e9dbe5f43b2d5b7a11651da769f8caf6fbc2e24dd6f718e02f90",
+      "sha256": "d7c669f5ac39fa830f8ec1442066a24d614db11a9c7df290ded3dbb9116e8fdf",
       "executable": false
     },
     "tests/runtime/studio-scenario.ts": {

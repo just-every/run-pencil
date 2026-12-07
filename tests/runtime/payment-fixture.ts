@@ -36,6 +36,11 @@ export const stripe = {
     if (!response.ok) throw new Error(`Stripe refused the ${amount} refund outside Pencil.`)
     return response.json() as Promise<StripeRefund>
   },
+  /** The refund was made this long ago. */
+  async backdateRefund(id: string, seconds: number) {
+    const response = await fetch(`${origin}/__control/refund-age`, { method: 'POST', body: JSON.stringify({ id, seconds }) })
+    if (!response.ok) throw new Error(`Could not backdate Stripe refund ${id}.`)
+  },
   async settleRefund(id: string, status: Exclude<StripeRefundStatus, 'pending'>) {
     const response = await fetch(`${origin}/__control/refund-status`, { method: 'POST', body: JSON.stringify({ id, status }) })
     if (!response.ok) throw new Error(`Could not set Stripe refund ${id} to ${status}.`)

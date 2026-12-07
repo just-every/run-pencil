@@ -2,7 +2,12 @@ import type { PaymentRow } from './repository'
 
 export type RefundEvent = { id: string; type: string; created: number }
 export type RefundStatus = 'pending' | 'succeeded' | 'failed' | 'canceled'
-export type RefundAttempt = { id: string; amount: number; stripe_id: string | null; status: RefundStatus; created_at: number }
+export type RefundAttempt = { id: string; amount: number; stripe_id: string | null; status: RefundStatus; created_at: number; sent_at: number }
+/** What Stripe reported for one attempt: its Refund object and status, or no object when Stripe refused the request. */
+export type RefundOutcome = { key: string; stripeId: string | null; status: RefundStatus }
+/** Succeeded refunds Stripe holds that no attempt accounts for. A complete refund list gives the exact amount.
+ * A charge's own total can only raise it, because that total can include a refund that is still pending. */
+export type OtherRefunds = { amount: number; exact: boolean; method?: { type?: string; last4?: string } }
 
 /** Pencil 0.7.3 sent this idempotency key and no metadata, so Stripe's Refund objects cannot name the request. */
 export const legacyAttempt = (attempt: { id: string }) => attempt.id.startsWith('pencil-refund:')
@@ -15,63 +20,60 @@ export class RefundRepository {
       this.db.prepare(`UPDATE response_payments SET refund_requested = ?
         WHERE response_id = ? AND refund_requested = 0 AND state IN ('paid','partially_refunded')
         AND ? <= COALESCE(total,provider_amount,amount) - refunded_amount`).bind(amount, payment.responseId, amount),
-      this.db.prepare(`INSERT INTO payment_refund_attempts(id,response_id,amount,status,created_at)
-        SELECT ?,?,?,'pending',? WHERE changes() = 1`).bind(key, payment.responseId, amount, now),
+      this.db.prepare(`INSERT INTO payment_refund_attempts(id,response_id,amount,status,created_at,sent_at)
+        SELECT ?,?,?,'pending',?,? WHERE changes() = 1`).bind(key, payment.responseId, amount, now, now),
     ])
     return results[1].meta.changes === 1
   }
 
+  /** Claim the next send of an attempt Stripe has not answered. The claim succeeds for one caller only, while the
+   * attempt is still unconfirmed, its key is still inside Stripe's retention and no earlier send can be in flight. */
+  async resend(key: string, now: number, keyWindowSeconds: number, quietSeconds: number) {
+    const result = await this.db.prepare(`UPDATE payment_refund_attempts SET sent_at = ?
+      WHERE id = ? AND status = 'pending' AND stripe_id IS NULL AND created_at > ? AND sent_at <= ?`)
+      .bind(now, key, now - keyWindowSeconds, now - quietSeconds).run()
+    return result.meta.changes === 1
+  }
+
   async attempts(responseId: string) {
-    return (await this.db.prepare('SELECT id,amount,stripe_id,status,created_at FROM payment_refund_attempts WHERE response_id = ?')
+    return (await this.db.prepare('SELECT id,amount,stripe_id,status,created_at,sent_at FROM payment_refund_attempts WHERE response_id = ?')
       .bind(responseId).all<RefundAttempt>()).results
   }
 
-  /** Write the movement and payment state in the same transaction as the provider evidence.
-   * Recompute the total from each attempt's current status, including failures after an initial success. */
-  private async record(payment: PaymentRow, event: RefundEvent, changes: D1PreparedStatement[]) {
+  /** Record provider evidence once: every change, the movement and the payment state commit together, and only
+   * when this event has not been recorded before. The total is recomputed from each attempt's current status.
+   *
+   * A pending attempt takes any status and a succeeded one can still fail. An attempt Stripe refused without a
+   * Refund object reopens only for a succeeded refund that carries its key. */
+  async apply(payment: PaymentRow, event: RefundEvent, outcomes: RefundOutcome[], others?: OtherRefunds) {
     const id = payment.responseId, occurred = new Date(event.created * 1000).toISOString(), now = new Date().toISOString()
+    const fresh = 'EXISTS(SELECT 1 FROM payment_events WHERE id = ? AND received_at = ?)'
     const total = `other_refunded + (SELECT COALESCE(SUM(amount),0) FROM payment_refund_attempts
       WHERE response_id = response_payments.response_id AND status = 'succeeded')`
     const results = await this.db.batch([
       this.db.prepare(`INSERT OR IGNORE INTO payment_events(id,type,response_id,outcome,created_at,received_at)
         VALUES (?,?,?,'applied',?,?)`).bind(event.id, event.type, id, occurred, now),
-      ...changes,
+      ...outcomes.map(row => this.db.prepare(`UPDATE payment_refund_attempts SET status = ?, stripe_id = ?
+        WHERE ${fresh} AND id = ? AND response_id = ? AND (stripe_id IS NULL OR stripe_id = ?) AND
+        (status = 'pending' OR (status = 'succeeded' AND ? IN ('failed','canceled')) OR
+          (stripe_id IS NULL AND ? IS NOT NULL AND status IN ('failed','canceled') AND ? = 'succeeded'))`)
+        .bind(row.status, row.stripeId, event.id, now, row.key, id, row.stripeId, row.status, row.stripeId, row.status)),
+      ...(others ? [this.db.prepare(`UPDATE response_payments SET other_refunded = CASE WHEN ? THEN ? ELSE MAX(other_refunded,?) END,
+        method_type = COALESCE(?,method_type), method_last4 = COALESCE(?,method_last4)
+        WHERE ${fresh} AND response_id = ? AND state IN ('paid','partially_refunded','refunded')`)
+        .bind(others.exact ? 1 : 0, others.amount, others.amount, others.method?.type ?? null, others.method?.last4 ?? null, event.id, now, id)] : []),
+      this.db.prepare(`UPDATE response_payments SET refund_requested = COALESCE(
+        (SELECT amount FROM payment_refund_attempts WHERE response_id = ? AND status = 'pending'),0)
+        WHERE ${fresh} AND response_id = ?`).bind(id, event.id, now, id),
       this.db.prepare(`INSERT INTO payment_movements(id,response_id,amount,occurred_at)
         SELECT ?,response_id,refunded_amount - (${total}),? FROM response_payments
-        WHERE response_id = ? AND refunded_amount != (${total})`).bind(event.id, occurred, id),
+        WHERE ${fresh} AND response_id = ? AND refunded_amount != (${total})`).bind(event.id, occurred, event.id, now, id),
       this.db.prepare(`UPDATE response_payments SET refunded_amount = (${total}),
         state = CASE WHEN (${total}) = COALESCE(total,provider_amount,amount) THEN 'refunded'
           WHEN (${total}) > 0 THEN 'partially_refunded' ELSE 'paid' END,
-        state_changed_at = ?, updated_at = ? WHERE response_id = ? AND refunded_amount != (${total})`)
-        .bind(now, now, id),
+        state_changed_at = ?, updated_at = ? WHERE ${fresh} AND response_id = ? AND refunded_amount != (${total})`)
+        .bind(now, now, event.id, now, id),
     ])
     return results[0].meta.changes ? 'applied' : 'duplicate'
-  }
-
-  /** Move one attempt to the status Stripe reports. A pending attempt takes any status and a succeeded one can
-   * still fail. An attempt Pencil closed without a Stripe refund reopens only for a succeeded refund carrying
-   * its key. A closed 0.7.3 reservation never does: its refund has no key and is counted in other_refunded. */
-  async outcome(payment: PaymentRow, event: RefundEvent, key: string, stripeId: string | null, status: RefundStatus) {
-    return this.record(payment, event, [
-      this.db.prepare(`UPDATE payment_refund_attempts SET status = ?, stripe_id = ?
-        WHERE changes() = 1 AND id = ? AND response_id = ? AND (stripe_id IS NULL OR stripe_id = ?) AND
-        (status = 'pending' OR (status = 'succeeded' AND ? IN ('failed','canceled')) OR
-          (stripe_id IS NULL AND ? IS NOT NULL AND status IN ('failed','canceled') AND ? = 'succeeded' AND id NOT LIKE 'pencil-refund:%'))`)
-        .bind(status, stripeId, key, payment.responseId, stripeId, status, stripeId, status),
-      this.db.prepare(`UPDATE response_payments SET refund_requested = COALESCE(
-        (SELECT amount FROM payment_refund_attempts WHERE response_id = ? AND status = 'pending'),0)
-        WHERE response_id = ? AND changes() = 1`).bind(payment.responseId, payment.responseId),
-    ])
-  }
-
-  /** Refunds Stripe holds that no attempt accounts for. A complete refund list gives the exact amount. A
-   * charge's own total can only raise it, because that total can include a refund that is still pending. */
-  async external(payment: PaymentRow, event: RefundEvent, amount: number, method: {type?: string; last4?: string}, exact: boolean) {
-    return this.record(payment, event, [
-      this.db.prepare(`UPDATE response_payments SET other_refunded = CASE WHEN ? THEN ? ELSE MAX(other_refunded,?) END,
-        method_type = COALESCE(?,method_type), method_last4 = COALESCE(?,method_last4)
-        WHERE changes() = 1 AND response_id = ? AND state IN ('paid','partially_refunded','refunded')`)
-        .bind(exact ? 1 : 0, amount, amount, method.type ?? null, method.last4 ?? null, payment.responseId),
-    ])
   }
 }
