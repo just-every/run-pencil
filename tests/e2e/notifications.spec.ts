@@ -13,6 +13,19 @@ contract(['NOTIFY-002','NOTIFY-004','NOTIFY-005','BASE-PUBLIC-003'],'notificatio
   const cdp=await page.context().newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate:4})
   const capture=process.env.PENCIL_CAPTURE_DIR
   if(capture)mkdirSync(capture,{recursive:true})
+  // Each Playwright project exercises its native viewport. Throttle operator interactions,
+  // then run the accessibility engine and capture the same rendered page at normal speed.
+  async function auditPage(name: string) {
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true)
+    await cdp.send('Emulation.setCPUThrottlingRate',{rate:1})
+    try {
+      expect((await new AxeBuilder({page}).analyze()).violations).toEqual([])
+      const filename=`${name}-${page.viewportSize()!.width}`
+      await page.screenshot({path:capture?join(capture,`${filename}-${info.project.name}.png`):info.outputPath(`${filename}.png`),fullPage:true,scale:'css'})
+    } finally {
+      await cdp.send('Emulation.setCPUThrottlingRate',{rate:4})
+    }
+  }
   const request=page.request,headers={Origin:new URL(info.project.use.baseURL!).origin},email=operatorEmail()
   const call=async(path:string,data?:unknown)=>{const response=await request.fetch(path,{method:data===undefined?'GET':'POST',headers,...(data===undefined?{}:{data})});expect(response.ok(),path).toBe(true);return response.json()}
   await call('/auth/magic-link',{email});const inbox=await developmentInbox(path=>request.get(path, { headers: devKeyHeaders }),email)
@@ -74,16 +87,11 @@ contract(['NOTIFY-002','NOTIFY-004','NOTIFY-005','BASE-PUBLIC-003'],'notificatio
   expect(validationAfter).toEqual(validationBefore)
   await ruleName.fill('Detractor follow-up')
   page.off('request',recordAlertWrite)
-  for(const viewport of [{width:1440,height:900},{width:390,height:844}]) {
-    await page.setViewportSize(viewport)
-    await expect(rule.getByLabel('Rule name',{exact:true})).toBeVisible()
-    await expect(rule.getByRole('checkbox',{name:'Send to Slack',exact:true})).toBeChecked()
-    await expect(rule.getByRole('checkbox',{name:'Send to Teams',exact:true})).toBeChecked()
-    await expect(postEvery).not.toBeChecked()
-    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true)
-    expect((await new AxeBuilder({page}).analyze()).violations).toEqual([])
-    await page.screenshot({path:capture?join(capture,`answer-alert-settings-${viewport.width}-${info.project.name}.png`):info.outputPath(`answer-alert-settings-${viewport.width}.png`),fullPage:true,scale:'css'})
-  }
+  await expect(ruleName).toBeVisible()
+  await expect(rule.getByRole('checkbox',{name:'Send to Slack',exact:true})).toBeChecked()
+  await expect(rule.getByRole('checkbox',{name:'Send to Teams',exact:true})).toBeChecked()
+  await expect(postEvery).not.toBeChecked()
+  await auditPage('answer-alert-settings')
   const builderUrl=page.url()
   const beforeSave=await call(`${path}/draft`)
   let leaveDialog:string|undefined
@@ -137,12 +145,7 @@ contract(['NOTIFY-002','NOTIFY-004','NOTIFY-005','BASE-PUBLIC-003'],'notificatio
     await expect(page.getByText('Alert marked as read.',{exact:true})).toBeVisible()
     await page.reload()
     await expect(page.getByText('Mail provider rejected this operator notification.')).toBeVisible()
-    for(const viewport of [{width:1440,height:900},{width:390,height:844}]) {
-      await page.setViewportSize(viewport)
-      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true)
-      const axe=await new AxeBuilder({page}).analyze();expect(axe.violations).toEqual([])
-      await page.screenshot({path:capture?join(capture,`notifications-${viewport.width}-${info.project.name}.png`):info.outputPath(`notifications-${viewport.width}.png`),fullPage:true,scale:'css'})
-    }
+    await auditPage('notifications')
     await page.getByRole('button',{name:'Retry',exact:true}).click();await expect(page.getByText('Retry queued with the original delivery key.')).toBeVisible()
     await expect.poll(()=>db.prepare('SELECT status,idempotency_key FROM notification_deliveries WHERE id=?').get(deliveryId)).toEqual({status:'sent',idempotency_key:deliveryId})
     db.prepare("UPDATE notification_deliveries SET status='unknown' WHERE id=?").run(deliveryId)
