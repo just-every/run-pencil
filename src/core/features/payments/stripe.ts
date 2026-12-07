@@ -10,7 +10,7 @@ export class StripeRequestError extends Error {
 }
 
 export type StripeRefund = {
-  id: string; payment_intent: string; amount: number; currency: string; status: string; created: number
+  id: string; charge: string; payment_intent: string; amount: number; currency: string; status: string; created: number
   metadata?: { pencil_refund_attempt?: string }
 }
 
@@ -66,6 +66,13 @@ export function stripeClient(origin: string, secretKey: string) {
     retrievePrice: (id:string) => call<{active:boolean;currency:string;unit_amount:number|null;recurring:{interval:string;interval_count:number}|null}>('GET',`/v1/prices/${encodeURIComponent(id)}`),
     refund: (intent: string, amount: number, key: string) => call<StripeRefund>('POST', '/v1/refunds',
       new URLSearchParams({payment_intent: intent, amount: String(amount), 'metadata[pencil_refund_attempt]': key}), key),
+    async chargeRefunded(chargeId: string, intent: string) {
+      const charge = await call<{id: string; payment_intent: string; amount_refunded: number}>('GET', `/v1/charges/${encodeURIComponent(chargeId)}`)
+      if (charge.id !== chargeId || charge.payment_intent !== intent || !Number.isSafeInteger(charge.amount_refunded) || charge.amount_refunded < 0) {
+        throw new StripeRequestError(502, 'invalid-refunded-charge')
+      }
+      return charge.amount_refunded
+    },
     async refundsForIntent(intent: string) {
       const rows: StripeRefund[] = []
       const params = new URLSearchParams({payment_intent: intent, limit: '100'})

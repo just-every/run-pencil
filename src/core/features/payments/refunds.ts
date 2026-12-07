@@ -65,12 +65,9 @@ export async function requestRefund(repo: RefundRepository, payment: PaymentRow,
   const open = (await repo.attempts(payment.responseId)).find(row => row.status === 'pending')
   if (open) {
     const unread = 'Pencil could not read this payment’s refunds from Stripe, so the earlier request is still unconfirmed and its amount stays reserved. Nothing was changed. Try again.'
-    let refunds
-    try { refunds = await stripe.refundsForIntent(payment.paymentIntentId!) }
-    catch { throw new ValidationError(unread) }
     const now = seconds()
-    const result = await reconcile(repo, payment, refunds, {event: {id: `reconcile:${crypto.randomUUID()}`, type: 'refund.reconciled', created: now}})
-    if (result.status !== 200) throw new ValidationError(result.outcome === 'refund-list-stale' ? unread : 'Stripe’s refunds for this payment do not match Pencil’s record. Nothing was changed. Check the payment in Stripe.')
+    const result = await reconcile(repo, payment, stripe, {event: {id: `reconcile:${crypto.randomUUID()}`, type: 'refund.reconciled', created: now}})
+    if (result.status !== 200) throw new ValidationError(result.outcome === 'refund-list-stale' || result.outcome === 'refund-list-unavailable' ? unread : 'Stripe’s refunds for this payment do not match Pencil’s record. Nothing was changed. Check the payment in Stripe.')
     const before = payment.refundedAmount, earlier = formatUsd(open.amount)
     payment = await reload()
     const attempt = (await repo.attempts(payment.responseId)).find(row => row.id === open.id) ?? open
@@ -140,9 +137,6 @@ export async function refundWebhook(repo: RefundRepository, payment: PaymentRow,
   }
   // A charge's total can include pending refunds, and an old subscription never sends refund.created or
   // refund.failed. The refund list settles Pencil's own attempts and shows each refund made elsewhere by its id.
-  let refunds
-  try { refunds = await stripe.refundsForIntent(payment.paymentIntentId!) }
-  catch { return {status: 400 as const, outcome: 'refund-list-unavailable'} }
   const chargeTotal = typeof counted === 'number' && Number.isSafeInteger(counted) ? counted : undefined
-  return reconcile(repo, payment, refunds, {event, method, named, refundId, chargeTotal})
+  return reconcile(repo, payment, stripe, {event, method, named, refundId, chargeTotal})
 }

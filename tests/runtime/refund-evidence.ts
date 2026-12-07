@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { deliver, stripe, stripeEvent } from './payment-fixture'
 import { minute, type RefundCase, settled } from './refund-cases'
+import { mixedStatusRefunds } from './refund-mixed-status'
 
 /** PAY-005: what counts as evidence. A 0.7.3 reservation takes a refund only from Stripe's creation event naming
  * both, never from a refund that merely fits. The amount counted for refunds made outside Pencil survives a list
@@ -89,11 +90,10 @@ export async function refundEvidence(payment: RefundCase) {
     expect(await p.refund(500)).toMatchObject({ status: 400, posts: 0, message: expect.stringContaining('could not read') })
     expect(await deliver(await stripeEvent('refund.updated', failed))).toMatchObject({ status: 400, outcome: 'refund-list-stale' })
     expect(await p.totals()).toEqual(settled(800, 3))
-    // A refund Pencil has never seen can be missing without Pencil knowing. Nothing is lowered, and the next
-    // complete read counts it.
+    // The current charge also exposes an omitted refund Pencil has never seen. Redelivery can book it later.
     const unseen = await stripe.refundOutsidePencil(p.intent, 200)
     await stripe.setRefundList(p.intent, { mode: 'ok', omit: [unseen.id] })
-    expect(await deliver(await stripeEvent('refund.updated', first))).toMatchObject({ status: 200, outcome: 'applied' })
+    expect(await deliver(await stripeEvent('refund.updated', first))).toMatchObject({ status: 400, outcome: 'refund-list-stale' })
     expect(await p.totals()).toEqual({ pencil: 800, stripe: 1000, stripeRefunds: 4 })
     await stripe.setRefundList(p.intent, { mode: 'ok' })
     const held = await p.held([500])
@@ -150,5 +150,6 @@ export async function refundEvidence(payment: RefundCase) {
     expect(await q.totals()).toEqual(settled(300, 2))
     record.total_booked_before_identity = { retry, totals: [await p.totals(), await q.totals()] }
   }
+  record.mixed_status_list = await mixedStatusRefunds(payment)
   return record
 }
