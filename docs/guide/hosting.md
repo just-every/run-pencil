@@ -129,6 +129,8 @@ Before upgrading, open **Backup** while signed in as the owner, download your ar
 
 For a compatible installation, keep the deployment receipt and existing secrets, leave `SETUP_TOKEN` unset, and deploy the new source with `rer deploy --environment production`. This applies its database changes in order. Older installations may need a supported transition first; if migration history is refused, keep the existing deployment and ask your maintainer. Never change recorded migration history to make an upgrade pass. Maintainer details are in the [hosting reference](../HOSTING.md).
 
+If the installation takes payments, the upgrade from 0.7.3 keeps its Stripe key, webhook endpoint and signing secret. See [Take a payment](build-a-form.md#take-a-payment) for the two refund events worth adding to the endpoint and for how a refund that 0.7.3 left unconfirmed is settled.
+
 ## Remove a deployment
 
 If you need the data, open **Backup**, download and check the saved file, and choose **Test restoration** before removal. A file check alone does not prove restoration. See [hosted backup](backup.md#back-up-a-deployed-database). From the checkout that deployed it, with that environment's receipt and Cloudflare credentials, run:

@@ -114,11 +114,13 @@ A payment step collects money through Stripe Checkout, Stripe’s own page. Your
 
 **Connect Stripe first.** The installation owner opens **Settings** and fills in **Payments**:
 
-1. In the Stripe Dashboard, create a restricted key with write access to Checkout Sessions. A key that starts `rk_test_` works in test mode; `rk_live_` takes real money.
+1. In the Stripe Dashboard, create a restricted key with write access to Checkout Sessions and Refunds, and read access to Charges and Invoices. Subscriptions need Prices read access; custom donations also need Prices and Products write access. A key that starts `rk_test_` works in test mode; `rk_live_` takes real money.
 2. Add a webhook endpoint at `https://YOUR-PENCIL/api/public/payments/stripe` for the events `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `payment_intent.payment_failed`, `charge.refunded`, `refund.created`, `refund.updated` and `refund.failed`.
 3. Paste the restricted key and the endpoint’s signing secret (`whsec_…`) and choose **Save Stripe connection**, then **Test connection**.
 
 Both values are encrypted, never shown again and excluded from backups. Only the owner can save, test or remove them.
+
+An endpoint created for Pencil 0.7.3 or earlier keeps working with the events it already has. Adding `refund.created` and `refund.failed` to it is recommended: Pencil then records a refund’s outcome as soon as Stripe reports it. Without them, Pencil reads the payment’s refunds from Stripe when `charge.refunded` or `refund.updated` arrives, and when the owner next requests a refund on that payment.
 
 **Add the step.** Choose **Add payment step** in the builder. Price the order one of two ways, always in US dollars:
 
@@ -162,7 +164,11 @@ To draft from a goal or document, choose **Generate with AI** in **New flow**. T
 
 Payment step Settings can enable Stripe Tax, allow promotion codes or apply a Stripe coupon ID. Checkout collects the billing address for tax; Pencil stores no address. Enabling receipt email collection creates a Checkout customer; Stripe sends receipts only when receipt emails are enabled in the Stripe account. Pencil forwards no respondent answer as an email address. The response payment record and CSV/JSON exports show the signed subtotal, discount, tax and total.
 
-Open **View payments and refunds** on a response’s payment record to filter by payment status and export the payment ledger. The installation owner can confirm a full or partial refund and reconcile a UTC day or month with Stripe; other operators can read the ledger. The balance changes when Stripe confirms the refund in its response or a signed webhook. If Stripe rejects, fails or cancels a refund, you can request it again. While the outcome is uncertain, Pencil keeps the amount reserved. Check the refund in Stripe before retrying. Reconciliation covers up to 1,000 payments; historical payments from before this ledger upgrade retain their recorded last-change date, so verify earlier periods in Stripe reporting. Pencil stores only the method type and last four digits received in signed events.
+Open **View payments and refunds** on a response’s payment record to filter by payment status and export the payment ledger. The installation owner can confirm a full or partial refund and reconcile a UTC day or month with Stripe; other operators can read the ledger. The balance changes when Stripe confirms the refund in its response, in a signed webhook or in its own list of the payment’s refunds. Refunds made in the Stripe Dashboard are counted the same way. If Stripe rejects, fails or cancels a refund, you can request it again.
+
+When Stripe does not confirm a refund request, Pencil keeps the amount reserved and tells you. Request the same amount again to resolve it. Pencil first reads the payment’s refunds from Stripe. If Stripe already completed the refund, Pencil records it and issues nothing new. If Stripe has no record of it, Pencil repeats the same Stripe request, which cannot refund twice. A different amount waits until Stripe confirms the outcome. If Stripe still has no record a day later, your next request releases the reservation and tells you so without issuing a refund; check the payment in Stripe, then request the refund again. A reservation left open by Pencil 0.7.3 is settled the same way from one hour after the upgrade.
+
+Reconciliation covers up to 1,000 payments; historical payments from before this ledger upgrade retain their recorded last-change date, so verify earlier periods in Stripe reporting. Pencil stores only the method type and last four digits received in signed events.
 
 Payment mode Settings also supports monthly or yearly subscriptions with an active Stripe USD price ID matching the fixed amount, and donations. Suggested donations use the same server-priced products or choice prices; a custom donation uses one fixed preset and lets the donor choose an amount only on Stripe within the charge limits. Custom donations are one-time; recurring donations use a fixed amount. Signed subscription events show active or canceled status on the response. Manage ongoing billing in Stripe’s customer portal.
 

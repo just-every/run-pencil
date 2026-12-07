@@ -2,25 +2,28 @@ import type { PaymentRow } from './repository'
 
 export type RefundEvent = { id: string; type: string; created: number }
 export type RefundStatus = 'pending' | 'succeeded' | 'failed' | 'canceled'
-type Attempt = { id: string; amount: number; stripe_id: string | null; status: RefundStatus }
+export type RefundAttempt = { id: string; amount: number; stripe_id: string | null; status: RefundStatus; created_at: number }
+
+/** Pencil 0.7.3 sent this idempotency key and no metadata, so Stripe's Refund objects cannot name the request. */
+export const legacyAttempt = (attempt: { id: string }) => attempt.id.startsWith('pencil-refund:')
 
 export class RefundRepository {
   constructor(private readonly db: D1Database) {}
 
-  async reserve(payment: PaymentRow, amount: number, key: string) {
+  async reserve(payment: PaymentRow, amount: number, key: string, now: number) {
     const results = await this.db.batch([
       this.db.prepare(`UPDATE response_payments SET refund_requested = ?
         WHERE response_id = ? AND refund_requested = 0 AND state IN ('paid','partially_refunded')
         AND ? <= COALESCE(total,provider_amount,amount) - refunded_amount`).bind(amount, payment.responseId, amount),
-      this.db.prepare(`INSERT INTO payment_refund_attempts(id,response_id,amount,status)
-        SELECT ?,?,?,'pending' WHERE changes() = 1`).bind(key, payment.responseId, amount),
+      this.db.prepare(`INSERT INTO payment_refund_attempts(id,response_id,amount,status,created_at)
+        SELECT ?,?,?,'pending',? WHERE changes() = 1`).bind(key, payment.responseId, amount, now),
     ])
     return results[1].meta.changes === 1
   }
 
   async attempts(responseId: string) {
-    return (await this.db.prepare('SELECT id,amount,stripe_id,status FROM payment_refund_attempts WHERE response_id = ?')
-      .bind(responseId).all<Attempt>()).results
+    return (await this.db.prepare('SELECT id,amount,stripe_id,status,created_at FROM payment_refund_attempts WHERE response_id = ?')
+      .bind(responseId).all<RefundAttempt>()).results
   }
 
   /** Write the movement and payment state in the same transaction as the provider evidence.
@@ -45,24 +48,30 @@ export class RefundRepository {
     return results[0].meta.changes ? 'applied' : 'duplicate'
   }
 
+  /** Move one attempt to the status Stripe reports. A pending attempt takes any status and a succeeded one can
+   * still fail. An attempt Pencil closed without a Stripe refund reopens only for a succeeded refund carrying
+   * its key. A closed 0.7.3 reservation never does: its refund has no key and is counted in other_refunded. */
   async outcome(payment: PaymentRow, event: RefundEvent, key: string, stripeId: string | null, status: RefundStatus) {
     return this.record(payment, event, [
       this.db.prepare(`UPDATE payment_refund_attempts SET status = ?, stripe_id = ?
         WHERE changes() = 1 AND id = ? AND response_id = ? AND (stripe_id IS NULL OR stripe_id = ?) AND
-        (status = 'pending' OR (status = 'succeeded' AND ? IN ('failed','canceled')))`)
-        .bind(status, stripeId, key, payment.responseId, stripeId, status),
+        (status = 'pending' OR (status = 'succeeded' AND ? IN ('failed','canceled')) OR
+          (stripe_id IS NULL AND ? IS NOT NULL AND status IN ('failed','canceled') AND ? = 'succeeded' AND id NOT LIKE 'pencil-refund:%'))`)
+        .bind(status, stripeId, key, payment.responseId, stripeId, status, stripeId, status),
       this.db.prepare(`UPDATE response_payments SET refund_requested = COALESCE(
         (SELECT amount FROM payment_refund_attempts WHERE response_id = ? AND status = 'pending'),0)
         WHERE response_id = ? AND changes() = 1`).bind(payment.responseId, payment.responseId),
     ])
   }
 
-  async external(payment: PaymentRow, event: RefundEvent, amount: number, method: {type?: string; last4?: string}) {
+  /** Refunds Stripe holds that no attempt accounts for. A complete refund list gives the exact amount. A
+   * charge's own total can only raise it, because that total can include a refund that is still pending. */
+  async external(payment: PaymentRow, event: RefundEvent, amount: number, method: {type?: string; last4?: string}, exact: boolean) {
     return this.record(payment, event, [
-      this.db.prepare(`UPDATE response_payments SET other_refunded = MAX(other_refunded,?),
+      this.db.prepare(`UPDATE response_payments SET other_refunded = CASE WHEN ? THEN ? ELSE MAX(other_refunded,?) END,
         method_type = COALESCE(?,method_type), method_last4 = COALESCE(?,method_last4)
         WHERE changes() = 1 AND response_id = ? AND state IN ('paid','partially_refunded','refunded')`)
-        .bind(amount, method.type ?? null, method.last4 ?? null, payment.responseId),
+        .bind(exact ? 1 : 0, amount, amount, method.type ?? null, method.last4 ?? null, payment.responseId),
     ])
   }
 }

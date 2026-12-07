@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test'
 import { createWorkerApp } from '../../src/core/app/worker'
 import { createPencilPlatform } from '../../src/core/platform/runtime'
-import type { StripeRefund, StripeRefundMode, StripeRefundStatus, StripeRequest, StripeSession } from './stripe-receiver.global'
+import type { StripeRefund, StripeRefundListMode, StripeRefundMode, StripeRefundStatus, StripeRequest, StripeSession } from './stripe-receiver.global'
 
 // PAY-001 test edge only: the loopback Stripe stand-in from the global setup and events signed as Stripe signs them.
 const origin = (env as unknown as { STRIPE_API_ORIGIN: string }).STRIPE_API_ORIGIN
@@ -18,6 +18,24 @@ export const stripe = {
     const response = await fetch(`${origin}/__control/refund-mode`, { method: 'POST', body: JSON.stringify({ paymentIntent, mode }) })
     if (!response.ok) throw new Error(`Could not configure Stripe refund mode ${mode}.`)
   },
+  async setRefundList(paymentIntent: string, list: StripeRefundListMode) {
+    const response = await fetch(`${origin}/__control/refund-list`, { method: 'POST', body: JSON.stringify({ paymentIntent, ...list }) })
+    if (!response.ok) throw new Error(`Could not configure Stripe refund list ${list.mode}.`)
+  },
+  /** Stripe may forget an idempotency key once it is 24 hours old. */
+  async expireRefundKeys(paymentIntent: string) {
+    const response = await fetch(`${origin}/__control/expire-refund-keys`, { method: 'POST', body: JSON.stringify({ paymentIntent }) })
+    if (!response.ok) throw new Error('Could not expire Stripe idempotency keys.')
+  },
+  /** A refund Pencil's current code did not request: from the Stripe Dashboard, from Pencil 0.7.3, or made later by Stripe itself. */
+  async refundOutsidePencil(paymentIntent: string, amount: number, idempotencyKey?: string, metadata: Record<string, string> = {}) {
+    const form = new URLSearchParams({ payment_intent: paymentIntent, amount: String(amount) })
+    for (const [name, value] of Object.entries(metadata)) form.set(`metadata[${name}]`, value)
+    const response = await fetch(`${origin}/v1/refunds`, { method: 'POST', body: form.toString(),
+      headers: { Authorization: `Bearer ${stripeKey}`, 'Content-Type': 'application/x-www-form-urlencoded', ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}) } })
+    if (!response.ok) throw new Error(`Stripe refused the ${amount} refund outside Pencil.`)
+    return response.json() as Promise<StripeRefund>
+  },
   async settleRefund(id: string, status: Exclude<StripeRefundStatus, 'pending'>) {
     const response = await fetch(`${origin}/__control/refund-status`, { method: 'POST', body: JSON.stringify({ id, status }) })
     if (!response.ok) throw new Error(`Could not set Stripe refund ${id} to ${status}.`)
@@ -26,9 +44,9 @@ export const stripe = {
 }
 
 const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('')
-export async function stripeEvent(type: string, object: unknown, options: { secret?: string; at?: number; id?: string } = {}) {
+export async function stripeEvent(type: string, object: unknown, options: { secret?: string; at?: number; id?: string; request?: { id: string | null; idempotency_key: string | null } } = {}) {
   const at = options.at ?? Math.floor(Date.now() / 1000), id = options.id ?? `evt_test_${crypto.randomUUID().replaceAll('-', '')}`
-  const body = JSON.stringify({ id, object: 'event', api_version: '2024-06-20', type, created: at, livemode: false, data: { object } })
+  const body = JSON.stringify({ id, object: 'event', api_version: '2024-06-20', type, created: at, livemode: false, ...(options.request ? { request: options.request } : {}), data: { object } })
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(options.secret ?? webhookSecret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
   return { id, body, header: `t=${at},v1=${hex(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${at}.${body}`)))}` }
 }

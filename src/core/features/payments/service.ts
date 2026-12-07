@@ -6,7 +6,7 @@ import type { EventMatch, PaymentAttempt, PaymentRepository, PaymentRow } from '
 import { refundWebhook, requestRefund } from './refunds'
 import { StripeRequestError, stripeClient, stripeSignatureValid, type CheckoutSession } from './stripe'
 
-export type StripeEvent = { request?: { idempotency_key?: string } | null; id: string; type: string; created: number; livemode: boolean; data: { object: Record<string, unknown> } }
+export type StripeEvent = { request?: { idempotency_key?: string | null } | null; id: string; type: string; created: number; livemode: boolean; data: { object: Record<string, unknown> } }
 export type PaymentReceipt = { state: PaymentState; checkoutUrl?: string; checkoutSessionId?: string }
 const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('')
 const sha256 = async (value: string) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)))
@@ -31,11 +31,15 @@ export class PaymentService {
   }
 
   async refund(workspaceId:string,responseId:string,amount:number) {
-    const payment=await this.repository.inWorkspace(workspaceId,responseId)
-    if(!payment)throw new NotFoundError('This payment is not available.')
-    if(!payment.paymentIntentId || !Number.isSafeInteger(amount) || amount<1 || amount>(payment.total??payment.providerAmount??payment.amount)-payment.refundedAmount)throw new ValidationError('Refund no more than the remaining captured amount.')
+    const load=async()=>{
+      const payment=await this.repository.inWorkspace(workspaceId,responseId)
+      if(!payment)throw new NotFoundError('This payment is not available.')
+      return payment
+    }
+    const payment=await load()
+    if(!payment.paymentIntentId || !Number.isSafeInteger(amount) || amount<1 || amount>(payment.total??payment.providerAmount??payment.amount))throw new ValidationError('Refund no more than the remaining captured amount.')
     const stripe = stripeClient(this.options.apiOrigin, (await this.connection()).secretKey)
-    return requestRefund(this.repository.refunds, payment, payment.paymentIntentId, amount, stripe)
+    return requestRefund(this.repository.refunds, payment, amount, stripe, load)
   }
 
   async reconcile(workspaceId:string,period:string) {

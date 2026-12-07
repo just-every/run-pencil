@@ -14,6 +14,7 @@ import type { BuilderDraft, Ledger, PaymentReturnView, PublicFlow } from '../../
 import { archiveFixture, restoreFixture } from './archive-fixture'
 import { materializeNotifications } from '../../src/core/features/notifications/outbox'
 import { deliver, stripe, stripeEvent, stripeKey, webhookSecret, type StripeRefund, type StripeRefundMode } from './payment-fixture'
+import { refundRecovery } from './refund-recovery'
 import type { Calculation, CalculationExpression } from '../../src/core/shared/calculations'
 
 declare const __PENCIL_CORE_MIGRATIONS__: D1Migration[]
@@ -559,6 +560,9 @@ contract(['PAY-002','PAY-005','PAY-003','PAY-004'], 'preserves signed tax and di
     legacyDb.prepare("INSERT INTO responses(id,workspace_id,flow_id,revision_id,session_id,session_token_hash,idempotency_key,state,completed_at,created_at,updated_at,notification_eligible) VALUES(?,?,?,?,?,?,?,'released',?,?,?,0)").bind(legacyId,legacyId,legacyId,legacyId,legacyId,legacyId,legacyId,legacyStamp,legacyStamp,changed),
     legacyDb.prepare("INSERT INTO response_payments(response_id,step_id,completion_step_id,provider,livemode,state,attempt,amount,currency,lines_json,payment_intent_id,provider_amount,state_changed_at,created_at,updated_at) VALUES(?,?,?,'stripe',0,'paid',1,900,'usd','[]',?,900,?,?,?)").bind(legacyId,legacyId,legacyId,legacyId,changed,legacyStamp,changed),
   ])
+  // The same payment holds an unconfirmed $3 refund reservation when the refund-attempt migration runs.
+  await applyD1Migrations(legacyDb,__PENCIL_CORE_MIGRATIONS__.slice(0,__PENCIL_CORE_MIGRATIONS__.findIndex(migration=>migration.name.startsWith('0081_'))))
+  await legacyDb.prepare('UPDATE response_payments SET refund_requested=300 WHERE response_id=?').bind(legacyId).run()
   await applyD1Migrations(legacyDb,__PENCIL_CORE_MIGRATIONS__)
   await legacyDb.prepare("UPDATE oa_operators SET role='owner' WHERE id=?").bind(legacyId).run()
   await legacyDb.prepare("INSERT INTO oa_sessions(id,token_hash,operator_id,operator_version,kind,created_at,expires_at) SELECT ?,?,id,version,'native',?,? FROM oa_operators WHERE id=?").bind(legacyId,await hashToken(env.SESSION_SECRET,'session',legacyToken),Date.now(),Date.now()+3600000,legacyId).run()
@@ -568,6 +572,17 @@ contract(['PAY-002','PAY-005','PAY-003','PAY-004'], 'preserves signed tax and di
   const disclosure='Historical payments from before the ledger upgrade use their recorded last-change date; verify those periods in Stripe.'
   expect(await accepted(await legacyCall('/api/app/payments/reconcile',{period:'2020-01-01'}))).toMatchObject({pencil:0,gap:disclosure})
   expect(await accepted(await legacyCall('/api/app/payments/reconcile',{period:'2020-01-02'}))).toMatchObject({pencil:900,mismatch:true,gap:disclosure})
+  // The upgrade carries that reservation under the key 0.7.3 sent. Pencil holds it for the first hour, then the
+  // owner's request releases it with a notice because Stripe lists nothing for it. Neither request reaches Stripe's refund API.
+  const carried=()=>legacyDb.prepare('SELECT id,amount,status FROM payment_refund_attempts WHERE response_id=?').bind(legacyId).first()
+  expect(await carried()).toEqual({id:`pencil-refund:${legacyId}:300`,amount:300,status:'pending'})
+  const legacyRefund=async()=>accepted<{message:string}>(await legacyCall(`/api/app/payments/${legacyId}/refund`,{amount:300,confirm:true}),400)
+  expect((await legacyRefund()).message).toContain('before the upgrade is still unconfirmed')
+  await legacyDb.prepare('UPDATE payment_refund_attempts SET created_at=created_at-3600 WHERE response_id=?').bind(legacyId).run()
+  expect((await legacyRefund()).message).toContain('released its reservation')
+  expect(await carried()).toMatchObject({status:'canceled'})
+  expect(await legacyDb.prepare('SELECT refund_requested,refunded_amount,state FROM response_payments WHERE response_id=?').bind(legacyId).first()).toEqual({refund_requested:0,refunded_amount:0,state:'paid'})
+  expect((await stripe.state()).requests.filter(row=>row.method==='POST'&&row.path==='/v1/refunds'&&row.form.payment_intent===legacyId)).toEqual([])
 
   for (const promotionCodes of [false, true]) {
     const f = await fixture()
@@ -694,7 +709,6 @@ contract(['PAY-002','PAY-005','PAY-003','PAY-004'], 'preserves signed tax and di
 
   // Stripe can record a refund even when its response is lost.
   const uncertain=await requestRefund(500,'drop-after-create',400)
-  await expectReserved(500)
   expect(await reconcile()).toMatchObject({pencil:3000,providerRefunded:1500,mismatch:true})
   await applyD1Migrations(env.IMPORT_SECOND,__PENCIL_CORE_MIGRATIONS__)
   await restoreFixture(env.IMPORT_SECOND,await archiveFixture(env.DB,__PENCIL_CORE_MIGRATIONS__))
@@ -722,25 +736,14 @@ contract(['PAY-002','PAY-005','PAY-003','PAY-004'], 'preserves signed tax and di
   expect(await env.DB.prepare('SELECT response_id FROM response_payments WHERE response_id=?').bind(receipt.responseId).first()).toBeNull()
   expect((await env.DB.prepare('SELECT id FROM payment_movements WHERE response_id=?').bind(receipt.responseId).all()).results).toEqual([])
 
-  // Each ambiguous provider outcome retains its reservation and blocks a second public refund request.
-  for(const mode of ['server-error','drop'] as const) {
+  // An unconfirmed refund keeps its reservation and recovers through the same routes without a second refund.
+  await refundRecovery({call:f.call,pay:async()=>{
     const pending=await f.submit([{stepId:f.quantity.id,value:2},{stepId:f.discount.id,value:false}])
     const session=Object.values((await stripe.state()).sessions).find(row=>row.client_reference_id===pending.receipt.responseId)!
     const captured=await stripe.settle('complete',session.id)
     expect(await deliver(await stripeEvent('checkout.session.completed',captured))).toMatchObject({outcome:'applied'})
-    await stripe.setRefundMode(captured.payment_intent!,mode)
-    try {
-      const path=`/api/app/payments/${pending.receipt.responseId}/refund`
-      const failed=await f.call(path,{amount:1000,confirm:true})
-      expect(failed.status).toBe(400);expect(await failed.json()).toMatchObject({message:expect.stringContaining('reservation is retained')})
-      expect(await env.DB.prepare('SELECT refund_requested,state,refunded_amount FROM response_payments WHERE response_id=?').bind(pending.receipt.responseId).first()).toEqual({refund_requested:1000,state:'paid',refunded_amount:0})
-      const before=(await stripe.state()).requests.length
-      expect((await f.call(path,{amount:1000,confirm:true})).status).toBe(400)
-      expect((await stripe.state()).requests).toHaveLength(before)
-      expect((await accepted<{payments:Array<Record<string,unknown>>}>(await f.call('/api/app/payments'))).payments.find(row=>row.responseId===pending.receipt.responseId)).toMatchObject({state:'paid',refundedAmount:0})
-    } finally {await stripe.setRefundMode(captured.payment_intent!,'succeeded')}
-    expect((await f.call(`/api/app/responses/${pending.receipt.responseId}`,{},{method:'DELETE'})).status).toBe(204)
-  }
+    return {responseId:pending.receipt.responseId,intent:captured.payment_intent!,charge:`ch_test_${captured.id.slice(8)}`}
+  }})
   // Native bulk fixtures enter through storage; ledger, CSV and reconciliation observations use public routes only.
   const revision=(await accepted<{revision:{id:string}}>(await f.call(`/api/public/flows/${f.slug}`,undefined,{auth:false}))).revision.id
   const stamp='2026-01-01T00:00:00.000Z'

@@ -1,28 +1,33 @@
 import { ValidationError } from '../../shared/errors'
+import { formatUsd } from '../../shared/payments'
 import type { PaymentRow } from './repository'
-import type { RefundRepository, RefundStatus } from './refund-repository'
+import { capturedAmount, reconcile, statusOf } from './refund-reconcile'
+import { legacyAttempt, type RefundRepository } from './refund-repository'
 import type { StripeEvent } from './service'
 import { StripeRequestError, type stripeClient } from './stripe'
 
 type Client = ReturnType<typeof stripeClient>
-const pendingMessage = 'Stripe did not confirm the request. Check Stripe before retrying; the refund reservation is retained to prevent a duplicate charge reversal.'
-const statusOf = (status: unknown): RefundStatus =>
-  status === 'succeeded' || status === 'failed' || status === 'canceled' ? status : 'pending'
+const seconds = () => Math.floor(Date.now() / 1000)
+const pendingMessage = 'Stripe did not confirm the request. The amount stays reserved. Request the same amount again to resolve it; Pencil repeats the same Stripe request, so it cannot refund twice.'
 
-export async function requestRefund(repo: RefundRepository, payment: PaymentRow, intent: string, amount: number, stripe: Client) {
-  const key = crypto.randomUUID()
-  if (!await repo.reserve(payment, amount, key)) {
-    throw new ValidationError('A refund is already awaiting its webhook, or this payment cannot be refunded. Reconcile with Stripe before retrying.')
-  }
+/** A refusal that proves Stripe created no refund. A first request refused for its key or permissions never ran.
+ * A repeated request refused that way says nothing about the original, so only a refusal of the refund itself counts. */
+function rejected(error: unknown, replay: boolean) {
+  return error instanceof StripeRequestError && error.code !== 'idempotency_key_in_use' &&
+    (replay ? [400, 402, 404] : [400, 401, 402, 403, 404]).includes(error.status) &&
+    (replay ? ['invalid_request_error', 'card_error'] : ['invalid_request_error', 'authentication_error', 'permission_error', 'card_error']).includes(error.errorType ?? '')
+}
 
+/** Send one attempt to Stripe under its own key and record what Stripe answers. */
+async function submit(repo: RefundRepository, payment: PaymentRow, key: string, amount: number, stripe: Client, replay: boolean) {
+  const intent = payment.paymentIntentId!
   let refund
   try {
     refund = await stripe.refund(intent, amount, key)
   } catch (error) {
     // A rejected creation has no Refund object. Timeouts, conflicts and provider errors are ambiguous.
-    if (error instanceof StripeRequestError && error.code !== 'idempotency_key_in_use' && [400, 401, 402, 403, 404].includes(error.status) &&
-        ['invalid_request_error', 'authentication_error', 'permission_error', 'card_error'].includes(error.errorType ?? '')) {
-      await repo.outcome(payment, {id: key, type: 'refund.rejected', created: Date.now() / 1000}, key, null, 'failed')
+    if (rejected(error, replay)) {
+      await repo.outcome(payment, {id: key, type: 'refund.rejected', created: seconds()}, key, null, 'failed')
       throw new ValidationError('Stripe rejected the refund. Check the payment before requesting another refund.')
     }
     throw new ValidationError(pendingMessage)
@@ -37,12 +42,52 @@ export async function requestRefund(repo: RefundRepository, payment: PaymentRow,
     ? 'Stripe confirmed the refund.' : 'Refund requested. The signed Stripe webhook confirms the refunded amount.'}
 }
 
+/** The owner's refund request. An open reservation is first checked against Stripe's own refund list. A new
+ * refund leaves only when that reservation is closed, the ledger did not change, and Stripe showed the earlier
+ * refund failed. A request still inside its key's retry window is repeated under the same key for the same
+ * amount. In every other case the owner is told what Pencil found and nothing new is issued. */
+export async function requestRefund(repo: RefundRepository, payment: PaymentRow, amount: number, stripe: Client, reload: () => Promise<PaymentRow>) {
+  const open = (await repo.attempts(payment.responseId)).find(row => row.status === 'pending')
+  if (open) {
+    let refunds
+    try { refunds = await stripe.refundsForIntent(payment.paymentIntentId!) }
+    catch { throw new ValidationError('Pencil could not read this payment’s refunds from Stripe, so the earlier request is still unconfirmed and its amount stays reserved. Try again.') }
+    const now = seconds()
+    const result = await reconcile(repo, payment, refunds, {event: {id: `reconcile:${crypto.randomUUID()}`, type: 'refund.reconciled', created: now}, owner: true}, now)
+    if (result.status !== 200) throw new ValidationError('Stripe’s refunds for this payment do not match Pencil’s record. Nothing was changed. Check the payment in Stripe.')
+    const before = payment.refundedAmount, earlier = formatUsd(open.amount)
+    payment = await reload()
+    const attempt = (await repo.attempts(payment.responseId)).find(row => row.id === open.id) ?? open
+    if (attempt.status === 'pending') {
+      if (attempt.stripe_id) throw new ValidationError(`Stripe is still processing the ${earlier} refund already requested. Its amount stays reserved until Stripe reports the outcome.`)
+      if (legacyAttempt(attempt)) throw new ValidationError(`A ${earlier} refund requested before the upgrade is still unconfirmed. Its amount stays reserved for the first hour after the upgrade and while Stripe shows a refund in progress on this payment. Check the payment in Stripe, then try again.`)
+      if (amount !== attempt.amount) throw new ValidationError(`An earlier request to refund ${earlier} is not yet confirmed by Stripe. Request ${earlier} again to resolve it. A different amount can be requested once Stripe confirms the outcome, or a day after that request.`)
+      return submit(repo, payment, attempt.id, amount, stripe, true)
+    }
+    if (attempt.status === 'succeeded') {
+      if (amount === attempt.amount) return {requested: amount, status: 'succeeded', message: 'Stripe had already completed this refund. No second refund was issued.'}
+      throw new ValidationError(`Stripe had already completed the earlier ${earlier} refund, and the payment now shows it. No new refund was issued. Request again if a further refund is still needed.`)
+    }
+    if (payment.refundedAmount !== before) throw new ValidationError(`Stripe’s refunds for this payment differ from Pencil’s record. The payment now shows ${formatUsd(payment.refundedAmount)} refunded. No new refund was issued. Request again if a further refund is still needed.`)
+    if (!attempt.stripe_id && !result.legacyFailed) throw new ValidationError(legacyAttempt(attempt)
+      ? `Stripe has no refund still in progress for the ${earlier} request made before the upgrade, so Pencil released its reservation. The payment shows every refund Stripe has completed. No new refund was issued. Check the payment, then request again if a refund is still needed.`
+      : `Stripe lists no refund for the earlier ${earlier} request, so Pencil released its reservation. No new refund was issued. Check the payment in Stripe, then request the refund again.`)
+  }
+  if (amount > capturedAmount(payment) - payment.refundedAmount) throw new ValidationError('Refund no more than the remaining captured amount.')
+  const key = crypto.randomUUID()
+  if (!await repo.reserve(payment, amount, key, seconds())) {
+    throw new ValidationError('Another refund request for this payment is in progress, or this payment cannot be refunded. Refresh the payment before retrying.')
+  }
+  return submit(repo, payment, key, amount, stripe, false)
+}
+
 export async function refundWebhook(repo: RefundRepository, payment: PaymentRow, event: StripeEvent, stripe: Client) {
   const object = event.data.object
   const attempts = await repo.attempts(payment.responseId)
+  const requestKey = typeof event.request?.idempotency_key === 'string' ? event.request.idempotency_key : undefined
   if (event.type !== 'charge.refunded') {
     const metadata = object.metadata as {pencil_refund_attempt?: unknown} | undefined
-    const key = metadata?.pencil_refund_attempt ?? event.request?.idempotency_key
+    const key = metadata?.pencil_refund_attempt ?? requestKey
     const attempt = attempts.find(row => row.id === key || row.stripe_id === object.id)
     if (attempt) {
       if (typeof object.id !== 'string' || !object.id || object.amount !== attempt.amount || object.currency !== 'usd' ||
@@ -50,35 +95,28 @@ export async function refundWebhook(repo: RefundRepository, payment: PaymentRow,
       const status = statusOf(event.type === 'refund.failed' ? 'failed' : object.status)
       return {status: 200 as const, outcome: await repo.outcome(payment, event, attempt.id, object.id, status)}
     }
-    if (object.status !== 'succeeded') return {status: 200 as const, outcome: 'ignored'}
+    // An unkeyed refund that has not succeeded changes nothing on a payment Pencil never refunded itself.
+    if (object.status !== 'succeeded' && attempts.length === 0) return {status: 200 as const, outcome: 'ignored'}
   }
 
-  const captured = payment.total ?? payment.providerAmount ?? payment.amount
-  let external: unknown
-  if (event.type === 'charge.refunded' && attempts.length === 0) {
-    external = object.amount_refunded ?? (object.refunded === true ? captured : undefined)
-  } else {
-    // A charge's aggregate can include pending refunds. For tracked payments book only confirmed
-    // third-party refunds here. The individual Refund object settles Pencil's own reservation.
-    let refunds
-    try { refunds = await stripe.refundsForIntent(payment.paymentIntentId!) }
-    catch { return {status: 400 as const, outcome: 'refund-list-unavailable'} }
-    const known = await repo.attempts(payment.responseId)
-    const keys = new Set(known.map(row => row.id)), ids = new Set(known.map(row => row.stripe_id))
-    // Old requests have no metadata. Until Stripe identifies that request, an untagged refund
-    // on its charge cannot safely be distinguished from a refund issued outside Pencil.
-    if (known.some(row => row.id.startsWith('pencil-refund:') && row.status === 'pending' && !row.stripe_id)) {
-      return {status: 200 as const, outcome: 'awaiting-refund'}
-    }
-    external = refunds.reduce((sum, refund) => sum + (refund.status === 'succeeded' && !ids.has(refund.id) &&
-      !keys.has(refund.metadata?.pencil_refund_attempt ?? '') ? refund.amount : 0), 0)
-  }
-  if (typeof external !== 'number' || !Number.isSafeInteger(external) || external < 0 || external > captured) {
-    return {status: 400 as const, outcome: 'invalid-refund-amount'}
-  }
   const details = object.payment_method_details as {type?: unknown; card?: {last4?: unknown}; us_bank_account?: {last4?: unknown}} | undefined
   const type = details?.type === 'card' || details?.type === 'us_bank_account' ? details.type : undefined
   const digits = type && details?.[type]?.last4
-  const last4 = typeof digits === 'string' && /^\d{4}$/.test(digits) ? digits : undefined
-  return {status: 200 as const, outcome: await repo.external(payment, event, external, {type, last4})}
+  const method = {type, last4: typeof digits === 'string' && /^\d{4}$/.test(digits) ? digits : undefined}
+  if (event.type === 'charge.refunded' && attempts.length === 0) {
+    // No refund ever left Pencil for this payment, so the charge's own total needs no Refunds permission.
+    const captured = capturedAmount(payment)
+    const external = object.amount_refunded ?? (object.refunded === true ? captured : undefined)
+    if (typeof external !== 'number' || !Number.isSafeInteger(external) || external < 0 || external > captured) {
+      return {status: 400 as const, outcome: 'invalid-refund-amount'}
+    }
+    return {status: 200 as const, outcome: await repo.external(payment, event, external, method, false)}
+  }
+  // A charge's total can include pending refunds, and an old subscription never sends refund.created or
+  // refund.failed. The refund list settles Pencil's own attempts and gives the exact amount refunded elsewhere.
+  let refunds
+  try { refunds = await stripe.refundsForIntent(payment.paymentIntentId!) }
+  catch { return {status: 400 as const, outcome: 'refund-list-unavailable'} }
+  const result = await reconcile(repo, payment, refunds, {event, requestKey, method}, seconds())
+  return {status: result.status, outcome: result.outcome}
 }
