@@ -1,3 +1,4 @@
+import { RefundRepository } from './refund-repository'
 import { openScoreFollowUp } from '../submissions'
 import type { CheckoutOptions, PaymentLine, PaymentState } from '../../shared/payments'
 import { admittedResponseSql } from './admission/index'
@@ -16,7 +17,8 @@ export function paymentInsertStatement(binding: D1Database, responseId: string, 
 }
 
 export class PaymentRepository {
-  constructor(private readonly db: D1Database) {}
+  readonly refunds: RefundRepository
+  constructor(private readonly db: D1Database) { this.refunds = new RefundRepository(db) }
 
   forResponse(responseId: string) {
     return this.db.prepare(`SELECT ${columns} FROM response_payments p WHERE p.response_id = ?`).bind(responseId).first<PaymentRow>()
@@ -44,19 +46,6 @@ export class PaymentRepository {
       this.db.prepare(`UPDATE response_payments SET subscription_id=?,subscription_status=?,subscription_event_at=?,updated_at=? WHERE response_id=? AND attempt=? AND (subscription_id IS NULL OR subscription_id=?) AND subscription_event_at<=? AND (subscription_status IS NULL OR subscription_status!='canceled' OR ?='canceled') AND EXISTS(SELECT 1 FROM payment_events WHERE id=? AND received_at=?)`).bind(id,status,event.created,now,payment.responseId,payment.attempt,id,event.created,status,event.id,now)
     ])
     return results[0].results.length?'applied':'duplicate'
-  }
-
-  async reserveRefund(payment: PaymentRow, amount: number) {
-    return (await this.db.prepare(`UPDATE response_payments SET refund_requested=? WHERE response_id=? AND refunded_amount=? AND refund_requested=0 AND state IN ('paid','partially_refunded') AND ? <= COALESCE(total,provider_amount,amount)-refunded_amount RETURNING response_id`).bind(amount,payment.responseId,payment.refundedAmount,amount).all()).results.length === 1
-  }
-
-  async refundEvent(event: {id:string;type:string;created:number}, payment: PaymentRow, amount: number, method: {type?:string;last4?:string}, now: string) {
-    const results=await this.db.batch([
-      this.db.prepare(`INSERT OR IGNORE INTO payment_events (id,type,response_id,outcome,created_at,received_at) VALUES (?,?,?,'applied',?,?) RETURNING id`).bind(event.id,event.type,payment.responseId,new Date(event.created*1000).toISOString(),now),
-      this.db.prepare(`INSERT OR IGNORE INTO payment_movements(id,response_id,amount,occurred_at) SELECT ?,response_id,refunded_amount-?,? FROM response_payments WHERE response_id=? AND refunded_amount<? AND state IN ('paid','partially_refunded','refunded') AND EXISTS(SELECT 1 FROM payment_events WHERE id=? AND received_at=?)`).bind(event.id,amount,new Date(event.created*1000).toISOString(),payment.responseId,amount,event.id,now),
-      this.db.prepare(`UPDATE response_payments SET refunded_amount=?, refund_requested=0, state=CASE WHEN ?=COALESCE(total,provider_amount,amount) THEN 'refunded' ELSE 'partially_refunded' END, method_type=COALESCE(?,method_type),method_last4=COALESCE(?,method_last4),state_changed_at=?,updated_at=? WHERE response_id=? AND refunded_amount<? AND state IN ('paid','partially_refunded','refunded') AND EXISTS(SELECT 1 FROM payment_events WHERE id=? AND received_at=?)`).bind(amount,amount,method.type??null,method.last4??null,now,now,payment.responseId,amount,event.id,now)
-    ])
-    return results[0].results.length ? 'applied' : 'duplicate'
   }
 
   byReturnToken(hash: string) {

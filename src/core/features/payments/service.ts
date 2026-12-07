@@ -3,9 +3,10 @@ import { NotFoundError, ValidationError } from '../../shared/errors'
 import { paymentQuote, paymentSettings, type PaymentQuote, type PaymentState } from '../../shared/payments'
 import type { IntegrationConnections, PaymentConnection } from '../../platform/config/connections'
 import type { EventMatch, PaymentAttempt, PaymentRepository, PaymentRow } from './repository'
+import { refundWebhook, requestRefund } from './refunds'
 import { StripeRequestError, stripeClient, stripeSignatureValid, type CheckoutSession } from './stripe'
 
-type StripeEvent = { id: string; type: string; created: number; livemode: boolean; data: { object: Record<string, unknown> } }
+export type StripeEvent = { request?: { idempotency_key?: string } | null; id: string; type: string; created: number; livemode: boolean; data: { object: Record<string, unknown> } }
 export type PaymentReceipt = { state: PaymentState; checkoutUrl?: string; checkoutSessionId?: string }
 const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('')
 const sha256 = async (value: string) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)))
@@ -33,11 +34,8 @@ export class PaymentService {
     const payment=await this.repository.inWorkspace(workspaceId,responseId)
     if(!payment)throw new NotFoundError('This payment is not available.')
     if(!payment.paymentIntentId || !Number.isSafeInteger(amount) || amount<1 || amount>(payment.total??payment.providerAmount??payment.amount)-payment.refundedAmount)throw new ValidationError('Refund no more than the remaining captured amount.')
-    if(!await this.repository.reserveRefund(payment,amount))throw new ValidationError('A refund is already awaiting its webhook, or this payment cannot be refunded. Reconcile with Stripe before retrying.')
-    try {
-      const result=await stripeClient(this.options.apiOrigin,(await this.connection()).secretKey).refund(payment.paymentIntentId,amount,`pencil-refund:${responseId}:${payment.refundedAmount+amount}`)
-      return {requested:amount,status:result.status,message:'Refund requested. The signed Stripe webhook confirms the refunded amount.'}
-    } catch { throw new ValidationError('Stripe did not confirm the request. Check Stripe before retrying; the refund reservation is retained to prevent a duplicate charge reversal.') }
+    const stripe = stripeClient(this.options.apiOrigin, (await this.connection()).secretKey)
+    return requestRefund(this.repository.refunds, payment, payment.paymentIntentId, amount, stripe)
   }
 
   async reconcile(workspaceId:string,period:string) {
@@ -164,23 +162,10 @@ export class PaymentService {
       await this.repository.recordMethod(payment.responseId,method.type,typeof last4==='string'&&/^\d{4}$/.test(last4)?last4:null)
       return {status:200,outcome:'applied'}
     }
-    if ((event.type==='charge.refunded' || event.type==='refund.updated') && text('payment_intent')) {
-      const payment=await this.repository.match({kind:'intent',intentId:text('payment_intent')!})
-      if(!payment || Boolean(payment.livemode)!==event.livemode)return {status:200,outcome:'ignored'}
-      let charge: {payment_intent:string;amount_refunded:number}|undefined
-      if(event.type==='refund.updated') {
-        if(object.status!=='succeeded' || !text('charge'))return {status:200,outcome:'awaiting-refund'}
-        // Stripe supplies the charge's cumulative total. Never add a refund amount twice across event types.
-        try {charge=await stripeClient(this.options.apiOrigin,connection.secretKey).retrieveCharge(text('charge')!)}catch{return {status:400,outcome:'charge-unavailable'}}
-        if(charge.payment_intent!==payment.paymentIntentId)return {status:400,outcome:'charge-mismatch'}
-      }
-      const amount=charge?.amount_refunded ?? (typeof object.amount_refunded==='number' ? object.amount_refunded : object.refunded===true ? payment.total??payment.providerAmount??payment.amount : undefined)
-      if(!Number.isSafeInteger(amount) || amount!<1 || amount!>(payment.total??payment.providerAmount??payment.amount))return {status:400,outcome:'invalid-refund-amount'}
-      const details=object.payment_method_details as Record<string,unknown>|undefined
-      const type=typeof details?.type==='string' && ['card','us_bank_account'].includes(details.type) ? details.type : undefined
-      const method=type && details?.[type] && typeof details[type]==='object' ? details[type] as Record<string,unknown> : undefined
-      const last4=typeof method?.last4==='string' && /^\d{4}$/.test(method.last4) ? method.last4 : undefined
-      return {status:200,outcome:await this.repository.refundEvent(event,payment,amount!,{type,last4},new Date().toISOString())}
+    if (['charge.refunded', 'refund.created', 'refund.updated', 'refund.failed'].includes(event.type) && text('payment_intent')) {
+      const payment = await this.repository.match({kind: 'intent', intentId: text('payment_intent')!})
+      if (!payment || Boolean(payment.livemode) !== event.livemode) return {status: 200, outcome: 'ignored'}
+      return refundWebhook(this.repository.refunds, payment, event, stripeClient(this.options.apiOrigin, connection.secretKey))
     }
     let paymentIntentId=text('payment_intent')??null
     if(['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type) && object.payment_status==='paid' && text('subscription') && !paymentIntentId) {
@@ -198,7 +183,6 @@ export class PaymentService {
       : event.type === 'checkout.session.async_payment_failed' ? session('failed', ['pending','processing'])
       : event.type === 'checkout.session.expired' ? session('expired', ['pending', 'failed'])
       : event.type === 'payment_intent.payment_failed' && byAttempt() ? { match: byAttempt()!, transition: { to: 'failed' as const, from: ['pending' as const] } }
-      : event.type === 'charge.refunded' && object.refunded === true && text('payment_intent') ? { match: { kind: 'intent' as const, intentId: text('payment_intent')! }, transition: { to: 'refunded' as const, from: ['paid' as const] } }
       : undefined
     if (!handled) return { status: 200, outcome: 'ignored' }
     const payment = await this.repository.match(handled.match)

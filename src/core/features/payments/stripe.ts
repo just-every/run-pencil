@@ -6,7 +6,12 @@ export const stripeSignatureToleranceSeconds = 300
 
 /** Keeps only Stripe's status and error code: its message text can quote part of the key or the account id. */
 export class StripeRequestError extends Error {
-  constructor(readonly status: number, readonly code: string | undefined) { super(`Stripe answered ${status}${code ? ` (${code})` : ''}.`) }
+  constructor(readonly status: number, readonly code: string | undefined, readonly errorType?: string) { super(`Stripe answered ${status}${code ? ` (${code})` : ''}.`) }
+}
+
+export type StripeRefund = {
+  id: string; payment_intent: string; amount: number; currency: string; status: string; created: number
+  metadata?: { pencil_refund_attempt?: string }
 }
 
 export type CheckoutSession = { id: string; url: string | null; amount_total: number | null; expires_at: number; livemode: boolean; status: string | null; payment_status: string; payment_intent: string | null }
@@ -19,8 +24,8 @@ export function stripeClient(origin: string, secretKey: string) {
       headers: { Authorization: `Bearer ${secretKey}`, 'Stripe-Version': stripeApiVersion, ...(form ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}), ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}) },
       ...(form ? { body: form.toString() } : {}),
     })
-    const body = await response.json().catch(() => ({})) as { error?: { code?: string } }
-    if (!response.ok) throw new StripeRequestError(response.status, body.error?.code)
+    const body = await response.json().catch(() => ({})) as { error?: { code?: string; type?: string } }
+    if (!response.ok) throw new StripeRequestError(response.status, body?.error?.code, body?.error?.type)
     return body as T
   }
   return {
@@ -59,8 +64,24 @@ export function stripeClient(origin: string, secretKey: string) {
     },
     retrieveInvoice: (id:string) => call<{payment_intent:string|null;subscription:string|null;amount_paid:number;currency:string}>('GET',`/v1/invoices/${encodeURIComponent(id)}`),
     retrievePrice: (id:string) => call<{active:boolean;currency:string;unit_amount:number|null;recurring:{interval:string;interval_count:number}|null}>('GET',`/v1/prices/${encodeURIComponent(id)}`),
-    retrieveCharge: (id:string) => call<{payment_intent:string;amount_refunded:number}>('GET',`/v1/charges/${encodeURIComponent(id)}`),
-    refund: (intent: string, amount: number, key: string) => call<{id:string;status:string}>('POST', '/v1/refunds', new URLSearchParams({payment_intent:intent,amount:String(amount)}),key),
+    refund: (intent: string, amount: number, key: string) => call<StripeRefund>('POST', '/v1/refunds',
+      new URLSearchParams({payment_intent: intent, amount: String(amount), 'metadata[pencil_refund_attempt]': key}), key),
+    async refundsForIntent(intent: string) {
+      const rows: StripeRefund[] = []
+      const params = new URLSearchParams({payment_intent: intent, limit: '100'})
+      for (;;) {
+        const page = await call<{data: StripeRefund[]; has_more: boolean}>('GET', '/v1/refunds?' + params)
+        if (!Array.isArray(page.data) || typeof page.has_more !== 'boolean' ||
+            page.data.some(row => !row.id || row.payment_intent !== intent || !Number.isSafeInteger(row.amount) || row.amount <= 0)) {
+          throw new StripeRequestError(502, 'invalid-refund-list')
+        }
+        rows.push(...page.data)
+        if (!page.has_more) return rows
+        const after = page.data.at(-1)?.id
+        if (!after || params.get('starting_after') === after) throw new StripeRequestError(502, 'invalid-pagination')
+        params.set('starting_after', after)
+      }
+    },
     async reconciliation(start: number, end: number) {
       const list = async (path:string) => {
         const rows: Array<{id:string;amount:number;payment_intent:string;created:number;status?:string;paid?:boolean}> = []

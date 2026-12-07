@@ -508,6 +508,12 @@
       "name": "0080_score_follow_ups.sql",
       "sha256": "06d899dd443661fc6d9421a2ddfc3f1fef2775d3f4fe809c5ef43f96a6262599",
       "sql": "-- The active rule belongs to the form. Existing work keeps the deadline and score at release.\nALTER TABLE flows ADD COLUMN follow_up_metric TEXT CHECK(follow_up_metric IN ('nps','csat','ces'));\nALTER TABLE flows ADD COLUMN follow_up_threshold INTEGER;\nALTER TABLE flows ADD COLUMN follow_up_hours INTEGER CHECK(follow_up_hours BETWEEN 1 AND 8760);\nALTER TABLE flows ADD COLUMN follow_up_assignee TEXT REFERENCES operators(id) ON DELETE SET NULL;\n\nALTER TABLE submission_workflows ADD COLUMN follow_up_metric TEXT CHECK(follow_up_metric IN ('nps','csat','ces'));\nALTER TABLE submission_workflows ADD COLUMN follow_up_score INTEGER;\nALTER TABLE submission_workflows ADD COLUMN due_at TEXT;\nALTER TABLE submission_workflows ADD COLUMN contacted_at TEXT;\nALTER TABLE submission_workflows ADD COLUMN closed_at TEXT;\nALTER TABLE submission_workflows ADD COLUMN outcome TEXT;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0081_refund_attempts.sql",
+      "sha256": "e2df2722a440c7f6542ae0fd2eba847157a1ffc4d8598213123bce6d28b25bd0",
+      "sql": "-- Historical totals predate per-request refund identities.\nALTER TABLE response_payments ADD COLUMN other_refunded INTEGER NOT NULL DEFAULT 0 CHECK(other_refunded >= 0);\nUPDATE response_payments SET other_refunded = refunded_amount WHERE refunded_amount > 0;\n\nCREATE TABLE payment_refund_attempts (\n  id TEXT PRIMARY KEY NOT NULL,\n  response_id TEXT NOT NULL REFERENCES response_payments(response_id) ON DELETE CASCADE,\n  amount INTEGER NOT NULL CHECK(amount > 0),\n  stripe_id TEXT UNIQUE,\n  status TEXT NOT NULL CHECK(status IN ('pending','succeeded','failed','canceled'))\n);\nCREATE INDEX refund_attempts_payment ON payment_refund_attempts(response_id);\nCREATE UNIQUE INDEX refund_attempts_pending ON payment_refund_attempts(response_id) WHERE status = 'pending';\n\n-- Preserve the key the old implementation actually sent to Stripe.\nINSERT INTO payment_refund_attempts(id,response_id,amount,status)\n  SELECT 'pencil-refund:' || response_id || ':' || (refunded_amount + refund_requested),\n         response_id,refund_requested,'pending'\n  FROM response_payments WHERE refund_requested > 0;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

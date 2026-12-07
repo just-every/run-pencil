@@ -13,7 +13,7 @@ import { interpolateAnswerRecall } from '../../src/core/shared/answerRecall'
 import type { BuilderDraft, Ledger, PaymentReturnView, PublicFlow } from '../../src/core/app/api'
 import { archiveFixture, restoreFixture } from './archive-fixture'
 import { materializeNotifications } from '../../src/core/features/notifications/outbox'
-import { deliver, stripe, stripeEvent, stripeKey, webhookSecret } from './payment-fixture'
+import { deliver, stripe, stripeEvent, stripeKey, webhookSecret, type StripeRefund, type StripeRefundMode } from './payment-fixture'
 import type { Calculation, CalculationExpression } from '../../src/core/shared/calculations'
 
 declare const __PENCIL_CORE_MIGRATIONS__: D1Migration[]
@@ -622,8 +622,32 @@ contract(['PAY-002','PAY-005','PAY-003','PAY-004'], 'preserves signed tax and di
   const session=Object.values((await stripe.state()).sessions).find(row=>row.client_reference_id===receipt.responseId)!
   const paid=await stripe.settle('complete',session.id)
   expect(await deliver(await stripeEvent('checkout.session.completed',paid))).toMatchObject({outcome:'applied'})
-  expect(await deliver(await stripeEvent('charge.succeeded',{id:'synthetic-pencil-1',payment_intent:paid.payment_intent,payment_method_details:{type:'card',card:{last4:'4242',number:'never-retain'}}}))).toMatchObject({outcome:'applied'})
+  const intent=paid.payment_intent!
   const refundPath=`/api/app/payments/${receipt.responseId}/refund`
+  const payment=async()=>(await f.ledger()).responses.find(row=>row.id===receipt.responseId)!.payment
+  const refundRequests=async()=>(await stripe.state()).requests.filter(row=>row.method==='POST'&&row.path==='/v1/refunds'&&row.form.payment_intent===intent)
+  const requestRefund=async(amount:number,mode:StripeRefundMode,expectedStatus:number)=>{
+    const before=(await refundRequests()).length
+    await stripe.setRefundMode(intent,mode)
+    try {await accepted(await f.call(refundPath,{amount,confirm:true}),expectedStatus)}
+    finally {await stripe.setRefundMode(intent,'succeeded')}
+    const requests=await refundRequests()
+    expect(requests).toHaveLength(before+1)
+    const request=requests.at(-1)!
+    expect(request.idempotencyKey).toBeTruthy()
+    expect(request.form).toMatchObject({amount:String(amount),'metadata[pencil_refund_attempt]':request.idempotencyKey})
+    const refund=(await stripe.state()).refunds.find(row=>row.metadata.pencil_refund_attempt===request.idempotencyKey)!
+    expect(refund).toMatchObject({payment_intent:intent,amount,status:mode==='drop-after-create'?'succeeded':mode})
+    return refund
+  }
+  const chargeRefund=(refund:StripeRefund,amount:number)=>stripeEvent('charge.refunded',{
+    id:refund.charge,object:'charge',payment_intent:intent,amount_refunded:amount,refunded:amount===paid.amount_total,
+  })
+  const expectReserved=async(amount:number)=>{
+    const before=(await refundRequests()).length
+    expect((await f.call(refundPath,{amount,confirm:true})).status).toBe(400)
+    expect(await refundRequests()).toHaveLength(before)
+  }
   expect((await f.call(refundPath,{amount:4001,confirm:true})).status).toBe(400)
   await role('member')
   expect((await f.call(refundPath,{amount:1000,confirm:true})).status).toBe(403)
@@ -633,45 +657,78 @@ contract(['PAY-002','PAY-005','PAY-003','PAY-004'], 'preserves signed tax and di
   const requestsBeforeConfirmation=(await stripe.state()).requests.length
   expect((await f.call(refundPath,{amount:1000})).status).toBe(400)
   expect((await stripe.state()).requests).toHaveLength(requestsBeforeConfirmation)
-  await accepted(await f.call(refundPath,{amount:1000,confirm:true}))
-  expect((await f.ledger()).responses.find(row=>row.id===receipt.responseId)!.payment!.state).toBe('paid')
-  expect((await f.call(refundPath,{amount:1000,confirm:true})).status).toBe(400)
-  const refund=await stripeEvent('charge.refunded',{id:'synthetic-pencil-1',payment_intent:paid.payment_intent,amount_refunded:1000,payment_method_details:{type:'card',card:{last4:'4242',number:'never-retain'}}})
+  const first=await requestRefund(1000,'pending',200)
+  expect(await deliver(await stripeEvent('charge.succeeded',{id:first.charge,object:'charge',payment_intent:intent,payment_method_details:{type:'card',card:{last4:'4242',number:'never-retain'}}}))).toMatchObject({outcome:'applied'})
+
+  // Stripe's charge-level amount can include a pending refund.
+  expect(await deliver(await chargeRefund(first,1000))).toMatchObject({status:200})
+  expect(await payment()).toMatchObject({state:'paid',refundedAmount:0})
+  await expectReserved(1000)
+  const failed=await stripe.settleRefund(first.id,'failed')
+  const failure=await stripeEvent('refund.failed',failed)
+  expect(await deliver(failure)).toMatchObject({status:200})
+  expect(await deliver(failure)).toMatchObject({outcome:'duplicate'})
+  const retry=await requestRefund(1000,'pending',200)
+  expect(retry.metadata.pencil_refund_attempt).not.toBe(first.metadata.pencil_refund_attempt)
+
+  // Stripe can send a different event for the terminal status of the earlier attempt.
+  expect(await deliver(await stripeEvent('refund.updated',failed))).toMatchObject({status:200})
+  expect(await deliver(await stripeEvent('refund.failed',failed))).toMatchObject({status:200})
+  await expectReserved(1000)
+  expect(await payment()).toMatchObject({state:'paid',refundedAmount:0})
+  const succeeded=await stripe.settleRefund(retry.id,'succeeded')
+  const refund=await stripeEvent('refund.updated',succeeded,{at:succeeded.created})
   expect(await deliver(refund)).toMatchObject({outcome:'applied'})
   expect(await deliver(refund)).toMatchObject({outcome:'duplicate'})
+  const cumulative=await chargeRefund(succeeded,1000)
+  expect(await deliver(cumulative)).toMatchObject({status:200})
+  expect(await deliver(cumulative)).toMatchObject({outcome:'duplicate'})
   const ledger=await accepted<{payments:Array<Record<string,unknown>>}>(await f.call('/api/app/payments?state=partially_refunded'))
   expect(ledger.payments).toEqual([expect.objectContaining({responseId:receipt.responseId,provider:'stripe',state:'partially_refunded',total:4000,refundedAmount:1000,methodType:'card',methodLast4:'4242'})])
   expect(String(ledger.payments[0].id).slice(-4)).toBe(String(paid.payment_intent).slice(-4))
   expect(JSON.stringify(ledger)).not.toContain('never-retain')
   const csv=await f.call('/api/app/payments?state=partially_refunded&format=csv')
   expect(await csv.text()).toContain('"4000","4000","1000","card","4242"')
-  const reconcile=await accepted<{mismatch:boolean}>(await f.call('/api/app/payments/reconcile',{period:new Date().toISOString().slice(0,10)}))
-  expect(reconcile.mismatch).toBe(false)
-  // Provider mismatch is measured, never silently accepted.
-  await accepted(await f.call(refundPath,{amount:500,confirm:true}))
-  expect(await accepted(await f.call('/api/app/payments/reconcile',{period:new Date().toISOString().slice(0,10)}))).toMatchObject({mismatch:true})
+  const reconcile=async()=>accepted(await f.call('/api/app/payments/reconcile',{period:new Date(succeeded.created*1000).toISOString().slice(0,10)}))
+  expect(await reconcile()).toMatchObject({pencil:3000,providerRefunded:1000,mismatch:false})
+
+  // Stripe can record a refund even when its response is lost.
+  const uncertain=await requestRefund(500,'drop-after-create',400)
+  await expectReserved(500)
+  expect(await reconcile()).toMatchObject({pencil:3000,providerRefunded:1500,mismatch:true})
   await applyD1Migrations(env.IMPORT_SECOND,__PENCIL_CORE_MIGRATIONS__)
   await restoreFixture(env.IMPORT_SECOND,await archiveFixture(env.DB,__PENCIL_CORE_MIGRATIONS__))
   expect(await env.IMPORT_SECOND.prepare('SELECT refunded_amount,refund_requested,method_type,method_last4,subscription_id,subscription_status,subscription_event_at FROM response_payments WHERE response_id=?').bind(receipt.responseId).first()).toEqual({refunded_amount:1000,refund_requested:500,method_type:'card',method_last4:'4242',subscription_id:null,subscription_status:null,subscription_event_at:0})
-  expect(await env.IMPORT_SECOND.prepare('SELECT amount,occurred_at FROM payment_movements WHERE id=?').bind(refund.id).first()).toEqual({amount:-1000,occurred_at:new Date(JSON.parse(refund.body).created*1000).toISOString()})
+  expect(await env.IMPORT_SECOND.prepare("SELECT id FROM payment_refund_attempts WHERE response_id=? AND status='pending'")
+    .bind(receipt.responseId).first()).toEqual({id:uncertain.metadata.pencil_refund_attempt})
+  expect((await env.IMPORT_SECOND.prepare('SELECT amount,occurred_at FROM payment_movements WHERE response_id=? AND amount<0').bind(receipt.responseId).all()).results).toEqual([{amount:-1000,occurred_at:new Date(succeeded.created*1000).toISOString()}])
   expect(await env.IMPORT_SECOND.prepare('SELECT SUM(amount) AS net FROM payment_movements WHERE response_id=?').bind(receipt.responseId).first()).toEqual({net:3000})
-  const later=await stripeEvent('refund.updated',{id:'synthetic-pencil-2',payment_intent:paid.payment_intent,charge:paid.payment_intent,status:'succeeded'})
+  const later=await stripeEvent('refund.updated',uncertain)
   expect(await deliver(later)).toMatchObject({outcome:'applied'})
   expect(await deliver(later)).toMatchObject({outcome:'duplicate'})
-  await accepted(await f.call(refundPath,{amount:2500,confirm:true}))
-  expect(await deliver(await stripeEvent('charge.refunded',{id:'synthetic-pencil-3',payment_intent:paid.payment_intent,amount_refunded:4000,refunded:true}))).toMatchObject({outcome:'applied'})
-  expect((await f.ledger()).responses.find(row=>row.id===receipt.responseId)!.payment).toMatchObject({state:'refunded',refundedAmount:4000})
+  expect(await reconcile()).toMatchObject({pencil:2500,providerRefunded:1500,mismatch:false})
+  await requestRefund(2500,'failed',400)
+  await requestRefund(2500,'canceled',400)
+  expect(await payment()).toMatchObject({state:'partially_refunded',refundedAmount:1500})
+  const final=await requestRefund(2500,'succeeded',200)
+  const attemptKeys=(await refundRequests()).map(row=>row.idempotencyKey)
+  expect(new Set(attemptKeys).size).toBe(attemptKeys.length)
+  expect(await payment()).toMatchObject({state:'refunded',refundedAmount:4000})
+  const fullRefund=await chargeRefund(final,4000)
+  expect(await deliver(fullRefund)).toMatchObject({status:200})
+  expect(await deliver(fullRefund)).toMatchObject({outcome:'duplicate'})
+  expect(await reconcile()).toMatchObject({pencil:0,providerRefunded:4000,mismatch:false})
   expect((await f.call(`/api/app/responses/${receipt.responseId}`,{},{method:'DELETE'})).status).toBe(204)
   expect(await env.DB.prepare('SELECT response_id FROM response_payments WHERE response_id=?').bind(receipt.responseId).first()).toBeNull()
   expect((await env.DB.prepare('SELECT id FROM payment_movements WHERE response_id=?').bind(receipt.responseId).all()).results).toEqual([])
 
   // Each ambiguous provider outcome retains its reservation and blocks a second public refund request.
-  const stripeOrigin=(env as unknown as {STRIPE_API_ORIGIN:string}).STRIPE_API_ORIGIN
-  for(const mode of ['server-error','drop']) {
+  for(const mode of ['server-error','drop'] as const) {
     const pending=await f.submit([{stepId:f.quantity.id,value:2},{stepId:f.discount.id,value:false}])
     const session=Object.values((await stripe.state()).sessions).find(row=>row.client_reference_id===pending.receipt.responseId)!
-    expect(await deliver(await stripeEvent('checkout.session.completed',await stripe.settle('complete',session.id)))).toMatchObject({outcome:'applied'})
-    await fetch(stripeOrigin+'/__control/refund-mode',{method:'POST',body:JSON.stringify({mode})})
+    const captured=await stripe.settle('complete',session.id)
+    expect(await deliver(await stripeEvent('checkout.session.completed',captured))).toMatchObject({outcome:'applied'})
+    await stripe.setRefundMode(captured.payment_intent!,mode)
     try {
       const path=`/api/app/payments/${pending.receipt.responseId}/refund`
       const failed=await f.call(path,{amount:1000,confirm:true})
@@ -681,7 +738,7 @@ contract(['PAY-002','PAY-005','PAY-003','PAY-004'], 'preserves signed tax and di
       expect((await f.call(path,{amount:1000,confirm:true})).status).toBe(400)
       expect((await stripe.state()).requests).toHaveLength(before)
       expect((await accepted<{payments:Array<Record<string,unknown>>}>(await f.call('/api/app/payments'))).payments.find(row=>row.responseId===pending.receipt.responseId)).toMatchObject({state:'paid',refundedAmount:0})
-    } finally {await fetch(stripeOrigin+'/__control/refund-mode',{method:'POST',body:JSON.stringify({mode:'ok'})})}
+    } finally {await stripe.setRefundMode(captured.payment_intent!,'succeeded')}
     expect((await f.call(`/api/app/responses/${pending.receipt.responseId}`,{},{method:'DELETE'})).status).toBe(204)
   }
   // Native bulk fixtures enter through storage; ledger, CSV and reconciliation observations use public routes only.
@@ -759,7 +816,8 @@ contract(['PAY-002','PAY-005','PAY-003','PAY-004'], 'preserves signed tax and di
       const captured=await record()
       expect(captured.paymentIntentId).toBeTruthy()
       await accepted(await b.call(`/api/app/payments/${receipt.responseId}/refund`,{amount:1000,confirm:true}))
-      expect(await deliver(await stripeEvent('charge.refunded',{id:'synthetic-pencil-4',payment_intent:captured.paymentIntentId,amount_refunded:1000}))).toMatchObject({outcome:'applied'})
+      const refund=(await stripe.state()).refunds.find(row=>row.payment_intent===captured.paymentIntentId)!
+      expect(await deliver(await stripeEvent('charge.refunded',{id:refund.charge,object:'charge',payment_intent:refund.payment_intent,amount_refunded:refund.amount,refunded:false}))).toMatchObject({status:200})
       expect(await record()).toMatchObject({state:'partially_refunded',subscriptionStatus:'canceled',refundedAmount:1000})
       await applyD1Migrations(env.IMPORT_SECOND,__PENCIL_CORE_MIGRATIONS__)
       await restoreFixture(env.IMPORT_SECOND,await archiveFixture(env.DB,__PENCIL_CORE_MIGRATIONS__))
