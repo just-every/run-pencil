@@ -17,7 +17,7 @@ import { brandStyle } from '../../brand'
 import { useEmbedProtocol, checkoutFallbackAvailable } from '../../embedding'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { RespondentPaymentNotice } from './RespondentPaymentNotice'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { answerIssue, isUnanswered } from '../../../shared/answers'
 import { visiblePath } from '../../../shared/flowPath'
 import { QuestionInput } from '../../../shared/ui/QuestionInput'
@@ -298,12 +298,19 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
     setIndex(target)
   }
   const needsAdmission = sessionUnavailable || formChanged
+  // There is no <form>, so Enter in a one-line field (and a phone keyboard's Go or Next) does what Continue does.
+  const advanceOnEnter = (event: KeyboardEvent<HTMLElement>) => {
+    const field = event.target
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || !(field instanceof HTMLInputElement) || field.name === 'company-website' || !['text', 'email', 'tel', 'url', 'number'].includes(field.type)) return
+    event.preventDefault()
+    event.currentTarget.querySelector<HTMLButtonElement>('.respondent-actions .primary-button')?.click()
+  }
   const primaryLabel = pendingFinal ? 'Retry submission' : formChanged ? 'Use current form' : sessionUnavailable ? 'Start again' : isWelcome ? respondentString(flow.formSettings?.text, 'startLabel') : nextCandidate?.kind === 'completion' ? flow.reviewBeforeSubmit && !reviewing ? 'Review answers' : !editToken && isPayment && charge !== undefined ? `Pay ${formatUsd(charge)} with Stripe` : respondentString(flow.formSettings?.text, 'submitLabel') : respondentString(flow.formSettings?.text, 'nextLabel')
 
   return (
     <main className="pencil-canvas respondent-shell brand-surface" data-hydrated={hydrated} data-embedded={embedded ? 'true' : undefined} data-landing={landing ? 'true' : undefined} style={configuredTheme}>
       {landing ? <header className="respondent-landing-header"><span className="eyebrow">{config.publicFlowBusinessName}</span><a className="secondary-button focus-ring" href="/signin">Operator sign in</a></header> : null}
-      <article className="respondent-card respondent-note-sheet" aria-labelledby="respondent-title">
+      <article className="respondent-card respondent-note-sheet" aria-labelledby="respondent-title" onKeyDown={advanceOnEnter}>
         <BrandIdentity config={config} />
         {!isCompletion ? <><div className="respondent-top"><span>{reviewing ? 'Before you submit' : isWelcome ? 'Before you begin' : isPayment ? 'Payment' : screen?.layout ? `${screen.layout.kind === 'page' ? 'Page' : 'Group'} ${screens.filter(entry=>entry.steps[0]?.kind==='question').findIndex(entry=>entry.id===screen.id)+1} of ${screens.filter(entry=>entry.steps[0]?.kind==='question').length} · ${screen.steps.length} question${screen.steps.length===1?'':'s'}` : `Question ${questionPosition + 1} of ${questionSteps.length}`}</span><span>{reviewing ? `${questionSteps.length} question${questionSteps.length === 1 ? '' : 's'}` : isWelcome ? `${questionSteps.length} question${questionSteps.length === 1 ? '' : 's'} ahead` : isPayment ? 'Last step' : respondentString(flow.formSettings?.text, 'progressText').replaceAll('{remaining}', String(Math.max(0, progressTotal - progressDone)))}</span></div><div aria-label="Response progress" aria-valuemax={100} aria-valuemin={0} aria-valuenow={Math.round(progress)} className="progress-track" role="progressbar"><span style={{ width: `${progress}%` }} />{!isWelcome && current.kind === 'question' ? <span className="progress-track__here" style={{ left: `${progressPosition / Math.max(1, progressTotal) * 100}%`, width: `${(screen ? units(screen) : 1)*100 / Math.max(1, progressTotal)}%` }} /> : null}</div></> : null}
         <h1 className="display" id="respondent-title" tabIndex={-1}>{reviewing ? 'Review your answers' : screen?.layout && !isCompletion ? screen.layout.title : displayedStep.prompt}</h1>

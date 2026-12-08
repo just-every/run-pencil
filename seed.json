@@ -1,7 +1,7 @@
 {
   "id": "pencil",
   "name": "Pencil",
-  "version": "0.7.4",
+  "version": "0.7.5",
   "maturity": "first-release-profile-candidate-local-runtime",
   "category": "forms",
   "spine": {

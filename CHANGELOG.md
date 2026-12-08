@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.7.5 — 2026-12-09
+
+A respondent can press Enter, or the Go or Next key on a phone keyboard, in a one-line answer to continue, as the Continue button does. Before, the key did nothing on every question of a public form. Found on the runeditrun.com invitation follow-up form.
+
+The Verify `archive-recovery` lane, and every archive check, applies Pencil's migrations once and copies the result for each validation instead of applying all of them again. The recovery lane runs in a third of its former time and no longer sits at its 240 s deadline.
+
+Back up Pencil 0.7.4 before updating in place. 0.7.5 adds no migration and keeps the rer 0.2.208 pin.
+
 ## 0.7.4 — 2026-12-04
 
 Pencil pins rer 0.2.208 and refreshes its shared company-agent door. The inherited agent instructions cover setup, deployment and taking a later update.
