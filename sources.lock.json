@@ -2605,7 +2605,7 @@
       "executable": false
     },
     "scripts/release-upgrade-inputs.mjs": {
-      "sha256": "fd8bf06d101d5ef2d7c73db3d599fad978255c15d8971ee1cc1c90b75a4d591b",
+      "sha256": "f26839ea7f2d7955a526630c6dfb88882bccdae4eae3b960a30a01023af0bba2",
       "executable": false
     },
     "scripts/run-browser-checks.mjs": {
