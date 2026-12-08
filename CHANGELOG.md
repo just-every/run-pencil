@@ -6,7 +6,7 @@ A respondent can press Enter, or the Go or Next key on a phone keyboard, in a on
 
 The Verify `archive-recovery` lane, and every archive check, applies Pencil's migrations once and copies the result for each validation instead of applying all of them again. The recovery lane runs in a third of its former time and no longer sits at its 240 s deadline.
 
-Back up Pencil 0.7.4 before updating in place. 0.7.5 adds no migration and keeps the rer 0.2.208 pin.
+Back up Pencil 0.7.4 before updating in place. 0.7.5 adds no migration and keeps the rer 0.2.208 pin. To put back, redeploy v0.7.4: nothing in the data needs undoing.
 
 ## 0.7.4 — 2026-12-04
 
