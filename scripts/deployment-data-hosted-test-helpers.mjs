@@ -8,8 +8,14 @@ import { migrate } from '@runeditrun/rer/internal/modules/deploy-kit/migrations.
 import { hash, migrations } from './deployment-data-core.mjs';
 import { sqliteTransport } from './deployment-data-test-helpers.mjs';
 
-export async function kitDatabase(path) {
+// Throwaway test databases never need to survive a crash, so they skip fsync: applying every migration is most of this lane's time.
+export function scratchDatabase(path) {
   const db = new DatabaseSync(path);
+  db.exec('PRAGMA synchronous=OFF; PRAGMA journal_mode=MEMORY');
+  return db;
+}
+export async function kitDatabase(path) {
+  const db = scratchDatabase(path);
   try { await migrateKit(db); }
   catch (error) { db.close(); throw error; }
   db.exec('PRAGMA foreign_keys=ON');

@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, existsSync, writeFileSync, copyFileS
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { recoveryCommand } from './deployment-data-cli.mjs';
-import { kitDatabase, providerFetch, providerEnv, application } from './deployment-data-hosted-test-helpers.mjs';
+import { kitDatabase, scratchDatabase, providerFetch, providerEnv, application } from './deployment-data-hosted-test-helpers.mjs';
 import { hostedFixture } from './deployment-data-hosted-fixture.mjs';
 import { snapshot, metadata, hash, migrations, initialize } from './deployment-data-core.mjs';
 import { DatabaseSync } from 'node:sqlite';
@@ -137,7 +137,7 @@ const recoveryCase1 = { name: "kit recovery refuses incomplete, uncertain, alter
 // Platform's installer ledger, verbatim from runeditrun/platform src/integrations/cloudflare-migrations.ts.
 const platformLedgerDDL='CREATE TABLE IF NOT EXISTS rer_migrations (name TEXT PRIMARY KEY, sha256 TEXT NOT NULL, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)';
 function platformDatabase(path,appliedAt,ddl=platformLedgerDDL){
-  const db=new DatabaseSync(path);db.exec(ddl);
+  const db=scratchDatabase(path);db.exec(ddl);
   for(const migration of migrations()){db.exec(migration.sql);db.prepare('INSERT INTO rer_migrations(name,sha256,applied_at) VALUES(?,?,?)').run(migration.name,hash(migration.sql),appliedAt);}
   db.exec('PRAGMA foreign_keys=ON');return db;
 }
@@ -164,7 +164,7 @@ const recoveryCase2 = { name: "[BASE-DATA-001,DATA-001] owner recovery command e
     // Both native controllers keep their own ledger and reproduce every product table and row.
     for (const controller of [ledger, hashedLedger]) {
       const nativePath = join(dir, controller === ledger ? 'native.sqlite' : 'hashed.sqlite');
-      const native = new DatabaseSync(nativePath);
+      const native = scratchDatabase(nativePath);
       try {
         initialize(native, controller);
         const keptNative = native.prepare('SELECT * FROM d1_migrations ORDER BY id').all();
@@ -178,7 +178,7 @@ const recoveryCase2 = { name: "[BASE-DATA-001,DATA-001] owner recovery command e
     }
     for (const controller of [ledger, hashedLedger]) for (const defect of ['missing','extra','renamed','mixed','reshaped', ...(controller === hashedLedger ? ['sha256'] : [])]) {
       const path = join(dir, `refused-${controller.columns.length}-${defect}.sqlite`);
-      const native = new DatabaseSync(path);
+      const native = scratchDatabase(path);
       try {
         initialize(native, controller);
         if (defect === 'missing') native.exec('DELETE FROM d1_migrations WHERE id=(SELECT min(id) FROM d1_migrations)');
