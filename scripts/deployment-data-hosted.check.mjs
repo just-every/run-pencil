@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, existsSync, writeFileSync, copyFileS
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { recoveryCommand } from './deployment-data-cli.mjs';
-import { kitDatabase, scratchDatabase, providerFetch, providerEnv, application } from './deployment-data-hosted-test-helpers.mjs';
+import { kitDatabase, kitDatabaseCopy, copiedDatabase, scratchDatabase, providerFetch, providerEnv, application } from './deployment-data-hosted-test-helpers.mjs';
 import { hostedFixture } from './deployment-data-hosted-fixture.mjs';
 import { snapshot, metadata, hash, migrations, initialize } from './deployment-data-core.mjs';
 import { DatabaseSync } from 'node:sqlite';
@@ -120,7 +120,7 @@ const recoveryCase1 = { name: "kit recovery refuses incomplete, uncertain, alter
     // Empty source still exercises the ledger contract independently of app data.
     const archive=join(dir,'valid.rer'); await exportRemote(archive,sqliteTransport(source).query);
     for(const sql of ["UPDATE d1_migrations SET id=1000 WHERE id=1","DELETE FROM d1_migrations WHERE name=(SELECT max(name) FROM d1_migrations)","UPDATE d1_migrations SET state='applying' WHERE name=(SELECT min(name) FROM d1_migrations)","UPDATE d1_migrations SET sha256='altered' WHERE name=(SELECT min(name) FROM d1_migrations)","ALTER TABLE d1_migrations ADD COLUMN metadata TEXT", "ALTER TABLE d1_migrations RENAME TO old_history; CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL UNIQUE,applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,sha256 TEXT,state TEXT); INSERT INTO d1_migrations SELECT * FROM old_history; DROP TABLE old_history","CREATE TABLE _rer_deploy_migrations(name TEXT PRIMARY KEY,sha256 TEXT NOT NULL,state TEXT NOT NULL CHECK(state IN ('applying','applied')))"]){
-      const path=join(dir,'invalid.sqlite'), db=await kitDatabase(path);
+      const path=join(dir,'invalid.sqlite'), db=await kitDatabaseCopy(path);
       try {db.exec(sql);const prior=db.prepare('SELECT total_changes() n').get().n,edge=sqliteTransport(db),out=join(dir,'refused.rer');
         const before=readFileSync(path);
         assert.throws(()=>exportData(path,out),{recoveryCode:'MIGRATION_MISMATCH'});assert.equal(existsSync(out),false);
@@ -178,9 +178,8 @@ const recoveryCase2 = { name: "[BASE-DATA-001,DATA-001] owner recovery command e
     }
     for (const controller of [ledger, hashedLedger]) for (const defect of ['missing','extra','renamed','mixed','reshaped', ...(controller === hashedLedger ? ['sha256'] : [])]) {
       const path = join(dir, `refused-${controller.columns.length}-${defect}.sqlite`);
-      const native = scratchDatabase(path);
+      const native = await copiedDatabase(controller === ledger ? 'native-ledger' : 'native-hashed', path, db => initialize(db, controller));
       try {
-        initialize(native, controller);
         if (defect === 'missing') native.exec('DELETE FROM d1_migrations WHERE id=(SELECT min(id) FROM d1_migrations)');
         if (defect === 'extra') native.prepare('INSERT INTO d1_migrations(name) VALUES(?)').run('synthetic-pencil-extra.sql');
         if (defect === 'renamed') native.exec("UPDATE d1_migrations SET name='synthetic-pencil-renamed.sql' WHERE id=(SELECT min(id) FROM d1_migrations)");

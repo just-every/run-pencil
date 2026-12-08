@@ -1,8 +1,9 @@
 import { createBackupManifest } from './deployment-data-browser-manifest.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { migrate } from '@runeditrun/rer/internal/modules/deploy-kit/migrations.mjs';
 import { hash, migrations } from './deployment-data-core.mjs';
@@ -12,6 +13,24 @@ import { sqliteTransport } from './deployment-data-test-helpers.mjs';
 export function scratchDatabase(path) {
   const db = new DatabaseSync(path);
   db.exec('PRAGMA synchronous=OFF; PRAGMA journal_mode=MEMORY');
+  return db;
+}
+// Refusal cases need many identical, disposable databases. Build one of each kind and copy its file.
+const templates = new Map();
+let templateDirectory;
+export async function copiedDatabase(key, path, build) {
+  if (!templates.has(key)) {
+    templateDirectory ??= mkdtempSync(join(process.env.PENCIL_VERIFICATION_TMPDIR ?? tmpdir(), 'pencil-template-'));
+    const file = join(templateDirectory, `${templates.size}.sqlite`);
+    templates.set(key, (async () => { const db = scratchDatabase(file); try { await build(db); } finally { db.close(); } return file; })());
+  }
+  copyFileSync(await templates.get(key), path);
+  return scratchDatabase(path);
+}
+process.on('exit', () => { if (templateDirectory) rmSync(templateDirectory, { recursive: true, force: true }); });
+export async function kitDatabaseCopy(path) {
+  const db = await copiedDatabase('kit', path, migrateKit);
+  db.exec('PRAGMA foreign_keys=ON');
   return db;
 }
 export async function kitDatabase(path) {
