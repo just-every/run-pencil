@@ -2,6 +2,8 @@ export interface PublicSeedConfig {
   embedHostOrigin?: string
   /** True while this deployment's AI provider is on, so analysis may send written answers to it. Set only for respondent pages. */
   answersMayReachAi?: boolean
+  /** False when this installation cannot email a respondent, so Save and finish later (PART-002) is not offered. */
+  resumeByEmail?: boolean
   readonly organizationName: string
   readonly productName: string
   readonly publicFlowLogoUrl?: string

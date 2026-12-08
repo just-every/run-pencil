@@ -17,7 +17,7 @@ type SaveInput = IdentityInput & { slug: string; sessionId: string; sessionToken
 export class ResumeService {
   constructor(private readonly repository: ResumeRepository, private readonly responses: ResponseRepository,
     private readonly flows: FlowRepository, private readonly collectors: CollectorService, private readonly responseService: ResponseService,
-    private readonly sender: MailSender, private readonly mail: { origin: string; from: string; secret: string; local: boolean }) {}
+    private readonly sender: MailSender, private readonly mail: { origin: string; from: string; secret: string; local: boolean; available: boolean }) {}
 
   private async admission(context: NonNullable<Awaited<ReturnType<ResponseRepository['findSubmissionContext']>>>) {
     const { session, revision, flow } = context, now = new Date().toISOString()
@@ -28,6 +28,7 @@ export class ResumeService {
   }
 
   async save(input: SaveInput) {
+    if (!this.mail.available) throw new PencilError('RESUME_MAIL_OFF','This form cannot email a resume link. Finish it now instead.')
     await this.responseService.enforcePublicRequestRateLimit({clientAddress:input.clientAddress,scope:'submission'})
     const sessionHash = await hashResumeValue(input.sessionToken)
     const context = await this.responses.findSubmissionContext(input.sessionId,sessionHash)

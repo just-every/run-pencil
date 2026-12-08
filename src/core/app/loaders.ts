@@ -15,6 +15,8 @@ export const loadPublicConfig = createServerFn({ method: 'GET' }).handler(async 
   const config = publicBrandConfig(await services.brand.get(brandWorkspace), mountServerExtensions().publicSeedConfig)
   // Analysis sends only selected written answers, and only while the provider is on (analysis/evidence.ts).
   config.answersMayReachAi = platform.ai.state === 'on'
+  const { mailReachesRespondents } = await import('../platform/mail')
+  config.resumeByEmail = mailReachesRespondents(platform.configuration.mail)
   if (new URL(request.url).pathname.startsWith('/embed/')) {
     let host: string | undefined
     try { host = new URL(request.headers.get('Referer') ?? '').origin } catch { /* no parent protocol */ }

@@ -27,6 +27,7 @@ import { BrandRepository } from '../features/brand/repository'
 import { BrandService } from '../features/brand/service'
 import { DistributionDispatcher } from '../features/distribution/dispatcher'
 import { baseMailSender } from '../platform/mail/base.server'
+import { mailReachesRespondents } from '../platform/mail'
 import { mountServerExtensions } from './mountExtensions.server'
 import { DistributionSegments } from '../features/distribution/segments'
 import { ContactImport } from '../features/distribution/contact-import'
@@ -99,7 +100,7 @@ export function createPencilServices(platform: PencilPlatform) {
     previewAssets,
     previews: new LinkPreviews(platform.databaseBinding, platform.configuration.appOrigin, previewAssets),
     retention: new RetentionService(platform.databaseBinding),
-    resuming: new ResumeService(new ResumeRepository(platform.databaseBinding), responseRepository, flowRepository, collectors, responses, sender, {origin:platform.configuration.appOrigin,from,secret:platform.configuration.sessionSecret,local:platform.configuration.mail.kind==='local-development'}),
+    resuming: new ResumeService(new ResumeRepository(platform.databaseBinding), responseRepository, flowRepository, collectors, responses, sender, {origin:platform.configuration.appOrigin,from,secret:platform.configuration.sessionSecret,local:platform.configuration.mail.kind==='local-development',available:mailReachesRespondents(platform.configuration.mail)}),
     traffic: new TrafficService(platform.databaseBinding,flows,responses,collectors,platform.configuration.sessionSecret),
     templates: new TeamTemplates(platform.databaseBinding, flowRepository, previewAssets),
     collectors,
