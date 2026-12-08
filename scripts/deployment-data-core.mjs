@@ -101,6 +101,29 @@ export function trustedReferenceMetadata(history = ledger) {
   // Consumers may assemble archive/staging metadata without mutating the cache.
   return structuredClone(referenceMetadata.get(key));
 }
+// Validation starts every archive from a fresh database with all migrations applied. Apply them once per migration
+// snapshot and ledger shape into a memory template and copy it with VACUUM INTO. Like the reference cache above, it
+// holds only compiled trusted migration bytes, each lookup re-reads and hashes the current source, and no archive row,
+// observation or result ever enters it.
+let templateMigrationDigest;
+const initializedTemplates = new Map();
+export function initializedCopy(path, history = ledger) {
+  const definition = ledgerDefinition(history);
+  const rows = migrations();
+  const digest = hash(JSON.stringify(rows.map(({name,sql}) => ({name,sha256:hash(sql)}))));
+  if (digest !== templateMigrationDigest) {
+    for (const template of initializedTemplates.values()) template.close();
+    initializedTemplates.clear();
+    templateMigrationDigest = digest;
+  }
+  const key = JSON.stringify({table:definition.table,shape:definition.shape});
+  if (!initializedTemplates.has(key)) {
+    const template = new DatabaseSync(':memory:');
+    try { initializeFromRows(template, definition.table, rows); } catch (error) { template.close(); throw error; }
+    initializedTemplates.set(key, template);
+  }
+  initializedTemplates.get(key).exec(`VACUUM INTO '${path.replaceAll("'", "''")}'`);
+}
 export function schema(database) {
   return JSON.stringify(database.prepare(schemaQuery).all());
 }

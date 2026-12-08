@@ -5,15 +5,16 @@ import { tableRows, readCells } from './deployment-data-values.mjs';
 import { createHash } from 'node:crypto';
 import { closeSync, openSync, mkdtempSync, rmSync, writeSync, fsyncSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { archiveSchema, canonicalDatabaseSchema, cell, decode, failure, initialize, integrity, inventory, keptHistory, metadata, quote, readTable, schema, trustedReferenceMetadata } from './deployment-data-core.mjs';
+import { archiveSchema, canonicalDatabaseSchema, cell, decode, failure, initializedCopy, integrity, inventory, keptHistory, metadata, quote, readTable, schema, trustedReferenceMetadata } from './deployment-data-core.mjs';
 import { checkedLedger, keepsHistory, validateLedger } from './deployment-data-ledger.mjs';
 import { classify, sanitize, rowsNeverTravel, refuseAuthorization } from './deployment-data-policy.mjs';
 import { refuseDevRows } from './deployment-data-dev.mjs';
 import { readArchiveJSON } from './deployment-data-json.mjs';
 import { objectBytes, objectReferences } from './deployment-data-objects.mjs';
 
-export function privateDatabase(path) {
+export function privateDatabase(path, copyInto) {
   closeSync(openSync(path, 'wx', 0o600));
+  copyInto?.(path);
   const db = new DatabaseSync(path);
   // A scratch copy that is validated and thrown away: a crash discards it, so it never needs to survive one.
   db.exec('PRAGMA cache_size=-4096; PRAGMA temp_store=FILE; PRAGMA synchronous=OFF; PRAGMA journal_mode=MEMORY');
@@ -137,10 +138,10 @@ export function populateStore(database, store) {
   integrity(database);
 }
 export function validateStore(store) {
-  const path = join(store.directory, 'validated.sqlite'), database = privateDatabase(path);
+  requireStoreObjects(store);
+  const path = join(store.directory, 'validated.sqlite'), database = privateDatabase(path, target => initializedCopy(target, store.payload.d1Migrations));
   try {
-    requireStoreObjects(store);
-    initialize(database, store.payload.d1Migrations); checkHeader(store, database);
+    checkHeader(store, database);
     database.exec('PRAGMA foreign_keys=OFF; BEGIN IMMEDIATE');
     populateStore(database, store); database.exec('COMMIT');
     // Every INSERT returns its actual typed storage values. Together with
