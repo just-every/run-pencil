@@ -15,7 +15,8 @@ import { objectBytes, objectReferences } from './deployment-data-objects.mjs';
 export function privateDatabase(path) {
   closeSync(openSync(path, 'wx', 0o600));
   const db = new DatabaseSync(path);
-  db.exec('PRAGMA cache_size=-4096; PRAGMA temp_store=FILE');
+  // A scratch copy that is validated and thrown away: a crash discards it, so it never needs to survive one.
+  db.exec('PRAGMA cache_size=-4096; PRAGMA temp_store=FILE; PRAGMA synchronous=OFF; PRAGMA journal_mode=MEMORY');
   return db;
 }
 export function createStore(parent) {
