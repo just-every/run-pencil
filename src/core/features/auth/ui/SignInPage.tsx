@@ -43,6 +43,7 @@ export function SignInPage({ config, local, emailHint, invalid, notice }: { loca
         {error ? <p className="status-note" data-tone="error" role="alert">{error}</p> : null}
         <button className="primary-button focus-ring" disabled={!hydrated || status === 'sending'} type="submit">{status === 'sending' ? 'Requesting…' : 'Send magic link'} <ArrowRight aria-hidden="true" size={17} /></button>
       </form>}
+      <p className="access-docs"><a href="/auth/owner-key/signin">Sign in with your owner key</a></p>
       <p className="access-docs"><a href="/docs">Read the docs</a></p>
     </section></HydrationUnit>
     <NoteIllustration className="access-art" variant="question" />

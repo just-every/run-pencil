@@ -4,6 +4,8 @@ import { z } from 'zod'
 import { nativeAuthConfiguration } from './native-config'
 // @ts-expect-error The pinned rer owner-sign-in adapter is server-only JavaScript.
 import { ownerSignInResponse } from './owner-signin.server.mjs'
+// @ts-expect-error Base's owner key (rer 0.2.217), server-only JavaScript.
+import { createOwnerKeyHandler, ownerSigninRequest, OWNER_KEY_PATH, OWNER_KEY_SIGNIN_PATH } from './owner-key.server.mjs'
 // @ts-expect-error Maintained Base bounded duplicate-aware parser.
 import { readInput, readParameters } from '../../../base/operator-auth/input.mjs'
 import type { WorkerEnvironment } from '../../app/environment'
@@ -27,6 +29,19 @@ export function registerAuthRoutes(app: Hono<WorkerEnvironment>, services: Penci
   const getServices = typeof services === 'function' ? services : () => services
   const getRuntime = typeof runtime === 'function' ? runtime : () => runtime
   app.all('/auth/*', async context => {
+    // The owner key (Base): the signed-in owner makes it at /auth/owner-key and signs in with it at /auth/owner-key/signin,
+    // with mail off and no rer signin link, through the same owner grant /auth/owner-signin consumes.
+    if (context.req.path === OWNER_KEY_PATH || context.req.path === OWNER_KEY_SIGNIN_PATH) {
+      const db = context.get('platform').databaseBinding, config = nativeAuthConfiguration(getRuntime(context)), native = getServices(context).auth.native
+      const handler = createOwnerKeyHandler({ db, config: { origin: config.origin, local: config.local, branding: { ...native.presentation } },
+        async owner(request: Request) { const session = await native.getSession(request); return session?.operator.role === 'owner' && session.operator.status === 'active' ? session.operator.id : null },
+        signIn: (request: Request, token: string) => ownerSignInResponse(ownerSigninRequest(request, token), db, config) })
+      try { return (await handler(context.req.raw)) ?? context.notFound() }
+      catch (error) {
+        if (error instanceof AuthError) return Response.json({ error: error.code }, { status: error.status, headers: securityHeaders() })
+        throw error
+      }
+    }
     if (!exposed.has(context.req.path)) return new Response('Not found', { status: 404, headers: securityHeaders() })
     let request = context.req.raw
     try {

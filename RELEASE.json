@@ -1,25 +1,12 @@
 {
-  "version": "0.7.7",
-  "previousVersion": "0.7.6",
+  "version": "0.7.8",
+  "previousVersion": "0.7.7",
   "date": "2026-12-09",
-  "contractChanges": {
-    "BRAND-001": {
-      "change": "changed",
-      "summary": "A form may carry its own name, supporting line and accent instead of the business branding.",
-      "was": "The same saved business brand appears on every form.",
-      "now": "The saved business brand is the default; a form may carry its own name, supporting line and accent (builder → Brand on this form), shown on its public pages, privacy note and preview, never with the business logo."
-    },
-    "BRAND-002": {
-      "change": "changed",
-      "summary": "Status notes that the per-form name, line and accent ship under BRAND-001.",
-      "was": "Partial: one workspace accent and logo; no per-form choice.",
-      "now": "Partial: one workspace accent and logo, and a per-form name, line and accent under BRAND-001; named themes and the rest do not ship."
-    }
-  },
+  "contractChanges": {},
   "proseChanges": [],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "publicReleaseNotes": "Pencil 0.7.7: a form can carry its own brand. In the builder, **Brand on this form** gives one form its own name, supporting line and accent colour, so a survey for another company shows that company's name, colour and privacy wording instead of the installation's business branding; every other form keeps the business branding from Settings. A form with its own brand never shows the business logo. Found running surveys for two companies on the live runeditrun.com copy, where every form said RUN EDIT RUN.\n\nBack up Pencil 0.7.6 before updating in place. 0.7.7 adds no migration and keeps the rer 0.2.208 pin. To put back, redeploy v0.7.6: a form's own brand is then ignored and the form shows the business branding again.",
-  "agentUpdateInstructions": "Back up Pencil 0.7.6 before updating in place. 0.7.7 adds no migration and keeps the rer 0.2.208 pin; to put back, redeploy v0.7.6 (nothing in the data needs undoing; a form's own brand is then ignored); deploy the new source with the existing receipt and secrets. Preserve company branding, first-run content, local customizations and the applied migration ledger."
+  "publicReleaseNotes": "Pencil 0.7.8: the workspace owner can sign in without email and without anyone sending a link. In Settings, Owner key makes a key to keep in a password manager; Sign in with your owner key on the sign-in page takes it. A new key replaces the old one. There are no migrations.",
+  "agentUpdateInstructions": "Back up Pencil 0.7.7 before updating in place. 0.7.8 adds no migration and keeps the rer 0.2.208 pin; to put back, redeploy v0.7.7. New routes: GET/POST /auth/owner-key (the signed-in owner makes an owner key, shown once; a new key ends the old one) and GET/POST /auth/owner-key/signin (key in, owner session out, through the same one-time grant /auth/owner-signin consumes). Base's owner key from rer 0.2.217 is carried as src/core/features/auth/owner-key.server.mjs until the pin reaches 0.2.217."
 }

@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.7.8 — 2026-12-09
+
+The workspace owner signs in without email and without a fleet-minted link. **Settings › Owner key** makes an owner key (shown once; keep it in a password manager) and **Sign in with your owner key** on the sign-in page takes it. A new key ends the old one, and it works only while its holder is the active owner. It is Base's owner key (rer 0.2.217), completing through the same one-time owner grant `rer signin` writes; nothing is stored beyond its digest and there is no migration.
+
+Found because on the live runeditrun.com copy, with mail off, the owner could only get in through a 15-minute link someone on the fleet minted.
+
 ## 0.7.7 — 2026-12-09
 
 A form can carry its own brand. In the builder, **Brand on this form** gives one form a name, a supporting line and an accent colour of its own, so a survey for another company shows that company's name, colour and privacy wording ("The team at …") instead of the installation's business branding. The installation's branding (Settings) stays the default for every other form; a form with its own brand never shows the business logo, and its link preview defaults to the title card. The brand is saved with the draft and applies on Publish, and **Duplicate** carries it to the copy.

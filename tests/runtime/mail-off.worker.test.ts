@@ -16,7 +16,7 @@ const call = (path: string, body?: unknown) => worker.fetch(new Request(origin +
   headers: { Host: 'pencil.example.test', Origin: origin, 'CF-Connecting-IP': '192.0.2.77', 'Content-Type': 'application/json' },
   ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), bindings, {} as ExecutionContext)
 
-contract(['WS-003', 'OPER-003'], 'with mail off a Pencil deployment is ready without a sender, sends nothing, and its owner signs in with the link rer signin mints', async () => {
+contract(['WS-003', 'OPER-003'], 'with mail off a Pencil deployment is ready without a sender, sends nothing, and its owner signs in with the link rer signin mints, then by their own owner key', async () => {
   const fetcher = vi.spyOn(globalThis, 'fetch')
   try {
     expect((await call('/health')).status).toBe(200)
@@ -33,5 +33,19 @@ contract(['WS-003', 'OPER-003'], 'with mail off a Pencil deployment is ready wit
     expect(used.status).toBe(303)
     expect(used.headers.get('set-cookie')).toContain('__Host-operator_session=')
     expect((await call('/auth/owner-signin', { token })).status).toBe(400)
+    // The owner's own way back with no one minting a link: the owner key made while signed in, pasted at sign-in.
+    const cookie = used.headers.get('set-cookie')!.split(';')[0]
+    const signedIn = (path: string, body: unknown) => worker.fetch(new Request(origin + path, { method: 'POST',
+      headers: { Host: 'pencil.example.test', Origin: origin, 'CF-Connecting-IP': '192.0.2.77', 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify(body) }), bindings, {} as ExecutionContext)
+    expect((await call('/auth/owner-key', {})).status).toBe(403)
+    const made = await signedIn('/auth/owner-key', {})
+    expect(made.status).toBe(201)
+    const { key } = await made.json() as { key: string }
+    const keyed = await call('/auth/owner-key/signin', { key })
+    expect(keyed.status).toBe(303)
+    expect(keyed.headers.get('set-cookie')).toContain('__Host-operator_session=')
+    expect((await call('/auth/owner-key/signin', { key: '0000-0000-0000-0000-0000-0000-0000-0000' })).status).toBe(400)
+    expect(fetcher).not.toHaveBeenCalled()
   } finally { fetcher.mockRestore() }
 })
