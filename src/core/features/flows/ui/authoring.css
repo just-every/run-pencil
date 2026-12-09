@@ -82,6 +82,11 @@
 
 .publication-options { margin-top: 16px; padding: 18px 22px; }
 .publication-options > summary { font-weight: 500; }
+.form-brand-choice { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
+.form-brand-accent { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; }
+.form-brand-accent input[type="color"] { width: 44px; height: 100%; min-height: 40px; padding: 2px; border: 1px solid var(--line-bright); border-radius: 10px; background: none; }
+.form-brand-preview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin: 12px 0; border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; background: var(--paper-deep); }
+.form-brand-preview .brand-identity { margin: 0; }
 .builder-lifecycle { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-top: 16px; border: 1px solid var(--line); border-radius: 14px; padding: 16px 22px; background: var(--card); box-shadow: var(--shadow); }
 .builder-lifecycle-status { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
 .builder-lifecycle-status > * { margin: 0; }

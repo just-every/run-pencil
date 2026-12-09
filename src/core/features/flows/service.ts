@@ -209,6 +209,14 @@ export class FlowService {
     return (await this.repository.findFlowBySlug(slug))?.workspaceId
   }
 
+  /** The workspace whose brand a public form shows, and the form's own brand from its current published revision (BRAND-001). */
+  async getPublicBrandSource(slug: string) {
+    const flow = await this.repository.findFlowBySlug(slug)
+    if (!flow) return undefined
+    const revision = flow.status === 'open' || flow.status === 'closed' ? await this.repository.findCurrentPublishedRevision(flow.id) : undefined
+    return { workspaceId: flow.workspaceId, brand: revision ? formSettings(revision.formSettingsJson).brand : undefined }
+  }
+
   private async requireDraftSnapshot(workspaceId: string, flowId: string) {
     const { flow, revision, steps, choices, rules } = await this.repository.getWorkspaceDraftSnapshot(workspaceId, flowId)
     if (!flow) throw new NotFoundError('The requested flow does not exist in this workspace.')
@@ -480,7 +488,8 @@ export class FlowService {
     const newDraft = { formSettingsJson: snapshot.revision.formSettingsJson, id: nextDraftId, flowId: input.flowId, number: draft.revision.number + 1, state: 'draft' as const, title: draft.flow.title, publishedAt: null, isCurrent: false, admissionClosedAt: null, admissionCloseReason: null, deadlineAt: null, deadlineTimeZone: null, targetCompletedResponses: null, policySnapshotJson: null, createdAt: now, updatedAt: now }
     const timeZone = await this.repository.getWorkspaceTimeZone(input.workspaceId)
     const previewDefaults = await this.previewDefaults?.(input.workspaceId)
-    const linkPreview = resolveLinkPreview(draft.formSettings, draft.flow.title, rawSteps, previewDefaults?.image, previewDefaults?.background)
+    // A form with its own brand never shares the installation's logo (BRAND-001).
+    const linkPreview = resolveLinkPreview(draft.formSettings, draft.flow.title, rawSteps, draft.formSettings.brand ? undefined : previewDefaults?.image, previewDefaults?.background)
     const published = await this.repository.publishDraft({ operatorId: input.operatorId,
       flowId: input.flowId, revisionId: draft.revision.id, expectedVersion: input.expectedVersion, now, currentRevisionId: draft.revision.id,
       newDraft,

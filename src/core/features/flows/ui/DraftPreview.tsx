@@ -8,7 +8,7 @@ import { ConditionTrace } from './ConditionTrace'
 import { interpolateAnswerRecall } from '../../../shared/answerRecall'
 import { BrandIdentity } from '../../brand'
 import { brandApi } from '../../brand'
-import { publicBrandConfig, brandStyle } from '../../brand'
+import { publicBrandConfig, brandStyle, withFormBrand } from '../../brand'
 import type { PublicSeedConfig } from '../../../shared/config'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, type BuilderDraft } from '../../../app/api'
@@ -25,8 +25,9 @@ export function DraftPreview({ draft, onClose, onReload, reloadDisabled = false 
   const [hidden,setHidden]=useState<Record<string,string>>({})
   draft = useMemo(() => ({ ...presentedDraft, hiddenContext: normalizeHidden(presentedDraft.formSettings ?? { hiddenFields: [], identityMode: 'anonymous' }, hidden) }), [presentedDraft, hidden])
   const [brand, setBrand] = useState<PublicSeedConfig>()
+  const formBrand = draft.formSettings?.brand
   const [brandError, setBrandError] = useState<string>()
-  useEffect(() => { void brandApi.get().then(value => setBrand(publicBrandConfig(value, { productName: 'Pencil', organizationName: '', showPoweredByCredit: false }))).catch(e => setBrandError((e as Error).message)) }, [])
+  useEffect(() => { void brandApi.get().then(value => setBrand(withFormBrand(publicBrandConfig(value, { productName: 'Pencil', organizationName: '', showPoweredByCredit: false }), formBrand))).catch(e => setBrandError((e as Error).message)) }, [formBrand])
   const [answers, setAnswers] = useState<Record<string, unknown>>({})
   const [index, setIndex] = useState(0)
   const [trace, setTrace] = useState<Trace>()

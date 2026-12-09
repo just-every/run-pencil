@@ -6,13 +6,17 @@ import { z } from 'zod'
 export const loadPublicConfig = createServerFn({ method: 'GET' }).handler(async () => {
   const { mountServerExtensions } = await import('./mountExtensions.server')
   const { requestServices } = await import('../platform/request.server')
-  const { publicBrandConfig } = await import('../features/brand/brand')
+  const { publicBrandConfig, withFormBrand } = await import('../features/brand/brand')
   const { services, request, platform } = await requestServices()
   const publicPath = /^\/(?:f|embed)\/([^/]+)$/.exec(new URL(request.url).pathname)
   const slug = publicPath ? decodePublicSlug(publicPath[1]) : undefined
   if (publicPath && !slug) throw notFound()
-  const brandWorkspace = slug ? await services.flows.getFlowWorkspaceId(slug) : undefined
-  const config = publicBrandConfig(await services.brand.get(brandWorkspace), mountServerExtensions().publicSeedConfig)
+  const source = slug ? await services.flows.getPublicBrandSource(slug) : undefined
+  const brandWorkspace = source?.workspaceId
+  const workspaceBrand = await services.brand.get(brandWorkspace)
+  // The landing page at / shows the chosen landing form, so it takes that form's own brand too.
+  const formBrand = slug ? source?.brand : new URL(request.url).pathname === '/' && workspaceBrand.publicFlowSlug ? (await services.flows.getPublicBrandSource(workspaceBrand.publicFlowSlug))?.brand : undefined
+  const config = withFormBrand(publicBrandConfig(workspaceBrand, mountServerExtensions().publicSeedConfig), formBrand)
   // Analysis sends only selected written answers, and only while the provider is on (analysis/evidence.ts).
   config.answersMayReachAi = platform.ai.state === 'on'
   const { mailReachesRespondents } = await import('../platform/mail')

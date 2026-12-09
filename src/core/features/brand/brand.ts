@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import type { PublicSeedConfig } from '../../shared/config'
+import type { FormBrand } from '../../shared/formBrand'
 
 export type WorkspaceBrand = {
   name: string
@@ -33,6 +34,11 @@ export function brandColors(accent: string) {
 export function publicBrandConfig(brand: WorkspaceBrand, product: Pick<PublicSeedConfig, 'organizationName' | 'productName' | 'showPoweredByCredit'>): PublicSeedConfig {
   return { ...product, publicFlowBusinessName: brand.name, publicFlowPurpose: brand.supportingLine, publicFlowSlug: brand.publicFlowSlug ?? '', publicFlowLogoUrl: brand.logoVersion ? `/api/public/brand/logo?v=${encodeURIComponent(brand.logoVersion)}` : undefined,
     publicFlowTheme: { ...brandColors(brand.accent), background: publicPaper, surface: '#ffffff', text: '#1e2124' } }
+}
+/** A form with its own brand (BRAND-001) shows that name, line and accent, and no installation logo. */
+export function withFormBrand(config: PublicSeedConfig, brand: FormBrand | undefined): PublicSeedConfig {
+  if (!brand) return config
+  return { ...config, publicFlowBusinessName: brand.name, publicFlowPurpose: brand.supportingLine, publicFlowLogoUrl: undefined, publicFlowTheme: { ...config.publicFlowTheme, ...brandColors(brand.accent) } }
 }
 export function brandStyle(config: PublicSeedConfig): CSSProperties {
   const colors = brandColors(config.publicFlowTheme.accent)

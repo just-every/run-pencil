@@ -45,6 +45,7 @@ import { timeZoneName, zonedInstant } from '../../../shared/timeZone'
 import { BranchEditor, supportsAnswerPaths } from './BranchEditor'
 import { DraftPreview } from './DraftPreview'
 import { FlowSharePanel } from './FlowSharePanel'
+import { FormBrandSettings } from './FormBrandSettings'
 import { api, ApiError, type FlowStep } from '../../../app/api'
 import { AppNote } from '../../../app/ui/AppNote'
 import { LoadProblem, loadFailure } from '../../../app/ui/LoadProblem'
@@ -376,6 +377,7 @@ export function FlowBuilderPage() {
           </> : <p className="status-note">Select or add a step to edit it.</p>}
         </aside>
       </div>
+      {draft.flow.status === 'archived' ? null : <FormBrandSettings key={`brand-${draftRead}`} hidden={sharing} draft={draft} disabled={saving || dirty} onSave={async brand => { setNotice(undefined); const next = { ...draft.formSettings! }; if (brand) next.brand = brand; else delete next.brand; const result = await api.saveFormSettings(flowId, next, draft.flow.draftVersion); if (result.kind === 'conflict') throw new Error('Another operator saved first. Reload the draft.'); await load(); setNotice({ tone: 'success', message: 'Brand saved to the draft. Publish to apply it.' }) }} />}
       <details hidden={sharing} className="quiet-panel publication-options" aria-label="Publication limits"><summary className="focus-ring">Publication options</summary><p className="muted">Optional limits for the next publication. Deadlines use {publicationZone.name} and retain that zone if settings change. <Link to="/app/settings">Change time zone in Settings</Link>.</p>{publicationZone.error ? <p role="alert">{publicationZone.error}</p> : null}<div className="ledger-filters"><label className="inspector-field">Close at{timeZone ? ` (${publicationZone.name})` : ''}<input disabled={saving || !timeZone} className="text-input" type="datetime-local" value={deadline} onChange={(event) => setDeadline(event.target.value)} /></label><label className="inspector-field">Completed response target<input disabled={saving} className="text-input" type="number" min={1} step={1} placeholder="No target" value={target} onChange={(event) => setTarget(event.target.value)} /></label></div>
       <div className="revision-value-settings">
       <HiddenFieldsSettings key={draftRead} settings={draft.formSettings ?? {hiddenFields:[],identityMode:'anonymous'}} onDirtyChange={setSettingsDirty} disabled={saving||stepDirty||branchDirty||calculationDirty||redirectDirty||chatDirty||alertsDirty||draft.flow.status==='archived'} onSave={async settings=>{setSaving(true);try {const result=await api.saveFormSettings(flowId,settings,draft.flow.draftVersion);if(result.kind==='conflict')throw new Error('Another operator saved first. Reload the draft before saving hidden fields.');await load();setNotice({tone:'success',message:'Saved.'})}finally{setSaving(false)}}} />

@@ -27,7 +27,7 @@ export function BrandSettings() {
   const preview = saved && publicBrandConfig(saved, { productName: 'Pencil', organizationName: '', showPoweredByCredit: false })
   return <section className="panel settings-card brand-settings" aria-labelledby="brand-title">
     <header className="card-title"><Tag aria-hidden="true" size={22} strokeWidth={1.75} /><h2 className="display" id="brand-title">Business branding</h2></header>
-    <p className="muted">Your saved name, logo and accent appear on your forms, preview and public landing.</p>
+    <p className="muted">Your saved name, logo and accent appear on your forms, preview and public landing. A form for another company can carry its own name and colour instead: open the form and use Brand on this form.</p>
     {error ? <p className="status-note" data-tone="error" role="alert">{error}</p> : null}
     {notice ? <p className="status-note" role="status">{notice}</p> : null}
     {!form ? <>{!error ? <p>Loading business branding…</p> : <button className="secondary-button" onClick={load}>Retry branding</button>}</> : <>

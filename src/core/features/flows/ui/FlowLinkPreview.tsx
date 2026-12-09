@@ -3,7 +3,7 @@ import type { BuilderDraft } from '../../../app/api'
 import type { PublicSeedConfig } from '../../../shared/config'
 import { hiddenSettingsIssue, type FormSettings } from '../../../shared/hiddenFields'
 import { linkPreviewLimits, previewText, resolveLinkPreview } from '../../../shared/linkPreview'
-import { brandApi, publicBrandConfig } from '../../brand'
+import { brandApi, publicBrandConfig, withFormBrand } from '../../brand'
 import { encodeLogo, validateLogo } from '../../brand'
 import './link-preview.css'
 
@@ -42,7 +42,7 @@ export function FlowLinkPreview({ draft, publicUrl, disabled, onDirtyChange, onS
   useEffect(() => {
     let active = true
     void brandApi.get().then(saved => {
-      if (active) setBrand(publicBrandConfig(saved, { productName: 'Pencil', organizationName: '', showPoweredByCredit: false }))
+      if (active) setBrand(withFormBrand(publicBrandConfig(saved, { productName: 'Pencil', organizationName: '', showPoweredByCredit: false }), settings.brand))
     }).catch(reason => { if (active) setBrandError(reason instanceof Error ? reason.message : 'Business branding could not load.') })
     return () => { active = false }
   }, [])
@@ -76,8 +76,8 @@ export function FlowLinkPreview({ draft, publicUrl, disabled, onDirtyChange, onS
           <div className="inspector-field"><label htmlFor={`${id}-description`}>Share description</label><textarea id={`${id}-description`} className="text-area" rows={3} value={value.description ?? ''} placeholder={resolveLinkPreview(settings, draft.flow.title, draft.steps).description} maxLength={linkPreviewLimits.descriptionCharacters} onChange={event => { setError(undefined); setValue({ ...value, description: event.target.value }) }} /></div>
           <p className="muted">The form title and welcome text are used until you customize them. Answers and recalled values are never included.</p>
           <label className="inspector-field">Share image<input type="file" accept="image/png,image/jpeg,image/webp" onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void upload(file) }} /></label>
-          <p className="muted">PNG, JPEG or WebP, up to {linkPreviewLimits.imageBytes / 1024} KB. Your business logo is used by default.</p>
-          {value.image ? <><label className="inspector-field">Share image alt text<input className="text-input" required maxLength={linkPreviewLimits.altCharacters} value={value.image.alt} onChange={event => { setError(undefined); setValue({ ...value, image: { ...value.image!, alt: event.target.value } }) }} /><span className="muted">Describe the image for people who cannot see it.</span></label><button className="quiet-button focus-ring" type="button" onClick={() => { setError(undefined); setValue({ ...value, image: undefined }) }}>Use business logo</button></> : null}
+          <p className="muted">PNG, JPEG or WebP, up to {linkPreviewLimits.imageBytes / 1024} KB. {settings.brand ? 'This form has its own brand, so a card with the form title is used by default.' : 'Your business logo is used by default.'}</p>
+          {value.image ? <><label className="inspector-field">Share image alt text<input className="text-input" required maxLength={linkPreviewLimits.altCharacters} value={value.image.alt} onChange={event => { setError(undefined); setValue({ ...value, image: { ...value.image!, alt: event.target.value } }) }} /><span className="muted">Describe the image for people who cannot see it.</span></label><button className="quiet-button focus-ring" type="button" onClick={() => { setError(undefined); setValue({ ...value, image: undefined }) }}>{settings.brand ? 'Use the default card' : 'Use business logo'}</button></> : null}
           <label className="toggle-row"><input type="checkbox" checked={value.allowIndexing === true} disabled={indexingUnavailable && !value.allowIndexing} onChange={event => { setError(undefined); setValue({ ...value, allowIndexing: event.target.checked }) }} /><span>Allow search engines to index this form</span></label>
           <p className="muted">Off by default. Indexing applies only to the public form address. Invitations, embeds and completion pages stay hidden from search. Restricted and identified forms cannot be indexed.</p>
           {dirty && issue ? <p className="status-note" data-tone="error" role="alert">{issue}</p> : null}
