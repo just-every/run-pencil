@@ -2911,7 +2911,26 @@
         "modules/agent-door/transport.ts",
         "modules/agent-door/types.ts",
         "modules/agent-door/wire.ts"
-      ]
+      ],
+      "adapted": {
+        "src/base/agent-door/types.ts": "6d3dfc3d01b29cc2c417741d839748a099862341",
+        "src/base/agent-door/wire.ts": "6d3dfc3d01b29cc2c417741d839748a099862341",
+        "src/base/agent-door/pipeline.ts": "6d3dfc3d01b29cc2c417741d839748a099862341"
+      },
+      "acknowledged": {
+        "src/base/agent-door/types.ts": {
+          "sha256": "fdf221cbd44fa4d5151fc3b410f55bea6bce7616eb74a0287dc000bf23ab99dc",
+          "mode": "100644"
+        },
+        "src/base/agent-door/wire.ts": {
+          "sha256": "7d4f8ce033e7260985e138c462d964a1f308d6cc4f39033b96663a06b89762ec",
+          "mode": "100644"
+        },
+        "src/base/agent-door/pipeline.ts": {
+          "sha256": "6e0d556d6c291853e00780ac3ff67a3b4bb4eebb6dde69ba36d8b5ef6e78fa19",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/base/ai",
