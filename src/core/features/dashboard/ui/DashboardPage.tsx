@@ -1,5 +1,4 @@
-import { StudioPanel } from '../../studio/ui'
-import { studioApi } from '../../studio/ui/api'
+import { StudioPanel, studioApi } from '../../studio/ui'
 import { TeamTemplatePicker } from './TeamTemplatePicker'
 import { flowTemplates, starterTemplateIds, type FlowTemplateId } from '../../flows'
 import { Plus } from 'lucide-react'
