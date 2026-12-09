@@ -7,6 +7,7 @@ import type { PencilPlatform } from '../core/platform/runtime'
 import { pencilPeople } from './people.ts'
 import { pencilTrust } from './trust.ts'
 import { flowTools, flowResources } from './flow-tools.ts'
+import { textPage } from '../core/features/reporting/textPage'
 
 export const capabilities = ['tools', 'policy', 'pause', 'audit', 'idempotency', 'resources'] as const
 export const notTools = [
@@ -16,6 +17,9 @@ export const notTools = [
   { clauses: ['BASE-AGENT-003'], reason: 'screen' as const },
 ]
 
+/** What a company's agent reads first: what Pencil is for, the routine work it does here, where that work waits, and the guide. */
+export const instructions = "the company's own forms and surveys: ask customers a clear question and read what comes back. Routine work: prepare a survey or a follow-up as a draft (pencil.flows.create, from a template or blank, then pencil.flows.update_step and add_step), check its paths with pencil.flows.preview, and read what a published form brought in with pencil.flows.results. Drafts wait for the owner in Pencil's Flows; publishing puts the form in front of the public, so it is the owner's call under the company policy, and the approval waits on Pencil's Agents page. Guide: https://github.com/just-every/run-pencil/blob/main/docs/guide/agents.md."
+
 export function pencilAgentDoor(bindings: WorkerBindings, platform: PencilPlatform, services: PencilServices) {
   const { people, nativeOperator, ownerEmail } = pencilPeople(bindings.DB, services)
   const trust = pencilTrust(platform)
@@ -24,9 +28,10 @@ export function pencilAgentDoor(bindings: WorkerBindings, platform: PencilPlatfo
     business: { settings: 1, values: ['display_name'] }, team: { ownerEmail, async prepare() {
       throw new Error('Pencil has not declared team reconciliation')
     } } })
-  const door = createAgentDoor({ seed: 'pencil', name: publicSeedConfig.productName, specialist: 'form-design',
+  const door = createAgentDoor({ seed: 'pencil', name: publicSeedConfig.productName, specialist: 'form-design', instructions,
     db: bindings.DB, origin: platform.configuration.appOrigin, trust, capabilities,
-    people, tools: flowTools(services, nativeOperator), resources: flowResources(services, nativeOperator), notTools })
+    people, tools: flowTools(services, nativeOperator, async ({ workspaceId, flowId, revisionId, questionId }) =>
+      (await textPage(bindings.DB, platform.configuration.sessionSecret, { workspaceId, flowId, sessionId: 'agent-door' }, { revisionId, questionId, search: '' })).texts), resources: flowResources(services, nativeOperator), notTools })
   return { door, settings, async handle(request: Request) {
     return await settings.handle(request) ?? await door.handle(request)
   } }

@@ -1,12 +1,12 @@
 {
-  "version": "0.7.8",
-  "previousVersion": "0.7.7",
+  "version": "0.7.9",
+  "previousVersion": "0.7.8",
   "date": "2026-12-09",
   "contractChanges": {},
   "proseChanges": [],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "publicReleaseNotes": "Pencil 0.7.8: the workspace owner can sign in without email and without anyone sending a link. In Settings, Owner key makes a key to keep in a password manager; Sign in with your owner key on the sign-in page takes it. A new key replaces the old one. There are no migrations.",
-  "agentUpdateInstructions": "Back up Pencil 0.7.7 before updating in place. 0.7.8 adds no migration and keeps the rer 0.2.208 pin; to put back, redeploy v0.7.7. New routes: GET/POST /auth/owner-key (the signed-in owner makes an owner key, shown once; a new key ends the old one) and GET/POST /auth/owner-key/signin (key in, owner session out, through the same one-time grant /auth/owner-signin consumes). Base's owner key from rer 0.2.217 is carried as src/core/features/auth/owner-key.server.mjs until the pin reaches 0.2.217."
+  "publicReleaseNotes": "Pencil 0.7.9: a company's agent can read a form's results through its door: each question's counts and summary, with the newest open-text answers (never email answers). Settings now links Agents, where a form an agent wants to publish waits for your approval. The door's first answer says what Pencil is for, and a refused call names the field to fix. No migrations.",
+  "agentUpdateInstructions": "Back up Pencil 0.7.8 before updating in place. 0.7.9 adds no migration and keeps the rer 0.2.208 pin; to put back, redeploy v0.7.8. New door tool pencil.flows.results (scope pencil.flows.read, read-only, class standard)."
 }

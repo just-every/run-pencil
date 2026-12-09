@@ -35,6 +35,19 @@
       ]
     },
     {
+      "name": "pencil.flows.results",
+      "scope": "pencil.flows.read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "RSLT-001",
+        "RSLT-002",
+        "RSLT-005"
+      ]
+    },
+    {
       "name": "pencil.flows.create",
       "scope": "pencil.flows.write",
       "readOnly": false,

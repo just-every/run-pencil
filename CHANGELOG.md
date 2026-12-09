@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.7.9 — 2026-12-09
+
+A company's agent can read what a form brought in. **`pencil.flows.results`** returns each question's counts and summary as Results shows them (choice counts, NPS, CSAT and CES, averages), with the newest five open-text answers per text question; email answers stay out. Before, the door could prepare and publish a survey but never read its answers.
+
+The door's `initialize` now says what Pencil is for, the routine work (draft, preview, read results), that publishing is the owner's call, and where the guide is. A refused call names the field and whether it is missing or invalid. **Settings › Agents** opens `/agents`, where the owner finds an agent's publish waiting for approval; Pencil linked it from nowhere.
+
+Found by walking the door as a company manager: a survey could be drafted and published, but nothing it collected could be read back. No migrations.
+
 ## 0.7.8 — 2026-12-09
 
 The workspace owner signs in without email and without a fleet-minted link. **Settings › Owner key** makes an owner key (shown once; keep it in a password manager) and **Sign in with your owner key** on the sign-in page takes it. A new key ends the old one, and it works only while its holder is the active owner. It is Base's owner key (rer 0.2.217), completing through the same one-time owner grant `rer signin` writes; nothing is stored beyond its digest and there is no migration.

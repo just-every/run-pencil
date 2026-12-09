@@ -126,7 +126,12 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
         previous = saved
       }
     }
-    if (!raw || !validateSchema(tool.inputSchema, declared)) return refuse('invalid_arguments')
+    if (!raw || !validateSchema(tool.inputSchema, declared)) {
+      // Name what the schema refused, so the caller can correct it: a missing required argument first, else the first invalid one.
+      const missing = (tool.inputSchema.required ?? []).find(key => !Object.hasOwn(declared, key))
+      const invalid = missing ?? Object.keys(declared).find(key => !validateSchema(properties[key]!, declared[key]))
+      return refuse('invalid_arguments', invalid === undefined ? undefined : { field: invalid, reason: missing ? 'missing' : 'invalid' })
+    }
     const cached = previous?.outcome ? await approvalReplay(rt, JSON.parse(previous.outcome)) : undefined
     // Completed mutations retain their effect evidence after preparation is
     // consumed. Native classification must still admit the current sponsor.
