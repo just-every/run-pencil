@@ -334,6 +334,31 @@
       }
     },
     {
+      "id": "results",
+      "tool": "pencil.flows.results",
+      "args": {
+        "flowId": {
+          "$from": "create",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "flow",
+        "id": {
+          "$from": "create",
+          "pointer": "/id"
+        }
+      }
+    },
+    {
       "id": "update",
       "tool": "pencil.flows.update_step",
       "args": {
