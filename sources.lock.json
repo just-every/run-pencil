@@ -8745,7 +8745,7 @@
       "executable": false
     },
     "tests/agent-door/native-journey.mjs": {
-      "sha256": "b9f698457dd5659d05e3b4a077ead46daa5b22a99e4b5cb1e2840bf7f898452a",
+      "sha256": "b1fafc002977a8d22b27aeaa4fac8322ca291bf6b88facb8277de8a435a22edf",
       "executable": false
     },
     "tests/agent-door/phase-fixtures.mjs": {
