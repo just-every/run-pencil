@@ -69,6 +69,12 @@ export async function afterStep(context) {
     ensure(isDeepStrictEqual(result.flow, draft.flow) && isDeepStrictEqual(result.steps, draft.steps), 'The tool read differs from the native builder.')
     return
   }
+  if (verb === 'results') {
+    const native = await personJson(context, `/api/app/flows/${encodeURIComponent(flowId)}/questions`)
+    const counts = questions => questions.map(item => [item.revisionId, item.id, item.answered])
+    ensure(isDeepStrictEqual(counts(result.questions), counts(native)), 'The tool results differ from the native Results report.')
+    return
+  }
   if (verb === 'create') ensure(draft.flow.status === 'draft' && draft.flow.title === args.title, 'Creation must leave an ordinary unpublished draft.')
   if (verb === 'duplicate') {
     ensure(draft.flow.status === 'draft' && draft.flow.id !== args.flowId && draft.flow.title === args.title, 'Duplication must create an independent unpublished form.')
