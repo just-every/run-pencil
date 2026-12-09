@@ -10,7 +10,7 @@ import { BrandIdentity } from '../../brand'
 import { brandApi } from '../../brand'
 import { publicBrandConfig, brandStyle, withFormBrand } from '../../brand'
 import type { PublicSeedConfig } from '../../../shared/config'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, type BuilderDraft } from '../../../app/api'
 import { answerIssue, isUnanswered } from '../../../shared/answers'
 import { visiblePath } from '../../../shared/flowPath'
@@ -19,7 +19,7 @@ import { QuestionVideo } from '../../../shared/ui/QuestionVideo'
 import { PaymentSummary, paymentQuoteFor } from '../../payments/ui'
 
 type Trace = Awaited<ReturnType<typeof api.previewDraft>>
-export function DraftPreview({ draft, onClose, onReload, reloadDisabled = false }: { draft: BuilderDraft; onClose: () => void; onReload: () => void; reloadDisabled?: boolean }) {
+export function DraftPreview({ draft, brandSettings, onClose, onReload, reloadDisabled = false }: { draft: BuilderDraft; brandSettings?: ReactNode; onClose: () => void; onReload: () => void; reloadDisabled?: boolean }) {
   const [presentation] = useState(() => presentFlow(draft).presentation)
   const presentedDraft = useMemo(() => presentFlow(draft, presentation), [draft, presentation])
   const [hidden,setHidden]=useState<Record<string,string>>({})
@@ -76,6 +76,7 @@ export function DraftPreview({ draft, onClose, onReload, reloadDisabled = false 
   }
   return <section className="panel draft-preview" aria-label="Draft preview">
     <header className="toggle-row"><div><p className="eyebrow">Preview</p><p className="muted">Try your questions here. Preview answers are not collected.</p></div><button className="quiet-button" type="button" onClick={onClose}>Close preview</button></header>
+    {brandSettings}
     {draft.formSettings?.hiddenFields.length ? <fieldset className="quiet-panel"><legend>Preview link values</legend>{draft.formSettings.hiddenFields.map(field=><label className="inspector-field" key={field.id}>{field.name}<input aria-label={`Preview ${field.name}`} className="text-input" value={hidden[field.name] ?? ''} onChange={event=>{setHidden({...hidden,[field.name]:event.target.value});setIndex(0);setAnswers({});setTrace(undefined)}}/></label>)}</fieldset> : null}
     {brandError ? <p role="alert">{brandError}</p> : null}
     {step ? <div className="preview-surface brand-surface" style={brand ? brandStyle(brand) : undefined}>{brand ? <BrandIdentity config={brand} /> : null}<p className="eyebrow">{step.kind}</p><h2 className="display" id="preview-question-title">{screen.layout?.title ?? recall(step.prompt)}</h2>{screen.layout?.description ? <p>{screen.layout.description}</p> : !screen.layout && step.helperText ? <p>{recall(step.helperText)}</p> : null}{!screen.layout && step.kind === 'question' && step.required ? <p>Required</p> : null}{!screen.layout && step.kind === 'question' ? <QuestionVideo key={`${draft.revision.id}-${step.id}`} value={step.questionSettings?.video} disabled={checking || stale} /> : null}{step.kind === 'payment' ? <><PaymentSummary quote={paymentQuoteFor(draft, step, answers)} /><p className="payment-note">Preview never opens Stripe or charges anyone.</p></> : null}{step.kind === 'question' && screen.layout ? <ScreenQuestions steps={screen.steps} choices={draft.choices} answers={answers} errors={fieldErrors} disabled={checking||stale} recall={(text,id)=>interpolateAnswerRecall(text,draft,answers,id)} onChange={(id,value)=>{const next={...answers,[id]:value};const reachable=new Set(visiblePath(draft,next).map(step=>step.id));setAnswers(Object.fromEntries(Object.entries(next).filter(([key])=>reachable.has(key))));setFieldErrors({});setTrace(undefined)}}/> : step.kind === 'question' ? <AnswerFieldset id={`preview-${step.id}`} labelledBy="preview-question-title" disabled={checking || stale} error={fieldErrors[step.id]}><QuestionInput key={step.id} step={displayedStep!} choices={choices} value={answers[step.id]} onChange={(value) => {

@@ -5,7 +5,7 @@ import { formBrandIssue, formBrandLimits, type FormBrand } from '../../../shared
 import { brandApi, brandStyle, BrandIdentity, publicBrandConfig, withFormBrand, type WorkspaceBrand } from '../../brand'
 
 /** BRAND-001: which brand respondents see on this form. The installation's brand (Settings) unless the form has its own. */
-export function FormBrandSettings({ draft, hidden, disabled, onSave }: { draft: BuilderDraft; hidden: boolean; disabled: boolean; onSave: (brand: FormBrand | undefined) => Promise<void> }) {
+export function FormBrandSettings({ draft, disabled, onSave }: { draft: BuilderDraft; disabled: boolean; onSave: (brand: FormBrand | undefined) => Promise<void> }) {
   const saved = draft.formSettings?.brand
   const id = useId()
   const [installation, setInstallation] = useState<WorkspaceBrand>()
@@ -24,7 +24,7 @@ export function FormBrandSettings({ draft, hidden, disabled, onSave }: { draft: 
   const shown = installation ? (saved?.name ?? installation.name) : saved?.name
   const preview = installation && next && !issue ? withFormBrand(publicBrandConfig(installation, { productName: 'Pencil', organizationName: '', showPoweredByCredit: false }), next) : undefined
 
-  return <details hidden={hidden} className="quiet-panel publication-options form-brand-settings">
+  return <details className="quiet-panel publication-options form-brand-settings">
     <summary className="focus-ring">Brand on this form{shown ? ` · ${shown}` : ''}</summary>
     <p className="muted">Respondents see this name at the top of every screen and in the privacy note. A form for another company can carry that company’s name and colour. Publish to apply.</p>
     <fieldset className="plain-fieldset" disabled={disabled || busy || !installation}>
