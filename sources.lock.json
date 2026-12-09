@@ -5809,7 +5809,7 @@
       "executable": false
     },
     "src/core/features/dashboard/ui/DashboardPage.tsx": {
-      "sha256": "397e49c95f40375930a92e9d66531fbd978efa597d98df08ab8c750284651e06",
+      "sha256": "c96d17a9b1b81fd275ee24bddf4f2f0ac6563da93d058134aa6b9d5803f85d14",
       "executable": false
     },
     "src/core/features/dashboard/ui/FlowCard.tsx": {
@@ -7821,7 +7821,7 @@
       "executable": false
     },
     "src/core/features/studio/ui/index.ts": {
-      "sha256": "7e4ae87189bdc03f7efffec955410fecfdee7038bd2759a35d83c51ce33f0f11",
+      "sha256": "45ac46ad6cb59cd441fdfdfb2db23a38ec3c30735d06b4c6c1812c3652567a6e",
       "executable": false
     },
     "src/core/features/studio/ui/studio.css": {
