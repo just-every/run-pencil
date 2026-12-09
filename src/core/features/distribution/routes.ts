@@ -7,6 +7,13 @@ import { segmentSchema } from './segments'
 import { validateInput, resourceId, invalidInput } from '../../shared/validation'
 import type { WorkerEnvironment } from '../../app/environment'
 import type { RequestServices } from '../../app/request-context'
+import { mailReachesRespondents, type MailConfiguration } from '../../platform/mail'
+/** What the Invitations panel says about email delivery on this installation. */
+function senderStatus(mail: MailConfiguration) {
+  if (mail.kind === 'local-development') return { available: true, message: 'Email is suppressed in this development or demo installation. A sent outcome records a completed local attempt; no email is delivered.' }
+  if (!mailReachesRespondents(mail)) return { available: false, message: 'Email is off on this installation, so email invitations are not sent. Share the public link above instead.' }
+  return { available: true, message: 'Delivery uses the configured mail provider. Pending invitations are waiting to be sent. Each delivery attempt and outcome is recorded below.' }
+}
 const validateContact = () => zValidator('json', contactSchema, (result, context) => {
   if (!result.success) return result.error.issues.some(issue => issue.path[0] === 'timeZone')
     ? context.json({ error: 'VALIDATION_ERROR', message: contactTimeZoneMessage }, 400)
@@ -32,7 +39,7 @@ export function registerDistributionRoutes(app: Hono<WorkerEnvironment>, service
     await services(c).distribution.contacts.consent({ workspaceId: operator.workspaceId, contactId: c.req.param('id'), actor: operator.operatorId, ...c.req.valid('json') })
     return c.body(null, 204)
   })
-  app.get('/api/app/flows/:flowId/distribution', validateInput('param', z.object({ flowId: resourceId })), async c => c.json({ sender: { available: true, message: c.get('platform').configuration.mail.kind === 'local-development' ? 'Email is suppressed in this development or demo installation. A sent outcome records a completed local attempt; no email is delivered.' : 'Delivery uses the configured mail provider. Pending invitations are waiting to be sent. Each delivery attempt and outcome is recorded below.' }, launches:await services(c).distribution.launches.history(c.get('operatorSession').workspaceId,c.req.param('flowId')), participants: await services(c).distribution.launches.list(c.get('operatorSession').workspaceId, c.req.param('flowId')) }))
+  app.get('/api/app/flows/:flowId/distribution', validateInput('param', z.object({ flowId: resourceId })), async c => c.json({ sender: senderStatus(c.get('platform').configuration.mail), launches:await services(c).distribution.launches.history(c.get('operatorSession').workspaceId,c.req.param('flowId')), participants: await services(c).distribution.launches.list(c.get('operatorSession').workspaceId, c.req.param('flowId')) }))
   app.post('/api/app/flows/:flowId/distribution', validateInput('param', z.object({ flowId: resourceId })), validateInput('json', z.object({ contactIds: z.array(resourceId).min(1).max(contactLimits.participantsPerRevision).optional(),segmentId:resourceId.optional(), channel:z.enum(['email','sms']).optional(), collectorId:collectorId.optional(), commandKey: z.string().min(12).max(200) }).refine(v=>!(v.contactIds&&v.segmentId),'Choose contacts or a segment.')), async c => {
     const operator = c.get('operatorSession')
     try {

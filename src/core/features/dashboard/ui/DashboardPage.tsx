@@ -1,4 +1,5 @@
 import { StudioPanel } from '../../studio/ui'
+import { studioApi } from '../../studio/ui/api'
 import { TeamTemplatePicker } from './TeamTemplatePicker'
 import { flowTemplates, starterTemplateIds, type FlowTemplateId } from '../../flows'
 import { Plus } from 'lucide-react'
@@ -29,6 +30,8 @@ export function DashboardPage({ initialData }: { initialData: { flows: Dashboard
   const [slug, setSlug] = useState('')
   const [slugEdited, setSlugEdited] = useState(false)
   const [showStudio,setShowStudio]=useState(false)
+  // Generate with AI is offered only where this installation's AI provider can generate (it is off when no provider is set up).
+  const [aiGeneration,setAiGeneration]=useState(false)
   const [showCreate, setShowCreate] = useState(!initialData.hasFlows)
   const createRequested = useRef(false)
   const [teamTemplate,setTeamTemplate]=useState<string>()
@@ -64,6 +67,12 @@ export function DashboardPage({ initialData }: { initialData: { flows: Dashboard
     }).finally(() => { if (requestVersion.current === version) setLoading(false) })
   }
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; requestVersion.current++ } }, [])
+  useEffect(() => {
+    if (!showCreate) return
+    let active = true
+    void studioApi.options().then(options => { if (active) setAiGeneration(options.provider.state !== 'off') }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : 'AI generation could not be checked.') })
+    return () => { active = false }
+  }, [showCreate])
   useEffect(() => {
     setFlows(initialData.flows); setWorkspace(initialData.workspace); setHasFlows(initialData.hasFlows)
     // Loader reconciliation must not undo a New flow click made while it was pending.
@@ -130,11 +139,11 @@ export function DashboardPage({ initialData }: { initialData: { flows: Dashboard
         </div>
         <div aria-label="Flow templates" className="template-gallery">
           {shownTemplates.map(item => <button className="secondary-button focus-ring" aria-pressed={template === item.id} disabled={creating} type="button" key={item.id} onClick={() => { setTeamTemplate(undefined); setTemplate(item.id); setTitle(item.title); setSlug(`${suggestedSlug(item.title)}-${crypto.randomUUID().slice(0, 8)}`); setSlugEdited(false) }}>{item.title}</button>)}
-          <button className="secondary-button focus-ring" aria-pressed={!template && !teamTemplate} disabled={creating} type="button" onClick={() => { setTemplate(undefined); setTeamTemplate(undefined); setTitle(''); setSlug(''); setSlugEdited(false) }}>Blank flow</button>
+          <button className="secondary-button focus-ring" aria-pressed={!template && !teamTemplate} disabled={creating} type="button" onClick={() => { if (template || teamTemplate) { setTitle(''); setSlug(''); setSlugEdited(false) } setTemplate(undefined); setTeamTemplate(undefined) }}>Blank flow</button>
         </div>
         <TeamTemplatePicker selected={teamTemplate} disabled={creating} onSelect={item=>{setTeamTemplate(item?.id);setTemplate(undefined);if(item){setTitle(item.name);setSlug(`${suggestedSlug(item.name)}-${crypto.randomUUID().slice(0,8)}`);setSlugEdited(false)}}} />
         {template ? <p className="muted">{flowTemplates.find(item => item.id === template)?.description} You can edit every question before publishing.</p> : null}
-        <div className="builder-actions dashboard-create-actions"><button className="primary-button focus-ring" disabled={creating || !title.trim() || !slug.trim()} type="submit"><Plus aria-hidden="true" size={16} /> {creating ? 'Creating…' : 'Create draft flow'}</button><button className="secondary-button focus-ring" type="button" disabled={creating} onClick={()=>setShowStudio(true)}>Generate with AI</button><button className="quiet-button focus-ring" disabled={creating} onClick={cancel} type="button">Cancel</button></div>
+        <div className="builder-actions dashboard-create-actions"><button className="primary-button focus-ring" disabled={creating || !title.trim() || !slug.trim()} type="submit"><Plus aria-hidden="true" size={16} /> {creating ? 'Creating…' : 'Create draft flow'}</button>{aiGeneration ? <button className="secondary-button focus-ring" type="button" disabled={creating} onClick={()=>setShowStudio(true)}>Generate with AI</button> : null}<button className="quiet-button focus-ring" disabled={creating} onClick={cancel} type="button">Cancel</button></div>
       </div>
       {template ? <div className="dashboard-create-preview"><TemplatePreview template={template} /><AppNote className="create-note" wideOnly>you can edit every question</AppNote></div> : null}
     </form> : null}

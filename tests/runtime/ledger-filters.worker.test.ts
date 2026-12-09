@@ -119,6 +119,13 @@ contract(['LEDG-006', 'LEDG-001', 'LEDG-003', 'LEDG-004', 'LEDG-005', 'FLOW-019'
     const unmarked = (cell: string) => cell === "'=1+2" ? '=1+2' : cell
     const cutoff = header.indexOf('cutoff'), withoutCutoff = (rows: string[][]) => rows.map((row, i) => row.map((cell, j) => i && j === cutoff ? 'cutoff' : cell))
     expect(withoutCutoff(responses.rows.map(row => row.map(cell => cell === null ? '' : typeof cell === 'object' ? JSON.stringify(cell) : String(cell))))).toEqual(withoutCutoff(table.map(row => row.map(unmarked))))
+    // A spreadsheet reader finds each answer in its own column, headed by the question and holding the answer as Results shows it.
+    const readable = records.flatMap(record => (JSON.parse(record[header.indexOf('answers_json')]) as Array<{ label: string; questionType: string; displayValue: string }>)
+      .filter(answer => answer.questionType !== 'matrix' && header.indexOf(answer.label) > header.indexOf('payment_refunded') && header.indexOf(answer.label) === header.lastIndexOf(answer.label))
+      .map(answer => [unmarked(record[header.indexOf(answer.label)]), answer.displayValue]))
+    expect(readable.length).toBeGreaterThan(0)
+    // The CSV marks text a spreadsheet would read as a formula with a leading apostrophe, as it does in every column.
+    for (const [cell, shown] of readable) expect([shown, `'${shown}`]).toContain(cell)
     const metadata = questions.rows.slice(1).map(row => Object.fromEntries(questions.rows[0].map((key, index) => [String(key), row[index]])) as Record<string, string | number | null>)
     const sav = await read<Sav>('sav', await download('sav', extra))
     expect(sav.header).toMatchObject({ n_cases: records.length, encoding: 'UTF-8' })
