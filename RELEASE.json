@@ -1,12 +1,19 @@
 {
-  "version": "0.7.5",
-  "previousVersion": "0.7.4",
+  "version": "0.7.6",
+  "previousVersion": "0.7.5",
   "date": "2026-12-09",
-  "contractChanges": {},
+  "contractChanges": {
+    "LEDG-004": {
+      "change": "changed",
+      "summary": "CSV and XLSX end with one readable column per question.",
+      "was": "CSV and XLSX carried every answer in the answers_json column only.",
+      "now": "CSV and XLSX keep every earlier column and end with one column per question, headed by the question and holding the answer as Results shows it."
+    }
+  },
   "proseChanges": [],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "publicReleaseNotes": "Pencil 0.7.5 fixes two things found on the runeditrun.com invitation form in real use. A respondent can press Enter, or the Go or Next key on a phone keyboard, in a one-line answer to continue, as the Continue button does. Before, the key did nothing on every question. The Verify archive-recovery lane applies the migrations once per archive check and then copies the result, so it finishes in well under half its former time.\n\nBack up Pencil 0.7.4 before updating in place. 0.7.5 adds no migration and keeps the rer 0.2.208 pin. To put back, redeploy v0.7.4: nothing in the data needs undoing.",
-  "agentUpdateInstructions": "Back up Pencil 0.7.4 before updating in place. 0.7.5 adds no migration and keeps the rer 0.2.208 pin; to put back, redeploy v0.7.4 (nothing in the data needs undoing); deploy the new source with the existing receipt and secrets. Preserve company branding, first-run content, local customizations and the applied migration ledger."
+  "publicReleaseNotes": "Pencil 0.7.6: A marketer running a survey on Pencil can now read the export. CSV and XLSX end with one column per question, headed by the question and holding the answer as Results shows it; before, every answer sat in one JSON cell. Choosing **Blank flow** keeps the name already typed (before, it erased it and greyed out Create). **Generate with AI** is offered only where an AI provider is set up; before, it led to a form that could never generate. With mail off, the Invitations panel says email invitations are not sent and to share the public link; before, it said delivery used the configured mail provider. Found by doing a justevery early-user survey on the live runeditrun.com copy.\n\nBack up Pencil 0.7.5 before updating in place. 0.7.6 adds no migration and keeps the rer 0.2.208 pin. To put back, redeploy v0.7.5: nothing in the data needs undoing.",
+  "agentUpdateInstructions": "Back up Pencil 0.7.5 before updating in place. 0.7.6 adds no migration and keeps the rer 0.2.208 pin; to put back, redeploy v0.7.5 (nothing in the data needs undoing); deploy the new source with the existing receipt and secrets. Preserve company branding, first-run content, local customizations and the applied migration ledger."
 }

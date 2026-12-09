@@ -1,5 +1,15 @@
 # Release notes
 
+## 0.7.6 — 2026-12-09
+
+CSV and XLSX exports end with one column per question, headed by the question and holding the answer as Results shows it, so a spreadsheet reader can sort and read each answer. Before, every answer sat in one JSON cell. Every earlier column is unchanged.
+
+On **New flow**, choosing **Blank flow** keeps a name already typed; before, it erased it and greyed out **Create draft flow**. **Generate with AI** is offered only where an AI provider is set up. With mail off, the Invitations panel says email invitations are not sent and to share the public link instead.
+
+Found by building, publishing, answering and exporting a justevery early-user survey on the live runeditrun.com copy.
+
+Back up Pencil 0.7.5 before updating in place. 0.7.6 adds no migration and keeps the rer 0.2.208 pin. To put back, redeploy v0.7.5: nothing in the data needs undoing.
+
 ## 0.7.5 — 2026-12-09
 
 A respondent can press Enter, or the Go or Next key on a phone keyboard, in a one-line answer to continue, as the Continue button does. Before, the key did nothing on every question of a public form. Found on the runeditrun.com invitation follow-up form.
