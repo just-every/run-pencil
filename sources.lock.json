@@ -853,7 +853,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "253e86987ef3e6bbdc362f501af290b04d9d1610493a07fb46b38b92a87fd3c3",
+      "sha256": "f1383095aeb98aa8749822c31cd7b5112887b9530c52f75ea38cd876e379da17",
       "executable": false
     },
     "CLAIMS.md": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "191e8a3111e5882ab752c697d0dbde3e6db972697ca07a4d170bc89e5e5519dd",
+      "sha256": "4d1643d66c9b5501346ceb6dd455699535b20bd7474010c33541bc3b689c6e57",
       "executable": false
     },
     "DEMO.md": {
@@ -1485,7 +1485,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "7ad6e1c0c8bea6f7c6e31a130beafb6a0f5541536528a591c80e2e3c80ad62e8",
+      "sha256": "2ef658e6a58f891ff0dae14c95db4c7fbbf3b6dd978f20b953556e7ab5e2d493",
       "executable": false
     },
     "playwright.admission.config.ts": {
@@ -1545,7 +1545,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "47aeeaf29460a0fcc7d6c76bdc517feeb6d2af5f2b014e09ad4c86b492b2adbd",
+      "sha256": "3fc497edb15878a321228ea6cddbeb3166aa15985600b8740a67309612d05456",
       "executable": false
     },
     "rer-project.json": {
@@ -2605,7 +2605,7 @@
       "executable": false
     },
     "scripts/release-upgrade-inputs.mjs": {
-      "sha256": "f26839ea7f2d7955a526630c6dfb88882bccdae4eae3b960a30a01023af0bba2",
+      "sha256": "24afb0cb99395fab6837a5a7a05818998c60322c97d78534a8522dc92f82f13e",
       "executable": false
     },
     "scripts/run-browser-checks.mjs": {
@@ -2693,7 +2693,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "c8a55e4aa2e4c44625a7e7a192d9e4e2a5ee4a4b8626a7fba218fe303b79396e",
+      "sha256": "3d705402cc3cb0506babd007c1ce7366456c04f5878ad0a5d12e9f53d99b36b5",
       "executable": false
     },
     "src/agent-door/flow-tools.ts": {
@@ -5809,7 +5809,7 @@
       "executable": false
     },
     "src/core/features/dashboard/ui/DashboardPage.tsx": {
-      "sha256": "96030de51f2d14b5515f39f0aa30f32ca557a98a679166917999f9c544256ba3",
+      "sha256": "397e49c95f40375930a92e9d66531fbd978efa597d98df08ab8c750284651e06",
       "executable": false
     },
     "src/core/features/dashboard/ui/FlowCard.tsx": {
@@ -5865,7 +5865,7 @@
       "executable": false
     },
     "src/core/features/distribution/routes.ts": {
-      "sha256": "149599ac788cac38b47abd5b75a22cbe02a150fea34a7b6dcbba6b976ede7c61",
+      "sha256": "78fdedc10128058db84fe8ad204551034ea831ee3d9c4865ef1985535b70e789",
       "executable": false
     },
     "src/core/features/distribution/schedule.ts": {
@@ -7096,6 +7096,10 @@
       "sha256": "c703a22bf372ae6a42d06165af0424267085154eadf959ad2251263f3312ae75",
       "executable": false
     },
+    "src/core/features/reporting/answerColumns.ts": {
+      "sha256": "370d6cb6f57c3793149d6450b97735c701e49b657be80e5436ac13efd1baeaf3",
+      "executable": false
+    },
     "src/core/features/reporting/answerFilter.ts": {
       "sha256": "817b91d6dea85b64b4257f9496901b24d09762898da322c9ec233fdc17e98b70",
       "executable": false
@@ -7145,7 +7149,7 @@
       "executable": false
     },
     "src/core/features/reporting/export.ts": {
-      "sha256": "e0d90de29e0d993527d8a152cad10cf3e4c1285fe1ae39c751973a587e2ecc61",
+      "sha256": "d13fbccbe4d5a2afd4981b6f23993626661322019e3b3f4977e2c4a85bd1317f",
       "executable": false
     },
     "src/core/features/reporting/exportInventory.ts": {
@@ -9701,7 +9705,7 @@
       "executable": false
     },
     "tests/runtime/ledger-filters.worker.test.ts": {
-      "sha256": "ca971d01ccde44857255fece848038d6de1cd5a1ec8a1fce20979dd8d0aede3c",
+      "sha256": "579e5ee2c21bbd2d09fe9ac169d35d03e4fdee169f61db594383689a7dd79904",
       "executable": false
     },
     "tests/runtime/ledger-search-upgrade.worker.test.ts": {
