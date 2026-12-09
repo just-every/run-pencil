@@ -845,7 +845,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "136adfffb591554cca3d03813be6abcde9242efd6769fe2c9efe17748c901613",
+      "sha256": "f49199e23e4a1c4bc3d00ef95d727818a6f4453267e1334151941e90e20d1702",
       "executable": false
     },
     "BASELINE.md": {
@@ -2989,7 +2989,7 @@
       "executable": false
     },
     "src/base/agent-door/wire.ts": {
-      "sha256": "7d4f8ce033e7260985e138c462d964a1f308d6cc4f39033b96663a06b89762ec",
+      "sha256": "7e2e94c56a872715362e692993db71900a053a27f63de413b761faa9206a2c00",
       "executable": false
     },
     "src/base/ai/client.mjs": {

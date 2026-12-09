@@ -2923,7 +2923,7 @@
           "mode": "100644"
         },
         "src/base/agent-door/wire.ts": {
-          "sha256": "7d4f8ce033e7260985e138c462d964a1f308d6cc4f39033b96663a06b89762ec",
+          "sha256": "7e2e94c56a872715362e692993db71900a053a27f63de413b761faa9206a2c00",
           "mode": "100644"
         },
         "src/base/agent-door/pipeline.ts": {
