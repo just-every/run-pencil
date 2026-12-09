@@ -6201,11 +6201,11 @@
       "executable": false
     },
     "src/core/features/flows/ui/DraftPreview.tsx": {
-      "sha256": "5d28c2c3c37a39bf43842228624bcd268d537aa9c63d4245f0561840ce5e0224",
+      "sha256": "dd971c4626751fc0317bbe4405e16d37b9e7301d708829437804476c65fecf02",
       "executable": false
     },
     "src/core/features/flows/ui/FlowBuilderPage.tsx": {
-      "sha256": "116e1bff84c8774a32c80b4e058e74e0b7a33e18e5ff24e85b0a32b2db2dd72a",
+      "sha256": "3de075a213597db3b63017eab62b8c727d54cb12d387c354b71d77bf38020ebb",
       "executable": false
     },
     "src/core/features/flows/ui/FlowLifecycle.tsx": {
@@ -6221,7 +6221,7 @@
       "executable": false
     },
     "src/core/features/flows/ui/FormBrandSettings.tsx": {
-      "sha256": "a89fb5fb7c1092824f398e1bd482cd4a9a9b3728ca418c8d9f7c4b69d2cf9edb",
+      "sha256": "d8136c7ef73d0f9f46de379737c1a87719f1b5a41fa3332548176bdfa845e569",
       "executable": false
     },
     "src/core/features/flows/ui/hidden-fields.css": {
@@ -8821,7 +8821,7 @@
       "executable": false
     },
     "tests/e2e/business-brand.spec.ts": {
-      "sha256": "e31c7d5625e53675a990be76ca7eada5b5016d3a409c1db33e301f783aaab16e",
+      "sha256": "ac7147d6a6e51b8c5988fb4c271570eab4d65d2ac736c092f550144dbea706ec",
       "executable": false
     },
     "tests/e2e/calculations.spec.ts": {
