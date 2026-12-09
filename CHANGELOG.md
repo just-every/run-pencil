@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.7.7 — 2026-12-09
+
+A form can carry its own brand. In the builder, **Brand on this form** gives one form a name, a supporting line and an accent colour of its own, so a survey for another company shows that company's name, colour and privacy wording ("The team at …") instead of the installation's business branding. The installation's branding (Settings) stays the default for every other form; a form with its own brand never shows the business logo, and its link preview defaults to the title card. The brand is saved with the draft and applies on Publish, and **Duplicate** carries it to the copy.
+
+Found by running early-user surveys for two companies (12ui and justevery) on the live runeditrun.com copy, where every form said RUN EDIT RUN.
+
+Back up Pencil 0.7.6 before updating in place. 0.7.7 adds no migration and keeps the rer 0.2.208 pin. To put back, redeploy v0.7.6: a form's own brand is then ignored and the form shows the business branding again.
+
 ## 0.7.6 — 2026-12-09
 
 CSV and XLSX exports end with one column per question, headed by the question and holding the answer as Results shows it, so a spreadsheet reader can sort and read each answer. Before, every answer sat in one JSON cell. Every earlier column is unchanged.
