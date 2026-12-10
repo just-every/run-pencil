@@ -31,6 +31,7 @@ export function FlowCard({ flow, timeZone, refreshing = false, onSavingChange }:
   }
   const date = new Date(flow.lastActivityAt)
   const activity = Number.isNaN(date.valueOf()) ? 'No recorded activity' : `Last activity ${shortDateTime(date, timeZone)}`
+  const draft = flow.status === 'draft'
   const { audience } = flow
   const meta = [
     flow.hasUnpublishedChanges ? 'Unpublished changes' : undefined,
@@ -38,11 +39,11 @@ export function FlowCard({ flow, timeZone, refreshing = false, onSavingChange }:
     activity,
     audience.launchedParticipants === 0 ? undefined : audience.eligibleParticipants === 0 ? '0 / 0 eligible participants' : `${audience.completedParticipants ?? 0} / ${audience.eligibleParticipants} eligible participants completed`,
   ].filter(Boolean)
-  return <article className="panel flow-card">
-    <h2 className="display">{flow.status === 'draft' ? <Link className="focus-ring" to="/app/flows/$flowId/builder" params={{ flowId: flow.id }}>{flow.title}</Link> : <Link className="focus-ring" to="/app/flows/$flowId/results" params={{ flowId: flow.id }}>{flow.title}</Link>}</h2>
+  return <article className="panel flow-card" data-status={flow.status}>
+    <h2 className="display">{draft ? <Link className="focus-ring" to="/app/flows/$flowId/builder" params={{ flowId: flow.id }}>{flow.title}</Link> : <Link className="focus-ring" to="/app/flows/$flowId/results" params={{ flowId: flow.id }}>{flow.title}</Link>}</h2>
     <p className="muted flow-card-meta"><span className="flow-card-status" data-status={flow.status}>{flow.status[0].toUpperCase() + flow.status.slice(1)}</span>{meta.map(part => <span key={part}> · {part}</span>)}</p>
     <nav className="flow-card-actions" aria-label={`${flow.title} actions`}>
-      <Link className="secondary-button focus-ring" to="/app/flows/$flowId/builder" params={{ flowId: flow.id }}><PencilLine aria-hidden="true" size={15} /> Builder</Link>
+      <Link className={`${draft ? 'primary-button' : 'secondary-button'} focus-ring`} to="/app/flows/$flowId/builder" params={{ flowId: flow.id }}><PencilLine aria-hidden="true" size={15} /> {draft ? 'Edit form' : 'Builder'}</Link>
       <Link className="secondary-button focus-ring" to="/app/flows/$flowId/results" params={{ flowId: flow.id }}><BarChart3 aria-hidden="true" size={15} /> Results</Link>
       {flow.analysis ? <Link className="secondary-button focus-ring" to="/app/analysis/$runId" params={{ runId: flow.analysis.id }}>Analysis{flow.analysis.stale ? ' · Stale' : ''}</Link> : null}
       {!duplicating ? <button className="quiet-button focus-ring" disabled={refreshing} type="button" onClick={() => { setError(undefined); setDuplicating(true) }}>Duplicate flow</button> : null}

@@ -1,17 +1,44 @@
 {
-  "version": "0.7.12",
-  "previousVersion": "0.7.11",
+  "version": "0.7.13",
+  "previousVersion": "0.7.12",
   "date": "2026-12-10",
-  "contractChanges": {},
-  "proseChanges": [],
-  "extensionPointChanges": [],
-  "migrations": [
+  "contractChanges": {
+    "DASH-001": {
+      "change": "changed",
+      "summary": "Company setup can prepare an editable waitlist draft.",
+      "was": "Company setup generated an editable published customer feedback form.",
+      "now": "An explicit waitlist setup answer generates one private waitlist draft with an Edit form action. Standard company setup still generates a published customer feedback form."
+    },
+    "FLOW-001": {
+      "change": "changed",
+      "summary": "The first waitlist can be reviewed before it is published.",
+      "was": "Company setup created a published revision alongside the first editable draft.",
+      "now": "Company setup creates only a draft revision for a waitlist. The standard feedback form starts with both revisions."
+    }
+  },
+  "proseChanges": [
     {
-      "id": "0083_test_responses.sql",
-      "buyerSteps": "Take a backup, then apply through the normal deploy. The migration adds the test marker with a false default for existing responses and keeps test responses out of webhook and Sheets delivery."
+      "document": "README.md",
+      "section": "Run it on your computer",
+      "change": "changed",
+      "date": "2026-12-10",
+      "summary": "The setup guide describes preparing a waitlist draft from company answers.",
+      "was": "Company setup published an anonymous feedback form on a fresh install.",
+      "now": "Set company.firstForm to \"waitlist\" when the company collects waitlist sign-ups. The owner can edit the draft from the first screen and publish after review."
+    },
+    {
+      "document": "AGENTS.md",
+      "section": "Working on Pencil",
+      "change": "changed",
+      "date": "2026-12-10",
+      "summary": "The setup guide describes preparing a waitlist draft from company answers.",
+      "was": "Company setup published an anonymous feedback form on a fresh install.",
+      "now": "Set company.firstForm to \"waitlist\" when the company collects waitlist sign-ups. The owner can edit the draft from the first screen and publish after review."
     }
   ],
+  "extensionPointChanges": [],
+  "migrations": [],
   "breaking": false,
-  "publicReleaseNotes": "Record a marked test response on the current published revision through native Results or pencil.flows.record_test_response. The manager and operator can read it back without triggering notifications, integrations or payment.",
-  "agentUpdateInstructions": "Merge v0.7.12 into the installation checkout, run pnpm install --frozen-lockfile, and repeat the existing rer deploy command and environment file. The additive 0083_test_responses migration runs during deploy. Business must grant pencil.flows.write to record and pencil.flows.read to read back."
+  "publicReleaseNotes": "A fresh setup can prepare a company-branded waitlist draft with a work-email question. The first screen offers Edit form so the owner can review it before publishing.",
+  "agentUpdateInstructions": "Merge v0.7.13 and repeat the existing deploy. For a fresh setup that collects waitlist sign-ups, pass company.firstForm as \"waitlist\" in the deploy answers. Preserve all existing forms, answers, and home selections."
 }

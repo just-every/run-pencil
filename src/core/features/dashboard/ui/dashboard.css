@@ -14,10 +14,10 @@
 .flow-card-status[data-status='draft'] { color: var(--draft-ink); }
 .flow-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; min-height: 40px; margin-top: 4px; }
 .flow-card-actions .quiet-button { margin-left: auto; font-size: 14px; }
-/* Row actions show on hover and keyboard focus; a touch screen has no hover, so they stay in view there. */
+/* Drafts always show their edit action. Other cards reveal actions on pointer hover or keyboard focus. */
 @media (hover: hover) {
-  .flow-card-actions { opacity: 0; transition: opacity 0.15s ease; }
-  .flow-card:hover .flow-card-actions, .flow-card:focus-within .flow-card-actions { opacity: 1; }
+  .flow-card:not([data-status='draft']) .flow-card-actions { opacity: 0; transition: opacity 0.15s ease; }
+  .flow-card:not([data-status='draft']):is(:hover, :focus-within) .flow-card-actions { opacity: 1; }
 }
 .flow-card-copy { border-top: 1px solid var(--line); padding-top: 16px; }
 .flow-card-copy .builder-actions { margin-top: 16px; }

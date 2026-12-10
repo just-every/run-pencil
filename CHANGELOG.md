@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.7.13 — 2026-12-10
+
+A fresh setup can prepare a company-branded waitlist draft with a work-email question. The first screen offers Edit form so the owner can review it before publishing.
+
+No migration. Merge v0.7.13 and repeat the existing deploy. For a fresh setup that collects waitlist sign-ups, pass company.firstForm as "waitlist" in the deploy answers. Preserve all existing forms, answers, and home selections.
+
 ## 0.7.12 — 2026-12-10
 
 Record a marked test response on the current published revision through native Results or pencil.flows.record_test_response. The manager and operator can read it back without triggering notifications, integrations or payment.

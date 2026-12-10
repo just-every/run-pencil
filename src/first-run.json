@@ -1,6 +1,10 @@
 {
-  "opens": "customer feedback at / and the staff dashboard at /app",
+  "opens": "the company’s forms at /app",
   "takes": {
+    "firstForm": {
+      "label": "first form type (set to waitlist when the company collects waitlist sign-ups)",
+      "optional": true
+    },
     "offers": {
       "label": "feedback topics",
       "optional": true

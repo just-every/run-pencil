@@ -10,8 +10,6 @@ import { formSettings } from '../shared/hiddenFields'
 import { resolveLinkPreview } from '../shared/linkPreview'
 import { mountServerExtensions } from './mountExtensions.server'
 
-const slug = 'customer-feedback'
-
 function feedbackQuestions(offers: unknown): TemplateQuestion[] {
   const topics = new Map<string, string>()
   if (Array.isArray(offers)) {
@@ -34,11 +32,16 @@ export async function applyFirstRun(db: D1Database, content: FirstRunContent) {
   if (await db.prepare('SELECT 1 FROM workspaces LIMIT 1').first()) return
   const { name, timeZone } = validateWorkspaceSetup(content.name, content.timeZone)
   const now = new Date().toISOString()
-  const title = `${name} feedback`
+  const waitlist = content.firstForm === 'waitlist'
+  const slug = waitlist ? 'waitlist' : 'customer-feedback'
+  const title = `${name} ${waitlist ? 'waitlist' : 'feedback'}`
   const flowId = ulid()
-  const publishedId = ulid()
+  const publishedId = waitlist ? null : ulid()
   const draftId = ulid()
-  const { steps, choices } = linearTemplateStructure(feedbackQuestions(content.offers), publishedId, now)
+  const questions: TemplateQuestion[] = waitlist
+    ? [{ prompt: 'What is your work email?', questionType: 'email', helperText: 'We’ll use it to let you know when you can join.' }]
+    : feedbackQuestions(content.offers)
+  const { steps, choices } = linearTemplateStructure(questions, draftId, now)
   // Different offering labels can yield the same slug. Values only need to be
   // distinct within the question and stay stable through subsequent edits.
   for (const choice of choices) choice.value = `option-${choice.position + 1}`
@@ -49,27 +52,27 @@ export async function applyFirstRun(db: D1Database, content: FirstRunContent) {
   })
   const settings = formSettings(null)
   const issues = validateRevisionGraph(steps, choices, [], policies['flow.branch-selection.v1'], settings)
-  if (issues.length) throw new Error(`Pencil's first feedback form could not be published: ${issues.map(issue => issue.reason).join(' ')}`)
+  if (issues.length) throw new Error(`Pencil's first form is invalid: ${issues.map(issue => issue.reason).join(' ')}`)
   const snapshot = JSON.stringify({ ...policies, linkPreview: resolveLinkPreview(settings, title, steps, undefined, '#fbfaf6') })
 
-  const draftStepIds = new Map(steps.map(step => [step.id, ulid()]))
-  const allSteps = [...steps, ...steps.map(step => ({ ...step, id: draftStepIds.get(step.id)!, revisionId: draftId }))]
-  const allChoices = [...choices, ...choices.map(choice => ({ ...choice, id: ulid(), stepId: draftStepIds.get(choice.stepId)! }))]
+  const publishedStepIds = new Map(steps.map(step => [step.id, ulid()]))
+  const allSteps = publishedId ? [...steps, ...steps.map(step => ({ ...step, id: publishedStepIds.get(step.id)!, revisionId: publishedId }))] : steps
+  const allChoices = publishedId ? [...choices, ...choices.map(choice => ({ ...choice, id: ulid(), stepId: publishedStepIds.get(choice.stepId)! }))] : choices
 
   // Creating the first workspace is the claim. D1 commits the guarded form,
-  // both revisions and the installer audit together, even across isolates.
+  // its revisions and the installer audit together, even across isolates.
   await db.batch([
     db.prepare(`INSERT INTO workspaces (id, name, time_zone, brand_configured, public_flow_slug, first_run_completed_at, created_at, updated_at)
       SELECT ?, ?, ?, 1, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM workspaces)`)
-      .bind(primaryWorkspaceId, name, timeZone, slug, now, now, now),
+      .bind(primaryWorkspaceId, name, timeZone, waitlist ? null : slug, now, now, now),
     db.prepare(`INSERT INTO flows (id, workspace_id, slug, title, status, draft_version, last_activity_at, created_at, updated_at)
-      SELECT ?, ?, ?, ?, 'open', 1, ?, ?, ? WHERE changes() = 1`)
-      .bind(flowId, primaryWorkspaceId, slug, title, now, now, now),
+      SELECT ?, ?, ?, ?, ?, 1, ?, ?, ? WHERE changes() = 1`)
+      .bind(flowId, primaryWorkspaceId, slug, title, waitlist ? 'draft' : 'open', now, now, now),
     db.prepare(`INSERT INTO flow_revisions (id, flow_id, number, state, title, published_at, is_current, policy_snapshot_json, created_at, updated_at)
-      SELECT ?, id, 1, 'published', title, ?, 1, ?, ?, ? FROM flows WHERE id = ?
+      SELECT ?, id, 1, 'published', title, ?, 1, ?, ?, ? FROM flows WHERE id = ? AND ? IS NOT NULL
       UNION ALL
-      SELECT ?, id, 2, 'draft', title, NULL, 0, NULL, ?, ? FROM flows WHERE id = ?`)
-      .bind(publishedId, now, snapshot, now, now, flowId, draftId, now, now, flowId),
+      SELECT ?, id, ?, 'draft', title, NULL, 0, NULL, ?, ? FROM flows WHERE id = ?`)
+      .bind(publishedId, now, snapshot, now, now, flowId, publishedId, draftId, waitlist ? 1 : 2, now, now, flowId),
     db.prepare(`INSERT INTO flow_steps (id, revision_id, position, stable_id, kind, question_type, prompt, helper_text, required, next_step_stable_id, created_at, updated_at)
       SELECT json_extract(value, '$.id'), json_extract(value, '$.revisionId'), json_extract(value, '$.position'),
         json_extract(value, '$.stableId'), json_extract(value, '$.kind'), json_extract(value, '$.questionType'),

@@ -59,9 +59,12 @@ List new Markdown in `docs/site.json` as a page or GitHub-only file.
 - Use `rer-setup.json` for owner and mail fields. In the private answers file,
   set `company.name` and `company.timeZone` to the company name and IANA zone.
   `company.offers` is optional and takes objects with a `name`. See `src/first-run.json`.
-- Company setup publishes an anonymous feedback form at `/` and opens the
-  owner dashboard at `/app`. Without company content the owner finishes `/setup`.
-  Keep the first-run insert atomic and leave existing workspaces alone.
+- When the company's website collects waitlist sign-ups, set
+  `company.firstForm` to `"waitlist"` in the deploy answers. The owner opens
+  an editable waitlist draft at `/app` and can review it before publishing.
+  Company setup otherwise publishes anonymous feedback at `/`. Without
+  company content the owner finishes `/setup`. Keep the first-run insert
+  atomic and preserve established workspaces.
 - Read `CONTRACT.md`, `BASELINE.md`, and `OPERATIONS.md` for Pencil's guarantees
   and commands. Keep clause IDs stable. Regenerate the contract views for
   changed IDs with `node scripts/contract-docs.mjs write CLAUSE`, then run
