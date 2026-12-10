@@ -1129,7 +1129,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "8943694e720962af34ec15135e51771f77bf406a1d65f531374db4cac40f4c42",
+      "sha256": "466261989008bedd9559d9104e8737676a2b194313ad784a3b62353eb67dd615",
       "executable": false
     },
     "migrations/core/0000_seeded_flowly_data_spine.sql": {
