@@ -1,17 +1,12 @@
 {
-  "version": "0.7.10",
-  "previousVersion": "0.7.9",
+  "version": "0.7.11",
+  "previousVersion": "0.7.10",
   "date": "2026-12-10",
   "contractChanges": {},
   "proseChanges": [],
   "extensionPointChanges": [],
-  "migrations": [
-    {
-      "id": "0082_agent_installer_grants.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger. It adds the empty agent_door_installer_grants table (installation authority: never archived or exported) and changes no existing row."
-    }
-  ],
+  "migrations": [],
   "breaking": false,
-  "publicReleaseNotes": "Pencil 0.7.10: a company's set-up deploys Pencil with the owner's email under the name every other seed uses, OWNER_EMAIL, so the first deploy no longer stops on a missing SEED_ADMIN_EMAIL. Pencil now answers Run Edit Run's owner check (Base's owner-claim-status door, rer 0.2.223), so a company's agent passes app.verify_owner for the owner the deploy claimed, before anyone signs in. One new empty installation table (migration 0082); no existing row changes.",
-  "agentUpdateInstructions": "Back up Pencil 0.7.9 before updating in place. 0.7.10 moves the rer pin to 0.2.223 and adds migration 0082_agent_installer_grants.sql (one new empty table); run rer install, then deploy as before. An env file naming OWNER_EMAIL is enough for the first deploy; SEED_ADMIN_EMAIL still wins when given. To put back, redeploy v0.7.9 (the extra empty table is harmless)."
+  "publicReleaseNotes": "Pencil 0.7.11: a company's set-up can give its answers to the deploy. `rer deploy --answers FILE` was refused with \"This deploy hook does not accept --answers\", so nothing was built or uploaded. No migration, no data change and no new setting. Update: move the checkout to v0.7.11, run `pnpm install --frozen-lockfile`, then the same `rer deploy` command the installation uses. Put-back to v0.7.10: nothing to undo; deploy v0.7.10 from its checkout, without `--answers`.",
+  "agentUpdateInstructions": "Pencil 0.7.11. No migration, no data change and no new setting. Update: move the checkout to v0.7.11, run `pnpm install --frozen-lockfile`, then the same `rer deploy` command the installation uses. Put-back to v0.7.10: nothing to undo; deploy v0.7.10 from its checkout, without `--answers`."
 }

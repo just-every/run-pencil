@@ -1,5 +1,10 @@
 # Release notes
 
+## 0.7.11 — 2026-12-10
+
+- Pencil 0.7.11: a company's set-up can give its answers to the deploy. `rer deploy --answers FILE` was refused with "This deploy hook does not accept --answers", so nothing was built or uploaded.
+- No migration, no data change and no new setting. Update: move the checkout to v0.7.11, run `pnpm install --frozen-lockfile`, then the same `rer deploy` command the installation uses. Put-back to v0.7.10: nothing to undo; deploy v0.7.10 from its checkout, without `--answers`.
+
 ## 0.7.10 — 2026-12-10
 
 A company's set-up can deploy Pencil with **`OWNER_EMAIL`** alone, the name Uptime, Spool, HappyToHelp, Oncall and Base's owner-claim door use for the owner's mailbox. Pencil's deploy asked for `SEED_ADMIN_EMAIL` only, so a set-up that wrote one env file for all its tools failed its first deploy as "missing owner input" after its place in the queue. The deploy now takes `OWNER_EMAIL` when `SEED_ADMIN_EMAIL` is absent; `SEED_ADMIN_EMAIL` still wins when given, and the Worker's binding and every installed address stay as they were.

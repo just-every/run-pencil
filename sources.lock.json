@@ -853,7 +853,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "bea1294732711075d2dc119418c5ace6186fdcfff7d8c83ff1705b17b0eae8b8",
+      "sha256": "7cefee0f45a993f13ed19ff85d2303d3b0bd78b82571253ff70dbac2e3df7237",
       "executable": false
     },
     "CLAIMS.md": {
@@ -1489,7 +1489,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "0cd64dc55ae3badeb46ba90cce45776f0051c2e55fcb36685709cc030b064557",
+      "sha256": "c0c374f7e89a6d1c0048a4639c162267b323958b70b77456bb9d9592e52857be",
       "executable": false
     },
     "playwright.admission.config.ts": {
@@ -1549,7 +1549,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "4027784e4b2f26ce794ed4c86532d4588f76e3ea73c328f8636022c62be1371d",
+      "sha256": "0150ad6c9926ef324890a832c0a16486c6f5d14c565722b7b9f895ccb0aba7f3",
       "executable": false
     },
     "rer-project.json": {
@@ -2541,7 +2541,7 @@
       "executable": true
     },
     "scripts/installer/deploy.mjs": {
-      "sha256": "fac8778c2e1cbcd472af433a5a7b725b303ad3a889fd7af1c144289ee2ec46fa",
+      "sha256": "3a70a4132dedbd5a975c96d2424761b5a25d7beba19c0a817ec7203c24ddff8a",
       "executable": false
     },
     "scripts/installer/local.mjs": {
@@ -2697,7 +2697,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "a0165b38b53fc495e809a9318d175075118f72ebb8e304456cfe0a0f7861d305",
+      "sha256": "1260ffb97c6cf2c9063140d512f613572e2db4aea3b0abbf7f888ab6e0b0de81",
       "executable": false
     },
     "src/agent-door/flow-tools.ts": {

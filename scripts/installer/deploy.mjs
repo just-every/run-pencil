@@ -8,6 +8,7 @@ const providers = ['sendgrid', 'resend', 'rer', 'none'];
 
 export function pencilDeploy(lifecycle) {
  const deploy = ownerDeploy('deploy.json', lifecycle);
+ // The wrapper keeps what rer's deploy declares it accepts, `--answers` among it.
  return Object.assign(async context => {
   if (context.options.dryRun) {
    const worker = ownerWorkerName('just-every/pencil', context.options.environment ?? 'production');
@@ -30,7 +31,7 @@ export function pencilDeploy(lifecycle) {
    if (prior === undefined) delete process.env.SEED_ADMIN_EMAIL;
    else process.env.SEED_ADMIN_EMAIL = prior;
   }
- }, { declaration: deploy.declaration, managesHostedOwner: deploy.managesHostedOwner });
+ }, deploy);
 }
 
 async function deployWithProvider(context, deploy, previous, selected) {
