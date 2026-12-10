@@ -174,9 +174,9 @@ async function upgradeFrom(root, previous, release, run) {
   if (!migrations.length) throw new Error('The previous release has no core migrations.')
 
   const upgradeDirectory = resolve(root, 'tests/runtime/upgrades')
-  // 0.7.3 and 0.7.4 added tables (roster retirement, score follow-ups, refund attempts); 0.7.5 to 0.7.9 added none. Their released
+  // 0.7.3 and 0.7.4 added tables (roster retirement, score follow-ups, refund attempts); 0.7.5 to 0.7.9 added none and 0.7.10 one empty installation table. Their released
   // migrations can populate the same representative forms, responses and workflows.
-  const fixtureVersion = ['0.7.3', '0.7.4', '0.7.5', '0.7.6', '0.7.7', '0.7.8', '0.7.9'].includes(previous) ? '0.7.2' : previous
+  const fixtureVersion = ['0.7.3', '0.7.4', '0.7.5', '0.7.6', '0.7.7', '0.7.8', '0.7.9', '0.7.10'].includes(previous) ? '0.7.2' : previous
   const fixture = join(upgradeDirectory, `${fixtureVersion}.sql`)
   const metadata = join(upgradeDirectory, `${fixtureVersion}.json`)
   const fixtureText = await readFile(fixture, 'utf8')

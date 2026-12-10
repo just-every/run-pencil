@@ -2609,7 +2609,7 @@
       "executable": false
     },
     "scripts/release-upgrade-inputs.mjs": {
-      "sha256": "3ed5b79e5be5a4c4912b2159019f972a41ea5ec7b3ae184509d82486fde8f3d8",
+      "sha256": "4ae1a6e852ad5564fa755b45041f6c3fbe87d9f441a51fd6f34f12e8e3d77c6f",
       "executable": false
     },
     "scripts/run-browser-checks.mjs": {
