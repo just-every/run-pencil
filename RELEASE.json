@@ -6,7 +6,10 @@
   "proseChanges": [],
   "extensionPointChanges": [],
   "migrations": [
-    "migrations/core/0083_test_responses.sql"
+    {
+      "id": "0083_test_responses.sql",
+      "buyerSteps": "Take a backup, then apply through the normal deploy. The migration adds the test marker with a false default for existing responses and keeps test responses out of webhook and Sheets delivery."
+    }
   ],
   "breaking": false,
   "publicReleaseNotes": "Record a marked test response on the current published revision through native Results or pencil.flows.record_test_response. The manager and operator can read it back without triggering notifications, integrations or payment.",
