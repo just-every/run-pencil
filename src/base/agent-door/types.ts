@@ -81,6 +81,8 @@ export interface ToolDefinition {
 export type ResourceContext = Principal & { db: D1Database }
 export interface ResourceDefinition {
   uriTemplate: string; name: string; description?: string; mimeType?: string; scope?: string; classes: ClassId[]
+  /** Additional scope for a local credential to list this resource template. */
+  localDiscoveryScope?: string
   classify(record: { json?: unknown; text?: string }, ctx: ResourceContext): ClassAndFacts[] | Promise<ClassAndFacts[]>
   read(uri: string, ctx: ResourceContext): Promise<{ json?: unknown; text?: string; untrusted?: boolean } | null>
 }
@@ -93,6 +95,15 @@ export type CompanyPolicyInput = Immutable<{
   tool: string; args: Record<string, unknown>; classes: ClassAndFacts[]; target: NativeTarget | null; policy: Decision
 }>
 export type CompanyPolicyContext = Pick<ToolContext, 'db' | 'person' | 'agent' | 'consent' | 'scopes' | 'clientId' | 'operationId' | 'idempotencyKey' | 'seed' | 'origin' | 'now' | 'door'>
+/** A job the tool lets its installing agent grant itself; scopes must be ones the door serves. */
+export interface InstallerJob { id: string; title: string; scopes: string[]; specialist?: string | null }
+export interface InstallerGrantOptions {
+  /** Public P-256 JWKs by kid, set only by whoever deploys the installation; null or empty keeps the door dark. */
+  keys: Record<string, JsonWebKey> | null
+  /** The native person every installer grant acts for, normally the installation's current owner. */
+  sponsor(): Promise<Person | null>
+  jobs: InstallerJob[]
+}
 export interface AgentDoorOptions {
   erasure?: import("./erasure.ts").AgentErasureOptions
   seed: string; name: string; specialist: string; version?: string; db: D1Database; origin: string; trust: Trust | null
@@ -104,6 +115,7 @@ export interface AgentDoorOptions {
   prompts?: Array<{ name: string; title?: string; description: string; clauses?: string[]; messages(args: Record<string, string>): unknown[] }>
   notTools?: Array<{ clauses: string[]; reason: 'device' | 'screen' | 'connector' | 'import-door' | 'installation' }>
   people: PeopleAdapter
+  installer?: InstallerGrantOptions
   localCredentials?(request: Request): Promise<{ sponsor: { id: string }; agent: Agent; scopes: string[]; clientId?: string } | null>
   nativeProof?: {
     handoff(input: { kind: string; tool: string; principal: Principal }): string | Promise<string>

@@ -1,12 +1,17 @@
 {
-  "version": "0.7.9",
-  "previousVersion": "0.7.8",
-  "date": "2026-12-09",
+  "version": "0.7.10",
+  "previousVersion": "0.7.9",
+  "date": "2026-12-10",
   "contractChanges": {},
   "proseChanges": [],
   "extensionPointChanges": [],
-  "migrations": [],
+  "migrations": [
+    {
+      "id": "0082_agent_installer_grants.sql",
+      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger. It adds the empty agent_door_installer_grants table (installation authority: never archived or exported) and changes no existing row."
+    }
+  ],
   "breaking": false,
-  "publicReleaseNotes": "Pencil 0.7.9: a company's agent can read a form's results through its door: each question's counts and summary, with the newest open-text answers (never email answers). Settings now links Agents, where a form an agent wants to publish waits for your approval. The door's first answer says what Pencil is for, and a refused call names the field to fix. No migrations.",
-  "agentUpdateInstructions": "Back up Pencil 0.7.8 before updating in place. 0.7.9 adds no migration and keeps the rer 0.2.208 pin; to put back, redeploy v0.7.8. New door tool pencil.flows.results (scope pencil.flows.read, read-only, class standard)."
+  "publicReleaseNotes": "Pencil 0.7.10: a company's set-up deploys Pencil with the owner's email under the name every other seed uses, OWNER_EMAIL, so the first deploy no longer stops on a missing SEED_ADMIN_EMAIL. Pencil now answers Run Edit Run's owner check (Base's owner-claim-status door, rer 0.2.223), so a company's agent passes app.verify_owner for the owner the deploy claimed, before anyone signs in. One new empty installation table (migration 0082); no existing row changes.",
+  "agentUpdateInstructions": "Back up Pencil 0.7.9 before updating in place. 0.7.10 moves the rer pin to 0.2.223 and adds migration 0082_agent_installer_grants.sql (one new empty table); run rer install, then deploy as before. An env file naming OWNER_EMAIL is enough for the first deploy; SEED_ADMIN_EMAIL still wins when given. To put back, redeploy v0.7.9 (the extra empty table is harmless)."
 }

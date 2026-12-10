@@ -5,6 +5,7 @@ import firstRun from './first-run.json'
 import { applyFirstRun } from './core/app/first-run'
 import { isFormDocument } from './core/features/link-preview/head'
 import { seedDemo } from './demo'
+import { ownerMailbox } from './core/app/owner-mailbox'
 import { editorPolicy } from './core/platform/management'
 import { decodePublicSlug } from './core/app/public-slug'
 import { AuthError } from './base/operator-auth/index.mjs'
@@ -137,9 +138,14 @@ async function fetchPencil(request: Request, bindings: WorkerBindings, execution
     return new Response(request.method === 'HEAD' ? null : response.body, { status: response.status, headers })
 }
 
-export default withDemo(withFirstRun<WorkerBindings, typeof worker>(worker, {
+const app = withDemo(withFirstRun<WorkerBindings, typeof worker>(worker, {
   content: Reflect.get(firstRun, 'content'),
   async apply(bindings: WorkerBindings, content) {
     if (bindings.SEED_SAMPLE_DATA !== 'true') await applyFirstRun(bindings.DB, content)
   },
 }), { seed: seedDemo })
+
+export default {
+  ...app,
+  fetch: (request: Request, bindings: WorkerBindings, execution: ExecutionContext) => app.fetch(request, ownerMailbox(bindings), execution),
+} satisfies ExportedHandler<WorkerBindings>

@@ -28,7 +28,7 @@ For `--environment staging`, it is `https://pencil-staging.<workers-subdomain>.w
 | Variable | What it is |
 |---|---|
 | `APP_ORIGIN` | Set automatically by rer to the account's generated `workers.dev` HTTPS origin. Sign-in links, reports and public links point here. Do not copy a local `.dev.vars` origin into production. |
-| `OWNER_EMAIL` | Set this to the hosted owner’s email. The deploy commands below pass it as `SEED_ADMIN_EMAIL`, the owner input in Pencil’s current declaration. |
+| `OWNER_EMAIL` | Set this to the hosted owner’s email. The deploy commands below read it as the owner input; `SEED_ADMIN_EMAIL`, Pencil’s own name for the same mailbox, is also read and wins when both are given. |
 | `PENCIL_MAIL_PROVIDER` | `sendgrid`, `resend`, `rer` (Run Edit Run relay) or `none` (mail off). Leave it unset to let rer supply a sender. `rer deploy` binds the choice as the Worker’s `MAIL_PROVIDER`. If both environment settings are present, they must agree. |
 | `MAIL_FROM` | Your provider-verified sender email. Use a plain `noreply@` or `no-reply@` address, with no display name, to enable response notifications and Daily digests. A different verified sender can send sign-in email, but Results explains that response notification mail is off. |
 | `MAIL_API_KEY` | Your mail provider's API key. A secret. |
@@ -50,14 +50,14 @@ An environment name must have at most **32 characters**, start with a lowercase 
 For an ordinary local validation that creates no deployment:
 
 ```sh
-SEED_ADMIN_EMAIL="$OWNER_EMAIL" rer deploy --dry-run --environment pencil-check
+rer deploy --dry-run --environment pencil-check
 ```
 
 For your intended production environment, validate that same name before deploying it:
 
 ```sh
-SEED_ADMIN_EMAIL="$OWNER_EMAIL" rer deploy --dry-run --environment production
-SEED_ADMIN_EMAIL="$OWNER_EMAIL" rer deploy --environment production
+rer deploy --dry-run --environment production
+rer deploy --environment production
 ```
 
 The dry run builds the real Worker, its assets and its database migrations, and checks your inputs, without contacting any provider. Use it first. The second command deploys into the Cloudflare account you selected and checks the Worker's health afterwards. If a step fails, it stops and tells you which. The migrations are applied to your database in order. Never edit a migration that has already been applied.
@@ -66,7 +66,7 @@ A healthy Worker shows that the code runs. It does not show that email arrives o
 
 ## Sign in as the first owner
 
-Deploy claims the hosted owner automatically from `OWNER_EMAIL`, passed to Pencil’s current `SEED_ADMIN_EMAIL` input by the commands above, then removes the one-time `SETUP_TOKEN` and records the new Worker version. Deploy prints the hosted application address on first deploy and updates. The build step reports that the application is built; it does not start a local server. Wait for deploy to confirm the owner claim and token removal. There is no manual setup-token form to complete after a successful deploy.
+Deploy claims the hosted owner automatically from `OWNER_EMAIL` (or `SEED_ADMIN_EMAIL`), then removes the one-time `SETUP_TOKEN` and records the new Worker version. Deploy prints the hosted application address on first deploy and updates. The build step reports that the application is built; it does not start a local server. Wait for deploy to confirm the owner claim and token removal. There is no manual setup-token form to complete after a successful deploy.
 
 1. Open `/signin` at the hosted address printed by deploy.
 2. Enter the owner's email and choose **Send magic link**. Open the email and choose **Confirm**.

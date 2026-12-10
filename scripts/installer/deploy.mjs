@@ -19,6 +19,21 @@ export function pencilDeploy(lifecycle) {
   if (previous !== undefined && process.env.MAIL_PROVIDER !== undefined && previous !== process.env.MAIL_PROVIDER) {
    throw Error('PENCIL_MAIL_PROVIDER and MAIL_PROVIDER disagree. Set one provider consistently.');
   }
+  // OWNER_EMAIL is the name every other seed's deploy and Base's owner-claim door read for the owner's mailbox, so a set-up
+  // that writes one env file for all its tools reaches Pencil too. SEED_ADMIN_EMAIL, Pencil's own name, wins when given.
+  const ownerEmail = process.env.SEED_ADMIN_EMAIL?.trim() ? undefined : process.env.OWNER_EMAIL?.trim();
+  if (!ownerEmail) return deployWithProvider(context, deploy, previous, selected);
+  const prior = process.env.SEED_ADMIN_EMAIL;
+  process.env.SEED_ADMIN_EMAIL = ownerEmail;
+  try { return await deployWithProvider(context, deploy, previous, selected); }
+  finally {
+   if (prior === undefined) delete process.env.SEED_ADMIN_EMAIL;
+   else process.env.SEED_ADMIN_EMAIL = prior;
+  }
+ }, { declaration: deploy.declaration, managesHostedOwner: deploy.managesHostedOwner });
+}
+
+async function deployWithProvider(context, deploy, previous, selected) {
   // With no chosen or deployed provider, let rer acquire a sender for the first deploy.
   let provider = selected;
   if (!context.options.dryRun && process.env.CLOUDFLARE_ACCOUNT_ID?.trim() && process.env.CLOUDFLARE_API_TOKEN?.trim()) {
@@ -40,5 +55,4 @@ export function pencilDeploy(lifecycle) {
    if (previous === undefined) delete process.env.PENCIL_MAIL_PROVIDER;
    else process.env.PENCIL_MAIL_PROVIDER = previous;
   }
- }, { declaration: deploy.declaration, managesHostedOwner: deploy.managesHostedOwner });
 }

@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.7.10 — 2026-12-10
+
+A company's set-up can deploy Pencil with **`OWNER_EMAIL`** alone, the name Uptime, Spool, HappyToHelp, Oncall and Base's owner-claim door use for the owner's mailbox. Pencil's deploy asked for `SEED_ADMIN_EMAIL` only, so a set-up that wrote one env file for all its tools failed its first deploy as "missing owner input" after its place in the queue. The deploy now takes `OWNER_EMAIL` when `SEED_ADMIN_EMAIL` is absent; `SEED_ADMIN_EMAIL` still wins when given, and the Worker's binding and every installed address stay as they were.
+
+Pencil now answers Run Edit Run's owner check: rer 0.2.223 and Base's owner-claim-status door (mounted with the demo module, reading the owner's mailbox from `SEED_ADMIN_EMAIL`), so `app.verify_owner` passes for the owner the deploy claimed, before anyone signs in. Migration `0082_agent_installer_grants.sql` adds one empty installation table (never archived or exported); no existing row changes.
+
 ## 0.7.9 — 2026-12-09
 
 A company's agent can read what a form brought in. **`pencil.flows.results`** returns each question's counts and summary as Results shows them (choice counts, NPS, CSAT and CES, averages), with the newest five open-text answers per text question; email answers stay out. Before, the door could prepare and publish a survey but never read its answers.
