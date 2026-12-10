@@ -9681,7 +9681,11 @@
       "executable": false
     },
     "tests/runtime/first-run.worker.test.ts": {
-      "sha256": "db49e79cc9ceca7e06c87182a4d805b8cd0adaaf751119bae44979de59557ae8",
+      "sha256": "8404704c112138bb11b84d5630076784f1b4bb2d266265f8e5d33cd5d19e265e",
+      "executable": false
+    },
+    "tests/runtime/first-waitlist.worker.test.ts": {
+      "sha256": "f1c9fa63cc3f30307970c5bdeecd37c3fe67d592cf4c8380cd15bda70a2cc64d",
       "executable": false
     },
     "tests/runtime/form-import.worker.test.ts": {
