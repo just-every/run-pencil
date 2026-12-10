@@ -42,13 +42,13 @@ export async function openAllFlows(page: Page) {
   await expect(page.getByRole('heading', { name: 'Your flows', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'All flows', exact: true })).toHaveAttribute('aria-pressed', 'true')
 }
-export async function openGoogleFlowCard(page: Page, flowId: string, action: 'Builder' | 'Results') {
+export async function openGoogleFlowCard(page: Page, flowId: string, view: 'builder' | 'results') {
   await openAllFlows(page)
-  const destination = `/app/flows/${flowId}/${action === 'Builder' ? 'builder' : 'results'}`
-  const card = page.locator('.flow-card').filter({ has: page.locator(`a[href="${destination}"]`) })
+  const action = `nav a[href="/app/flows/${flowId}/${view}"]`
+  const card = page.locator('.flow-card').filter({ has: page.locator(action) })
   await expect(card).toHaveCount(1)
   const title = await card.getByRole('heading', { level: 2 }).innerText()
-  await card.getByRole('link', { name: action, exact: true }).click()
+  await card.locator(action).click()
   await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
 }
 export async function openGoogleImport(page: Page) {
