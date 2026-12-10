@@ -6,7 +6,7 @@ import { retainedTextValid } from './textValidity'
 import { ledgerFilterSchema } from './filter'
 import type { LedgerFilter } from '../../shared/reportFilters'
 type TextCursor = EvidenceScope & { kind: 'text' | 'text-count'; matched?: number; revisionId: string; questionId: string; searchHash: string; after?: { time: string; id: string } }
-export type TextPage = { texts: string[]; cursor?: string; scanning: boolean; countCursor?: string; matching?: number }
+export type TextPage = { texts: string[]; testTextIndexes?: number[]; cursor?: string; scanning: boolean; countCursor?: string; matching?: number }
 // Unicode case folding deliberately matches the established browser behavior.
 // SQLite lower()/LIKE only fold ASCII. Scan bounded, indexed pages instead.
 export async function textPage(db: D1Database, secret: string, identity: { workspaceId: string; sessionId: string; flowId: string }, input: { revisionId: string; questionId: string; search: string; filter?: LedgerFilter; cursor?: string; countOnly?: boolean }, signal?: AbortSignal): Promise<TextPage> {
@@ -24,6 +24,7 @@ export async function textPage(db: D1Database, secret: string, identity: { works
   if (!step || (!['short_text','long_text','email'].includes(step.type) && !step.otherChoiceId)) throw new NotFoundError('This published text question is unavailable.')
   await checkGeneration(db,cursor)
   const texts: string[] = []
+  const testTextIndexes: number[] = []
   const needle = input.search.toLocaleLowerCase()
   let more = false
   // Each invocation scans at most 16,384 answers in 512 small result pages.
@@ -33,7 +34,7 @@ export async function textPage(db: D1Database, secret: string, identity: { works
     const { where, bindings } = responseScope(identity.workspaceId,identity.flowId,filter,cursor.cutoff)
     const after = cursor.after ? ' AND (r.completed_at < ? OR (r.completed_at = ? AND r.id < ?))' : ''
     if (cursor.after) bindings.push(cursor.after.time,cursor.after.time,cursor.after.id)
-    const rows = (await db.prepare(`SELECT r.id, r.completed_at AS time, CASE WHEN length(CAST(a.value_json AS BLOB)) <= 30002 THEN a.value_json ELSE 'null' END AS value FROM responses r JOIN response_answers a ON a.response_id = r.id AND a.step_id = ? WHERE ${where}${after} ORDER BY r.completed_at DESC,r.id DESC LIMIT 32`).bind(input.questionId,...bindings).all<{id:string;time:string;value:string}>()).results
+    const rows = (await db.prepare(`SELECT r.id, r.is_test AS test, r.completed_at AS time, CASE WHEN length(CAST(a.value_json AS BLOB)) <= 30002 THEN a.value_json ELSE 'null' END AS value FROM responses r JOIN response_answers a ON a.response_id = r.id AND a.step_id = ? WHERE ${where}${after} ORDER BY r.completed_at DESC,r.id DESC LIMIT 32`).bind(input.questionId,...bindings).all<{id:string;test:number;time:string;value:string}>()).results
     let processed = 0
     for (const row of rows) {
       const value: unknown = JSON.parse(row.value)
@@ -42,7 +43,10 @@ export async function textPage(db: D1Database, secret: string, identity: { works
       cursor.after = { time: row.time, id: row.id }; processed++
       if ((!step.otherChoiceId || isOtherAnswer(value)) && typeof text === 'string' && text.toLocaleLowerCase().includes(needle)) {
         if (input.countOnly) cursor.matched = (cursor.matched ?? 0)+1
-        else texts.push(text)
+        else {
+          if (row.test) testTextIndexes.push(texts.length)
+          texts.push(text)
+        }
       }
       if (!input.countOnly && texts.length === 5) break
     }
@@ -52,5 +56,5 @@ export async function textPage(db: D1Database, secret: string, identity: { works
   signal?.throwIfAborted()
   await checkGeneration(db,cursor)
   if (input.countOnly) return { texts:[], scanning:more, ...(more ? {countCursor:await sealCursor(cursor,secret)} : {matching:cursor.matched ?? 0}) }
-  return { texts, countCursor, ...(more ? { cursor: await sealCursor(cursor,secret) } : {}), scanning: more && texts.length < 5 }
+  return { texts, countCursor, ...(testTextIndexes.length ? { testTextIndexes } : {}), ...(more ? { cursor: await sealCursor(cursor,secret) } : {}), scanning: more && texts.length < 5 }
 }

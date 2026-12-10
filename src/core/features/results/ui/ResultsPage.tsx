@@ -1,3 +1,4 @@
+import { TestResponseForm } from './TestResponseForm'
 import { SavedReports, type ReportCrossSelection } from './SavedReports'
 import { ResultMetrics } from './ResultMetrics'
 import { DeviceSplit } from './DeviceSplit'
@@ -22,6 +23,8 @@ export function ResultsPage() {
   const { flowId } = useParams({ from: '/app/flows/$flowId/results' })
   const [crossing, setCrossing] = useState<ReportCrossSelection>()
   const [results, setResults] = useState<FlowResults>()
+  const [testing, setTesting] = useState(false)
+  const [testSaved, setTestSaved] = useState(false)
   const [comparing, setComparing] = useState(false)
   const [questions, setQuestions] = useState<QuestionReport[]>([])
   const [responseFilter, setResponseFilter] = useState<LedgerFilter>({})
@@ -35,6 +38,8 @@ export function ResultsPage() {
   const [metadataLoaded, setMetadataLoaded] = useState(false)
   const [exportSlot, setExportSlot] = useState<HTMLDivElement | null>(null)
 
+  const currentRevision = revisions.find(revision => revision.isCurrent)
+  const canTest = results && results.flow.status !== 'archived' && currentRevision?.id === results.revision.id && selectedRevision !== 'all'
   const unpublished = metadataLoaded && revisions.length === 0
   const selectionKey = JSON.stringify({...responseFilter,offset:undefined})
   useEffect(() => {
@@ -90,12 +95,20 @@ export function ResultsPage() {
         <div className="results-heading__nav"><Link className="quiet-button focus-ring" to="/app"><ArrowLeft aria-hidden="true" size={16} /> All flows</Link><Link className="secondary-button focus-ring" to="/app/flows/$flowId/builder" params={{ flowId }}><PencilLine aria-hidden="true" size={15} /> Builder</Link></div>
         <h1 id="results-title" className="display">{results?.flow.title ?? 'Results'}</h1>
         {unpublished || error?.notFound ? null : <div className="results-heading__tools">
-          <label className="inspector-field">Published revision<select aria-label="Published revision" className="text-input" value={selectedRevision ?? ''} onChange={(event) => setSelectedRevision(event.target.value || undefined)}><option value="">Current published revision</option><option value="all">All published revisions</option>{revisions.map((revision) => <option key={revision.id} value={revision.id}>Revision {revision.number}{revision.isCurrent ? ' · current' : ''}</option>)}</select></label>
+          <label className="inspector-field">Published revision<select aria-label="Published revision" className="text-input" value={selectedRevision ?? ''} onChange={(event) => { setSelectedRevision(event.target.value || undefined); setTesting(false); setTestSaved(false) }}><option value="">Current published revision</option><option value="all">All published revisions</option>{revisions.map((revision) => <option key={revision.id} value={revision.id}>Revision {revision.number}{revision.isCurrent ? ' · current' : ''}</option>)}</select></label>
           <Link className="secondary-button focus-ring" to="/app/flows/$flowId/inbox" params={{ flowId }}>Submission inbox</Link>
+          {canTest ? <button className="secondary-button focus-ring" type="button" aria-expanded={testing} aria-controls={testing ? 'test-response-form' : undefined} onClick={() => { setTesting(value => !value); setTestSaved(false) }}>Record test response</button> : null}
           <div className="results-heading__exports" ref={setExportSlot} />
         </div>}
         {revisions.length > 1 ? <button className="quiet-button focus-ring results-compare" type="button" aria-expanded={comparing} aria-controls="revision-comparison" onClick={() => setComparing(true)}>Compare revisions</button> : null}
       </header>
+      {canTest && testing && !comparing ? <TestResponseForm key={results.revision.id} flowId={flowId} revisionId={results.revision.id} onSaved={() => {
+        setTesting(false)
+        setTestSaved(true)
+        setResponseFilter({})
+        setRefresh(value => value + 1)
+      }} /> : null}
+      {testSaved ? <p className="status-note" role="status">Test response recorded. It’s marked in Results.</p> : null}
       {comparing ? <RevisionComparison key={`${flowId}:${refresh}`} flowId={flowId} onClose={() => setComparing(false)} /> : null}
       {unpublished ? <section className="quiet-panel results-unpublished"><h2 className="display">Not published yet</h2><Link className="primary-button focus-ring" to="/app/flows/$flowId/builder" params={{ flowId }}>Open builder</Link></section> : null}
       {error && !unpublished ? <LoadProblem heading="h2" message={error.message} notFound={error.notFound} retryLabel="Retry results" onRetry={() => setRefresh((value) => value + 1)} /> : null}
@@ -103,7 +116,7 @@ export function ResultsPage() {
       {results && timeZone && !comparing ? <>
       {busy ? <p role="status">Updating the combined results selection…</p> : null}
       {!busy && !error ? <>
-      <QuestionResults questions={questions} flowId={flowId} filter={filter} revisions={selectedRevision === 'all' ? revisions : undefined}>
+      <QuestionResults key={refresh} questions={questions} flowId={flowId} filter={filter} revisions={selectedRevision === 'all' ? revisions : undefined}>
         {devices ? <DeviceSplit report={devices} /> : <p aria-busy="true">Loading device split…</p>}
       </QuestionResults>
       <p><Link className="quiet-button focus-ring" to="/app/actions/new" search={{ flowId, revisionId: results.revision.id }}>Turn these results into an action</Link></p>

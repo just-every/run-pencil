@@ -1,12 +1,14 @@
 {
-  "version": "0.7.11",
-  "previousVersion": "0.7.10",
+  "version": "0.7.12",
+  "previousVersion": "0.7.11",
   "date": "2026-12-10",
   "contractChanges": {},
   "proseChanges": [],
   "extensionPointChanges": [],
-  "migrations": [],
+  "migrations": [
+    "migrations/core/0083_test_responses.sql"
+  ],
   "breaking": false,
-  "publicReleaseNotes": "Pencil 0.7.11: a company's set-up can give its answers to the deploy. `rer deploy --answers FILE` was refused with \"This deploy hook does not accept --answers\", so nothing was built or uploaded. No migration, no data change and no new setting. Update: move the checkout to v0.7.11, run `pnpm install --frozen-lockfile`, then the same `rer deploy` command the installation uses. Put-back to v0.7.10: nothing to undo; deploy v0.7.10 from its checkout, without `--answers`.",
-  "agentUpdateInstructions": "Pencil 0.7.11. No migration, no data change and no new setting. Update: move the checkout to v0.7.11, run `pnpm install --frozen-lockfile`, then the same `rer deploy` command the installation uses. Put-back to v0.7.10: nothing to undo; deploy v0.7.10 from its checkout, without `--answers`."
+  "publicReleaseNotes": "Record a marked test response on the current published revision through native Results or pencil.flows.record_test_response. The manager and operator can read it back without triggering notifications, integrations or payment.",
+  "agentUpdateInstructions": "Merge v0.7.12 into the installation checkout, run pnpm install --frozen-lockfile, and repeat the existing rer deploy command and environment file. The additive 0083_test_responses migration runs during deploy. Business must grant pencil.flows.write to record and pencil.flows.read to read back."
 }

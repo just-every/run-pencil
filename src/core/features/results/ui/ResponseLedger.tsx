@@ -22,6 +22,7 @@ import { shortDateTime } from '../../../shared/ui/shortDate'
 
 /** What a ledger row says beyond its time: only what differs from the default (an anonymous response through the direct link). */
 function rowFacts(response: Ledger['responses'][number], flowId: string) {
+  if (response.test) return ['Test response']
   const source = sourceLabels[response.source] ?? response.source
   const named = response.collector.id !== systemCollectorId(flowId, response.source as CollectorSource) && response.collector.name !== source
   return [response.identityMode === 'identified' ? 'Identified' : undefined, response.source === 'direct' ? undefined : source, named ? response.collector.name : undefined].filter((fact): fact is string => Boolean(fact))

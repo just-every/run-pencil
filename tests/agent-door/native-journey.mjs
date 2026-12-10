@@ -75,6 +75,15 @@ export async function afterStep(context) {
     ensure(isDeepStrictEqual(counts(result.questions), counts(native)), 'The tool results differ from the native Results report.')
     return
   }
+  if (verb === 'record_test_response') {
+    ensure(result.test && result.revisionId === args.revisionId, 'The test receipt must name the requested published revision.')
+    const ledger = await personJson(context, `/api/app/flows/${flowId}/ledger?revisionId=${args.revisionId}`)
+    const row = ledger.responses.find(item => item.id === result.responseId)
+    ensure(row?.test && row.answers.some(item => item.value === args.answers[1].value), 'Native Results did not retain the marked test answer.')
+    const report = output(await context.tool('pencil.flows.results', { flowId, revisionId: args.revisionId }))
+    ensure(report.testResponses.some(item => item.test && item.responseId === result.responseId), 'The manager results did not identify the test response.')
+    ensure(report.questions.some(item => item.summary.testTextIndexes?.some(index => item.summary.texts[index] === args.answers[1].value)), 'The manager results did not mark the test text.')
+  }
   if (verb === 'create') ensure(draft.flow.status === 'draft' && draft.flow.title === args.title, 'Creation must leave an ordinary unpublished draft.')
   if (verb === 'duplicate') {
     ensure(draft.flow.status === 'draft' && draft.flow.id !== args.flowId && draft.flow.title === args.title, 'Duplication must create an independent unpublished form.')

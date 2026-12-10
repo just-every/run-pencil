@@ -1,3 +1,4 @@
+import type { TestResponseActor } from './test-response-write'
 import { identityContext, identitySessionToken, readIdentityLink, type IdentityInput } from '../flows'
 import { hasStraightLinedMatrix } from '../../shared/responseQuality'
 import { consentRecords } from '../../shared/marketingConsent'
@@ -21,14 +22,13 @@ import { evaluateCondition } from '../../shared/conditions'
 import { answerIssue, isUnanswered } from '../../shared/answers'
 import { ulid } from 'ulid'
 import { publicSteps, publicChoices, publicRules, questionSettings, resolveNextStep, type FlowRepository, type StoredBranchRule, type StoredChoice, type StoredStep } from '../flows'
-import { FlowClosedError, NotFoundError, RateLimitError, SessionUnavailableError, ValidationError } from '../../shared/errors'
+import { ConflictError, FlowClosedError, NotFoundError, RateLimitError, SessionUnavailableError, ValidationError } from '../../shared/errors'
 import type { ResponseRepository } from './repository'
-import { validatePathAnswers } from './path'
+import { validatePathAnswers, type AnswerInput } from './path'
 import type { PaymentResponses } from './payment-responses'
 
 type DeviceClass = 'mobile' | 'tablet' | 'desktop'
 type PublicSource = 'direct' | 'embed'
-type AnswerInput = { stepId: string; value: unknown }
 
 const sessionRetentionMilliseconds = manifest.limits.respondentSessions.retentionDays * 24 * 60 * 60 * 1000
 const minimumFillMilliseconds = manifest.limits.abuse.minimumSecondsFromFormLoadToSubmit * 1000
@@ -197,6 +197,51 @@ export class ResponseService {
     }
   }
 
+  async currentTestRevision(workspaceId: string, flowId: string) {
+    const flow = await this.flowRepository.findWorkspaceFlow(flowId, workspaceId)
+    if (!flow || flow.status === 'archived') throw new NotFoundError('This form is unavailable for test responses.')
+    const revision = await this.flowRepository.findCurrentPublishedRevision(flow.id)
+    if (!revision) throw new NotFoundError('Publish this form before recording a test response.')
+    return { flow, revision }
+  }
+
+  private async testResponseGraph(workspaceId: string, flowId: string, revisionId: string) {
+    const { flow, revision } = await this.currentTestRevision(workspaceId, flowId)
+    if (revision.id !== revisionId) throw new ConflictError('This form was republished. Choose its current published revision.')
+    const { steps, choices, rules } = await this.flowRepository.getRevisionGraph(revision.id)
+    return { flow, revision, steps, choices, rules, settings: formSettings(revision.formSettingsJson), branchSelection: revisionBranchSelection(revision.policySnapshotJson) }
+  }
+
+  async readTestResponseForm(workspaceId: string, flowId: string, revisionId: string) {
+    const { flow, revision, steps, choices, rules, settings, branchSelection } = await this.testResponseGraph(workspaceId, flowId, revisionId)
+    return {
+      flow: { id: flow.id, slug: flow.slug, title: revision.title },
+      revision: { id: revision.id, number: revision.number, publishedAt: revision.publishedAt, deadlineAt: revision.deadlineAt, targetCompletedResponses: revision.targetCompletedResponses },
+      steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules),
+      formSettings: settings, branchSelection,
+    }
+  }
+
+  async recordTestResponse(input: TestResponseActor & { workspaceId: string; flowId: string; revisionId: string; answers: AnswerInput[] }) {
+    const { flow, revision, steps, choices, rules, settings, branchSelection } = await this.testResponseGraph(input.workspaceId, input.flowId, input.revisionId)
+    const { accepted, completionStepId } = validatePathAnswers(steps, choices, rules, input.answers, branchSelection, {}, settings)
+    const context: ResponseContext = { hidden: {}, discarded: 0, identityMode: 'anonymous' }
+    if (settings.calculations?.length) context.calculations = evaluateCalculations(settings.calculations, Object.fromEntries(accepted.map(answer => [answer.stepId, answer.value])), context.hidden)
+    const id = ulid()
+    const now = new Date().toISOString()
+    const created = await this.repository.createCompletedResponse({
+      response: {
+        id, workspaceId: flow.workspaceId, flowId: flow.id, revisionId: revision.id,
+        sessionId: id, sessionTokenHash: '', idempotencyKey: id, state: 'released',
+        contextJson: JSON.stringify(context), completionMilliseconds: 0, completedAt: now, createdAt: now, updatedAt: now,
+      },
+      answers: completedAnswers(id, steps, accepted, now),
+      test: { operatorId: input.operatorId, agent: input.agent },
+    })
+    if (!created) throw new ConflictError('The published revision changed before the test response was recorded. Reload Results.')
+    return { responseId: id, revisionId: revision.id, completionStepId, test: true as const }
+  }
+
   async submitPublicResponse(input: IdentityInput & { slug: string; sessionId: string; sessionToken: string; idempotencyKey: string; answers: AnswerInput[]; prefillProof?:string; hidden?:Record<string,unknown>; honeypot?: string; loadTime?: string; clientAddress?: string; invitationToken?: string }) {
     await this.enforcePublicRequestRateLimit({ clientAddress: input.clientAddress, scope: 'submission' })
     if (!input.sessionToken) throw new SessionUnavailableError()
@@ -293,7 +338,7 @@ export class ResponseService {
         createdAt: now,
         updatedAt: now,
       },
-      answers: acceptedAnswers.map((answer) => ({ id: ulid(), responseId, stepId: answer.stepId, valueJson: JSON.stringify(storedAnswerValue(steps.find(step => step.stableId === answer.stepId)!, answer.value)), createdAt: now, updatedAt: now })),
+      answers: completedAnswers(responseId, steps, acceptedAnswers, now),
       sessionTokenHash: tokenHash,
       completedAt: now,
       completionMilliseconds: elapsed,
@@ -359,4 +404,12 @@ export class ResponseService {
     const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))
     return Array.from(new Uint8Array(bytes), (part) => part.toString(16).padStart(2, '0')).join('')
   }
+}
+
+function completedAnswers(responseId: string, steps: StoredStep[], answers: AnswerInput[], now: string) {
+  return answers.map(answer => ({
+    id: ulid(), responseId, stepId: answer.stepId,
+    valueJson: JSON.stringify(storedAnswerValue(steps.find(step => step.stableId === answer.stepId)!, answer.value)),
+    createdAt: now, updatedAt: now,
+  }))
 }

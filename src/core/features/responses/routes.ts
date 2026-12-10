@@ -1,3 +1,4 @@
+import { testResponseAnswers } from './test-response-input'
 import { downloadResponseVersions } from './version-download'
 import { recordOperatorAudit } from '../audit'
 import { ResponseEdits } from './edits'
@@ -8,7 +9,7 @@ import type { Context, Hono } from 'hono'
 import { z } from 'zod'
 import type { WorkerEnvironment } from '../../app/environment'
 import type { RequestServices } from '../../app/request-context'
-import { FlowClosedError, PencilError, RateLimitError, ValidationError } from '../../shared/errors'
+import { ConflictError, FlowClosedError, PencilError, RateLimitError, ValidationError } from '../../shared/errors'
 import { requireSameOriginRequest } from '../auth'
 
 const orderMap=z.record(resourceId,z.array(resourceId).max(1000)).refine(value=>Object.keys(value).length<=250)
@@ -48,12 +49,28 @@ function failure(context: Context<WorkerEnvironment>, error: unknown) {
   if (error instanceof CollectorClosedError) return context.json({ error: error.code, message: error.message, ...(error.flow ? { closedFlow: error.flow } : {}) }, 409)
   if (error instanceof FlowClosedError) return context.json({ error: error.code, message: error.message, closedFlow: error.flow }, 409)
   if (error instanceof PencilError) {
-    return context.json({ error: error.code, message: error.message, ...(error instanceof ValidationError && error.details ? { details: error.details } : {}) }, error instanceof RateLimitError ? 429 : error.code === 'NOT_FOUND' ? 404 : 400)
+    return context.json({ error: error.code, message: error.message, ...(error instanceof ValidationError && error.details ? { details: error.details } : {}) }, error instanceof RateLimitError ? 429 : error instanceof ConflictError ? 409 : error.code === 'NOT_FOUND' ? 404 : 400)
   }
   throw error
 }
 
 export function registerResponseRoutes(app: Hono<WorkerEnvironment>, services: RequestServices) {
+  const testParams = z.object({ flowId: resourceId, revisionId: resourceId })
+  app.get('/api/app/flows/:flowId/revisions/:revisionId/test-response', zValidator('param', testParams), async context => {
+    try {
+      const { flowId, revisionId } = context.req.valid('param')
+      return context.json(await services(context).responses.readTestResponseForm(context.get('operatorSession').workspaceId, flowId, revisionId))
+    } catch (error) { return failure(context, error) }
+  })
+  app.post('/api/app/flows/:flowId/revisions/:revisionId/test-response', zValidator('param', testParams), zValidator('json', z.object({ answers: testResponseAnswers }).strict()), async context => {
+    try {
+      requireSameOriginRequest(context.req.raw)
+      const { operatorId, workspaceId } = context.get('operatorSession')
+      return context.json(await services(context).responses.recordTestResponse({
+        operatorId, workspaceId, ...context.req.valid('param'), ...context.req.valid('json'),
+      }), 201)
+    } catch (error) { return failure(context, error) }
+  })
   const editToken=z.string().regex(/^[a-f0-9]{64}$/)
   app.get('/api/public/flows/:slug/edit',zValidator('param',z.object({slug:flowSlug})),zValidator('query',z.object({token:editToken})),async context=>{
     try{return context.json(await new ResponseEdits(context.get('platform').databaseBinding).read(context.req.param('slug'),context.req.valid('query').token))}catch(error){return failure(context,error)}

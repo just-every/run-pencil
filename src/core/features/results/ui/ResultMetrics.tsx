@@ -13,7 +13,7 @@ export function ResultMetrics({results}:{results:FlowResults}) {
   return <>
     <p className="eyebrow results-metrics-label">Session metrics</p>
     <div className="results-grid results-summary">
-      <article className="panel metric-card"><span className="muted">Responses</span><strong>{results.completedResponses}</strong><span className="muted">{results.liveCompletedResponses} live · {results.importedResponses} imported</span></article>
+      <article className="panel metric-card"><span className="muted">Responses</span><strong>{results.completedResponses}</strong><span className="muted">{results.liveCompletedResponses} live · {results.importedResponses} imported{results.testResponses ? ` · ${results.testResponses} test` : ''}</span></article>
       <article className="panel metric-card"><span className="muted">Starts</span><strong>{results.starts}</strong><span className="muted">{filtered ? 'filtered starts' : 'recorded starts in this selection'}</span></article>
       <article className="panel metric-card"><span className="muted">Completion rate</span><strong>{rate ? `${Math.round(results.completionRate * 100)}%` : 'No samples'}</strong><span className="muted">{counted(results.rateNumerator, 'completion')} / {counted(results.rateDenominator, filtered ? 'filtered start' : 'view')} in this selection</span></article>
       <article className="panel metric-card"><span className="muted">Average time</span><strong>{timed ? duration(results.averageCompletionMilliseconds) : 'No samples'}</strong><span className="muted">{results.totalCompletionMilliseconds}ms total / {counted(results.durationSamples, 'completed response')}</span></article>

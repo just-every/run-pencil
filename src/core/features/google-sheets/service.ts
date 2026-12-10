@@ -18,14 +18,14 @@ export class GoogleSheets {
   if(!(await this.tabs(spreadsheetId)).some(sheet=>sheet.title===tab))throw new ValidationError('Choose an existing worksheet.')
   const revision=await this.db.prepare("SELECT r.form_settings_json AS settings FROM flow_revisions r JOIN flows f ON f.id=r.flow_id WHERE f.id=? AND r.is_current=1 AND r.state='published'").bind(flowId).first<{settings:string}>()
   if(!revision||JSON.parse(revision.settings).googleSheets!==true)throw new ValidationError('Publish the Google Sheets disclosure before attaching a worksheet.')
-  const count=await this.db.prepare("SELECT count(*) AS n FROM responses WHERE flow_id=? AND state='released'").bind(flowId).first<{n:number}>();if((count?.n??0)>1000)throw new ValidationError('This sync supports up to 1,000 rows. Split the responses before attaching.')
+  const count=await this.db.prepare("SELECT count(*) AS n FROM responses WHERE flow_id=? AND state='released' AND is_test=0").bind(flowId).first<{n:number}>();if((count?.n??0)>1000)throw new ValidationError('This sync supports up to 1,000 rows. Split the responses before attaching.')
   if(await this.db.prepare('SELECT id FROM google_sheet_links WHERE spreadsheet_id=? AND tab=? AND flow_id<>?').bind(spreadsheetId,tab,flowId).first())throw new ConflictError('That worksheet already belongs to another form.')
   const existing=await this.get(workspaceId,flowId)
   if(existing&&(existing.spreadsheetId!==spreadsheetId||existing.tab!==tab))throw new ConflictError('This form already owns a worksheet. Retain its current mapping until destination migration is available.')
   const id=existing?.id??ulid(),now=new Date().toISOString()
   await this.db.batch([
    this.db.prepare('INSERT INTO google_sheet_links(id,workspace_id,flow_id,spreadsheet_id,tab,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(flow_id) DO UPDATE SET armed=1,updated_at=excluded.updated_at').bind(id,workspaceId,flowId,spreadsheetId,tab,now),
-   this.db.prepare("INSERT OR IGNORE INTO google_sheet_rows(id,link_id,response_id,state,available_at,updated_at) SELECT lower(hex(randomblob(16))),?,id,'pending',?,? FROM responses WHERE flow_id=? AND state='released'").bind(id,now,now,flowId),
+   this.db.prepare("INSERT OR IGNORE INTO google_sheet_rows(id,link_id,response_id,state,available_at,updated_at) SELECT lower(hex(randomblob(16))),?,id,'pending',?,? FROM responses WHERE flow_id=? AND state='released' AND is_test=0").bind(id,now,now,flowId),
   ])
   await this.deliver((await this.get(workspaceId,flowId))!,null)
   await this.run(workspaceId,flowId)

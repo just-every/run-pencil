@@ -271,6 +271,7 @@ export const responses = sqliteTable(
     idempotencyKey: text('idempotency_key').notNull(),
     state: text('state', { enum: ['released', 'quarantined'] }).notNull(),
     quarantineReason: text('quarantine_reason'),
+    isTest: integer('is_test', { mode: 'boolean' }).notNull().default(false),
     contextJson: text('response_context_json').notNull().default('{}'),
     releasedAt: text('released_at'),
     releasedByOperatorId: text('released_by_operator_id'),

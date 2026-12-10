@@ -1,9 +1,11 @@
 import { Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { reportingApi, type LedgerFilter } from '../../../app/api'
+type TextAnswer = { text: string; test: boolean }
+
 export function TextAnswers({ flowId, revisionId, questionId, filter }: {flowId:string;revisionId:string;questionId:string;filter?:LedgerFilter}) {
   const [search,setSearch] = useState('')
-  const [texts,setTexts] = useState<string[]>([])
+  const [texts,setTexts] = useState<TextAnswer[]>([])
   const [cursor,setCursor] = useState<string>()
   const [matching,setMatching] = useState<number>()
   const [busy,setBusy] = useState(false)
@@ -29,7 +31,7 @@ export function TextAnswers({ flowId, revisionId, questionId, filter }: {flowId:
     const abort = new AbortController(); request.current = abort
     if (!after) { countRequest.current?.abort(); countRequest.current=new AbortController(); setMatching(undefined) }
     setBusy(true); setError(undefined); setTexts([])
-    const loaded: string[] = []
+    const loaded: TextAnswer[] = []
     let next = after
     try {
       do {
@@ -37,7 +39,8 @@ export function TextAnswers({ flowId, revisionId, questionId, filter }: {flowId:
         if (abort.signal.aborted) return
         if (result.countCursor) void countMatches(result.countCursor,countRequest.current!)
         if (result.matching !== undefined) setMatching(result.matching)
-        loaded.push(...result.texts); next = result.cursor
+        loaded.push(...result.texts.map((text, index) => ({ text, test: result.testTextIndexes?.includes(index) ?? false })))
+        next = result.cursor
         setTexts([...loaded])
       } while (next && loaded.length < (after ? 10 : 5))
       setCursor(next); setPage(value => after ? value+1 : 0)
@@ -49,7 +52,7 @@ export function TextAnswers({ flowId, revisionId, questionId, filter }: {flowId:
   return <>
     <label className="search-field"><span className="sr-only">Search answers</span><Search aria-hidden="true" size={18} strokeWidth={1.75} /><input className="text-input" type="search" placeholder="Search answers" maxLength={5000} value={search} onChange={event=>setSearch(event.target.value)} /></label>
     <p className="muted" aria-live="polite">{matching === undefined ? error ? 'Matching count unavailable.' : 'Counting all matching answers…' : `${matching} matching ${matching === 1 ? 'answer' : 'answers'} · latest first`}{busy ? ' Searching released answers…' : ` · ${texts.length} on this page`}</p>
-    {texts.length ? <ul className="text-answers">{texts.map((text,index)=><li key={index} data-empty={text ? undefined : ''}>{text || 'Empty answer'}</li>)}</ul> : null}
+    {texts.length ? <ul className="text-answers">{texts.map(({text,test},index)=><li key={index} data-empty={text ? undefined : ''}><span>{text || 'Empty answer'}</span>{test ? <span className="muted"> · Test response</span> : null}</li>)}</ul> : null}
     {error ? <p role="alert" className="status-note" data-tone="error">{error}</p> : null}
     {cursor && !busy ? <button className="quiet-button focus-ring" type="button" onClick={()=>void load(cursor)}>Show more answers</button> : null}
     {page || error ? <button className="quiet-button focus-ring" type="button" disabled={busy} onClick={()=>void load()}>Latest answers</button> : null}

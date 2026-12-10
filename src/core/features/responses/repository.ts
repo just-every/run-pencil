@@ -1,3 +1,4 @@
+import { testResponseStatements, type TestResponseActor } from './test-response-write'
 import { openScoreFollowUp } from '../submissions'
 import { resultSummary, type LedgerFilter } from '../reporting'
 import { responseErasureStatements } from './erasure'
@@ -277,14 +278,23 @@ export class ResponseRepository {
   async createCompletedResponse(input: {
     response: typeof responses.$inferInsert
     answers: Array<typeof responseAnswers.$inferInsert>
+  } & ({ test: TestResponseActor } | {
     sessionTokenHash: string
     completedAt: string
     completionMilliseconds: number
     reachedStepIds: string[]
     completionStepId?: string
     payment?: PaymentAttempt
-  }) {
+  })) {
     const response = input.response
+    const answers = input.answers.map(answer => this.binding.prepare(`
+      INSERT INTO response_answers (id, response_id, step_id, value_json, created_at, updated_at)
+      SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM responses WHERE id = ?)
+    `).bind(answer.id, answer.responseId, answer.stepId, answer.valueJson, answer.createdAt, answer.updatedAt, response.id))
+    if ('test' in input) {
+      const { insert, audit } = testResponseStatements(this.binding, response, input.test)
+      return changes((await this.binding.batch([insert, ...answers, audit]))[0]) > 0
+    }
     const released = response.state === 'released'
     const collectorOpen = sessionCollectorAdmissionSql('s.id', 'f.id', input.completedAt, 's.source')
     const statements: D1PreparedStatement[] = [
@@ -315,10 +325,7 @@ export class ResponseRepository {
       ),
       // PAY-001: the pending payment commits with its response; it holds no admission place until paid.
       ...(input.payment ? [paymentInsertStatement(this.binding, response.id, input.payment, input.completedAt)] : []),
-      ...input.answers.map((answer) => this.binding.prepare(`
-        INSERT INTO response_answers (id, response_id, step_id, value_json, created_at, updated_at)
-        SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM responses WHERE id = ?)
-      `).bind(answer.id, answer.responseId, answer.stepId, answer.valueJson, answer.createdAt, answer.updatedAt, response.id)),
+      ...answers,
       this.binding.prepare(`
         INSERT INTO response_outbox (id, workspace_id, response_id, kind, idempotency_key, payload_json, status, available_at, dispatched_at, failure_reason, created_at, updated_at, notification_eligible)
         SELECT ?, r.workspace_id, r.id, 'response.completed', ?,

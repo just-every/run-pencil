@@ -48,8 +48,8 @@
 .text-answers { margin: 8px 0 0; padding: 0; list-style: none; }
 .text-answers li { border-bottom: 1px solid var(--line); padding: 10px 0; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 .text-answers li:last-child { border-bottom: 0; }
-.text-answers li:not([data-empty])::before { content: "\201C"; }
-.text-answers li:not([data-empty])::after { content: "\201D"; }
+.text-answers li:not([data-empty]) > span:first-child::before { content: "\201C"; }
+.text-answers li:not([data-empty]) > span:first-child::after { content: "\201D"; }
 .text-answers li[data-empty] { color: var(--subtle); }
 
 .device-card h2 { margin: 6px 0 0; font-size: 28px; line-height: 1.1; }
@@ -140,3 +140,7 @@
 .traffic-days { display: grid; gap: 12px; margin-bottom: 24px; }
 .traffic-day { padding: 16px; overflow-wrap: anywhere; }
 .traffic-day h3 { margin-top: 0; font-size: 16px; }
+
+.results-test-response { display: grid; gap: 16px; justify-items: start; padding: clamp(16px, 3vw, 28px); }
+.results-test-response > * { margin: 0; }
+.results-test-response fieldset { width: min(100%, 640px); }

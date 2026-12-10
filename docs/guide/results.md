@@ -4,6 +4,10 @@ Every published flow has a results page. It shows what people answered, how many
 
 To open it, choose **Results** on a flow's card, or **Results** in the builder once the flow is published.
 
+## Record a test response
+
+On the current published revision, choose **Record test response**, enter synthetic answers, and choose **Save test response**. Results labels the entry in the response ledger and under text answers. Test responses count toward answer totals and skip notifications, integrations and payments. They use no public collection slots.
+
 ## Read the answers
 
 Results open on **Answers**, with one block for each question in the order of your flow. What a block shows depends on the question type:
@@ -25,7 +29,7 @@ Below the answers are four cards:
 
 | Card | What it counts |
 |---|---|
-| **Responses** | Completed responses that have been released into results, split into live and imported. |
+| **Responses** | Completed responses that have been released into results, split into live, imported and test. |
 | **Starts** | Recorded first interactions with the form in the revision and date selection; just opening the page is not a start. With a response-only filter, this counts matching native responses, including retained quarantine, instead. |
 | **Completion rate** | Native completed responses divided by views in the revision and date selection. With a response-only filter, this becomes started-to-completed among matching native responses, including retained quarantine in the denominator. Both counts are shown; a zero denominator shows **No rate**. |
 | **Average time** | How long live responses took to complete. |

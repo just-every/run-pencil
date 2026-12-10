@@ -40,7 +40,7 @@ const valid = `CASE s.question_type
  WHEN 'number' THEN ${kind} IN ('integer','real') AND abs(${value}) <= 1.7976931348623157e308 AND ${value} >= COALESCE(json_extract(${settings}, '$.min'), -1.7976931348623157e308) AND ${value} <= COALESCE(json_extract(${settings}, '$.max'), 1.7976931348623157e308) AND (json_extract(${settings}, '$.decimalPlaces') IS NULL OR round(${value},json_extract(${settings}, '$.decimalPlaces')) = ${value})
  WHEN 'date' THEN ${kind} = 'text' AND length(${value}) = 10 AND ${value} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND substr(${value},1,4) != '0000' AND date(${value}, '+0 days') = ${value} AND ${value} >= COALESCE(json_extract(${settings}, '$.earliest'), '0001-01-01') AND ${value} <= COALESCE(json_extract(${settings}, '$.latest'), '9999-12-31')
  ELSE 0 END`
-type Aggregate = { stepId: string; answered: number; imported: number; invalid: number; average: number; minimum: number; maximum: number; earliest: string; latest: string; promoters: number; detractors: number; satisfied: number; effortTotal: number }
+type Aggregate = { stepId: string; answered: number; imported: number; tests: number; invalid: number; average: number; minimum: number; maximum: number; earliest: string; latest: string; promoters: number; detractors: number; satisfied: number; effortTotal: number }
 type Bucket = { stepId: string; value: string | number; count: number; average: number; first: number }
 
 export async function aggregateRevision(db: D1Database, selection: { workspaceId: string; flowId: string; filter: LedgerFilter; cutoff: string }, steps: ReportStep[], choices: ReportChoice[]) {
@@ -49,7 +49,7 @@ export async function aggregateRevision(db: D1Database, selection: { workspaceId
     LEFT JOIN flow_steps s ON s.revision_id = r.revision_id AND s.stable_id = a.step_id
     WHERE ${scope.where} AND ${retainedRevision}`
   const [counts, buckets, medians, matrixBuckets] = await db.batch([
-    db.prepare(`SELECT s.stable_id AS stepId, COUNT(*) AS answered, SUM(r.source = 'imported') AS imported,
+    db.prepare(`SELECT s.stable_id AS stepId, COUNT(*) AS answered, SUM(r.source = 'imported') AS imported, SUM(r.is_test) AS tests,
       SUM(CASE WHEN (${valid}) THEN 0 ELSE 1 END) AS invalid,
       AVG(CASE WHEN s.question_type = 'rating' THEN ${value} END) AS average,
       MIN(CASE WHEN s.question_type = 'number' THEN ${value} END) AS minimum,
@@ -119,6 +119,6 @@ export async function aggregateRevision(db: D1Database, selection: { workspaceId
       for (const option of scoreOptions(type)) distribution.push({ ...option, count: entries.find(bucket => bucket.value === (typeof option.value === 'boolean' ? Number(option.value) : option.value))?.count ?? 0 })
     }
     if (type === 'yes_no' || type === 'consent') for (const value of [true,false]) distribution.push({ value, label: type === 'consent' ? value ? 'Accepted' : 'Declined' : value ? 'Yes' : 'No', count: entries.find(bucket => bucket.value === Number(value))?.count ?? 0 })
-    return { ...step, importedAnswered: row?.imported ?? 0, summary, choices: options, answered, distribution, distributionLabel: type === 'multiple_choice' ? 'Multiple select; shares may total more than 100%.' : type === 'priority' ? 'First-priority choices.' : 'One answer per response.' }
+    return { ...step, importedAnswered: row?.imported ?? 0, testAnswered: row?.tests ?? 0, summary, choices: options, answered, distribution, distributionLabel: type === 'multiple_choice' ? 'Multiple select; shares may total more than 100%.' : type === 'priority' ? 'First-priority choices.' : 'One answer per response.' }
   })
 }

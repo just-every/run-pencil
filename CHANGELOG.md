@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.7.12 — 2026-12-10
+
+Record a marked test response on the current published revision through native Results or pencil.flows.record_test_response. The manager and operator can read it back without triggering notifications, integrations or payment.
+
+Merge v0.7.12 into the installation checkout, run pnpm install --frozen-lockfile, and repeat the existing rer deploy command and environment file. The additive 0083_test_responses migration runs during deploy. Business must grant pencil.flows.write to record and pencil.flows.read to read back.
+
 ## 0.7.11 — 2026-12-10
 
 - Pencil 0.7.11: a company's set-up can give its answers to the deploy. `rer deploy --answers FILE` was refused with "This deploy hook does not accept --answers", so nothing was built or uploaded.

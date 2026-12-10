@@ -23,6 +23,9 @@ export class ReportingService {
     const reports = await Promise.all(selected.map(revision => this.repository.questionReport(revision.id, filter, cutoff)))
     return reports.flat()
   }
+  async testResponses(workspaceId: string, flowId: string, revisionId?: string) {
+    return this.repository.testResponses(workspaceId, flowId, revisionId)
+  }
   async compareRevisions(workspaceId: string, flowId: string, offset = 0) {
     const flow = await this.requireFlow(workspaceId, flowId)
     return { flow, ...await this.repository.revisionComparison(workspaceId, flowId, offset) }

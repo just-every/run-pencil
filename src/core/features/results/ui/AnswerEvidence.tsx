@@ -10,6 +10,7 @@ export function AnswerEvidence({ question, flowId, filter }: { question: Questio
   return <div className="answer-evidence">
     <p className="muted">{answerCount(question.answered)}</p>
     {question.importedAnswered ? <p className="muted">{answerCount(question.importedAnswered)} imported</p> : null}
+    {question.testAnswered ? <p className="muted">{answerCount(question.testAnswered)} marked as test</p> : null}
     {summary.average !== undefined ? <p>Average rating <strong>{number(summary.average)}</strong></p> : null}
     {summary.csat ? <><p>CSAT <strong>{number(summary.csat.percentage)}%</strong></p><p>{summary.csat.satisfied} satisfied answers (4–5) / {summary.csat.answered} answers</p></> : null}
     {summary.ces ? <><p>Mean customer effort <strong>{number(summary.ces.mean)}</strong></p><p>{summary.ces.total} total score / {summary.ces.answered} answers · scale 1–7</p></> : null}

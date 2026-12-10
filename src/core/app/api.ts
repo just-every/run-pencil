@@ -90,6 +90,7 @@ export type FlowResults = {
   completedResponses: number
   liveCompletedResponses: number
   importedResponses: number
+  testResponses: number
   completionRate: number
   averageCompletionMilliseconds: number
   deviceStarts: { mobile: number; tablet: number; desktop: number }
@@ -135,6 +136,8 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return body
 }
 
+const testResponsePath = (flowId: string, revisionId: string) => `/api/app/flows/${encodeURIComponent(flowId)}/revisions/${encodeURIComponent(revisionId)}/test-response`
+
 export const api = {
   dashboard: (status?: DashboardFlow['status']) => request<DashboardFlow[]>(`/api/app/dashboard${status ? `?status=${encodeURIComponent(status)}` : ''}`),
   traffic: (flowId:string,revisionId:string,from?:string,to?:string) => request<TrafficReport>(`/api/app/flows/${encodeURIComponent(flowId)}/traffic?${new URLSearchParams({revisionId,...(from?{from}:{}),...(to?{to}:{})})}`),
@@ -169,6 +172,9 @@ export const api = {
   archiveFlow: (flowId: string) => request<void>(`/api/app/flows/${encodeURIComponent(flowId)}/archive`, { method: 'POST' }),
   restoreFlow: (flowId: string) => request<void>(`/api/app/flows/${encodeURIComponent(flowId)}/restore`, { method: 'POST' }),
   results: (flowId: string, revisionId?: string, filter: LedgerFilter = {}, allRevisions = false) => request<FlowResults>(`/api/app/flows/${encodeURIComponent(flowId)}/results?${query({...filter,revisionId})}${allRevisions ? '&allRevisions=true' : ''}`),
+  testResponseForm: (flowId: string, revisionId: string) => request<PublicFlow>(testResponsePath(flowId, revisionId)),
+  recordTestResponse: (flowId: string, revisionId: string, answers: Array<{ stepId: string; value: unknown }>) =>
+    request<{ responseId: string; revisionId: string; test: true }>(testResponsePath(flowId, revisionId), { method: 'POST', body: JSON.stringify({ answers }) }),
   createIdentityLink:(flowId:string,revisionId:string,values:Record<string,unknown>)=>request<{revisionId:string;path:string}>(`/api/app/flows/${encodeURIComponent(flowId)}/identity-links`,{method:'POST',body:JSON.stringify({revisionId,values})}),
   publicFlow: (slug: string) => request<PublicFlow>(`/api/public/flows/${encodeURIComponent(slug)}`),
   startSession: (slug: string, deviceClass: 'mobile' | 'tablet' | 'desktop', source: 'direct' | 'embed', invitationToken?: string, collectorKey?: string, accessToken?:string, presentation?:import('../shared/presentationOrder').PresentationOrder, identityLink?:string) =>
@@ -197,11 +203,11 @@ export const api = {
 export type ExportFormat = 'json' | 'csv' | 'xlsx' | 'sav'
 import type { LedgerFilter } from '../shared/reportFilters'
 export type { LedgerFilter } from '../shared/reportFilters'
-export type LedgerResponse = { payment?: import('../shared/payments').LedgerPayment; presentedOrder:import('../shared/presentationOrder').PresentationOrder|null;
+export type LedgerResponse = { test: boolean; payment?: import('../shared/payments').LedgerPayment; presentedOrder:import('../shared/presentationOrder').PresentationOrder|null;
   verifiedEmail?:string
   verifiedSubject?:string; consents?:import('../shared/marketingConsent').ConsentRecord[]; calculations:Array<{id:string;name:string;type:'number'|'text';value:number|string|null}>; hiddenFields:Array<{id:string;name:string;type:import('../shared/hiddenFields').HiddenField['type'];value:string|number|boolean}>;identityMode:'anonymous'|'identified';discardedParameters:number; collector: { id: string; name: string; channel: string }; omittedQuestions: Array<{ stepId: string; label: string; position: number; questionType?: string }>; participant?: { id: string; name: string | null; email: string | null }; id: string; revisionId: string; revisionNumber: number; source: string; startedAt: string | null; completedAt: string; releasedAt: string | null; state: 'released' | 'quarantined'; quarantineReason: string | null; answers: Array<{ prefill?: import('../shared/knownDataPrefill').PrefillMarker; stepId: string; label: string; position: number; questionType: string; value: unknown; displayValue: string }> }
 export type Ledger = { flow: { id: string; title: string; slug: string }; cutoff: string; filter: LedgerFilter; revisions: Array<{ calculations:Array<Pick<import('../shared/calculations').Calculation,'id'|'name'|'type'>>; hiddenFields:Array<Pick<import('../shared/hiddenFields').HiddenField,'id'|'name'|'type'>>; id: string; number: number; isCurrent: number }>; total: number; responses: LedgerResponse[] }
-export type QuestionReport = { revisionId?: string; importedAnswered: number; summary: import('../features/reporting/answerSummary').AnswerSummary; id: string; prompt: string; questionType: string | null; reached: number; dropped: number; answered: number; choices: Array<{ id: string; label: string }>; distribution: Array<{ value: unknown; label: string; count: number }>; distributionLabel: string }
+export type QuestionReport = { revisionId?: string; importedAnswered: number; testAnswered: number; summary: import('../features/reporting/answerSummary').AnswerSummary; id: string; prompt: string; questionType: string | null; reached: number; dropped: number; answered: number; choices: Array<{ id: string; label: string }>; distribution: Array<{ value: unknown; label: string; count: number }>; distributionLabel: string }
 function query(filter: LedgerFilter) { return new URLSearchParams(Object.entries(filter).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)])).toString() }
 export type RevisionComparison = { revisionCount?: number; offset?: number; nextOffset?: number; flow: { id: string; title: string; slug: string }; revisions: Array<{ id: string; number: number; isCurrent: number }>; questions: Array<{ id: string; answered: number; eligibleResponses: number; versions: Array<QuestionReport & { revisionId: string; eligibleResponses: number }> }> }
 
@@ -210,7 +216,7 @@ export const reportingApi = {
   compareRevisions: (flowId: string, offset = 0) => request<RevisionComparison>(`/api/app/flows/${encodeURIComponent(flowId)}/questions/compare?offset=${offset}`),
   ledger: (flowId: string, filter: LedgerFilter = {}) => request<Ledger>(`/api/app/flows/${encodeURIComponent(flowId)}/ledger?${query(filter)}`),
   questions: (flowId: string, revisionId?: string, filter: LedgerFilter = {}) => request<QuestionReport[]>(`/api/app/flows/${encodeURIComponent(flowId)}/questions?${query({...filter,revisionId})}`),
-  textPage: (flowId: string, input: { revisionId:string;questionId:string;search:string;filter?:LedgerFilter;cursor?:string;countOnly?:boolean }, signal?: AbortSignal) => request<{texts:string[];cursor?:string;scanning:boolean;countCursor?:string;matching?:number}>(`/api/app/flows/${encodeURIComponent(flowId)}/questions/text`,{method:'POST',body:JSON.stringify(input),signal}),
+  textPage: (flowId: string, input: { revisionId:string;questionId:string;search:string;filter?:LedgerFilter;cursor?:string;countOnly?:boolean }, signal?: AbortSignal) => request<import('../features/reporting/textPage').TextPage>(`/api/app/flows/${encodeURIComponent(flowId)}/questions/text`,{method:'POST',body:JSON.stringify(input),signal}),
   crosstab: (flowId: string, input: { revisionId: string; rows: string; columns: string } & LedgerFilter) => request<import('../features/reporting').Crosstab>(`/api/app/flows/${encodeURIComponent(flowId)}/crosstab?${query(input)}`),
   startExport: (flowId: string, filter: LedgerFilter, format: ExportFormat, includeAutomatedExclusions = false) => request<{token:string;cutoff:string;total:number;excludedQuarantined:number;includedQuarantined:number;filename:string;format:ExportFormat}>(`/api/app/flows/${encodeURIComponent(flowId)}/responses/export/start`,{method:'POST',body:JSON.stringify({...filter,format,includeAutomatedExclusions})}),
 }

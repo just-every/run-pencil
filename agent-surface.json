@@ -48,6 +48,18 @@
       ]
     },
     {
+      "name": "pencil.flows.record_test_response",
+      "scope": "pencil.flows.write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "RESP-007",
+        "RSLT-001"
+      ]
+    },
+    {
       "name": "pencil.flows.create",
       "scope": "pencil.flows.write",
       "readOnly": false,
@@ -858,6 +870,58 @@
           "facts": {
             "measure": 1,
             "service": "pencil.forms"
+          }
+        }
+      ],
+      "target": {
+        "kind": "flow",
+        "id": {
+          "$from": "create",
+          "pointer": "/id"
+        }
+      }
+    },
+    {
+      "id": "record-test-response",
+      "tool": "pencil.flows.record_test_response",
+      "args": {
+        "flowId": {
+          "$from": "create",
+          "pointer": "/id"
+        },
+        "revisionId": {
+          "$from": "publish",
+          "pointer": "/revision/id"
+        },
+        "expected_revision": {
+          "$from": "publish",
+          "pointer": "/revision/id"
+        },
+        "answers": [
+          {
+            "stepId": {
+              "$from": "read-created",
+              "pointer": "/steps/0/id"
+            },
+            "value": {
+              "$from": "read-created",
+              "pointer": "/choices/0/id"
+            }
+          },
+          {
+            "stepId": {
+              "$from": "read-created",
+              "pointer": "/steps/1/id"
+            },
+            "value": "Use larger signs at the collection counter."
+          }
+        ]
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
           }
         }
       ],
