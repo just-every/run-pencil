@@ -98,6 +98,8 @@ contract('RSLT-002', 'counts the validated final path once and keeps skipped, ex
   const draft = await f.draft()
   expect(draft.flow).toMatchObject({ currentPublishedRevisionId: f.publicFlow.revision.id, hasUnpublishedChanges: false })
   expect(draft.revision.id).not.toBe(f.publicFlow.revision.id)
+  const listed = await ok<Array<{ id: string }>>('/api/app/dashboard?status=open')
+  expect(listed.find(item => item.id === f.flow.id)).toMatchObject({ currentPublishedRevisionId: f.publicFlow.revision.id, hasUnpublishedChanges: false })
   await ok(`${f.path}/publish`, { expectedVersion: draft.flow.draftVersion })
   const fresh = await f.start()
   expect((await f.draft()).flow).toMatchObject({ currentPublishedRevisionId: fresh.revisionId })

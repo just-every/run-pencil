@@ -97,7 +97,7 @@ export class FlowRepository {
     const where = status
       ? and(eq(flows.workspaceId, workspaceId), eq(flows.status, status))
       : and(eq(flows.workspaceId, workspaceId), ne(flows.status, 'archived'))
-    return this.database.select({ flow: flows, publishedId: flowRevisions.id }).from(flows)
+    return this.database.select({ flow: flows, publishedId: sql<string | null>`${flowRevisions.id}`.as('published_id') }).from(flows)
       .leftJoin(flowRevisions, and(eq(flowRevisions.flowId, flows.id), eq(flowRevisions.state, 'published'), eq(flowRevisions.isCurrent, true)))
       .where(where).orderBy(desc(flows.lastActivityAt))
   }
@@ -204,10 +204,12 @@ export class FlowRepository {
       .orderBy(desc(flowRevisions.number)).limit(1)
     // Drafts are mutable: their version, steps, choices and rules must share the
     // same D1 transaction rather than combining independently timed reads.
-    const [flowRows, revisionRows, steps, choiceRows, rules] = await this.database.batch([
-      this.database.select({ flow: flows, published: { id: flowRevisions.id, formSettingsJson: flowRevisions.formSettingsJson } }).from(flows)
-        .leftJoin(flowRevisions, and(eq(flowRevisions.flowId, flows.id), eq(flowRevisions.state, 'published'), eq(flowRevisions.isCurrent, true)))
-        .where(and(eq(flows.id, flowId), eq(flows.workspaceId, workspaceId))),
+    // Keep the two id columns in separate batch results. D1 names both "id" in a join.
+    const [flowRows, publications, revisionRows, steps, choiceRows, rules] = await this.database.batch([
+      this.database.select().from(flows).where(and(eq(flows.id, flowId), eq(flows.workspaceId, workspaceId))),
+      this.database.select({ id: flowRevisions.id, formSettingsJson: flowRevisions.formSettingsJson }).from(flowRevisions)
+        .innerJoin(flows, eq(flows.id, flowRevisions.flowId))
+        .where(and(eq(flows.id, flowId), eq(flows.workspaceId, workspaceId), eq(flowRevisions.state, 'published'), eq(flowRevisions.isCurrent, true))),
       this.database.select().from(flowRevisions).where(inArray(flowRevisions.id, ownedDrafts)).orderBy(desc(flowRevisions.number)),
       this.database.select().from(flowSteps).where(inArray(flowSteps.revisionId, ownedDrafts)).orderBy(flowSteps.position),
       this.database.select({ choice: choiceOptions }).from(choiceOptions)
@@ -216,7 +218,7 @@ export class FlowRepository {
       this.database.select().from(flowBranchRules).where(inArray(flowBranchRules.revisionId, ownedDrafts))
         .orderBy(flowBranchRules.sourceStepStableId, flowBranchRules.position),
     ])
-    return { flow: flowRows[0]?.flow, published: flowRows[0]?.published, revision: revisionRows[0], steps, choices: choiceRows.map(row => row.choice), rules }
+    return { flow: flowRows[0], published: publications[0], revision: revisionRows[0], steps, choices: choiceRows.map(row => row.choice), rules }
   }
 
   async updateDraftStep(input: DraftVersion & {
