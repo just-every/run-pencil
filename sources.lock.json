@@ -7593,7 +7593,7 @@
       "executable": false
     },
     "src/core/features/results/ui/ResultsPage.tsx": {
-      "sha256": "d0e5155c5fb0fc8f558b0ba9ffae6591c2999097edf269e43064b52985ebf0a0",
+      "sha256": "9cf020fbee58dd3c0f740d30a6fe3201a70102f4abfb722953cc0cadb6b99d55",
       "executable": false
     },
     "src/core/features/results/ui/RevisionComparison.tsx": {
@@ -9001,7 +9001,7 @@
       "executable": false
     },
     "tests/e2e/imported-results.spec.ts": {
-      "sha256": "253c8b28fc7d94dacf52aeb7afa4e9cbc7167b46c41c4152e7abcf60f6dfc6b9",
+      "sha256": "970a8b85b708ebfa9b486b685d73427964469ba36ad245d3b7b1a2088476367e",
       "executable": false
     },
     "tests/e2e/input-boundary.spec.ts": {
@@ -9197,7 +9197,7 @@
       "executable": false
     },
     "tests/e2e/signup-import.spec.ts": {
-      "sha256": "495f59ca28e3c5465d9b5161699538df0dadcb5d3ed17d0fc0fe4ef3fb1f42d7",
+      "sha256": "664e5c0061d2d980a7d4524ebde37733456d1875bb46283a8fea038b64f52e77",
       "executable": false
     },
     "tests/e2e/site-hero.spec.ts": {

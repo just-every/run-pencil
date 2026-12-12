@@ -39,7 +39,9 @@ export function ResultsPage() {
   const [exportSlot, setExportSlot] = useState<HTMLDivElement | null>(null)
 
   const currentRevision = revisions.find(revision => revision.isCurrent)
-  const canTest = results && results.flow.status !== 'archived' && currentRevision?.id === results.revision.id && selectedRevision !== 'all'
+  const privateHistory = results?.flow.status === 'draft'
+  const revisionLabel = privateHistory ? 'Imported revision' : 'Published revision'
+  const canTest = results && !privateHistory && results.flow.status !== 'archived' && currentRevision?.id === results.revision.id && selectedRevision !== 'all'
   const unpublished = metadataLoaded && revisions.length === 0
   const selectionKey = JSON.stringify({...responseFilter,offset:undefined})
   useEffect(() => {
@@ -94,8 +96,9 @@ export function ResultsPage() {
       <header className="results-heading">
         <div className="results-heading__nav"><Link className="quiet-button focus-ring" to="/app"><ArrowLeft aria-hidden="true" size={16} /> All flows</Link><Link className="secondary-button focus-ring" to="/app/flows/$flowId/builder" params={{ flowId }}><PencilLine aria-hidden="true" size={15} /> Builder</Link></div>
         <h1 id="results-title" className="display">{results?.flow.title ?? 'Results'}</h1>
+        {privateHistory && <p>Private history · This draft has not been published.</p>}
         {unpublished || error?.notFound ? null : <div className="results-heading__tools">
-          <label className="inspector-field">Published revision<select aria-label="Published revision" className="text-input" value={selectedRevision ?? ''} onChange={(event) => { setSelectedRevision(event.target.value || undefined); setTesting(false); setTestSaved(false) }}><option value="">Current published revision</option><option value="all">All published revisions</option>{revisions.map((revision) => <option key={revision.id} value={revision.id}>Revision {revision.number}{revision.isCurrent ? ' · current' : ''}</option>)}</select></label>
+          <label className="inspector-field">{revisionLabel}<select aria-label={revisionLabel} className="text-input" value={selectedRevision ?? ''} onChange={(event) => { setSelectedRevision(event.target.value || undefined); setTesting(false); setTestSaved(false) }}><option value="">{privateHistory ? 'Imported history' : 'Current published revision'}</option><option value="all">{privateHistory ? 'All imported revisions' : 'All published revisions'}</option>{revisions.map((revision) => <option key={revision.id} value={revision.id}>Revision {revision.number}{revision.isCurrent ? ' · current' : ''}</option>)}</select></label>
           <Link className="secondary-button focus-ring" to="/app/flows/$flowId/inbox" params={{ flowId }}>Submission inbox</Link>
           {canTest ? <button className="secondary-button focus-ring" type="button" aria-expanded={testing} aria-controls={testing ? 'test-response-form' : undefined} onClick={() => { setTesting(value => !value); setTestSaved(false) }}>Record test response</button> : null}
           <div className="results-heading__exports" ref={setExportSlot} />
