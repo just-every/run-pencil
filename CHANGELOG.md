@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.7.14 — 2026-12-12
+
+Move past signups from a CSV into a private draft. Review email, company, invite code, original source and submission time, then check the imported responses in Results. Pencil sends no messages and leaves existing forms unchanged.
+
+No migration. Merge v0.7.14 and repeat the existing deploy. Preserve the database and all prior import records. To move authorized history, choose Import a form → Signup CSV. Reuse the exact file on retry. Publishing remains a separate decision.
+
 ## 0.7.13 — 2026-12-10
 
 A fresh setup can prepare a company-branded waitlist draft with a work-email question. The first screen offers Edit form so the owner can review it before publishing.

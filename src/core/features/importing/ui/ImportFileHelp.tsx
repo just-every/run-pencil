@@ -22,6 +22,14 @@ const googleDefinition = `{
 }`
 
 export function ImportFileHelp({ source }: { source: ImportSource }) {
+  if (source === 'signup-csv') return <div className="import-file-help">
+    <p>Move past signups into a new private draft. Existing forms stay as they are. Nothing goes live and nobody receives a message.</p>
+    <p>Include a heading row, work email and original signup time. Use ISO timestamps with an offset or UTC dates like <code>2026-04-18 13:45:00</code>. Company, invite code and original source are optional.</p>
+    <details><summary className="focus-ring">Example CSV headings</summary>
+      <pre><code>work_email,company,invite_code,created_at,source</code></pre>
+      <p>You can match other headings during review. Exclude private metadata and credentials. Retrying the same file is safe. Check different files for overlap before importing.</p>
+    </details>
+  </div>
   const google = source === 'google-forms'
   return <div className="import-file-help">
     {google ? <>

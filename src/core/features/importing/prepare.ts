@@ -1,3 +1,4 @@
+import { signupColumns, signupDefinition } from './signup-source'
 import { surveyMonkeySource } from './surveymonkey-source'
 import { decodeLogo } from '../brand'
 import type { LinkPreviewUpload } from '../../shared/linkPreview'
@@ -27,18 +28,20 @@ import { canonicalHash } from '../../../base/import-kit/src/provenance/canonical
 export function prepareImport(input: ImportInput, workspaceId: string, hashPayload = canonicalHash) {
   const definitionBytes = Buffer.byteLength(input.definition), csvBytes = Buffer.byteLength(input.csv)
   if (definitionBytes + csvBytes > 8 * 1024 * 1024) throw new ValidationError('Import files exceed the 8 MiB combined upload limit. Nothing was written.')
+  const signup = input.source === 'signup-csv'
   const google = input.source === 'google-forms', monkey = input.source === 'surveymonkey'
-  if (input.source && !['typeform', 'google-forms', 'surveymonkey'].includes(input.source)) throw new ValidationError('Unknown import source.')
+  if (input.source && !['typeform', 'google-forms', 'surveymonkey', 'signup-csv'].includes(input.source)) throw new ValidationError('Unknown import source.')
   if (!google && input.google) throw new ValidationError('Google settings require the Google Forms source.')
   if (google && !input.definition.trim() && !input.csv.trim()) throw new ValidationError('Provide a Google definition or response CSV.')
   let definition: Record<string, any>
-  try { definition = object(JSON.parse(input.definition || (google ? '{}' : ''))) } catch { throw new ValidationError('Form JSON is not valid.') }
+  if (signup) definition = signupDefinition(input)
+  else try { definition = object(JSON.parse(input.definition || (google ? '{}' : ''))) } catch { throw new ValidationError('Form JSON is not valid.') }
   if (!google && !monkey && (!Array.isArray(definition.fields) || typeof definition.title !== 'string' || !definition.title.trim())) throw new ValidationError('Form JSON needs a title and fields array.')
   if (!google && !monkey) for (const key of ['welcome_screens', 'thankyou_screens', 'logic']) if (definition[key] !== undefined && !Array.isArray(definition[key])) throw new ValidationError(`${key} must be an array.`)
   if (definition.hidden !== undefined && (!Array.isArray(definition.hidden) || definition.hidden.some((name: unknown) => typeof name !== 'string'))) throw new ValidationError('Hidden source names must be an array of strings.')
   const plannedAt = input.plannedAt ?? new Date().toISOString()
   const formHash = sha256(input.definition), csvHash = sha256(input.csv), digest = sha256(`${formHash}:${csvHash}`)
-  const namespace = `${monkey ? 'surveymonkey' : google ? 'google-forms' : 'documented-form'}:${digest}`, flowId = stableId(workspaceId, google || monkey ? namespace : digest)
+  const namespace = `${signup ? 'signup-csv' : monkey ? 'surveymonkey' : google ? 'google-forms' : 'documented-form'}:${digest}`, flowId = stableId(workspaceId, signup || google || monkey ? namespace : digest)
   const googleParsed = google ? googleSource(input, definition, namespace) : undefined
   const monkeyParsed = monkey ? surveyMonkeySource(input, definition, namespace) : undefined
   const normalizedCsv = monkeyParsed?.csv ?? input.csv
@@ -64,7 +67,7 @@ export function prepareImport(input: ImportInput, workspaceId: string, hashPaylo
   errors.push(...(firstRow?.errors ?? []))
   function* admittedRows() { for (const row of csv) { if (row.row - 1 > limits.responses.perRevision) throw new ValidationError('CSV exceeds the configured responses-per-revision limit. Nothing was written.'); yield row } }
   const forbiddenColumns = headers.flatMap((header, column) => forbiddenSource(header, forbidden) || googleParsed?.hardColumns.has(column) ? [column] : [])
-  const columns = input.columns?.map(column => ({ ...column })) ?? monkeyParsed?.columns ?? googleParsed?.columns ?? suggestColumns(headers, form, forbiddenColumns)
+  const columns = input.columns?.map(column => ({ ...column })) ?? monkeyParsed?.columns ?? googleParsed?.columns ?? (signup ? signupColumns(headers, form) : suggestColumns(headers, form, forbiddenColumns))
   if (columns.length !== headers.length || new Set(columns.map(c => c.column)).size !== headers.length || columns.some(c => c.column < 0 || c.column >= headers.length)) throw new ValidationError('Review exactly one mapping for each CSV column.')
   if (google) {
     const assigned = new Set<string>()
@@ -88,10 +91,18 @@ export function prepareImport(input: ImportInput, workspaceId: string, hashPaylo
   const responses = responseStore()
   const time = googleParsed ? googleTime(input.csv, columns, input.google ?? {}, googleParsed.review) : undefined
   if (googleParsed) form.report.push({ location: '/google/interpretation', label: 'Google response interpretation', sourceType: 'operator settings', state: 'changed', change: `${googleParsed.review.dateOrder ?? 'Date order required'} · ${googleParsed.review.timeZone ?? 'Sheet time zone required'}`, reason: 'Sheet timestamps use this explicit zone and reviewed date order. Ambiguous and nonexistent local times are refused. Checkbox answers require unambiguous whole option labels.' })
+  const signupPreview: ParsedResponse[] = []
+  const requiredEmail = signup ? form.steps.find(step => step.questionType === 'email') : undefined
   for (const response of mapResponses(admittedRows(), headers, form, columns, errors, forbiddenColumns, time ? { time, dateOrder: googleParsed!.review.dateOrder } : undefined)) {
     if(monkeyParsed && Object.keys(monkeyParsed.contexts[response.row-2]?.hidden ?? {}).length) response.context=monkeyParsed.contexts[response.row-2]
+    if (requiredEmail && !response.answers[requiredEmail.id]) {
+      errors.push({ row: response.row, column: requiredEmail.prompt, message: 'Map a nonempty work email for each signup.' })
+      continue
+    }
+    if (signup && signupPreview.length < 2) signupPreview.push(response)
     responses.add(response)
   }
+  if (signup && !responses.length && !errors.length) throw new ValidationError('Include at least one signup after the CSV headings.')
   form.report.push({ location: '/custody', label: 'Original files', sourceType: 'artifact', state: 'unsupported', change: 'Original bytes not retained', reason: 'Only source hashes, safe mapping records and imported answers are retained. Keep your original files privately; hidden and network/IP values are discarded.' })
   form.report.push({ location: '/responses/identity', label: 'Response identity', sourceType: 'CSV rows', state: 'changed', change: 'Anonymous imported responses', reason: 'File digest and row position recognize exact repeat files. Different exports are not deduplicated across files; no contacts, sessions or effects are created.' })
   const source: SourceBundle = { records: [], artifacts: [{ name: 'form.json', sha256: formHash, size: definitionBytes, original: { status: 'unavailable', reason: 'not-supplied' } }, ...(csvBytes ? [{ name: monkey ? 'responses-bulk.json' : 'responses.csv', sha256: csvHash, size: csvBytes, original: { status: 'unavailable' as const, reason: 'not-supplied' as const } }] : [])], diagnostics: [] }
@@ -111,5 +122,5 @@ export function prepareImport(input: ImportInput, workspaceId: string, hashPaylo
   // Invalid rows retain locations and diagnostics, never unreviewed or skipped values.
   const { rejected, rowErrors } = errors.finish()
   source.records = sourceRecords(formRecord,responses,rejected,csvHash,hashPayload,monkey ? 'responses-bulk.json' : 'responses.csv')
-  return { ...(monkey ? {sourceName:'surveymonkey' as const} : {}), ...(googleParsed ? { sourceName: 'google-forms' as const, google: googleParsed.review } : {}), plannedAt, form, previewUpload, flowId, namespace, digest, source, effects, headers, columns, forbiddenColumns, rowErrors, responseCount: responses.length, mapping: { version: mappingVersion, map: (r: SourceRecord) => ({ effects: effectFor(r), unmapped: r.kind === 'form' ? form.report.filter(i => i.state !== 'imported').map(i => ({ field: i.location, reason: i.reason })) : [], ...(r.kind === 'rejected-row' ? { rejection: 'CSV row is invalid; inspect every listed row error.' } : {}) }) } }
+  return { ...(signup ? { sourceName: 'signup-csv' as const, signupPreview } : {}), ...(monkey ? {sourceName:'surveymonkey' as const} : {}), ...(googleParsed ? { sourceName: 'google-forms' as const, google: googleParsed.review } : {}), plannedAt, form, previewUpload, flowId, namespace, digest, source, effects, headers, columns, forbiddenColumns, rowErrors, responseCount: responses.length, mapping: { version: mappingVersion, map: (r: SourceRecord) => ({ effects: effectFor(r), unmapped: r.kind === 'form' ? form.report.filter(i => i.state !== 'imported').map(i => ({ field: i.location, reason: i.reason })) : [], ...(r.kind === 'rejected-row' ? { rejection: 'CSV row is invalid; inspect every listed row error.' } : {}) }) } }
 }

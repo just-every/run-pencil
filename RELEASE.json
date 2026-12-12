@@ -1,44 +1,29 @@
 {
-  "version": "0.7.13",
-  "previousVersion": "0.7.12",
-  "date": "2026-12-10",
+  "version": "0.7.14",
+  "previousVersion": "0.7.13",
+  "date": "2026-12-12",
   "contractChanges": {
-    "DASH-001": {
+    "IMPORT-002": {
       "change": "changed",
-      "summary": "Company setup can prepare an editable waitlist draft.",
-      "was": "Company setup generated an editable published customer feedback form.",
-      "now": "An explicit waitlist setup answer generates one private waitlist draft with an Edit form action. Standard company setup still generates a published customer feedback form."
-    },
-    "FLOW-001": {
-      "change": "changed",
-      "summary": "The first waitlist can be reviewed before it is published.",
-      "was": "Company setup created a published revision alongside the first editable draft.",
-      "now": "Company setup creates only a draft revision for a waitlist. The standard feedback form starts with both revisions."
+      "summary": "Review signup history directly from a CSV.",
+      "was": "Response imports required an export in a supported provider format.",
+      "now": "Signup CSV maps ordinary columns and previews historical responses before the existing private preparation and undo flow."
     }
   },
   "proseChanges": [
     {
-      "document": "README.md",
-      "section": "Run it on your computer",
-      "change": "changed",
-      "date": "2026-12-10",
-      "summary": "The setup guide describes preparing a waitlist draft from company answers.",
-      "was": "Company setup published an anonymous feedback form on a fresh install.",
-      "now": "Set company.firstForm to \"waitlist\" when the company collects waitlist sign-ups. The owner can edit the draft from the first screen and publish after review."
-    },
-    {
       "document": "AGENTS.md",
       "section": "Working on Pencil",
+      "date": "2026-12-12",
       "change": "changed",
-      "date": "2026-12-10",
-      "summary": "The setup guide describes preparing a waitlist draft from company answers.",
-      "was": "Company setup published an anonymous feedback form on a fresh install.",
-      "now": "Set company.firstForm to \"waitlist\" when the company collects waitlist sign-ups. The owner can edit the draft from the first screen and publish after review."
+      "summary": "Review signup history directly from a CSV.",
+      "was": "Response imports required an export in a supported provider format.",
+      "now": "Signup CSV maps ordinary columns and previews historical responses before the existing private preparation and undo flow."
     }
   ],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "publicReleaseNotes": "A fresh setup can prepare a company-branded waitlist draft with a work-email question. The first screen offers Edit form so the owner can review it before publishing.",
-  "agentUpdateInstructions": "Merge v0.7.13 and repeat the existing deploy. For a fresh setup that collects waitlist sign-ups, pass company.firstForm as \"waitlist\" in the deploy answers. Preserve all existing forms, answers, and home selections."
+  "publicReleaseNotes": "Move past signups from a CSV into a private draft. Review email, company, invite code, original source and submission time, then check the imported responses in Results. Pencil sends no messages and leaves existing forms unchanged.",
+  "agentUpdateInstructions": "Merge v0.7.14 and repeat the existing deploy. Preserve the database and all prior import records. To move authorized history, choose Import a form → Signup CSV. Reuse the exact file on retry. Publishing remains a separate decision."
 }

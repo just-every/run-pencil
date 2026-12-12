@@ -65,6 +65,13 @@ List new Markdown in `docs/site.json` as a page or GitHub-only file.
   Company setup otherwise publishes anonymous feedback at `/`. Without
   company content the owner finishes `/setup`. Keep the first-run insert
   atomic and preserve established workspaces.
+- For an authorized export of past signups, use **Import a form → Signup CSV**.
+  Map work email and the original timestamp. Match optional company, invite code
+  and source columns, then check the preview. The import creates a separate
+  private draft and closed history. Leave any current form and site unchanged.
+  Read back in Results. Retry with the identical file or continue from Import
+  history. Reconcile overlapping exports before importing. Use Undo import on
+  the matching job before editing its draft.
 - Read `CONTRACT.md`, `BASELINE.md`, and `OPERATIONS.md` for Pencil's guarantees
   and commands. Keep clause IDs stable. Regenerate the contract views for
   changed IDs with `node scripts/contract-docs.mjs write CLAUSE`, then run

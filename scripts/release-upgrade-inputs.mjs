@@ -176,7 +176,7 @@ async function upgradeFrom(root, previous, release, run) {
   const upgradeDirectory = resolve(root, 'tests/runtime/upgrades')
   // These additive changes can load the same representative forms, responses
   // and workflows. In 0.7.12, older responses default to ordinary responses.
-  const fixtureVersion = ['0.7.3', '0.7.4', '0.7.5', '0.7.6', '0.7.7', '0.7.8', '0.7.9', '0.7.10', '0.7.11', '0.7.12'].includes(previous) ? '0.7.2' : previous
+  const fixtureVersion = ['0.7.3', '0.7.4', '0.7.5', '0.7.6', '0.7.7', '0.7.8', '0.7.9', '0.7.10', '0.7.11', '0.7.12', '0.7.13'].includes(previous) ? '0.7.2' : previous
   const fixture = join(upgradeDirectory, `${fixtureVersion}.sql`)
   const metadata = join(upgradeDirectory, `${fixtureVersion}.json`)
   const fixtureText = await readFile(fixture, 'utf8')

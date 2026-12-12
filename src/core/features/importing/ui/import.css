@@ -24,3 +24,9 @@
 .import-history > h2 { margin: 0 0 10px; font-size: 28px; line-height: 1.1; }
 .import-history > p { max-width: 64ch; color: var(--muted); line-height: 1.55; }
 @media (max-width: 620px) { .import-form { padding: 20px; } }
+.signup-preview > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 12px; }
+.signup-preview article { padding: 16px; overflow-wrap: anywhere; }
+.signup-preview dl { margin-bottom: 0; }
+.signup-preview dl div { display: grid; grid-template-columns: 40% 1fr; gap: 8px; margin-top: 6px; }
+.signup-preview dt { color: var(--muted); }
+.signup-preview dd { margin: 0; }
