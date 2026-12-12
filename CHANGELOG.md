@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.7.15 — 2026-12-12
+
+Managers can now find the current published revision from the form list or draft and read the answers against the original questions, even after a draft edit or collection closes. Private imports stay separate.
+
+No migration. Merge v0.7.15 and repeat the existing deploy. Preserve all forms and responses. Use flow.currentPublishedRevisionId from pencil.flows.read as revisionId for pencil.flows.results. Publishing still requires the existing policy and approvals.
+
 ## 0.7.14 — 2026-12-12
 
 Move past signups from a CSV into a private draft. Review email, company, invite code, original source and submission time, then check the imported responses in Results. Pencil sends no messages and leaves existing forms unchanged.

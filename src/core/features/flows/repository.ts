@@ -97,7 +97,9 @@ export class FlowRepository {
     const where = status
       ? and(eq(flows.workspaceId, workspaceId), eq(flows.status, status))
       : and(eq(flows.workspaceId, workspaceId), ne(flows.status, 'archived'))
-    return this.database.select().from(flows).where(where).orderBy(desc(flows.lastActivityAt))
+    return this.database.select({ flow: flows, publishedId: flowRevisions.id }).from(flows)
+      .leftJoin(flowRevisions, and(eq(flowRevisions.flowId, flows.id), eq(flowRevisions.state, 'published'), eq(flowRevisions.isCurrent, true)))
+      .where(where).orderBy(desc(flows.lastActivityAt))
   }
 
   async latestAnalysis(workspaceId: string, flowId: string) {
@@ -203,7 +205,9 @@ export class FlowRepository {
     // Drafts are mutable: their version, steps, choices and rules must share the
     // same D1 transaction rather than combining independently timed reads.
     const [flowRows, revisionRows, steps, choiceRows, rules] = await this.database.batch([
-      this.database.select().from(flows).where(and(eq(flows.id, flowId), eq(flows.workspaceId, workspaceId))),
+      this.database.select({ flow: flows, published: { id: flowRevisions.id, formSettingsJson: flowRevisions.formSettingsJson } }).from(flows)
+        .leftJoin(flowRevisions, and(eq(flowRevisions.flowId, flows.id), eq(flowRevisions.state, 'published'), eq(flowRevisions.isCurrent, true)))
+        .where(and(eq(flows.id, flowId), eq(flows.workspaceId, workspaceId))),
       this.database.select().from(flowRevisions).where(inArray(flowRevisions.id, ownedDrafts)).orderBy(desc(flowRevisions.number)),
       this.database.select().from(flowSteps).where(inArray(flowSteps.revisionId, ownedDrafts)).orderBy(flowSteps.position),
       this.database.select({ choice: choiceOptions }).from(choiceOptions)
@@ -212,7 +216,7 @@ export class FlowRepository {
       this.database.select().from(flowBranchRules).where(inArray(flowBranchRules.revisionId, ownedDrafts))
         .orderBy(flowBranchRules.sourceStepStableId, flowBranchRules.position),
     ])
-    return { flow: flowRows[0], revision: revisionRows[0], steps, choices: choiceRows.map(row => row.choice), rules }
+    return { flow: flowRows[0]?.flow, published: flowRows[0]?.published, revision: revisionRows[0], steps, choices: choiceRows.map(row => row.choice), rules }
   }
 
   async updateDraftStep(input: DraftVersion & {

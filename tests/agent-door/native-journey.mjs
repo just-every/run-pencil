@@ -103,7 +103,16 @@ export async function afterStep(context) {
     ensure(draft.flow.status === expected, 'The native form lifecycle did not change as proposed.')
     const publicResponse = await personRequest(context, `/api/public/flows/${encodeURIComponent(draft.flow.slug)}`)
     ensure(publicResponse.status === (expected === 'open' ? 200 : expected === 'closed' ? 409 : 404), 'The respondent door disagrees with native form status.')
-    await publicResponse.body?.cancel()
+    const publication = draft.flow.currentPublishedRevisionId
+    if (expected === 'open') {
+      ensure(publication === (await publicResponse.json()).revision.id, 'Manager publication differs from the respondent form.')
+    } else {
+      await publicResponse.body?.cancel()
+      if (expected === 'closed') {
+        const results = output(await context.tool('pencil.flows.results', { flowId, revisionId: publication }))
+        ensure(publication && results.questions.some(question => question.revisionId === publication), 'A closed form must retain its published results.')
+      } else ensure(publication === null, 'An archived form still advertises a current publication.')
+    }
   }
   const held = phase === 'held' && step.expect.some(item => item.class !== 'standard')
   await nativeAttribution(context, flowId, args.idempotency_key, held)

@@ -53,7 +53,7 @@ contract(['IMPORT-001', 'IMPORT-002', 'IMPORT-003', 'IMPORT-004'], 'signup CSV k
   expect(await allStoredData()).not.toContain('192.0.2.83')
   const path = `/api/app/flows/${review.flowId}`
   const draft = await (await owner.call(path + '/draft')).json() as { flow: { slug: string; status: string } }
-  expect(draft.flow.status).toBe('draft')
+  expect(draft.flow).toMatchObject({ status: 'draft', currentPublishedRevisionId: null })
   expect((await owner.call('/api/public/flows/' + draft.flow.slug, undefined, { auth: false })).status).toBe(404)
   expect((await owner.call(path + '/ledger', undefined, { auth: false })).status).toBe(401)
   expect(await (await owner.call(path + '/results')).json()).toMatchObject({ importedResponses: 2, starts: 0, liveCompletedResponses: 0 })

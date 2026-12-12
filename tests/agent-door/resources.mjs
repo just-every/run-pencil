@@ -1,3 +1,4 @@
+import { checkPublishedFeedback } from './published-feedback.mjs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
@@ -98,6 +99,7 @@ export async function checkPencilResources(root, declaration) {
     const unauthorized = await mcp('resources/read', { uri: links[0].uri }, stranger)
     assert.equal(unauthorized.response.status, 401)
     assert.equal(unauthorized.body.result, undefined)
+    await checkPublishedFeedback({ mcp, post, reader: await accessToken(context, { scope: 'pencil.flows.read' }) })
     const current = await hosted.fetch(`api/app/flows/${record.id}/draft`, { headers: { Cookie: cookie } })
     assert.equal(current.status, 200)
     await proveRelayPrivacy({ hosted, post, sign, cookie, context, mcp, draft: await current.json() })

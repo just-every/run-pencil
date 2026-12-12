@@ -122,8 +122,10 @@ export class FlowService {
 
   async listDashboard(workspaceId: string, status?: 'draft' | 'open' | 'closed' | 'archived') {
     const dashboardFlows = await this.repository.listDashboardFlows(workspaceId, status)
-    return Promise.all(dashboardFlows.map(async (flow) => {
-      const publishedRevision = await this.repository.findCurrentPublishedRevision(flow.id)
+    return Promise.all(dashboardFlows.map(async ({ flow: listed, publishedId }) => {
+      const snapshot = publishedId ? await this.requireDraftSnapshot(workspaceId, listed.id) : null
+      const flow = snapshot ? snapshot.flow : listed
+      const publishedRevision = snapshot?.published
       const result = publishedRevision ? await this.responseRepository.getDashboardCounts(publishedRevision.id) : undefined
       return {
         id: flow.id,
@@ -131,7 +133,7 @@ export class FlowService {
         title: flow.title,
         status: flow.status,
         draftVersion: flow.draftVersion,
-        hasUnpublishedChanges: await this.hasUnpublishedChanges(workspaceId, flow.id),
+        ...await this.publicationState(snapshot),
         lastActivityAt: flow.lastActivityAt,
         analysis: await this.repository.latestAnalysis(workspaceId, flow.id),
         completedResponses: result?.completedResponses ?? 0,
@@ -218,10 +220,10 @@ export class FlowService {
   }
 
   private async requireDraftSnapshot(workspaceId: string, flowId: string) {
-    const { flow, revision, steps, choices, rules } = await this.repository.getWorkspaceDraftSnapshot(workspaceId, flowId)
+    const { flow, published, revision, steps, choices, rules } = await this.repository.getWorkspaceDraftSnapshot(workspaceId, flowId)
     if (!flow) throw new NotFoundError('The requested flow does not exist in this workspace.')
     if (!revision) throw new NotFoundError('The requested flow has no editable draft.')
-    return { flow, revision, steps, choices, rules }
+    return { flow, published, revision, steps, choices, rules }
   }
 
   private builderDraft({ flow, revision, steps, choices, rules }: Awaited<ReturnType<FlowService['requireDraftSnapshot']>>) {
@@ -229,21 +231,25 @@ export class FlowService {
     return { formSettings: formSettings(revision.formSettingsJson), branchSelection: evaluateFlowPolicies(this.policyConfiguration)['flow.branch-selection.v1'], flow, revision: this.publicRevision(revision), steps: publicSteps(steps).map(step => ({ ...step, generated: generatedStepIds.has(step.id) })), choices: publicChoices(steps, choices), branchRules: publicRules(rules) }
   }
 
-  private async hasUnpublishedChanges(workspaceId: string, flowId: string) {
-    const published = await this.repository.findCurrentPublishedRevision(flowId)
-    if (!published) return false
-    const [draft, steps, rules] = await Promise.all([
-      this.requireDraftSnapshot(workspaceId, flowId),
+  private async publicationState(draft: Awaited<ReturnType<FlowService['requireDraftSnapshot']>> | null) {
+    if (!draft?.published) return { currentPublishedRevisionId: null, hasUnpublishedChanges: false }
+    const { flow, published } = draft
+    const [steps, rules] = await Promise.all([
       this.repository.getSteps(published.id),
       this.repository.getBranchRules(published.id),
     ])
     const choices = await this.repository.getChoices(steps.map(step => step.id))
-    return draft.revision.formSettingsJson !== published.formSettingsJson || structureContent(draft.steps, draft.choices, draft.rules) !== structureContent(steps, choices, rules)
+    return {
+      // Private import history also has a current revision in storage.
+      currentPublishedRevisionId: flow.status === 'open' || flow.status === 'closed' ? published.id : null,
+      hasUnpublishedChanges: draft.revision.formSettingsJson !== published.formSettingsJson || structureContent(draft.steps, draft.choices, draft.rules) !== structureContent(steps, choices, rules),
+    }
   }
 
   async getBuilderDraft(workspaceId: string, flowId: string) {
-    const draft = this.builderDraft(await this.requireDraftSnapshot(workspaceId, flowId))
-    return { ...draft, flow: { ...draft.flow, hasUnpublishedChanges: await this.hasUnpublishedChanges(workspaceId, flowId) } }
+    const snapshot = await this.requireDraftSnapshot(workspaceId, flowId)
+    const draft = this.builderDraft(snapshot)
+    return { ...draft, flow: { ...draft.flow, ...await this.publicationState(snapshot) } }
   }
 
   async updateFormSettings(input: {operatorId?:string;workspaceId:string;flowId:string;expectedVersion:number;settings:FormSettings}) {
