@@ -1573,7 +1573,7 @@
       "executable": false
     },
     "scripts/browser-evidence.mjs": {
-      "sha256": "b612b3ace9034bf728d0ea73f7cc180f821e42a1e1bb03b72079056421fbd642",
+      "sha256": "fb33f7687f610f0e64abfc858c4c0dee5f6df68352d4b386a17f399a63d3ce97",
       "executable": false
     },
     "scripts/build-delivery-artifact.mjs": {
@@ -2580,6 +2580,10 @@
       "sha256": "32f684ae5b63249c5122bb3d0f41618815e5bf34b2fa7f906d8af061820d24b9",
       "executable": false
     },
+    "scripts/mobile-timing.mjs": {
+      "sha256": "54c8b4809e167db90f77149982f536c7dfc371a1205de7824b0cbdc722a95694",
+      "executable": false
+    },
     "scripts/operations-config.mjs": {
       "sha256": "4849014af8f388c95bcc26e034f6c63c70440b541b6be9354d46b6edfd97326a",
       "executable": false
@@ -2617,7 +2621,7 @@
       "executable": false
     },
     "scripts/run-browser-checks.mjs": {
-      "sha256": "33f83462e55c2613842e0c8dcebf7c5beb56f56412358a4911eb7e289c3c52af",
+      "sha256": "673c6ce760e1bd66962e143273537a0c792e807c75d4d920e32362f2a1396abc",
       "executable": false
     },
     "scripts/run-contract-lane.mjs": {
@@ -9033,7 +9037,7 @@
       "executable": false
     },
     "tests/e2e/ledger-filters.spec.ts": {
-      "sha256": "c273ca44cebf297906f7c9d920085e1bba0812f3ce2e29e044e8cc63242ac834",
+      "sha256": "728743b21cec696225dbff0268d13b813845938ce3dca8a17c3d20f24d39c263",
       "executable": false
     },
     "tests/e2e/link-preview-http.ts": {
@@ -9056,12 +9060,16 @@
       "sha256": "d7a5f311d99f43a31587c757f2c28714432866d1060d3f30fc5f5f959bba595a",
       "executable": false
     },
+    "tests/e2e/mobile-steps.ts": {
+      "sha256": "f8f3494b7a007a71b6d84d8d5e0baa20ca71a571bb49d3e37ea7049519519e73",
+      "executable": false
+    },
     "tests/e2e/new-question-types.spec.ts": {
       "sha256": "e513256270b79ed3cc09f3211040d997a9ba04530b77ea649637d3bf22acb31a",
       "executable": false
     },
     "tests/e2e/notifications.spec.ts": {
-      "sha256": "fccf8cadb360a2397305bfbdf5d60db9ad58e7dde00d5bb3be6e8e6dee900f97",
+      "sha256": "8f9a1c11ca4ce0d25ed26a314d59d5caf1dcc5b3aa7d2ec0b465330951f7a0da",
       "executable": false
     },
     "tests/e2e/operator-custody.spec.ts": {

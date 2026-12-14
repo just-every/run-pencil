@@ -2,17 +2,19 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
+import { mobileScenario } from './mobile-timing.mjs'
 import { playwrightPassedTests } from './contract-evidence.mjs'
 
 export async function runPlaywrightJson(root, { project, shard } = {}) {
+  const timing = project === 'mobile'
   const directory = await mkdtemp(join(tmpdir(), 'pencil-browser-contract-coverage-'))
   const output = join(directory, 'results.json')
   try {
     const result = await new Promise((resolveResult, reject) => {
-      const child = spawn(process.execPath, ['scripts/run-browser-checks.mjs', output, ...(project ? [project, String(shard)] : [])], {
+      const child = spawn(process.execPath, ['scripts/run-browser-checks.mjs', output, ...(project ? [project, String(shard)] : []), ...(timing ? ['--mobile-timing'] : [])], {
         cwd: root,
         env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_NAME: output },
-        stdio: ['ignore', 'pipe', 'pipe'],
+        stdio: ['ignore', 'pipe', 'pipe', ...(timing ? [1] : [])],
       })
       // Reporters write their result file; always drain diagnostic stdout so a full pipe cannot stall the child.
       child.stdout.resume()
@@ -40,6 +42,7 @@ export async function runPlaywrightJson(root, { project, shard } = {}) {
               console.error(`Webhook replay (attempt ${attempt + 1}): ${replay}`)
             }
             if (test.status !== 'unexpected') continue
+            if (timing && mobileScenario(test.projectName, suite.file ?? '', spec.title)) continue
             const coordinates = [...(result.error?.stack ?? '').matchAll(/([^\s()]+\/tests\/[^:\s]+):(\d+):(\d+)/g)]
               .map(match => `${match[1]}:${match[2]}:${match[3]}`)
             const location = result.error?.location

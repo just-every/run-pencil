@@ -7,9 +7,11 @@ import { mkdirSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect } from './fixtures'
+import { mobileSteps } from './mobile-steps'
 import { contract } from './contract'
 import { operatorEmail } from './auth-identity'
 contract(['NOTIFY-002','NOTIFY-004','NOTIFY-005','BASE-PUBLIC-003'],'notification preference and failed delivery controls are accessible on desktop and mobile with authenticated results',async({page},info)=>{
+  const measure = mobileSteps(info)
   const cdp=await page.context().newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate:4})
   const capture=process.env.PENCIL_CAPTURE_DIR
   if(capture)mkdirSync(capture,{recursive:true})
@@ -19,7 +21,7 @@ contract(['NOTIFY-002','NOTIFY-004','NOTIFY-005','BASE-PUBLIC-003'],'notificatio
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true)
     await cdp.send('Emulation.setCPUThrottlingRate',{rate:1})
     try {
-      expect((await new AxeBuilder({page}).analyze()).violations).toEqual([])
+      expect((await measure('accessibility', () => new AxeBuilder({page}).analyze())).violations).toEqual([])
       const filename=`${name}-${page.viewportSize()!.width}`
       await page.screenshot({path:capture?join(capture,`${filename}-${info.project.name}.png`):info.outputPath(`${filename}.png`),fullPage:true,scale:'css'})
     } finally {

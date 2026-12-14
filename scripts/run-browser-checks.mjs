@@ -8,10 +8,12 @@ import { browserShards as shards } from './verification-lanes.mjs'
 // reset inside a journey. Local sign-in links share one loopback allowance of
 // 30 per 15 minutes, so each viewport's journeys run in isolated shards, each with
 // its own runtime and empty ledgers. Browser evidence retains every outcome.
-const [output, selectedProject, selectedShard] = process.argv.slice(2)
+const [output, selectedProject, selectedShard, option] = process.argv.slice(2)
 if ((selectedProject || selectedShard) && (!['desktop', 'mobile'].includes(selectedProject) || !Number.isInteger(Number(selectedShard)) || Number(selectedShard) < 1 || Number(selectedShard) > shards)) {
   throw new Error(`A browser lane requires desktop or mobile and shard 1 through ${shards}.`)
 }
+const timing = selectedProject === 'mobile' && option === '--mobile-timing'
+const reporter = timing ? 'json,./scripts/mobile-timing.mjs' : 'json'
 const projects = selectedProject ? [selectedProject] : ['desktop', 'mobile']
 const selectedShards = selectedShard ? [Number(selectedShard)] : Array.from({ length: shards }, (_, index) => index + 1)
 const directory = await mkdtemp(join(process.env.PENCIL_VERIFICATION_TMPDIR ?? tmpdir(), 'pencil-browser-projects-'))
@@ -21,8 +23,8 @@ try {
   for (const project of projects) for (const shard of selectedShards) {
     const file = join(directory,`${project}-${shard}.json`)
     const code = await new Promise((resolve,reject) => {
-      const child = spawn(process.execPath,['node_modules/@playwright/test/cli.js','test',`--project=${project}`,`--shard=${shard}/${shards}`,`--output=test-results/${project}-${shard}`,'--reporter=json'], {
-        env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_NAME:file }, stdio:['ignore','inherit','inherit'],
+      const child = spawn(process.execPath,['node_modules/@playwright/test/cli.js','test',`--project=${project}`,`--shard=${shard}/${shards}`,`--output=test-results/${project}-${shard}`,`--reporter=${reporter}`], {
+        env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_NAME:file }, stdio:['ignore','inherit','inherit', ...(timing ? [3] : [])],
       })
       child.once('error',reject);child.once('close',resolve)
     })

@@ -2,6 +2,7 @@ import { appHeaders } from './api-headers'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
+import { mobileSteps } from './mobile-steps'
 import { contract } from './contract'
 import { expect, test, openMailLink } from './fixtures'
 import { operatorEmail } from './auth-identity'
@@ -18,6 +19,7 @@ import { proveResponseExportAudit } from './audit-export-proof'
 const { SavBufferReader } = createRequire(import.meta.url)('sav-reader') as typeof SavReaderModule
 contract(['LEDG-001', 'LEDG-003', 'LEDG-004', 'LEDG-005', 'FLOW-019', 'IMPORT-003', 'BASE-PUBLIC-003', 'GOV-005'], 'native and imported typed filters download exact JSON, CSV, LEDG-005 XLSX and SPSS response snapshots with readable decisions and compact rows at both widths', async ({ page }, info) => {
   test.setTimeout(180_000)
+  const measure = mobileSteps(info)
   await page.setViewportSize(info.project.name === 'mobile' ? { width: 390, height: 844 } : { width: 1440, height: 900 })
   const email = operatorEmail()
   await page.goto('/signin'); await page.getByLabel('Operator email').fill(email)
@@ -37,7 +39,7 @@ contract(['LEDG-001', 'LEDG-003', 'LEDG-004', 'LEDG-005', 'FLOW-019', 'IMPORT-00
   const ledger = page.getByRole('region', { name: 'Response ledger' })
   const checkLayout = async () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    const violations = (await new AxeBuilder({ page }).include('.operator-content').analyze()).violations
+    const violations = (await measure('accessibility', () => new AxeBuilder({ page }).include('.operator-content').analyze())).violations
     expect(violations.filter(violation => violation.impact === 'serious' || violation.impact === 'critical')).toEqual([])
   }
   await proveResponseExportAudit(page, info, {
@@ -78,7 +80,8 @@ contract(['LEDG-001', 'LEDG-003', 'LEDG-004', 'LEDG-005', 'FLOW-019', 'IMPORT-00
       for (const format of ['JSON', 'CSV']) {
         const download = page.waitForEvent('download')
         await ledger.getByRole('button', { name: `Export ${format}` }).click()
-        const text = await downloadedText(await download)
+        const file = await download
+        const text = await measure('download-stream', () => downloadedText(file))
         if (format === 'JSON') {
           const snapshot = JSON.parse(text)
           expect(snapshot.filter).toMatchObject({ revisionId, source, answerStepId: scenario.stepId(type), answerValue: value })
@@ -106,7 +109,7 @@ contract(['LEDG-001', 'LEDG-003', 'LEDG-004', 'LEDG-005', 'FLOW-019', 'IMPORT-00
         await ledger.getByRole('button', { name: `Export ${format}`, exact: true }).click()
         const file = await download
         expect(file.suggestedFilename()).toMatch(format === 'XLSX' ? /^pencil-responses-[\w.-]+\.xlsx$/ : /^pencil-responses-[\w.-]+\.sav$/)
-        const bytes = await downloadedBytes(file)
+        const bytes = await measure('download-stream', () => downloadedBytes(file))
         if (format === 'XLSX') {
           expect(bytes.subarray(0, 4)).toEqual(Buffer.from('PK\x03\x04', 'latin1'))
           expect(bytes.includes(Buffer.from(`<t xml:space="preserve">${expectedId}</t>`))).toBe(true)
