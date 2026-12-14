@@ -25,6 +25,12 @@ Changing a published flow edits a new draft only. The card shows **Unpublished c
 
 Publishing a new revision affects only people who start afterwards. Someone partway through the older revision finishes that one, and an invitation keeps the revision it was sent for.
 
+### Check the new revision after publishing
+
+After publishing, choose **Copy public link** and open it in a fresh browser profile. Follow the changed path far enough to see the revised question or completion screen. Keep a separate test window open if you also want to check what happens to a response already in progress.
+
+For a publicly reachable Pencil installation, you can open the same link in a [separate Chrome desktop](https://cloudbrowser.tv/browser-in-browser#browser-profiles) while keeping the builder open in your usual browser.
+
 ## The life of a flow
 
 A flow is always in one of four states, shown with a capital letter: **Draft**, **Open**, **Closed** or **Archived**. The dashboard has filter buttons for each, plus **All flows**.
