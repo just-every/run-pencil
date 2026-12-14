@@ -2613,7 +2613,7 @@
       "executable": false
     },
     "scripts/release-upgrade-inputs.mjs": {
-      "sha256": "df93a234d76ca144471c7bbf86d255bc83aabd25a4af5d8c6da259e79956b594",
+      "sha256": "84dc0a7427e6c07bed9b6f97e32ceb9a8a1131eb027d9d7c4d207ecf1c0728e2",
       "executable": false
     },
     "scripts/run-browser-checks.mjs": {
