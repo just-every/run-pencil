@@ -1,5 +1,5 @@
 {
-  "version": "0.7.16",
+  "version": "0.7.17",
   "previousVersion": "0.7.15",
   "date": "2026-12-14",
   "contractChanges": {},
@@ -8,5 +8,5 @@
   "migrations": [],
   "breaking": false,
   "publicReleaseNotes": "Scheduled cleanup now counts each expired respondent session once. Removing saved progress and related records no longer inflates the total. Cleanup continues after a full batch of sessions or saves and signals when more work may remain at the batch limit. Question reach and drop-off counts stay the same.",
-  "agentUpdateInstructions": "Merge v0.7.16 and repeat the existing deploy. Preserve the database and retention settings. Check the next scheduled cleanup totals. Redeploy v0.7.15 to roll back the code. A rollback cannot restore expired records."
+  "agentUpdateInstructions": "Merge v0.7.17 and repeat the existing deploy. Preserve the database and retention settings. Check the next scheduled cleanup totals. Redeploy v0.7.15 to roll back the code. A rollback cannot restore expired records or correct earlier logs."
 }
