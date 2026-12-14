@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.7.16 — 2026-12-14
+
+Scheduled cleanup now counts each expired respondent session once. Removing saved progress and related records no longer inflates the total. Cleanup continues after a full batch of sessions or saves and signals when more work may remain at the batch limit. Question reach and drop-off counts stay the same.
+
+No migration. Merge v0.7.16 and repeat the existing deploy. Preserve the database and retention settings. Check the next scheduled cleanup totals. Redeploy v0.7.15 to roll back the code. A rollback cannot restore expired records.
+
 ## 0.7.15 — 2026-12-12
 
 Managers can now find the current published revision from the form list or draft and read the answers against the original questions, even after a draft edit or collection closes. Private imports stay separate.

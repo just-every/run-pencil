@@ -16,13 +16,13 @@ export async function maintainPencil(environment: WorkerBindings, scheduledTime:
   await platform.databaseBinding.prepare('DELETE FROM access_challenges WHERE expires_at<=?').bind(now).run()
   const totals = { expiredRespondentSessions: 0, expiredOperatorSessions: 0, expiredRateWindows: 0, moreWorkMayRemain: false }
   for (let batch = 0; batch < maximumBatches; batch++) {
-    const respondents = await services.responses.expireSessions(now, batchSize)
+    const { sessions, saves } = await services.responses.expireSessionBatch(now, batchSize)
     const operators = await services.auth.expireSessions(now, batchSize)
     const rates = await services.responses.expireRateWindows(now, batchSize)
-    totals.expiredRespondentSessions += respondents
+    totals.expiredRespondentSessions += sessions
     totals.expiredOperatorSessions += operators
     totals.expiredRateWindows += rates
-    const full = respondents === batchSize || operators === batchSize || rates === batchSize
+    const full = sessions === batchSize || saves === batchSize || operators === batchSize || rates === batchSize
     if (!full) return totals
     if (batch === maximumBatches - 1) totals.moreWorkMayRemain = true
   }

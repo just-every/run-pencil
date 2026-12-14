@@ -102,7 +102,9 @@ export class ResponseService {
 
   async sessionAccessIdentity(sessionId:string,settings:import('../../shared/hiddenFields').FormSettings){return this.access.sessionIdentity(sessionId,settings)}
 
-  async expireSessions(now: string, limit: number) { return this.repository.foldExpiredSessions(now, limit) }
+  expireSessionBatch(now: string, limit: number) { return this.repository.foldExpiredSessions(now, limit) }
+
+  async expireSessions(now: string, limit: number) { return (await this.expireSessionBatch(now, limit)).sessions }
 
   async expireRateWindows(now: string, limit: number) { return this.repository.purgeExpiredRateWindows(now, limit) }
 

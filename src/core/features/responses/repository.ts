@@ -459,10 +459,14 @@ export class ResponseRepository {
         GROUP BY revision_id, furthest_step_id
         ON CONFLICT(revision_id, step_stable_id) DO UPDATE SET dropped = dropped + excluded.dropped, updated_at = excluded.updated_at`).bind(now, now, now, limit),
       this.binding.prepare(`DELETE FROM respondent_session_step_events WHERE session_id IN (${selected})`).bind(now, limit),
-      this.binding.prepare(`DELETE FROM respondent_sessions WHERE id IN (${selected})`).bind(now, limit),
-      this.binding.prepare(`DELETE FROM respondent_saves WHERE session_id IN (SELECT session_id FROM respondent_saves WHERE expires_at<=? AND ${ungovernedSaveSql('respondent_saves.session_id')} ORDER BY expires_at,session_id LIMIT ?)` ).bind(now,limit),
+      this.binding.prepare(`DELETE FROM respondent_sessions WHERE id IN (${selected}) RETURNING 1 AS removed`).bind(now, limit),
+      this.binding.prepare(`DELETE FROM respondent_saves WHERE session_id IN (
+        SELECT session_id FROM respondent_saves WHERE expires_at <= ? AND ${ungovernedSaveSql('respondent_saves.session_id')}
+        ORDER BY expires_at, session_id LIMIT ?
+      ) RETURNING 1 AS removed`).bind(now, limit),
     ])
-    return Math.max(changes(results[2]),changes(results[3]))
+    // D1 meta.changes includes cascades and trigger writes. RETURNING counts only the rows each delete removed directly.
+    return { sessions: results[2].results.length, saves: results[3].results.length }
   }
 
   async purgeExpiredRateWindows(now: string, limit = 1000) {
