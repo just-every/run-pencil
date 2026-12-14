@@ -32,7 +32,7 @@ contract(['INTEG-010', 'INTEG-015', 'INTEG-006'], 'an owner adds a response webh
     await expect(hooks.getByText(/webhook\.test/).first()).toBeVisible()
     await page.reload(); await expect(hooks.getByText(address)).toBeVisible(); await expect(hooks.getByTestId('webhook-secret')).toHaveCount(0)
     expect(await page.content()).not.toContain(shown)
-    db.prepare("UPDATE response_webhook_endpoints SET state='disabled',disabled_at=?,disabled_reason='No delivery was confirmed for 24 hours (11 failed attempts in a row). Fix the receiver, then resume the endpoint.',failure_streak=11").run(new Date().toISOString())
+    db.prepare("UPDATE response_webhook_endpoints SET state='disabled',disabled_at=?,disabled_reason='No delivery was confirmed for 24 hours (11 failed attempts in a row). Fix the receiver, then resume the endpoint.',failure_streak=11 WHERE flow_id = ?").run(new Date().toISOString(), flow.id)
     await page.reload(); await expect(page.getByRole('alert', { name: 'Integration delivery alerts' })).toContainText('is disabled')
     await expect(hooks.getByText(/Disabled: No delivery was confirmed for 24 hours/)).toBeVisible()
     for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
@@ -45,7 +45,8 @@ contract(['INTEG-010', 'INTEG-015', 'INTEG-006'], 'an owner adds a response webh
     // INTEG-015: five responses collected while the receiver is down are five failed deliveries with an alert; repairing the receiver and replaying confirms each once.
     const revision = db.prepare('SELECT id, flow_id AS flowId FROM flow_revisions WHERE flow_id = ? LIMIT 1').get(flow.id) as { id: string; flowId: string }
     const workspace = db.prepare('SELECT workspace_id AS id FROM flows WHERE id = ?').get(flow.id) as { id: string }
-    const stamp = new Date().toISOString(), responses = Array.from({ length: 5 }, (_, index) => `synthetic-pencil-response-${info.project.name}-${index}`)
+    // Playwright retries share the migrated database but create a fresh flow.
+    const stamp = new Date().toISOString(), responses = Array.from({ length: 5 }, (_, index) => `synthetic-${flow.id}-${index}`)
     for (const id of responses) db.prepare("INSERT INTO responses(id,workspace_id,flow_id,revision_id,session_id,session_token_hash,idempotency_key,state,completed_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'released',?,?,?)").run(id, workspace.id, flow.id, revision.id, `${id}-session`, `${id}-hash`, `${id}-key`, stamp, stamp, stamp)
     const mine = `event_type = 'response.created' AND endpoint_id IN (SELECT id FROM response_webhook_endpoints WHERE workspace_id = '${workspace.id}')`
     expect(db.prepare(`SELECT count(*) AS n FROM response_event_deliveries WHERE ${mine}`).get()).toEqual({ n: 5 })
@@ -66,7 +67,33 @@ contract(['INTEG-010', 'INTEG-015', 'INTEG-006'], 'an owner adds a response webh
       await page.screenshot({ path: info.outputPath(`webhook-ledger-failed-${viewport.width}.png`), fullPage: true })
     }
     down = false
-    for (let remaining = 4; remaining >= 0; remaining--) { await hooks.locator('li[data-status="failed"]').first().getByRole('button', { name: 'Replay this event' }).click(); await expect(hooks.locator('li[data-status="failed"]')).toHaveCount(remaining) }
+    const failed = hooks.locator('li[data-status="failed"]')
+    let replayStatus: number | undefined
+    page.on('response', response => {
+      if (response.request().method() === 'POST' && /^\/api\/app\/webhooks\/deliveries\/[^/]+\/replay$/.test(new URL(response.url()).pathname)) {
+        replayStatus = response.status()
+      }
+    })
+    for (let remaining = 4; remaining >= 0; remaining--) {
+      replayStatus = undefined
+      await failed.first().getByRole('button', { name: 'Replay this event' }).click()
+      try {
+        await expect(failed).toHaveCount(remaining)
+      } catch (error) {
+        const actual = (error as { matcherResult?: { actual?: unknown } }).matcherResult?.actual
+        let stored = 'unknown'
+        try {
+          const counts = db.prepare(`SELECT count(*) FILTER (WHERE status='failed') AS failed,
+            count(*) FILTER (WHERE status='confirmed') AS confirmed FROM response_event_deliveries WHERE ${mine}`).get()!
+          stored = `${counts.failed}/${counts.confirmed}`
+        } catch { /* Preserve the original assertion if the database is unavailable. */ }
+        info.annotations.push({
+          type: 'webhook-replay',
+          description: `expected=${remaining} observed=${Number.isInteger(actual) ? actual : 'unknown'} http=${replayStatus ?? 'none'} storedFailed/Confirmed=${stored}`,
+        })
+        throw error
+      }
+    }
     await expect(hooks.getByTestId('webhook-undelivered')).toHaveCount(0); await expect(page.getByRole('alert', { name: 'Integration delivery alerts' })).toHaveCount(0)
     await page.reload(); await ledger.getByLabel('Show').selectOption('confirmed'); await expect(ledger.locator('ul.webhook-deliveries > li')).toHaveCount(5)
     expect(db.prepare(`SELECT count(*) AS n FROM response_event_deliveries WHERE ${mine} AND status = 'confirmed'`).get()).toEqual({ n: 5 })

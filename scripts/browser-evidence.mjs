@@ -31,14 +31,20 @@ export async function runPlaywrightJson(root, { project, shard } = {}) {
     const failures = suites => {
       for (const suite of suites ?? []) {
         for (const spec of suite.specs ?? []) for (const test of spec.tests ?? []) {
-          if (test.status !== 'unexpected') continue
           for (const [attempt,result] of test.results.entries()) {
             if (result.status === 'passed') continue
+            // Keep the count failure visible even if the retry passes. Never print free-form annotations.
+            const replay = /(?:^|\/)response-webhooks\.spec\.ts$/.test(suite.file)
+              && result.annotations?.find(item => item.type === 'webhook-replay')?.description
+            if (typeof replay === 'string' && /^expected=[0-4] observed=(?:[0-9]|unknown) http=(?:[1-5][0-9]{2}|none) storedFailed\/Confirmed=(?:[0-5]\/[0-5]|unknown)$/.test(replay)) {
+              console.error(`Webhook replay (attempt ${attempt + 1}): ${replay}`)
+            }
+            if (test.status !== 'unexpected') continue
             const coordinates = [...(result.error?.stack ?? '').matchAll(/([^\s()]+\/tests\/[^:\s]+):(\d+):(\d+)/g)]
               .map(match => `${match[1]}:${match[2]}:${match[3]}`)
             const location = result.error?.location
             if (location) coordinates.unshift(`${location.file}:${location.line}:${location.column}`)
-            // Only authored titles and source coordinates leave the private report.
+            // Keep error messages, traces and request data in the private report.
             console.error(`Browser failure: ${spec.title} at ${[...new Set(coordinates)].join(', ') || `${spec.file}:${spec.line}:${spec.column}`} (${test.projectName}, attempt ${attempt + 1}, ${result.status})`)
           }
         }
