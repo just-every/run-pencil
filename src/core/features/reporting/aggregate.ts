@@ -40,11 +40,18 @@ const valid = `CASE s.question_type
  WHEN 'number' THEN ${kind} IN ('integer','real') AND abs(${value}) <= 1.7976931348623157e308 AND ${value} >= COALESCE(json_extract(${settings}, '$.min'), -1.7976931348623157e308) AND ${value} <= COALESCE(json_extract(${settings}, '$.max'), 1.7976931348623157e308) AND (json_extract(${settings}, '$.decimalPlaces') IS NULL OR round(${value},json_extract(${settings}, '$.decimalPlaces')) = ${value})
  WHEN 'date' THEN ${kind} = 'text' AND length(${value}) = 10 AND ${value} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND substr(${value},1,4) != '0000' AND date(${value}, '+0 days') = ${value} AND ${value} >= COALESCE(json_extract(${settings}, '$.earliest'), '0001-01-01') AND ${value} <= COALESCE(json_extract(${settings}, '$.latest'), '9999-12-31')
  ELSE 0 END`
-type Aggregate = { stepId: string; answered: number; imported: number; tests: number; invalid: number; average: number; minimum: number; maximum: number; earliest: string; latest: string; promoters: number; detractors: number; satisfied: number; effortTotal: number }
-type Bucket = { stepId: string; value: string | number; count: number; average: number; first: number }
+type Aggregate = { stepId: string; nativeToday?: number; answered: number; imported: number; tests: number; invalid: number; average: number; minimum: number; maximum: number; earliest: string; latest: string; promoters: number; detractors: number; satisfied: number; effortTotal: number }
+type Bucket = { stepId: string; nativeToday?: number; value: string | number; count: number; average: number; first: number }
 
-export async function aggregateRevision(db: D1Database, selection: { workspaceId: string; flowId: string; filter: LedgerFilter; cutoff: string }, steps: ReportStep[], choices: ReportChoice[]) {
+export async function aggregateRevision(db: D1Database, selection: { workspaceId: string; flowId: string; filter: LedgerFilter; cutoff: string; includeNativeToday: boolean }, steps: ReportStep[], choices: ReportChoice[]) {
   const scope = responseScope(selection.workspaceId, selection.flowId, selection.filter, selection.cutoff)
+  // Use the report cutoff for both ends of the UTC day, even across a midnight read.
+  // Count answers before expanding selections so a multi-select still adds one to answered.
+  const completedOnUtc = selection.cutoff.slice(0, 10)
+  const native = "r.source != 'imported' AND r.is_test = 0 AND r.completed_at >= ?"
+  const todayAnswers = selection.includeNativeToday ? `, SUM(${native}) AS nativeToday` : ''
+  const todayChoices = selection.includeNativeToday ? `, SUM(${native} AND (s.question_type != 'priority' OR j.key = 0)) AS nativeToday` : ''
+  const countBindings = selection.includeNativeToday ? [completedOnUtc + 'T00:00:00.000Z', ...scope.bindings] : scope.bindings
   const evidence = `FROM response_answers a JOIN responses r ON r.id = a.response_id
     LEFT JOIN flow_steps s ON s.revision_id = r.revision_id AND s.stable_id = a.step_id
     WHERE ${scope.where} AND ${retainedRevision}`
@@ -59,14 +66,14 @@ export async function aggregateRevision(db: D1Database, selection: { workspaceId
       SUM(s.question_type = 'nps' AND ${value} >= 9) AS promoters,
       SUM(s.question_type = 'nps' AND ${value} <= 6) AS detractors,
       SUM(s.question_type = 'csat' AND ${value} >= 4) AS satisfied,
-      SUM(CASE WHEN s.question_type = 'ces' THEN ${value} ELSE 0 END) AS effortTotal
-      ${evidence} GROUP BY s.stable_id`).bind(...scope.bindings),
-    db.prepare(`SELECT s.stable_id AS stepId, j.value AS value, COUNT(*) AS count, SUM(j.key = 0) AS first, AVG(CAST(j.key AS INTEGER)+1) AS average
+      SUM(CASE WHEN s.question_type = 'ces' THEN ${value} ELSE 0 END) AS effortTotal${todayAnswers}
+      ${evidence} GROUP BY s.stable_id`).bind(...countBindings),
+    db.prepare(`SELECT s.stable_id AS stepId, j.value AS value, COUNT(*) AS count, SUM(j.key = 0) AS first, AVG(CAST(j.key AS INTEGER)+1) AS average${todayChoices}
       FROM response_answers a JOIN responses r ON r.id = a.response_id
       LEFT JOIN flow_steps s ON s.revision_id = r.revision_id AND s.stable_id = a.step_id,
       json_each(CASE WHEN s.question_type = 'consent' THEN json_extract(a.value_json, '$.accepted') WHEN s.question_type IN ('single_choice','multiple_choice','dropdown') THEN ${choiceIdsSql('a.value_json')} ELSE a.value_json END) j
       WHERE ${scope.where} AND ${retainedRevision} AND s.question_type IN ('single_choice','dropdown','multiple_choice','priority','rating','nps','yes_no','consent','csat','ces','emoji_rating','thumbs_rating')
-      AND (${valid}) GROUP BY s.stable_id, j.value`).bind(...scope.bindings),
+      AND (${valid}) GROUP BY s.stable_id, j.value`).bind(...countBindings),
     db.prepare(`WITH ranked AS (SELECT s.stable_id AS stepId, ${value} AS value,
       ROW_NUMBER() OVER (PARTITION BY s.stable_id ORDER BY ${value}) AS n,
       COUNT(*) OVER (PARTITION BY s.stable_id) AS total ${evidence} AND s.question_type = 'number')
@@ -107,7 +114,15 @@ export async function aggregateRevision(db: D1Database, selection: { workspaceId
     if (type === 'matrix') summary = { matrixRows: matrixSummary(JSON.parse(step.settingsJson ?? '{}'), options, (matrixBuckets.results as MatrixBucket[]).filter(bucket => bucket.stepId === step.id)) }
     if (type === 'priority') summary = { positions: options.map(choice => ({ ...choice, average: entries.find(bucket => bucket.value === choice.id)?.average ?? 0 })) }
     const distribution: Array<{ value: unknown; label: string; count: number }> = []
-    if (['single_choice','dropdown','multiple_choice','priority'].includes(type ?? '')) for (const choice of options) distribution.push({value: choice.id, label: choice.label, count: (type === 'priority' ? entries.find(bucket => bucket.value === choice.id)?.first : entries.find(bucket => bucket.value === choice.id)?.count) ?? 0})
+    const choiceQuestion = ['single_choice','dropdown','multiple_choice','priority'].includes(type ?? '')
+    const nativeToday = selection.includeNativeToday && choiceQuestion
+      ? { completedOnUtc, answered: row?.nativeToday ?? 0, distribution: [] as Array<{ value: string; count: number }> }
+      : undefined
+    if (choiceQuestion) for (const choice of options) {
+      const bucket = entries.find(entry => entry.value === choice.id)
+      distribution.push({ value: choice.id, label: choice.label, count: (type === 'priority' ? bucket?.first : bucket?.count) ?? 0 })
+      nativeToday?.distribution.push({ value: choice.id, count: bucket?.nativeToday ?? 0 })
+    }
     if (type === 'rating' || type === 'nps') {
       const scale = type === 'rating' ? ratingScale(JSON.parse(step.settingsJson ?? '{}')) : { min:0, max:10, lowLabel:undefined, highLabel:undefined, middleLabel:undefined }
       for (let value = scale.min; value <= scale.max; value++) {
@@ -119,6 +134,6 @@ export async function aggregateRevision(db: D1Database, selection: { workspaceId
       for (const option of scoreOptions(type)) distribution.push({ ...option, count: entries.find(bucket => bucket.value === (typeof option.value === 'boolean' ? Number(option.value) : option.value))?.count ?? 0 })
     }
     if (type === 'yes_no' || type === 'consent') for (const value of [true,false]) distribution.push({ value, label: type === 'consent' ? value ? 'Accepted' : 'Declined' : value ? 'Yes' : 'No', count: entries.find(bucket => bucket.value === Number(value))?.count ?? 0 })
-    return { ...step, importedAnswered: row?.imported ?? 0, testAnswered: row?.tests ?? 0, summary, choices: options, answered, distribution, distributionLabel: type === 'multiple_choice' ? 'Multiple select; shares may total more than 100%.' : type === 'priority' ? 'First-priority choices.' : 'One answer per response.' }
+    return { ...step, ...(nativeToday && { nativeToday }), importedAnswered: row?.imported ?? 0, testAnswered: row?.tests ?? 0, summary, choices: options, answered, distribution, distributionLabel: type === 'multiple_choice' ? 'Multiple select; shares may total more than 100%.' : type === 'priority' ? 'First-priority choices.' : 'One answer per response.' }
   })
 }

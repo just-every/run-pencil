@@ -1,7 +1,7 @@
 {
   "name": "pencil",
   "private": true,
-  "version": "0.7.17",
+  "version": "0.7.18",
   "license": "MIT",
   "description": "Pencil self-hosted adaptive form builder and feedback workspace.",
   "type": "module",

@@ -29,6 +29,7 @@ export async function checkPublishedFeedback({ mcp, post, reader }) {
   await call('update_step', { ...write((await read()).flow), stepId: question.id, prompt, required: question.required })
   await wait(manifest.limits.abuse.minimumSecondsFromFormLoadToSubmit * 1000)
   const marker = 'Please put the collection sign above the counter.'
+  const submissionDay = new Date().toISOString().slice(0, 10)
   const submitted = await post(`${path}/responses`, {
     sessionId, sessionToken, loadTime, idempotencyKey: randomUUID(),
     answers: [{ stepId: choice.stepId, value: choice.id }, { stepId: question.id, value: marker }],
@@ -44,7 +45,17 @@ export async function checkPublishedFeedback({ mcp, post, reader }) {
   assert.equal(current.flow.hasUnpublishedChanges, true)
   assert.equal(current.steps.find(step => step.id === question.id).prompt, prompt)
   const results = await call('results', { flowId, revisionId: current.flow.currentPublishedRevisionId }, reader)
+  const selection = results.questions.find(item => item.id === choice.stepId)
+  assert.equal(selection.answered, 1)
+  assert.equal(selection.distribution.find(option => option.value === choice.id).count, 1)
+  // A submission and read can straddle midnight UTC.
+  if (submissionDay === new Date().toISOString().slice(0, 10)) {
+    assert.equal(selection.nativeToday.completedOnUtc, submissionDay)
+    assert.equal(selection.nativeToday.answered, 1)
+    assert.deepEqual(selection.nativeToday.distribution, selection.distribution.map(({ value, count }) => ({ value, count })))
+  }
   const answered = results.questions.find(item => item.id === question.id)
+  assert.equal(answered.nativeToday, undefined)
   assert.equal(answered.prompt, question.prompt)
   assert.equal(answered.answered, 1)
   assert.equal(answered.testAnswered, 0)

@@ -12,7 +12,7 @@ export class ReportingService {
     const cutoff = new Date().toISOString()
     return { flow, cutoff, filter, revisions: await this.repository.revisions(flowId), ...await this.repository.ledger(workspaceId, flowId, filter, cutoff) }
   }
-  async questions(workspaceId: string, flowId: string, revisionId?: string, filter: LedgerFilter = {}) {
+  async questions(workspaceId: string, flowId: string, revisionId?: string, { includeNativeToday, ...filter }: LedgerFilter & { includeNativeToday?: boolean } = {}) {
     await this.requireFlow(workspaceId, flowId)
     if (revisionId && filter.revisionId && revisionId !== filter.revisionId) throw new ValidationError('Choose the same published revision in the report and its filter.')
     const selectedRevision = revisionId ?? filter.revisionId
@@ -20,7 +20,7 @@ export class ReportingService {
     if (selectedRevision && !revisions.some((revision) => revision.id === selectedRevision)) throw new NotFoundError('This published revision is not part of the selected flow.')
     const cutoff = new Date().toISOString()
     const selected = revisions.filter(revision => !selectedRevision || revision.id === selectedRevision)
-    const reports = await Promise.all(selected.map(revision => this.repository.questionReport(revision.id, filter, cutoff)))
+    const reports = await Promise.all(selected.map(revision => this.repository.questionReport(revision.id, filter, cutoff, includeNativeToday)))
     return reports.flat()
   }
   async testResponses(workspaceId: string, flowId: string, revisionId?: string) {

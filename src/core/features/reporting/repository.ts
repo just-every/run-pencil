@@ -155,7 +155,7 @@ export class ReportingRepository {
       .bind(...bindings).all<{ responseId: string; revisionId: string; completedAt: string }>()
     return rows.results.map(row => ({ ...row, test: true as const }))
   }
-  async questionReport(revisionId: string, filter: LedgerFilter = {}, cutoff = new Date().toISOString()) {
+  async questionReport(revisionId: string, filter: LedgerFilter = {}, cutoff = new Date().toISOString(), includeNativeToday = false) {
     const revision = await this.binding.prepare(`SELECT f.workspace_id AS workspaceId,f.id AS flowId FROM flow_revisions v JOIN flows f ON f.id=v.flow_id WHERE v.id=? AND v.state='published'`).bind(revisionId).first<{workspaceId:string;flowId:string}>()
     if (!revision) throw new NotFoundError('This published revision is unavailable.')
     const [steps, choices] = await this.binding.batch([
@@ -165,7 +165,7 @@ export class ReportingRepository {
         WHERE s.revision_id = ? ORDER BY s.position`).bind(revisionId),
       this.binding.prepare(`SELECT s.revision_id AS revisionId, c.stable_id AS id, c.label, s.stable_id AS stepId FROM choice_options c JOIN flow_steps s ON s.id = c.step_id WHERE s.revision_id = ? ORDER BY c.position`).bind(revisionId),
     ])
-    return aggregateRevision(this.binding, { ...revision, filter: { ...filter, revisionId, offset: undefined }, cutoff }, steps.results as ReportStep[], choices.results as ReportChoice[])
+    return aggregateRevision(this.binding, { ...revision, filter: { ...filter, revisionId, offset: undefined }, cutoff, includeNativeToday }, steps.results as ReportStep[], choices.results as ReportChoice[])
   }
 
   async revisionComparison(workspaceId: string, flowId: string, offset = 0) {

@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.7.18 — 2026-12-14
+
+Managers can compare today’s choice counts with the pooled results on each published revision. Today uses the UTC completion date and excludes imported and marked test responses. Skipped questions still contribute no answer.
+
+No migration. Merge v0.7.18 and repeat the existing deploy. Preserve the database. Use flow.currentPublishedRevisionId from pencil.flows.read in pencil.flows.results. Compare nativeToday.distribution and nativeToday.answered with distribution and answered for each choice question. Redeploy v0.7.17 to roll back the code. On Managed hosting, skip the v0.7.17 cleanup totals check and mark it unverified. Only the Worker log reports the totals. Neither the Managed grant nor paired Pencil tools can read them. Keep holds and schedules unchanged. Do not infer totals from Results, force cleanup or expand access.
+
 ## 0.7.17 — 2026-12-14
 
 Scheduled cleanup now counts each expired respondent session once. Removing saved progress and related records no longer inflates the total. Cleanup continues after a full batch of sessions or saves and signals when more work may remain at the batch limit. Question reach and drop-off counts stay the same.
