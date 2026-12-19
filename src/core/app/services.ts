@@ -115,7 +115,7 @@ export function createPencilServices(platform: PencilPlatform) {
       preferences: new NotificationRepository(platform.databaseBinding, notificationSenderError(from,mailProvider) ?? senderFailure, mailProvider === 'local-development', platform.configuration.isHostedDemo),
       dispatcher: new NotificationDispatcher(platform.databaseBinding,sender,platform.configuration.appOrigin,from,workspaceId => readNotificationBrand(platform.databaseBinding,workspaceId),senderFailure,mailProvider),
     },
-    distribution: { segments: new DistributionSegments(platform.databaseBinding), importer: new ContactImport(platform.databaseBinding), contacts: new DistributionContacts(platform.databaseBinding,sms), launches: new InvitationLaunches(platform.databaseBinding, extensions.distributionPolicies, collectors), deliveries, dispatcher },
+    distribution: { segments: new DistributionSegments(platform.databaseBinding), importer: new ContactImport(platform.databaseBinding), contacts: new DistributionContacts(platform.databaseBinding,sms), launches: new InvitationLaunches(platform.databaseBinding, extensions.distributionPolicies, collectors, mailReachesRespondents(platform.configuration.mail)), deliveries, dispatcher },
     reporting: new ReportingService(new ReportingRepository(platform.databaseBinding)),
     audit,
     brand,

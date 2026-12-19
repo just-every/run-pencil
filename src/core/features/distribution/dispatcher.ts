@@ -7,6 +7,11 @@ import type { MailDeliveries } from './deliveries'
 export class DistributionDispatcher {
   constructor(private readonly db: D1Database, private readonly deliveries: MailDeliveries,
     private readonly sender: MailSender, private readonly origin: string, private readonly from: string, private readonly sms?: SmsService) {}
+  async dispatchInvitation(launchId: string) {
+    const due = await this.db.prepare(`SELECT d.id FROM mail_deliveries d JOIN invitation_participants p ON p.id=d.participant_id
+      WHERE p.launch_id=? AND d.kind='invitation' AND d.status='pending'`).bind(launchId).all<{ id: string }>()
+    return this.dispatch(due.results, new Date().toISOString())
+  }
   async run(now = new Date().toISOString()) {
     // Archives retain delivery facts but omit bearer capabilities. Those rows
     // must neither consume the live queue nor acquire a new automatic outcome.
@@ -14,8 +19,11 @@ export class DistributionDispatcher {
       .bind(new Date(Date.parse(now) - 5 * 60_000).toISOString()).all<{ id: string; attempts: number }>()
     for (const row of interrupted.results) await this.deliveries.record(row.id, row.attempts, { kind: 'unknown', reason: 'The worker stopped before recording the provider outcome. Reconcile or explicitly resend with duplicate risk.' }, now)
     const due = await this.db.prepare("SELECT d.id FROM mail_deliveries d JOIN invitation_participants p ON p.id=d.participant_id WHERE d.status='pending' AND d.available_at <= ? AND p.token IS NOT NULL ORDER BY d.available_at,d.id LIMIT 50").bind(now).all<{ id: string }>()
+    return this.dispatch(due.results, now)
+  }
+  private async dispatch(rows: { id: string }[], now: string) {
     let attempted = 0
-    for (const row of due.results) {
+    for (const row of rows) {
       const message = await this.deliveries.prepare(row.id, this.origin, now)
       if (!message) continue
       attempted++
@@ -25,7 +33,10 @@ export class DistributionDispatcher {
       }
       let outcome: Parameters<MailDeliveries['record']>[2]
       try {
-        const result = await this.sender.send({ deliveryId: message.idempotencyKey, from: this.from, to: [message.to], subject: message.subject, text: message.text, html: message.html, ...('attachments' in message ? { attachments: message.attachments } : {}), headers: message.headers })
+        const label = message.senderLabel?.replace(/[<>"\\\u0000-\u001f\u007f\u2028\u2029]/g, ' ').trim()
+        const address = this.from.match(/<([^<>]+)>$/)?.[1] ?? this.from
+        const from = label ? `${label} <${address}>` : this.from
+        const result = await this.sender.send({ deliveryId: message.idempotencyKey, from, to: [message.to], subject: message.subject, text: message.text, html: message.html, ...('attachments' in message ? { attachments: message.attachments } : {}), headers: message.headers })
         outcome = result.status === 'accepted' || result.status === 'development'
           ? { kind: 'sent', providerId: result.providerMessageId }
           : result.status === 'rate_limited' ? { kind: 'transient', reason: result.code ?? 'Provider rate limited the message.' }

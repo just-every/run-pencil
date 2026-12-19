@@ -48,6 +48,35 @@
       ]
     },
     {
+      "name": "pencil.flows.audience",
+      "scope": "pencil.audience.read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "AUD-003",
+        "AUD-004",
+        "DIST-004",
+        "PROG-004"
+      ]
+    },
+    {
+      "name": "pencil.flows.invite",
+      "scope": "pencil.audience.write",
+      "readOnly": false,
+      "classes": [
+        "external"
+      ],
+      "clauses": [
+        "AUD-004",
+        "AUD-005",
+        "AUD-006",
+        "DIST-003",
+        "DIST-004"
+      ]
+    },
+    {
       "name": "pencil.flows.record_test_response",
       "scope": "pencil.flows.write",
       "readOnly": false,
@@ -870,6 +899,81 @@
           "facts": {
             "measure": 1,
             "service": "pencil.forms"
+          }
+        }
+      ],
+      "target": {
+        "kind": "flow",
+        "id": {
+          "$from": "create",
+          "pointer": "/id"
+        }
+      }
+    },
+    {
+      "id": "audience",
+      "tool": "pencil.flows.audience",
+      "args": {
+        "flowId": {
+          "$from": "create",
+          "pointer": "/id"
+        },
+        "revisionId": {
+          "$from": "publish",
+          "pointer": "/revision/id"
+        },
+        "contactId": {
+          "$fixture": "contactId",
+          "pointer": ""
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "flow",
+        "id": {
+          "$from": "create",
+          "pointer": "/id"
+        }
+      }
+    },
+    {
+      "id": "invite",
+      "tool": "pencil.flows.invite",
+      "args": {
+        "flowId": {
+          "$from": "create",
+          "pointer": "/id"
+        },
+        "revisionId": {
+          "$from": "publish",
+          "pointer": "/revision/id"
+        },
+        "contactId": {
+          "$fixture": "contactId",
+          "pointer": ""
+        },
+        "expected_revision": {
+          "$from": "publish",
+          "pointer": "/revision/id"
+        },
+        "contactVersion": {
+          "$from": "audience",
+          "pointer": "/members/0/contactVersion"
+        }
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "measure": 1,
+            "counterparty": "known"
           }
         }
       ],

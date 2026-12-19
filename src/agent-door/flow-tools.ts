@@ -1,3 +1,4 @@
+import { audienceRead, inviteWrite, readAudience, inviteContact } from './audience-tools'
 import { ToolRefusal, type ClassId } from '../base/agent-door/index.ts'
 import type { ClassAndFacts, JsonSchema, JsonSchemaObject, ResourceDefinition, ToolContext, ToolDefinition } from '../base/agent-door/types.ts'
 import type { PencilServices } from '../core/app/services'
@@ -72,14 +73,14 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
     return { person, flows }
   }
   type Spec = {
-    verb: string; title: string; description: string; clauses: string[]; inputSchema: JsonSchemaObject; readOnly?: boolean
+    verb: string; scope?: string; title: string; description: string; clauses: string[]; inputSchema: JsonSchemaObject; readOnly?: boolean
     outputSchema?: JsonSchema; classes?: ClassId[]; classification?: (args: Args, ctx: ToolContext) => Promise<ClassAndFacts[]>
     revision?: 'draft' | 'lifecycle' | 'published'; creates?: boolean
     run: (args: Args, flows: NativeFlows, person: Operator, ctx: ToolContext) => Promise<unknown>
   }
   const make = (spec: Spec): ToolDefinition => ({
     name: `pencil.flows.${spec.verb}`, title: spec.title, description: spec.description,
-    scope: spec.readOnly ? 'pencil.flows.read' : 'pencil.flows.write', readOnly: Boolean(spec.readOnly),
+    scope: spec.scope ?? (spec.readOnly ? 'pencil.flows.read' : 'pencil.flows.write'), readOnly: Boolean(spec.readOnly),
     inputSchema: spec.inputSchema, outputSchema: spec.outputSchema ?? resultObject,
     classes: spec.classes ?? ['standard'], clauses: spec.clauses, untrusted: true,
     classify: async (args, ctx, completed) => {
@@ -105,6 +106,7 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
       if (Array.isArray(args.rules)) items.push(`Proposed branch rules: ${args.rules.length}`)
       if (Array.isArray(args.orderedStepIds)) items.push(`Proposed order: ${args.orderedStepIds.join(', ')}`)
       if (typeof args.revisionId === 'string') items.push(`Published revision: ${args.revisionId}`)
+      if (typeof args.contactId === 'string') items.push(`Contact: ${args.contactId} (version ${args.contactVersion}). Includes one reminder if still eligible.`)
       if ('deadlineAt' in args) items.push(`Deadline: ${String(args.deadlineAt ?? 'none')}`)
       if ('targetCompletedResponses' in args) items.push(`Completion target: ${String(args.targetCompletedResponses ?? 'none')}`)
       return { target: { ...(target ? { id: target.id } : {}), name: target?.title ?? String(args.title ?? spec.title) }, items }
@@ -157,6 +159,10 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
           ? { ...question, summary: { ...question.summary, ...await readTexts({ workspaceId: person.workspaceId, flowId, revisionId: question.revisionId, questionId: question.id }) } }
           : question)), testResponses }
       } }),
+    make({ ...audienceRead, run: (args, _flows, person) => readAudience(services, person.workspaceId, args) }),
+    make({ ...inviteWrite, revision: 'published', classes: ['external'],
+      classification: async () => [{ class: 'external', facts: { measure: 1, counterparty: 'known' } }],
+      run: (args, _flows, person, ctx) => inviteContact(services, person.workspaceId, args, ctx) }),
     make({ verb: 'record_test_response', title: 'Record a test response', description: 'Save a marked test response on the current published revision, using published step IDs and answer values. No notifications, integration deliveries or payments are created.', clauses: ['RESP-007', 'RSLT-001'], revision: 'published',
       inputSchema: object({ flowId: id, revisionId: id, answers: { type: 'array', maxItems: formLimits.questions.perRevision, items: object({ stepId: id, value: true }) } }),
       outputSchema: object({ responseId: id, revisionId: id, completionStepId: id, test: { const: true } }),

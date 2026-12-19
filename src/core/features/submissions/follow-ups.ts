@@ -27,7 +27,7 @@ const email = `CASE WHEN r.participant_id IS NOT NULL THEN
 const consent = `SELECT MIN(CASE WHEN json_extract(a.value_json,'$.accepted')=1 THEN 1 ELSE 0 END)
   FROM response_answers a JOIN flow_steps s ON s.revision_id=r.revision_id AND s.stable_id=a.step_id
   WHERE a.response_id=r.id AND s.question_type='consent' AND json_extract(s.question_settings_json,'$.purpose')='feedback_follow_up'`
-const permission = `CASE
+export const permission = `CASE
   WHEN r.participant_id IS NULL AND COALESCE(json_extract(r.response_context_json,'$.identityMode'),'anonymous')='anonymous' THEN 'anonymous'
   WHEN c.opted_out_at IS NOT NULL OR verified.opted_out_at IS NOT NULL THEN 'opted-out'
   WHEN COALESCE((${consent}),0)!=1 THEN 'not-granted'

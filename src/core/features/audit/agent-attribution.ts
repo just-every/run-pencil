@@ -11,7 +11,7 @@ export function agentAuditDetails(actor: NativeAgentAttribution | undefined, fea
 
 /** The sponsor name is read from the current native person, never a snapshot. */
 export function auditActorName(kind: string, json: string, operatorId: string, operatorName: string): string {
-  if (!kind.startsWith('flow.')) return operatorName
+  if (!kind.startsWith('flow.') && kind !== 'audience.launched') return operatorName
   let value: unknown
   try { value = JSON.parse(json) } catch { return operatorName }
   if (!value || typeof value !== 'object' || Array.isArray(value)) return operatorName

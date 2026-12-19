@@ -69,6 +69,16 @@ export async function afterStep(context) {
     ensure(isDeepStrictEqual(result.flow, draft.flow) && isDeepStrictEqual(result.steps, draft.steps), 'The tool read differs from the native builder.')
     return
   }
+  if (verb === 'audience') {
+    ensure(result.members.length === 1 && result.members[0].canInvite && result.members[0].contactId === args.contactId,
+      'The new contact was not eligible on this revision.')
+    return
+  }
+  if (verb === 'invite') {
+    const { participants } = await personJson(context, `/api/app/flows/${flowId}/distribution`)
+    ensure(result.invited === 1 && participants.some(row => row.contactId === args.contactId && row.kind === 'invitation' && row.status === 'sent'),
+      'The approved invitation did not reach the native mail edge.')
+  }
   if (verb === 'results') {
     const native = await personJson(context, `/api/app/flows/${encodeURIComponent(flowId)}/questions`)
     const counts = questions => questions.map(item => [item.revisionId, item.id, item.answered])
