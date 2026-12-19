@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.7.19 — 2026-12-19
+
+Agents can invite one eligible email contact to a published survey and check completions, outstanding reminders and permitted follow-ups. Choice results retain today’s UTC counts alongside the pooled totals.
+
+No migration. Grant pencil.audience.read for progress and pencil.audience.write for invitations. Before returning to v0.7.17, pause dispatch and reconcile pending agent invitations and reminders. Keep the database and delivery history. Never replay mail.
+
 ## 0.7.18 — 2026-12-14
 
 Managers can compare today’s choice counts with the pooled results on each published revision. Today uses the UTC completion date and excludes imported and marked test responses. Skipped questions still contribute no answer.
