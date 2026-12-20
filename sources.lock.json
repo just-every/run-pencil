@@ -797,7 +797,7 @@
       "executable": false
     },
     ".github/workflows/rer-managed.yml": {
-      "sha256": "505e641e1ef3e8f41cb35657b4d4101cc80279bda55f78537ead0b7f5fa794c1",
+      "sha256": "c2854bae7369a88bc749ad0e40f76beff7cff28d76339945773dd2d6fd415a0e",
       "executable": false
     },
     ".github/workflows/run-demo.yml": {
@@ -853,7 +853,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "30fe3ae7217ec42e25f4b10a1bab91dd26b450ea115b181c86e0cbe2cabf4831",
+      "sha256": "88e55da428833f94fe1baf7432dd20d66dfd98f70fa27a4eee1515cfe4b70a32",
       "executable": false
     },
     "CLAIMS.md": {
@@ -1497,7 +1497,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "9c0a3c29ddb3edd689e7d8b93e49eb3fa4e777cc5251bfc3e470b57e58c717a4",
+      "sha256": "36f1b4b15bf61b0d2eaea6a6d80d0b3bbf650e48ebba8485c58a78cfa2b91182",
       "executable": false
     },
     "playwright.admission.config.ts": {
@@ -1557,11 +1557,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "b8f29bf1b0fe296fa074c8ab5b0a7e9021b354fd5dde4ff1c420ed33997e963b",
+      "sha256": "d10467f7dba712ac05a5233e2acf1ec76064428ceb699ea7f194052b765c2b26",
       "executable": false
     },
     "rer-project.json": {
-      "sha256": "1dcdad468d8c773f2ffff5403b82237f8cf884e504318b8d7095f1dd44710e92",
+      "sha256": "f32d7a3a77083fc2d8c9b6701cc6ce3d472281ccfb75a9afa0c0d7d6da269a59",
       "executable": false
     },
     "rer-setup.json": {
@@ -1709,7 +1709,7 @@
       "executable": false
     },
     "scripts/delivery/base/packaging.json": {
-      "sha256": "cfdf01fbd7502173d353b0e32886db761f3a3318a067248302d40c1caf30db88",
+      "sha256": "9a84537ee477775752304a0e8d3ca8b594d84d3c33a926c77bf8e8c2f557d019",
       "executable": false
     },
     "scripts/delivery/base/paths.mjs": {
@@ -1761,11 +1761,7 @@
       "executable": false
     },
     "scripts/delivery/README.md": {
-      "sha256": "4cd31ef6b00a8ca6f992aeaa753b3186e114f5ba6f3ad342f525ac90527d26b2",
-      "executable": false
-    },
-    "scripts/delivery/setup-build.sh": {
-      "sha256": "fdbd129c586e43252d5e88c8b7ad4e043fd2099deaeed342dcc32aa873d7456b",
+      "sha256": "b3e2f97dd3b6d196f868c424a74ec64e26fd19965df581292a218118bcf107ff",
       "executable": false
     },
     "scripts/deployment-data-agent-door-upgrade.check.mjs": {
@@ -2617,7 +2613,7 @@
       "executable": false
     },
     "scripts/release-upgrade-inputs.mjs": {
-      "sha256": "2dc34c8b419b21ffc6fc6337b669ca2464a6d348c2a3ea64328fe26e900c1019",
+      "sha256": "9368c898edc5afa908247af2ee59b586ab3f044bd3e05b0ff1d111f73f45e111",
       "executable": false
     },
     "scripts/run-browser-checks.mjs": {
@@ -2705,7 +2701,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "64129fe74b5473541f0e8c9c496c1db363cc52d7c473be5654fea337341768bc",
+      "sha256": "d06ef6e34b8550a4470eb0ae576fbe70c71f08a4a3ca00937e384ed06e4edd37",
       "executable": false
     },
     "src/agent-door/audience-tools.ts": {

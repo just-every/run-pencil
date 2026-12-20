@@ -1,18 +1,12 @@
 {
-  "version": "0.7.24",
-  "previousVersion": "0.7.23",
+  "version": "0.7.25",
+  "previousVersion": "0.7.24",
   "date": "2026-12-20",
-  "contractChanges": {
-    "PROG-004": {
-      "change": "changed",
-      "summary": "Measure follow-up outcomes by deadline.",
-      "was": "Agents could page through queue records and read confirmed contact rates in Results. Neither reported closures and unresolved work for a deadline window.",
-      "now": "With pencil.submissions.read and pencil.flows.read, pass dueWindow to pencil.flows.follow_up_queue to count unresolved work, on-time and late closures, and confirmed contact across all matching pages and published revisions. The ordinary queue still needs only pencil.submissions.read and defaults to open work."
-    }
-  },
+  "contractChanges": {},
+  "proseChanges": [],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "publicReleaseNotes": "With pencil.submissions.read and pencil.flows.read, pass dueWindow to pencil.flows.follow_up_queue to count unresolved work, on-time and late closures, and confirmed contact across all matching pages and published revisions. The ordinary queue still needs only pencil.submissions.read and defaults to open work. The window includes its start and excludes its end. It uses fixed deadlines and current assignments. The due totals cover deadlines already reached. Mail acceptance alone cannot confirm contact. A later withdrawal preserves recorded outcomes. Erasure removes the response from the report.",
-  "agentUpdateInstructions": "No migration or new grant is required from v0.7.23. To return, stop requesting deadline reports and remove the new filters. Pause agents and the minute timer, let active attempts settle and check pending requests. Restore v0.7.23 on the same stores. Keep migration 0084, responses, erasures, consent withdrawals, assignments, rules, audit and delivery history. Check Results and the queue before resuming the existing schedule and authorized work. Reconcile uncertain attempts without replay."
+  "publicReleaseNotes": "New Managed project copies use a supported delivery workflow. Setup, build, verification and packaging run with Node and npm alone, using npx to start pnpm 10.12.4. Setup installs the frozen dependency graph. The workflow still runs only on dispatch. Existing copies keep their own workflow until updated. Owner setup, private settings, forms and follow-up reporting are unchanged.",
+  "agentUpdateInstructions": "No migration is required. For rollback, pause agents and the minute timer and let active work settle. Restore the v0.7.24 application on the same D1 and R2 stores with the same private settings. Keep all history, including withdrawals and erasures. Check Results and the queue before resuming. Reconcile uncertain deliveries without replay. The older Managed workflow remains unsupported."
 }

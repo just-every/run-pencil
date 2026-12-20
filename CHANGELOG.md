@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.7.25 — 2026-12-20
+
+New Managed project copies use a supported delivery workflow. Setup, build, verification and packaging run with Node and npm alone, using npx to start pnpm 10.12.4. Setup installs the frozen dependency graph.
+
+The workflow still runs only on dispatch. Existing copies keep their own workflow until updated. Owner setup, private settings, forms and follow-up reporting are unchanged.
+
+No migration is required. For rollback, pause agents and the minute timer and let active work settle. Restore the v0.7.24 application on the same D1 and R2 stores with the same private settings. Keep all history, including withdrawals and erasures. Check Results and the queue before resuming. Reconcile uncertain deliveries without replay. The older Managed workflow remains unsupported.
+
 ## 0.7.24 — 2026-12-20
 
 With pencil.submissions.read and pencil.flows.read, pass dueWindow to pencil.flows.follow_up_queue to count unresolved work, on-time and late closures, and confirmed contact across all matching pages and published revisions. The ordinary queue still needs only pencil.submissions.read and defaults to open work.

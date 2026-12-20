@@ -17,9 +17,12 @@ Build with `pnpm run build:delivery`, then use `node scripts/build-delivery-arti
 with a fresh `delivery-artifact` directory. This prepares source artifacts and
 makes no provider call. The generated descriptor and workflow follow this policy;
 rerun the producer's package command after changing it and retain its generated
-files. The workflow calls trusted-build.yml at
-86c8b37399c901bffd9a240dbd1148a65ec83b34. That trusted builder selects the
-project's Node 22.20.0 pin before executing setup-build.sh. The production template supplies artifact configuration; generated local settings never enter the package. Trusted CI runs default functional and high-stakes checks. The separate
+files. The dispatch-only caller uses the workflow pinned in
+`managed.workflowRef`. The builder selects Node 22.20.0 from `.node-version`.
+Each project command uses `npx --yes pnpm@10.12.4` so separate shells can
+install, build, verify and package without a global pnpm installation.
+The production template supplies artifact configuration. Generated local
+settings never enter the package. Trusted CI runs default functional and high-stakes checks. The separate
 release scale command runs before release and is required by the maintained
 release producer.
 
