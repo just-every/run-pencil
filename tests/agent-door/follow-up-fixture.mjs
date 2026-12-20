@@ -17,6 +17,8 @@ export async function followUpFixture({ request, origin, cookie, email, mail }) 
   const contact = existing ?? await api(contacts, { name: 'Synthetic respondent', email })
   async function start() {
     const { path, flowId, slug, steps } = await scoreForm(api)
+    const { operators } = await api(path + '/submissions/options')
+    await api(path + '/submissions/follow-up-rule', { rule: { metric: 'nps', threshold: 6, assigneeId: operators[0].id, deadlineHours: 24 } })
     await api(path + '/distribution', { contactIds: [contact.id], commandKey: randomUUID() })
     const invitationToken = mail.read().at(-1)?.text.match(/\/i\/([a-f0-9]+)/)?.[1]
     if (!invitationToken) throw new Error('Missing invitation at the test edge.')
@@ -31,7 +33,11 @@ export async function followUpFixture({ request, origin, cookie, email, mail }) 
   }
   const send = await start(), close = await start()
   await new Promise(resolve => setTimeout(resolve, 5100))
-  return { reply: await send(true), noContact: await close(false) }
+  const reply = await send(true)
+  const inbox = '/api/app/flows/' + reply.flowId + '/submissions'
+  const { submission } = await api(inbox + '/' + reply.responseId)
+  await api(inbox + '/bulk', { responses: [{ id: reply.responseId, version: submission.version }], changes: { assigneeId: null } })
+  return { reply, noContact: await close(false) }
 }
 
 export async function scoreForm(api, { editable = false } = {}) {
@@ -54,7 +60,5 @@ export async function scoreForm(api, { editable = false } = {}) {
   }
   const { steps, flow } = await draft()
   await api(path + '/publish', { expectedVersion: flow.draftVersion })
-  const { operators } = await api(path + '/submissions/options')
-  await api(path + '/submissions/follow-up-rule', { rule: { metric: 'nps', threshold: 6, assigneeId: operators[0].id, deadlineHours: 24 } })
   return { flowId, path, slug, steps }
 }

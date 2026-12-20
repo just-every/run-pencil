@@ -436,7 +436,7 @@ Target. The recurring customer-experience programs SurveyMonkey and Typeform buy
 
 **PROG-003 — Score tracking.** Program dashboards show the score over time (RSLT-007) with promoter/passive/detractor or satisfied shares, margin of error at 95% confidence, response rate, and breakdowns by account, plan, agent, channel or any hidden field, with ANLY-005 suppression. *Acceptance:* a Worker test seeds a quarter of responses and asserts weekly NPS, its margin of error and the per-agent CSAT table against hand-computed values. *Status: missing.*
 
-**PROG-004 — Closed-loop follow-up.** A detractor, low CSAT or high-effort response opens a follow-up item with an owner, a due time and the respondent's permission state; the owner records the outreach and outcome, and the item can be sent as a ticket to HappyToHelp or Zendesk or as a task on the account in Orbit or HubSpot. Program reports show the share of detractors followed up within the target time. Anonymous responses open follow-up items with no contact route. *Acceptance:* a Worker test submits an identified detractor and asserts a follow-up item, a ticket created at the help-desk receiver fixture with the confirmed fields only, and a closed item counted in the follow-up rate. *Status: partial — Per-form NPS, CSAT and CES rules open an assigned submission at release with a fixed deadline. The assignee sees the current email follow-up permission and can record outreach or close an item without contact. For an invited respondent who explicitly permits email follow-up, the assignee’s agent can request one fixed email, inspect the result and close the item. The company’s external policy and recipient limits determine whether it runs autonomously, enters the review feed, waits for approval or is blocked. Dispatch requires the same policy and exact authorized proposal, live authority and current consent. Results counts only recorded contact by the deadline, never mail acceptance alone. External ticket and CRM task delivery remains open.*
+**PROG-004 — Closed-loop follow-up.** A detractor, low CSAT or high-effort response opens a follow-up item with an owner, a due time and the respondent's permission state; the owner records the outreach and outcome, and the item can be sent as a ticket to HappyToHelp or Zendesk or as a task on the account in Orbit or HubSpot. Program reports show the share of detractors followed up within the target time. Anonymous responses open follow-up items with no contact route. *Acceptance:* a Worker test submits an identified detractor and asserts a follow-up item, a ticket created at the help-desk receiver fixture with the confirmed fields only, and a closed item counted in the follow-up rate. *Status: partial — Per-form NPS, CSAT and CES rules open an assigned submission at release with a fixed deadline. The assignee sees the current email follow-up permission and can record outreach or close an item without contact. Under company policy, separately scoped agents can page released score items across revisions, assign open work and configure future score rules with native conflict guards. For an invited respondent who explicitly permits email follow-up, the assignee’s agent can request one fixed email, inspect the result and close the item. The company’s external policy and recipient limits determine whether it runs autonomously, enters the review feed, waits for approval or is blocked. Dispatch requires the same policy and exact authorized proposal, live authority and current consent. Results counts only recorded contact by the deadline, never mail acceptance alone. External ticket and CRM task delivery remains open.*
 
 ### Integrations
 
@@ -680,16 +680,19 @@ Target.
 
 ### Agent surface
 
-The declared door offers native form design, publication, Results, payment summaries, invitations and assigned follow-up through the current owner. CORE capabilities are tools, policy, pause, audit and idempotency, plus form resources so every record-writing outcome can be inspected through the same door. Business roles never widen the native operator workspace. This is a sequenced subset: product-agent goals AGENT-001 through AGENT-009 retain their existing judgments.
+The declared door offers native form design, publication, Results, payment summaries, invitations, follow-up assignment and consented email through the current owner. CORE capabilities are tools, policy, pause, audit and idempotency, plus form resources so every record-writing outcome can be inspected through the same door. Business roles never widen the native operator workspace. This is a sequenced subset: product-agent goals AGENT-001 through AGENT-009 retain their existing judgments.
 
 | Native tool | Classes | Existing clauses |
 | --- | --- | --- |
 | `pencil.flows.list` | standard | `DASH-002` |
 | `pencil.flows.read` | standard | `FLOW-002`, `FLOW-004` |
-| `pencil.flows.results` | standard | `RSLT-001`, `RSLT-002`, `RSLT-005` |
+| `pencil.flows.results` | standard | `RSLT-001`, `RSLT-002`, `RSLT-005`, `PROG-004` |
 | `pencil.flows.payment_outcomes` | standard | `PAY-001`, `PAY-003`, `PAY-005` |
 | `pencil.flows.audience` | standard | `AUD-003`, `AUD-004`, `DIST-004`, `PROG-004` |
 | `pencil.flows.invite` | external | `AUD-004`, `AUD-005`, `AUD-006`, `DIST-003`, `DIST-004` |
+| `pencil.flows.follow_up_queue` | standard | `WORK-001`, `PROG-004` |
+| `pencil.flows.assign_follow_up` | standard | `WORK-001`, `PROG-004` |
+| `pencil.flows.set_follow_up_rule` | standard | `WORK-001`, `PROG-004` |
 | `pencil.flows.follow_up` | standard | `PROG-004`, `AUD-006` |
 | `pencil.flows.send_follow_up` | external | `PROG-004`, `AUD-006` |
 | `pencil.flows.close_follow_up` | standard | `PROG-004`, `AUD-006` |
@@ -707,6 +710,8 @@ The declared door offers native form design, publication, Results, payment summa
 | `pencil.flows.close` | live | `FLOW-001`, `FLOW-010`, `FLOW-018` |
 | `pencil.flows.reopen` | live | `FLOW-001`, `FLOW-010`, `FLOW-018` |
 | `pencil.flows.archive` | standard, live | `FLOW-001` |
+
+Queue metadata uses `pencil.submissions.read`. Assignment and future score rules use `pencil.submissions.write`. Neither scope permits email. Assigned email review uses `pencil.audience.read`, and requests and closure use `pencil.audience.write`. Results under `pencil.flows.read` include paged open text, paged marked tests and confirmed follow-up counts.
 
 The current owner's separate `pencil.payments.read` grant permits aggregate payment outcomes for one published revision in released Results. The report separates provider test mode, marked tests, imports, recorded captures, confirmed refunds and last known recurring status. It has no provider actions, individual payment records, renewal history or revenue forecast.
 

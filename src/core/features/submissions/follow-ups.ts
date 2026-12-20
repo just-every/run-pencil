@@ -2,16 +2,24 @@ import { ConflictError, NotFoundError } from '../../shared/errors'
 import { agentAuditDetails, type NativeAgentAttribution } from '../audit'
 import type { FollowUpDetail, FollowUpOutcome, FollowUpRule } from './follow-up-model'
 
-export async function saveFollowUpRule(db: D1Database, workspaceId: string, flowId: string, operatorId: string, rule: FollowUpRule | null) {
+export async function saveFollowUpRule(db: D1Database, workspaceId: string, flowId: string, operatorId: string, rule: FollowUpRule | null,
+  change?: { expected: FollowUpRule | null; actor: NativeAgentAttribution }) {
+  const expected = change?.expected
+  // As in submissionOptions, removing an operator disables their rule even
+  // when the metric and threshold are retained by ON DELETE SET NULL.
+  const guard = !change ? '' : !expected ? ' AND follow_up_assignee IS NULL'
+    : ' AND follow_up_metric=? AND follow_up_threshold=? AND follow_up_hours=? AND follow_up_assignee=?'
+  const previous = expected ? [expected.metric, expected.threshold, expected.deadlineHours, expected.assigneeId] : []
   const [saved] = await db.batch([
     db.prepare(`UPDATE flows SET follow_up_metric=?, follow_up_threshold=?, follow_up_hours=?, follow_up_assignee=?
-    WHERE workspace_id=? AND id=? AND (? IS NULL OR EXISTS(SELECT 1 FROM operators WHERE id=? AND workspace_id=?))
+    WHERE workspace_id=? AND id=? AND (? IS NULL OR EXISTS(SELECT 1 FROM operators WHERE id=? AND workspace_id=?))${guard}
     RETURNING id`).bind(rule?.metric ?? null, rule?.threshold ?? null, rule?.deadlineHours ?? null, rule?.assigneeId ?? null,
-      workspaceId, flowId, rule?.assigneeId ?? null, rule?.assigneeId ?? null, workspaceId),
+      workspaceId, flowId, rule?.assigneeId ?? null, rule?.assigneeId ?? null, workspaceId, ...previous),
     db.prepare(`INSERT INTO audit_entries(id,workspace_id,kind,actor_operator_id,subject_type,subject_id,details_json,created_at)
-      SELECT ?,?,'submission.follow_up_rule_changed',?,'flow',?,'{}',? WHERE changes()=1`)
-      .bind(crypto.randomUUID(), workspaceId, operatorId, flowId, new Date().toISOString()),
+      SELECT ?,?,'submission.follow_up_rule_changed',?,'flow',?,?,? WHERE changes()=1`)
+      .bind(crypto.randomUUID(), workspaceId, operatorId, flowId, change ? agentAuditDetails(change.actor, 'follow-up') : '{}', new Date().toISOString()),
   ])
+  if (change && !saved.results.length) throw new ConflictError('Refresh the follow-up rule and workspace assignees.')
   if (!saved.results.length) throw new NotFoundError('The form or assignee is unavailable in this workspace.')
 }
 

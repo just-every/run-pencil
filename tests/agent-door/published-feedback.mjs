@@ -61,5 +61,26 @@ export async function checkPublishedFeedback({ mcp, post, reader }) {
   assert.equal(answered.testAnswered, 0)
   assert.deepEqual(answered.summary.texts, [marker])
   assert.deepEqual((await read()).flow, current.flow)
+  // Read past both first pages using only the scopes and positions from the door.
+  for (let index = 0; index < 5; index++) {
+    await call('record_test_response', { flowId, revisionId, expected_revision: revisionId, idempotency_key: randomUUID(),
+      answers: [{ stepId: choice.stepId, value: choice.id }, { stepId: question.id, value: 'Test ' + index }] })
+  }
+  const report = await call('results', { flowId, revisionId, testLimit: 2 }, reader)
+  const { texts, nextText, testTextIndexes } = report.questions.find(item => item.id === question.id).summary
+  assert.equal(texts.length, 5)
+  assert.deepEqual(testTextIndexes, [0, 1, 2, 3, 4])
+  assert.ok(nextText && report.nextTests)
+  const more = await call('results', { flowId, revisionId, questionId: question.id, textCursor: nextText, afterTests: report.nextTests }, reader)
+  assert.deepEqual(more.questions.map(item => item.summary.texts), [[marker]])
+  assert.equal(more.questions[0].summary.nextText, null)
+  assert.equal(more.questions[0].summary.testTextIndexes, undefined)
+  assert.equal(more.nextTests, null)
+  assert.equal(new Set([...report.testResponses, ...more.testResponses].map(row => row.responseId)).size, 5)
+  const wrong = await mcp('tools/call', { name: 'pencil.flows.results', arguments: {
+    flowId, revisionId, questionId: choice.stepId, textCursor: nextText,
+  } }, reader)
+  assert.equal(wrong.body.result?.isError, true)
+  assert.equal(wrong.body.result.structuredContent, undefined)
   console.log('Pencil manager read one anonymous response against the published prompt while a changed draft stayed private')
 }

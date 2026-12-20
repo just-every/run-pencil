@@ -1,8 +1,8 @@
 import { NotFoundError, ValidationError } from '../../shared/errors'
-import { ReportingRepository, type LedgerFilter } from './repository'
+import { ReportingRepository, type LedgerFilter, type TestPage } from './repository'
 export class ReportingService {
   constructor(private readonly repository: ReportingRepository) {}
-  private async requireFlow(workspaceId: string, flowId: string) {
+  async requireFlow(workspaceId: string, flowId: string) {
     const flow = await this.repository.flow(workspaceId, flowId)
     if (!flow) throw new NotFoundError('This flow is not available in your workspace.')
     return flow
@@ -26,8 +26,8 @@ export class ReportingService {
   paymentOutcomes(workspaceId: string, flowId: string, revisionId: string) {
     return this.repository.paymentOutcomes(workspaceId, flowId, revisionId)
   }
-  async testResponses(workspaceId: string, flowId: string, revisionId?: string) {
-    return this.repository.testResponses(workspaceId, flowId, revisionId)
+  async testResponses(workspaceId: string, flowId: string, revisionId?: string, page?: TestPage) {
+    return this.repository.testResponses(workspaceId, flowId, revisionId, page)
   }
   async compareRevisions(workspaceId: string, flowId: string, offset = 0) {
     const flow = await this.requireFlow(workspaceId, flowId)

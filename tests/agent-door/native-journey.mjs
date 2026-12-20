@@ -81,6 +81,18 @@ export async function afterStep(context) {
       'The new contact was not eligible on this revision.')
     return
   }
+  if (verb === 'follow_up_queue') {
+    ensure(result.items.length === 1 && result.items[0].assigneeId === null, 'Unassigned follow-up missing from the queue.')
+    return
+  }
+  if (verb === 'assign_follow_up') {
+    const { submission } = await personJson(context, `/api/app/flows/${flowId}/submissions/${args.responseId}`)
+    ensure(submission.assignee?.id === args.assigneeId && submission.version === result.version, 'Assignment differs from the inbox.')
+  }
+  if (verb === 'set_follow_up_rule') {
+    const { followUpRule } = await personJson(context, `/api/app/flows/${flowId}/submissions/options`)
+    ensure(isDeepStrictEqual(followUpRule, args.rule), 'Follow-up rule differs from the inbox.')
+  }
   if (verb === 'follow_up' || verb === 'send_follow_up' || verb === 'close_follow_up') {
     const detail = await personJson(context, `/api/app/flows/${flowId}/submissions/${args.responseId}`)
     ensure(detail.followUp && result.version === detail.submission.version && result.delivery === detail.followUp.delivery

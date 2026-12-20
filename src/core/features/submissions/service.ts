@@ -1,8 +1,9 @@
+import type { NativeAgentAttribution } from '../audit'
 import type { FollowUpOutcome, FollowUpRule } from './follow-up-model'
 import { saveFollowUpRule, recordFollowUp } from './follow-ups'
 import { ulid } from 'ulid'
 import { submissionBatch, bulkSubmissions } from './write'
-import { readSubmissions, submissionDetail, submissionOptions } from './read'
+import { followUpAssignment, readSubmissions, submissionDetail, submissionOptions } from './read'
 import { submissionBulkSchema, submissionReadSchema, submissionStatusSchema, type SubmissionBulkInput, type SubmissionStatus } from './model'
 
 export class SubmissionService {
@@ -27,6 +28,13 @@ export class SubmissionService {
       this.db.prepare('DELETE FROM submission_write_assertions'),
     ])
     return { status: { id, name, custom: true } }
+  }
+  async assignFollowUp(workspaceId: string, flowId: string, operatorId: string, revisionId: string,
+    responseId: string, version: number, assigneeId: string | null, actor: NativeAgentAttribution) {
+    const input = submissionBulkSchema.parse({ responses: [{ id: responseId, version }], changes: { assigneeId } })
+    await bulkSubmissions(this.db, workspaceId, flowId, operatorId, input, { revisionId, actor })
+    const item = await followUpAssignment(this.db, workspaceId, flowId, revisionId, responseId)
+    return { responseId, version: item.version, assigneeId: item.assigneeId }
   }
   async bulk(workspaceId: string, flowId: string, operatorId: string, input: SubmissionBulkInput) {
     input = submissionBulkSchema.parse(input)

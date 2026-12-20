@@ -1,3 +1,5 @@
+import { admittedResponseSql } from '../payments/admission'
+import { workflowScope } from './filter'
 import type { FollowUpRule } from './follow-up-model'
 import { readFollowUp } from './follow-ups'
 import { NotFoundError } from '../../shared/errors'
@@ -38,4 +40,46 @@ export async function submissionDetail(db: D1Database, workspaceId: string, flow
     WHERE n.response_id=? AND r.workspace_id=? AND r.flow_id=? AND ${releasedSubmission} ORDER BY n.created_at,n.id LIMIT 50 OFFSET ?`).bind(responseId, workspaceId, flowId, notesOffset).all<{ id: string; text: string; createdAt: string; authorId: string | null; authorName: string | null }>()).results
   const notes: SubmissionNote[] = rows.map(({ authorId, authorName, ...note }) => ({ ...note, author: authorId ? { id: authorId, displayName: authorName! } : null }))
   return { followUp: await readFollowUp(db, workspaceId, flowId, responseId, operatorId), submission, notes, notesOffset, ...(notesOffset + notes.length < submission.noteCount ? { nextNotesOffset: notesOffset + notes.length } : {}) }
+}
+
+export type QueuePosition = { dueAt: string; responseId: string }
+export type QueueQuery = {
+  assignment?: 'mine' | 'unassigned' | 'all'
+  state?: 'open' | 'closed'
+  after?: QueuePosition
+  limit?: number
+}
+
+// Page by immutable deadline and ID. Removing an item from the selection by
+// assigning or closing it must not shift the next page. Never load answers.
+export async function followUpQueue(db: D1Database, workspaceId: string, flowId: string, sponsorId: string, query: QueueQuery) {
+  const { followUpRule, operators } = await submissionOptions(db, workspaceId, flowId)
+  const filter = workflowScope({ followUp: query.state ?? 'open',
+    workflowAssignee: query.assignment === 'mine' ? sponsorId : query.assignment === 'unassigned' ? 'unassigned' : undefined })
+  const limit = query.limit ?? submissionLimits.pageSize
+  const rows = await db.prepare(`SELECT r.id AS responseId,r.revision_id AS revisionId,w.version,w.due_at AS dueAt,
+      w.assignee_id AS assigneeId,w.closed_at AS closedAt,w.reply_state AS delivery,
+      CASE WHEN r.source='invitation' AND l.id IS NOT NULL AND coalesce(json_extract(l.policy_json,'$.channel'),'email')='email'
+        THEN 1 ELSE 0 END AS emailInvitation
+    FROM responses r JOIN submission_workflows w ON w.response_id=r.id
+    LEFT JOIN invitation_participants p ON p.id=r.participant_id AND p.workspace_id=r.workspace_id AND p.revision_id=r.revision_id
+    LEFT JOIN invitation_launches l ON l.id=p.launch_id
+    WHERE r.workspace_id=? AND r.flow_id=? AND ${admittedResponseSql('r')} AND ${filter.parts.join(' AND ')}
+      AND (w.due_at,r.id)>(?,?) ORDER BY w.due_at,r.id LIMIT ?`)
+    .bind(workspaceId, flowId, ...filter.bindings, query.after?.dueAt ?? '', query.after?.responseId ?? '', limit + 1)
+    .all<QueuePosition & { revisionId: string; version: number; assigneeId: string | null; closedAt: string | null; delivery: string | null; emailInvitation: number }>()
+  const items = rows.results.slice(0, limit).map(row => ({ ...row, emailInvitation: Boolean(row.emailInvitation) }))
+  const last = items.at(-1)
+  return { sponsorId, operatorIds: operators.map(o => o.id), followUpRule, items,
+    next: last && rows.results.length > limit ? { dueAt: last.dueAt, responseId: last.responseId } : null }
+}
+
+export async function followUpAssignment(db: D1Database, workspaceId: string, flowId: string, revisionId: string, responseId: string) {
+  const item = await db.prepare(`SELECT w.version, w.assignee_id AS assigneeId, w.closed_at AS closedAt
+    FROM responses r JOIN submission_workflows w ON w.response_id=r.id
+    WHERE r.workspace_id=? AND r.flow_id=? AND r.revision_id=? AND r.id=?
+      AND ${admittedResponseSql('r')} AND w.due_at IS NOT NULL`)
+    .bind(workspaceId, flowId, revisionId, responseId).first<{ version: number; assigneeId: string | null; closedAt: string | null }>()
+  if (!item) throw new NotFoundError('No follow-up for this response.')
+  return item
 }

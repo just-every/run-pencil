@@ -5,13 +5,13 @@ export type NativeAgentAttribution = {
   approvers: readonly { readonly id: string }[]
 }
 
-export function agentAuditDetails(actor: NativeAgentAttribution | undefined, feature: string) {
-  return JSON.stringify({ feature, ...(actor ? { agent: { id: actor.agent.id, name: actor.agent.name }, sponsorId: actor.for.id, approverIds: actor.approvers.map(person => person.id) } : {}) })
+export function agentAuditDetails(actor: NativeAgentAttribution | undefined, feature: string, fields?: number) {
+  return JSON.stringify({ feature, ...(fields === undefined ? {} : { fields }), ...(actor ? { agent: { id: actor.agent.id, name: actor.agent.name }, sponsorId: actor.for.id, approverIds: actor.approvers.map(person => person.id) } : {}) })
 }
 
 /** The sponsor name is read from the current native person, never a snapshot. */
 export function auditActorName(kind: string, json: string, operatorId: string, operatorName: string): string {
-  if (!kind.startsWith('flow.') && kind !== 'audience.launched' && !kind.startsWith('submission.follow_up_')) return operatorName
+  if (!kind.startsWith('flow.') && kind !== 'audience.launched' && kind !== 'submission.assignment_changed' && !kind.startsWith('submission.follow_up_')) return operatorName
   let value: unknown
   try { value = JSON.parse(json) } catch { return operatorName }
   if (!value || typeof value !== 'object' || Array.isArray(value)) return operatorName

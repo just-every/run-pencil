@@ -44,7 +44,8 @@
       "clauses": [
         "RSLT-001",
         "RSLT-002",
-        "RSLT-005"
+        "RSLT-005",
+        "PROG-004"
       ]
     },
     {
@@ -87,6 +88,42 @@
         "AUD-006",
         "DIST-003",
         "DIST-004"
+      ]
+    },
+    {
+      "name": "pencil.flows.follow_up_queue",
+      "scope": "pencil.submissions.read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "WORK-001",
+        "PROG-004"
+      ]
+    },
+    {
+      "name": "pencil.flows.assign_follow_up",
+      "scope": "pencil.submissions.write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "WORK-001",
+        "PROG-004"
+      ]
+    },
+    {
+      "name": "pencil.flows.set_follow_up_rule",
+      "scope": "pencil.submissions.write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "WORK-001",
+        "PROG-004"
       ]
     },
     {
@@ -1061,6 +1098,114 @@
         "id": {
           "$from": "create",
           "pointer": "/id"
+        }
+      }
+    },
+    {
+      "id": "queue",
+      "tool": "pencil.flows.follow_up_queue",
+      "args": {
+        "flowId": {
+          "$fixture": "reply",
+          "pointer": "/flowId"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "flow",
+        "id": {
+          "$fixture": "reply",
+          "pointer": "/flowId"
+        }
+      }
+    },
+    {
+      "id": "assign",
+      "tool": "pencil.flows.assign_follow_up",
+      "args": {
+        "flowId": {
+          "$fixture": "reply",
+          "pointer": "/flowId"
+        },
+        "revisionId": {
+          "$from": "queue",
+          "pointer": "/items/0/revisionId"
+        },
+        "responseId": {
+          "$from": "queue",
+          "pointer": "/items/0/responseId"
+        },
+        "version": {
+          "$from": "queue",
+          "pointer": "/items/0/version"
+        },
+        "expected_revision": {
+          "$from": "queue",
+          "pointer": "/items/0/version"
+        },
+        "assigneeId": {
+          "$from": "queue",
+          "pointer": "/sponsorId"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "response",
+        "id": {
+          "$fixture": "reply",
+          "pointer": "/responseId"
+        }
+      }
+    },
+    {
+      "id": "rule",
+      "tool": "pencil.flows.set_follow_up_rule",
+      "args": {
+        "flowId": {
+          "$fixture": "reply",
+          "pointer": "/flowId"
+        },
+        "expectedRule": {
+          "$from": "queue",
+          "pointer": "/followUpRule"
+        },
+        "rule": {
+          "metric": "nps",
+          "threshold": 5,
+          "deadlineHours": 48,
+          "assigneeId": {
+            "$from": "queue",
+            "pointer": "/sponsorId"
+          }
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "flow",
+        "id": {
+          "$fixture": "reply",
+          "pointer": "/flowId"
         }
       }
     },

@@ -4,6 +4,7 @@ import { contract } from '../src/test/contract'
 import { emittedWorker } from './helpers/emitted-worker.mjs'
 import { createProtocol, errorCode } from '../src/base/agent-door/conformance/protocol.mjs'
 import { accessToken, autonomousPolicy, heldPolicy, seconds, signJws } from '../src/base/agent-door/conformance/crypto.mjs'
+import { simpleJson, simpleCsv } from './fixtures/form-import/fixture'
 import { scoreForm } from './agent-door/follow-up-fixture.mjs'
 import surface from '../agent-surface.json'
 
@@ -66,9 +67,31 @@ contract('PROG-004', 'one consented follow-up follows external policy from reque
       v: 1, iss: issuer, aud: origin, sub: installationId, business, email, owner_id: sub,
       jti: randomUUID(), iat, exp: iat + 300, rev: 1, values: {}, logo: null, team: null,
     }) })
-    await door.adopt(heldPolicy())
+    await door.adopt(autonomousPolicy())
     const { path, flowId, slug, steps } = await scoreForm(api, { editable: true })
-    const published = (await door.tool(flowName('read'), { flowId })).result.structuredContent.flow.currentPublishedRevisionId
+    // Private history in the same workspace must not break discovery of live work.
+    const input = { definition: simpleJson, csv: simpleCsv }
+    const { columns, plannedAt, fingerprint, flowId: history } = await api('/api/app/imports/review', input)
+    let job = await api('/api/app/imports/commit', { ...input, columns, plannedAt, fingerprint, acknowledged: true })
+    while (job.state !== 'completed') job = await api('/api/app/imports/' + job.id + '/resume', {})
+    const listing = await door.tool(flowName('list'), {})
+    expect(listing.result.isError, errorCode(listing)).toBeFalsy()
+    const forms = listing.result.structuredContent.flows
+    expect(forms).toContainEqual(expect.objectContaining({ id: history, currentPublishedRevisionId: null }))
+    expect((await door.tool(flowName('read'), { flowId: history })).result.structuredContent.flow.status).toBe('draft')
+    const historical = (await door.tool(flowName('results'), { flowId: history })).result.structuredContent
+    expect(historical.questions).toContainEqual(expect.objectContaining({ importedAnswered: 1, summary: { texts: ['Hello'], nextText: null } }))
+    expect(errorCode(await door.tool(flowName('publish'), { flowId: history, expectedVersion: 0, idempotency_key: randomUUID() }))).toBe('invalid_arguments')
+    const published = forms.find((flow: { slug: string }) => flow.slug === slug).currentPublishedRevisionId
+    expect((await door.tool(flowName('read'), { flowId })).result.structuredContent.flow.currentPublishedRevisionId).toBe(published)
+    const rule = (await door.tool(flowName('follow_up_queue'), { flowId })).result.structuredContent
+    expect(rule.followUpRule).toBeNull()
+    const update = { flowId, expectedRule: rule.followUpRule, idempotency_key: randomUUID(),
+      rule: { metric: 'nps', threshold: 6, deadlineHours: 24, assigneeId: rule.sponsorId } }
+    expect((await door.tool(flowName('set_follow_up_rule'), update)).result.structuredContent.followUpRule).toEqual(update.rule)
+    expect((await api(path + '/submissions/options')).followUpRule).toEqual(update.rule)
+    expect((await door.tool(flowName('set_follow_up_rule'), { ...update, rule: null, idempotency_key: randomUUID() })).result.isError).toBe(true)
+    await door.adopt(heldPolicy())
     const publicPath = '/api/public/flows/' + slug
     const cases = ['reader', 'withdrawn', 'lost', 'expired', 'paused', 'stopped', 'handoff', 'declined', 'changed', 'late',
       'autonomous', 'edited', 'rejected', 'revoked', 'disabled', 'review', 'limit', 'excess', 'revised', 'unassigned', 'cancel']
@@ -100,6 +123,48 @@ contract('PROG-004', 'one consented follow-up follows external policy from reque
     }
     const { target, contactId } = records.get('reader')
     const { responseId, revisionId } = target
+    // A released request can lose its assignee. Recover it without a saved response link.
+    await api(path + '/submissions/bulk', { responses: [{ id: responseId, version: 1 }], changes: { assigneeId: null } })
+    expect((await door.tool(flowName('audience'), { flowId, revisionId, contactId })).result.structuredContent.counts.needsReply).toBe(0)
+    const queue = (args = {}) => door.tool(flowName('follow_up_queue'), { flowId, ...args })
+    const discovery = (await door.mcp('server/discover')).result
+    expect(discovery.instructions).toContain(flowName('follow_up_queue'))
+    const firstPage = (await queue({ limit: 2 })).result.structuredContent
+    const more = (await queue({ after: firstPage.next })).result.structuredContent
+    expect(firstPage.items.length).toBe(2)
+    expect(new Set([...firstPage.items, ...more.items].map(item => item.responseId)).size).toBe(cases.length)
+    expect(more.next).toBeNull()
+    const page = await queue({ assignment: 'unassigned' })
+    expect(page.status, errorCode(page)).toBe(200)
+    const backlog = page.result.structuredContent
+    expect(backlog.items).toMatchObject([{ revisionId, responseId, assigneeId: null }])
+    expect(JSON.stringify(backlog)).not.toContain('@')
+    const [item] = backlog.items
+    const assign = { flowId, revisionId: item.revisionId, responseId: item.responseId, version: item.version,
+      expected_revision: item.version, assigneeId: backlog.sponsorId, idempotency_key: randomUUID() }
+    const reader = await accessToken(door, { scope: 'pencil.submissions.read pencil.audience.read' })
+    const claim = (options = {}) => door.tool(flowName('assign_follow_up'), assign, options)
+    expect((await claim({ token: reader })).status).toBe(403)
+    expect((await door.tool(flowName('follow_up_queue'), { flowId }, { token: await accessToken(door, { scope: 'pencil.audience.read' }) })).status).toBe(403)
+    expect((await door.tool(flowName('follow_up'), target)).result.isError).toBe(true)
+    await door.adopt({ ...autonomousPolicy(), rules: [{ id: 'stop', class: '*', do: 'blocked' }] })
+    expect(errorCode(await claim())).toBe('policy_blocked')
+    await door.adopt({ ...heldPolicy(), rules: [heldPolicy().rules[0]] })
+    const waitingAssignment = await door.tool(flowName('assign_follow_up'), { ...assign, idempotency_key: randomUUID() })
+    expect(waitingAssignment.result.resultType).toBe('input_required')
+    await door.adopt(autonomousPolicy())
+    expect((await door.decideApproval(waitingAssignment)).body.approval.state).toBe('refused')
+    expect((await queue({ assignment: 'unassigned' })).result.structuredContent.items).toEqual(backlog.items)
+    await door.adopt(heldPolicy())
+    const assigned = await claim()
+    expect(assigned.decision.disposition).toBe('review')
+    expect(assigned.result.structuredContent.assigneeId).toBe(backlog.sponsorId)
+    const assignmentAudit = (await api('/api/app/audit?flowId=' + flowId + '&limit=100')).rows
+      .find(row => row.kind === 'submission.assignment_changed')
+    expect(assignmentAudit.actor.name).toContain('Agent door conformance for ')
+    expect((await claim()).result.structuredContent).toEqual(assigned.result.structuredContent)
+    expect(errorCode(await door.tool(flowName('assign_follow_up'), { ...assign, idempotency_key: randomUUID() }))).toBe('revision_conflict')
+    expect((await queue({ assignment: 'unassigned' })).result.structuredContent.items).toEqual([])
     const audience = await door.tool(flowName('audience'), { flowId, revisionId, contactId })
     expect(audience.result?.structuredContent).toMatchObject({ counts: { needsReply: 1 }, members: [{ replyToResponseId: responseId }] })
     const listed = (await door.mcp('tools/list')).result.tools.map(tool => tool.name)
@@ -145,6 +210,14 @@ contract('PROG-004', 'one consented follow-up follows external policy from reque
       expect(bad.result?.isError).toBe(true)
     }
     const approval = await approve(args, async () => {
+      // Only Business can refresh the signed envelope. A fresh access token
+      // and a restart leave the original decision pending with the same expiry.
+      const pending = await send(args)
+      const original = pending.result._meta['com.runeditrun/approval']
+      const { iat, exp, seq } = door.adoptedPolicy
+      await door.adopt(heldPolicy(), { revision: door.revision, seq, iat: iat + 1, exp: exp + 1 })
+      runtime = await runtime.restart()
+      expect((await send(args)).result._meta['com.runeditrun/approval']).toEqual(original)
       expect((await read('reader')).delivery).toBeNull()
       await tick()
       expect(messages.length).toBe(cases.length)
@@ -189,6 +262,8 @@ contract('PROG-004', 'one consented follow-up follows external policy from reque
     const detail = (name: string) => api(path + '/submissions/' + records.get(name).target.responseId)
     expect((await detail('reader')).followUp).toMatchObject({ delivery: 'accepted', contactedAt: null, closedAt: expect.any(String) })
     expect((await api(path + '/results')).followUp.onTime).toBe(0)
+    expect((await queue({ state: 'closed', assignment: 'mine' })).result.structuredContent.items)
+      .toMatchObject([{ responseId, delivery: 'accepted' }])
     const audit = await api('/api/app/audit?flowId=' + flowId + '&limit=100')
     expect(audit.rows.find(row => row.kind === 'submission.follow_up_queued')).toMatchObject({
       actor: { name: expect.stringContaining('Agent door conformance for ') }, details: { approvedBy: expect.any(String) },
@@ -416,7 +491,9 @@ contract('PROG-004', 'one consented follow-up follows external policy from reque
     await api(path + '/submissions/' + handed + '/outcome',
       { version: handoff.submission.version, contacted: true, outcome: 'Synthetic operator confirmed contact.' })
     expect(await read('handoff')).toMatchObject({ confirmed: true, contactedAt: expect.any(String), review: null })
-    expect((await api(path + '/results')).followUp.onTime).toBe(1)
+    const nativeRate = (await api(path + '/results')).followUp
+    expect(nativeRate.onTime).toBe(1)
+    expect((await door.tool(flowName('results'), { flowId, revisionId })).result.structuredContent.followUp).toEqual(nativeRate)
     runtime = await runtime.restart(bindings)
 
     await hours(false)

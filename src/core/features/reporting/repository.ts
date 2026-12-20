@@ -40,6 +40,8 @@ function retainedContext(contextJson: string, settingsJson: string, participantI
   return { presentedOrder:context.presentedOrder ?? null, ...(context.verifiedEmail?{verifiedEmail:context.verifiedEmail}:{}), ...(context.verifiedSubject?{verifiedSubject:context.verifiedSubject}:{}), hiddenFields, calculations, consents: context.consents ?? [], identityMode: participantId ? 'identified' as const : context.identityMode ?? 'anonymous' as const, discardedParameters: context.discarded ?? 0 }
 }
 
+export type TestPage = { afterTests?: { completedAt: string; responseId: string }; testLimit?: number }
+
 export class ReportingRepository {
   constructor(private readonly binding: D1Database) {}
   async flow(workspaceId: string, flowId: string) {
@@ -152,12 +154,16 @@ export class ReportingRepository {
   paymentOutcomes(workspaceId: string, flowId: string, revisionId: string) {
     return paymentOutcomes(this.binding, workspaceId, flowId, revisionId)
   }
-  async testResponses(workspaceId: string, flowId: string, revisionId?: string) {
+  async testResponses(workspaceId: string, flowId: string, revisionId?: string, { afterTests, testLimit = 50 }: TestPage = {}) {
     const { where, bindings } = responseScope(workspaceId, flowId, { revisionId }, new Date().toISOString())
     const rows = await this.binding.prepare(`SELECT r.id AS responseId, r.revision_id AS revisionId, r.completed_at AS completedAt
-      FROM responses r WHERE ${where} AND r.is_test=1 ORDER BY r.completed_at DESC, r.id DESC LIMIT 50`)
-      .bind(...bindings).all<{ responseId: string; revisionId: string; completedAt: string }>()
-    return rows.results.map(row => ({ ...row, test: true as const }))
+      FROM responses r WHERE ${where} AND r.is_test=1
+      ${afterTests ? 'AND (r.completed_at, r.id) < (?, ?)' : ''}
+      ORDER BY r.completed_at DESC, r.id DESC LIMIT ?`)
+      .bind(...bindings, ...(afterTests ? [afterTests.completedAt, afterTests.responseId] : []), testLimit + 1).all<{ responseId: string; revisionId: string; completedAt: string }>()
+    const testResponses = rows.results.slice(0, testLimit).map(row => ({ ...row, test: true as const }))
+    const last = testResponses.at(-1)
+    return { testResponses, nextTests: last && rows.results.length > testLimit ? { completedAt: last.completedAt, responseId: last.responseId } : null }
   }
   async questionReport(revisionId: string, filter: LedgerFilter = {}, cutoff = new Date().toISOString(), includeNativeToday = false) {
     const revision = await this.binding.prepare(`SELECT f.workspace_id AS workspaceId,f.id AS flowId FROM flow_revisions v JOIN flows f ON f.id=v.flow_id WHERE v.id=? AND v.state='published'`).bind(revisionId).first<{workspaceId:string;flowId:string}>()
