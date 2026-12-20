@@ -1,4 +1,5 @@
-export { permission as followUpPermission } from './follow-ups'
+export { followUpMessage } from './follow-up-model'
+export { contactScope, recordFollowUp, permission as followUpPermission } from './follow-ups'
 export { openScoreFollowUp } from './open-follow-up'
 export { SubmissionService } from './service'
 export { registerSubmissionRoutes } from './routes'

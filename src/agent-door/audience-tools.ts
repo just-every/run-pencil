@@ -18,7 +18,7 @@ const member = object({
 })
 export const audienceRead = {
   verb: 'audience', title: 'Read email invitation progress', scope: 'pencil.audience.read', readOnly: true,
-  description: 'For a published revision, count email invitations, released completions, eligible new contacts, eligible pending reminders and permitted open score follow-ups. Members are opaque IDs only. Use replyToResponseId for a permitted follow-up. Pass next as after for another page of 50. Optional contactId narrows both counts and rows.',
+  description: 'For a published revision, count email invitations, released completions, eligible new contacts, eligible pending reminders and permitted open score follow-ups assigned to your sponsor. Members are opaque IDs only. Use replyToResponseId as responseId with pencil.flows.follow_up. Pass next as after for another page of 50. Optional contactId narrows both counts and rows.',
   clauses: ['AUD-003', 'AUD-004', 'DIST-004', 'PROG-004'],
   inputSchema: object({ flowId: id, revisionId: id, after: id, contactId: id }, ['flowId', 'revisionId']),
   outputSchema: object({ revisionId: id, counts: object({ invited: count, sent: count, completed: count,
@@ -33,14 +33,14 @@ export const inviteWrite = {
   outputSchema: object({ revisionId: id, launchId: id, invited: count }),
 }
 
-export function readAudience(services: PencilServices, workspaceId: string, args: Args) {
-  return services.distribution.launches.audience({ workspaceId, flowId: String(args.flowId),
+export function readAudience(services: PencilServices, workspaceId: string, operatorId: string, args: Args) {
+  return services.distribution.launches.audience({ workspaceId, operatorId, flowId: String(args.flowId),
     revisionId: String(args.revisionId), contactId: args.contactId as string | undefined, after: args.after as string | undefined })
 }
 
 export async function inviteContact(services: PencilServices, workspaceId: string, args: Args, ctx: ToolContext) {
   const { launches, dispatcher } = services.distribution
-  const [member] = (await readAudience(services, workspaceId, args)).members
+  const [member] = (await readAudience(services, workspaceId, ctx.person.id, args)).members
   if (!member?.canInvite || member.contactVersion !== args.contactVersion) {
     throw new ToolRefusal('contact_ineligible', 'Refresh the audience and choose an eligible contact.')
   }

@@ -73,7 +73,7 @@ const retained = {
   respondent_saves: 'privacy_email_hash response_context_json session_id revision_id token_hash command_key delivery_id delivery_email delivery_state current_step_id answers_json participant_id response_id completion_step_id expires_at created_at updated_at',
   // Operator workflow and internal notes are private product history; response erasure cascades all sidecars.
   submission_statuses: 'id flow_id name created_at',
-  submission_workflows: 'response_id status_id assignee_id version updated_at follow_up_metric follow_up_score due_at contacted_at closed_at outcome',
+  submission_workflows: 'response_id status_id assignee_id version updated_at follow_up_metric follow_up_score due_at contacted_at closed_at outcome reply_state reply_reason reply_at reply_due',
   submission_tags: 'response_id tag',
   submission_notes: 'id response_id text author_id created_at',
   submission_write_assertions: 'ok',
@@ -251,6 +251,8 @@ const retained = {
 const nul = { type: 'null' };
 const captured = { local_mail_outbox: ['message_json'], rer_mail_development_outbox: ['message'], rer_ai_development_outbox: ['record'] };
 export const exclusions = {
+  // Preserve delivery facts, never the link to a live agent admission.
+  submission_workflows: { reply_operation: nul },
   chat_form_links: {armed:{type:'integer',value:'0'}},
   answer_alert_deliveries: { armed: {type:'integer',value:'0'} },
   google_sheet_links: { armed: {type:'integer',value:'0'} },

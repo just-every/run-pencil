@@ -1,4 +1,5 @@
 import { ConflictError, NotFoundError } from '../../shared/errors'
+import { agentAuditDetails, type NativeAgentAttribution } from '../audit'
 import type { FollowUpDetail, FollowUpOutcome, FollowUpRule } from './follow-up-model'
 
 export async function saveFollowUpRule(db: D1Database, workspaceId: string, flowId: string, operatorId: string, rule: FollowUpRule | null) {
@@ -16,7 +17,7 @@ export async function saveFollowUpRule(db: D1Database, workspaceId: string, flow
 
 // Read the current purpose-bound answer, including respondent edits, and live suppression.
 // Identity and addresses come only from the invitation or a verified email.
-const contactScope = `FROM responses r
+export const contactScope = `FROM responses r
   LEFT JOIN invitation_participants p ON p.id=r.participant_id AND p.workspace_id=r.workspace_id AND p.revision_id=r.revision_id
   LEFT JOIN distribution_contacts c ON c.id=p.contact_id AND c.workspace_id=r.workspace_id
   LEFT JOIN distribution_contacts verified ON verified.workspace_id=r.workspace_id
@@ -35,9 +36,10 @@ export const permission = `CASE
   ELSE 'permitted' END`
 
 export async function readFollowUp(db: D1Database, workspaceId: string, flowId: string, responseId: string, operatorId: string): Promise<FollowUpDetail | null> {
-  const row = await db.prepare(`SELECT metric,score,dueAt,contactedAt,closedAt,outcome,isAssignee,permission,
+  const row = await db.prepare(`SELECT metric,score,dueAt,delivery,deliveryReason,deliveryAt,contactedAt,closedAt,outcome,isAssignee,permission,
       CASE WHEN permission='permitted' THEN address END AS contactEmail
     FROM (SELECT w.follow_up_metric AS metric,w.follow_up_score AS score,w.due_at AS dueAt,
+      w.reply_state AS delivery,w.reply_reason AS deliveryReason,w.reply_at AS deliveryAt,
       w.contacted_at AS contactedAt,w.closed_at AS closedAt,w.outcome,w.assignee_id IS ? AS isAssignee,
       ${permission} AS permission,${email} AS address ${contactScope}
       JOIN submission_workflows w ON w.response_id=r.id
@@ -46,17 +48,19 @@ export async function readFollowUp(db: D1Database, workspaceId: string, flowId: 
   return row && { ...row, isAssignee: Boolean(row.isAssignee) }
 }
 
-export async function recordFollowUp(db: D1Database, workspaceId: string, flowId: string, responseId: string, operatorId: string, input: FollowUpOutcome) {
+export async function recordFollowUp(db: D1Database, workspaceId: string, flowId: string, responseId: string, operatorId: string, input: FollowUpOutcome, agent?: NativeAgentAttribution) {
   const now = new Date().toISOString()
   const [result] = await db.batch([
-    db.prepare(`UPDATE submission_workflows SET outcome=?, closed_at=?, contacted_at=?, version=version+1, updated_at=?
+    db.prepare(`UPDATE submission_workflows SET outcome=?, closed_at=?, contacted_at=?,
+      reply_state=CASE WHEN reply_state='queued' THEN 'cancelled' ELSE reply_state END,
+      reply_reason=CASE WHEN reply_state='queued' THEN 'closed' ELSE reply_reason END, version=version+1, updated_at=?
     WHERE response_id=? AND assignee_id=? AND version=? AND due_at IS NOT NULL AND closed_at IS NULL
       AND EXISTS(SELECT 1 ${contactScope} WHERE r.id=submission_workflows.response_id AND r.workspace_id=? AND r.flow_id=?
         AND r.state='released' AND (?=0 OR (${permission})='permitted')) RETURNING response_id`)
     .bind(input.outcome, now, input.contacted ? now : null, now, responseId, operatorId, input.version, workspaceId, flowId, Number(input.contacted)),
     db.prepare(`INSERT INTO audit_entries(id,workspace_id,kind,actor_operator_id,subject_type,subject_id,details_json,created_at)
-      SELECT ?,?,'submission.follow_up_closed',?,'response',?,'{}',? WHERE changes()=1`)
-      .bind(crypto.randomUUID(), workspaceId, operatorId, responseId, now),
+      SELECT ?,?,'submission.follow_up_closed',?,'response',?,?,? WHERE changes()=1`)
+      .bind(crypto.randomUUID(), workspaceId, operatorId, responseId, agentAuditDetails(agent, 'follow-up'), now),
   ])
   if (!result.results.length) throw new ConflictError('Check the assignment, contact permission and latest outcome before recording this follow-up.')
 }

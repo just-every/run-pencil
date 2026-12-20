@@ -74,6 +74,12 @@ export async function afterStep(context) {
       'The new contact was not eligible on this revision.')
     return
   }
+  if (verb === 'follow_up' || verb === 'send_follow_up' || verb === 'close_follow_up') {
+    const detail = await personJson(context, `/api/app/flows/${flowId}/submissions/${args.responseId}`)
+    ensure(detail.followUp && result.version === detail.submission.version && result.delivery === detail.followUp.delivery
+      && result.closedAt === detail.followUp.closedAt && !result.confirmed, 'Agent follow-up differs from Results.')
+    if (verb === 'follow_up') return
+  }
   if (verb === 'invite') {
     const { participants } = await personJson(context, `/api/app/flows/${flowId}/distribution`)
     ensure(result.invited === 1 && participants.some(row => row.contactId === args.contactId && row.kind === 'invitation' && row.status === 'sent'),

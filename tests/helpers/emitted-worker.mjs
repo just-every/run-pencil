@@ -38,7 +38,7 @@ export async function emittedWorker(bindings, outbound) {
     } };
   ` }
   const state = await mkdtemp(join(tmpdir(), 'pencil-managed-mail-'))
-  const runtime = new Miniflare({ cf: false, upstream: bindings.APP_ORIGIN, resourcePersistencePath: state, workers: [{
+  const start = bindings => new Miniflare({ cf: false, upstream: bindings.APP_ORIGIN, resourcePersistencePath: state, workers: [{
     config: { type: 'worker', name: 'pencil-managed-mail', compatibilityDate: config.compatibility_date,
       compatibilityFlags: config.compatibility_flags,
       manifest: { mainModule: 'mail-observer.mjs', modulesRoot: root, modules },
@@ -48,8 +48,17 @@ export async function emittedWorker(bindings, outbound) {
     },
     dev: { outboundService: { type: 'fetcher', handler: outbound } },
   }] })
-  const dispose = runtime.dispose.bind(runtime)
-  runtime.dispose = async () => { try { await dispose() } finally { await rm(state, { recursive: true, force: true }) } }
+  function open(settings) {
+    const runtime = start(settings)
+    const dispose = runtime.dispose.bind(runtime)
+    runtime.dispose = async () => { try { await dispose() } finally { await rm(state, { recursive: true, force: true }) } }
+    runtime.restart = async (next = settings) => {
+      await dispose()
+      return open(next)
+    }
+    return runtime
+  }
+  const runtime = open(bindings)
   try {
     const db = await runtime.getD1Database('DB')
     for (const name of (await readdir('migrations/core')).filter(name => name.endsWith('.sql')).sort()) {

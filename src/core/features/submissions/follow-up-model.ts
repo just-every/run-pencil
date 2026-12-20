@@ -1,6 +1,11 @@
 import { z } from 'zod'
 import { resourceId } from '../../shared/validation'
 
+export const followUpMessage = {
+  subject: 'Following up on your request for help',
+  body: 'Thank you for asking for help. We’re sorry you had trouble. If you still need assistance, please contact our team through your usual support channel. Tell us where you got stuck and what you tried. Please leave out passwords and payment details.',
+} as const
+
 export const scoreRanges = { nps: [0, 10], csat: [1, 5], ces: [1, 7] } as const
 export const followUpRuleSchema = z.object({
   metric: z.enum(['nps', 'csat', 'ces']),
@@ -24,6 +29,9 @@ export type FollowUpDetail = {
   dueAt: string
   permission: 'anonymous' | 'opted-out' | 'not-granted' | 'no-address' | 'permitted'
   contactEmail: string | null
+  delivery: 'handoff' | 'queued' | 'accepted' | 'unknown' | 'rejected' | 'cancelled' | null
+  deliveryReason: string | null
+  deliveryAt: string | null
   contactedAt: string | null
   closedAt: string | null
   outcome: string | null

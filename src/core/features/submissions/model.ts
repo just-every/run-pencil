@@ -12,7 +12,7 @@ export const builtinStatuses = [
 ] as const
 export type SubmissionStatus = { id: string; name: string; custom: boolean }
 export type SubmissionOperator = { id: string; displayName: string }
-export type SubmissionMetadata = { responseId: string; followUpDueAt: string | null; followUpClosedAt: string | null; version: number; statusId: string; assignee: SubmissionOperator | null; tags: string[]; noteCount: number; updatedAt: string | null }
+export type SubmissionMetadata = { responseId: string; followUpDueAt: string | null; followUpClosedAt: string | null; followUpDelivery: FollowUpDetail['delivery']; version: number; statusId: string; assignee: SubmissionOperator | null; tags: string[]; noteCount: number; updatedAt: string | null }
 export type SubmissionNote = { id: string; text: string; author: SubmissionOperator | null; createdAt: string }
 export type SubmissionOptions = { followUpRule: FollowUpRule | null; statuses: SubmissionStatus[]; operators: SubmissionOperator[]; limits: typeof submissionLimits }
 export type SubmissionRead = { submissions: SubmissionMetadata[] }

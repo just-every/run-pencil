@@ -1,3 +1,4 @@
+import { FollowUpEmail } from '../features/distribution/follow-up-email'
 import { AnswerAlerts } from '../features/notifications/answer-alerts'
 import { ChatIntegrations } from '../features/chat-integrations'
 import { GoogleOAuth,GoogleSheets } from '../features/google-sheets'
@@ -115,6 +116,9 @@ export function createPencilServices(platform: PencilPlatform) {
       preferences: new NotificationRepository(platform.databaseBinding, notificationSenderError(from,mailProvider) ?? senderFailure, mailProvider === 'local-development', platform.configuration.isHostedDemo),
       dispatcher: new NotificationDispatcher(platform.databaseBinding,sender,platform.configuration.appOrigin,from,workspaceId => readNotificationBrand(platform.databaseBinding,workspaceId),senderFailure,mailProvider),
     },
+    followUpEmail: new FollowUpEmail(platform.databaseBinding, sender, from, platform.configuration.appOrigin,
+      senderFailure || !mailReachesRespondents(platform.configuration.mail) || mailProvider === 'local-development' || platform.configuration.isHostedDemo
+        ? 'respondent_email_unavailable' : null),
     distribution: { segments: new DistributionSegments(platform.databaseBinding), importer: new ContactImport(platform.databaseBinding), contacts: new DistributionContacts(platform.databaseBinding,sms), launches: new InvitationLaunches(platform.databaseBinding, extensions.distributionPolicies, collectors, mailReachesRespondents(platform.configuration.mail)), deliveries, dispatcher },
     reporting: new ReportingService(new ReportingRepository(platform.databaseBinding)),
     audit,

@@ -20,7 +20,7 @@ export async function readSubmissions(db: D1Database, workspaceId: string, flowI
   const ids = JSON.stringify(responseIds)
   // All reads have the same bounded response cohort; no answer or note body is loaded for a page.
   const [rows, tags] = await db.batch([
-    db.prepare(`SELECT r.id AS responseId,COALESCE(w.version,0) AS version,COALESCE(w.status_id,'new') AS statusId,w.updated_at AS updatedAt, w.due_at AS followUpDueAt,w.closed_at AS followUpClosedAt,
+    db.prepare(`SELECT r.id AS responseId,COALESCE(w.version,0) AS version,COALESCE(w.status_id,'new') AS statusId,w.updated_at AS updatedAt, w.due_at AS followUpDueAt,w.closed_at AS followUpClosedAt,w.reply_state AS followUpDelivery,
       o.id AS assigneeId,o.display_name AS assigneeName,(SELECT count(*) FROM submission_notes n WHERE n.response_id=r.id) AS noteCount
       FROM responses r LEFT JOIN submission_workflows w ON w.response_id=r.id LEFT JOIN operators o ON o.id=w.assignee_id AND o.workspace_id=r.workspace_id
       WHERE r.workspace_id=? AND r.flow_id=? AND ${releasedSubmission} AND r.id IN (SELECT value FROM json_each(?))`).bind(workspaceId, flowId, ids),

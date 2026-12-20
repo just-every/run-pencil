@@ -77,6 +77,42 @@
       ]
     },
     {
+      "name": "pencil.flows.follow_up",
+      "scope": "pencil.audience.read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "PROG-004",
+        "AUD-006"
+      ]
+    },
+    {
+      "name": "pencil.flows.send_follow_up",
+      "scope": "pencil.audience.write",
+      "readOnly": false,
+      "classes": [
+        "external"
+      ],
+      "clauses": [
+        "PROG-004",
+        "AUD-006"
+      ]
+    },
+    {
+      "name": "pencil.flows.close_follow_up",
+      "scope": "pencil.audience.write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "PROG-004",
+        "AUD-006"
+      ]
+    },
+    {
       "name": "pencil.flows.record_test_response",
       "scope": "pencil.flows.write",
       "readOnly": false,
@@ -982,6 +1018,155 @@
         "id": {
           "$from": "create",
           "pointer": "/id"
+        }
+      }
+    },
+    {
+      "id": "reply",
+      "tool": "pencil.flows.follow_up",
+      "args": {
+        "flowId": {
+          "$fixture": "reply",
+          "pointer": "/flowId"
+        },
+        "revisionId": {
+          "$fixture": "reply",
+          "pointer": "/revisionId"
+        },
+        "responseId": {
+          "$fixture": "reply",
+          "pointer": "/responseId"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "response",
+        "id": {
+          "$fixture": "reply",
+          "pointer": "/responseId"
+        }
+      }
+    },
+    {
+      "id": "send-reply",
+      "tool": "pencil.flows.send_follow_up",
+      "args": {
+        "flowId": {
+          "$fixture": "reply",
+          "pointer": "/flowId"
+        },
+        "revisionId": {
+          "$fixture": "reply",
+          "pointer": "/revisionId"
+        },
+        "responseId": {
+          "$fixture": "reply",
+          "pointer": "/responseId"
+        },
+        "review": {
+          "$from": "reply",
+          "pointer": "/review"
+        },
+        "expected_revision": {
+          "$from": "reply",
+          "pointer": "/version"
+        }
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "measure": 1,
+            "counterparty": "known"
+          }
+        }
+      ],
+      "target": {
+        "kind": "response",
+        "id": {
+          "$fixture": "reply",
+          "pointer": "/responseId"
+        }
+      }
+    },
+    {
+      "id": "declined",
+      "tool": "pencil.flows.follow_up",
+      "args": {
+        "flowId": {
+          "$fixture": "noContact",
+          "pointer": "/flowId"
+        },
+        "revisionId": {
+          "$fixture": "noContact",
+          "pointer": "/revisionId"
+        },
+        "responseId": {
+          "$fixture": "noContact",
+          "pointer": "/responseId"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "response",
+        "id": {
+          "$fixture": "noContact",
+          "pointer": "/responseId"
+        }
+      }
+    },
+    {
+      "id": "close-declined",
+      "tool": "pencil.flows.close_follow_up",
+      "args": {
+        "flowId": {
+          "$fixture": "noContact",
+          "pointer": "/flowId"
+        },
+        "revisionId": {
+          "$fixture": "noContact",
+          "pointer": "/revisionId"
+        },
+        "responseId": {
+          "$fixture": "noContact",
+          "pointer": "/responseId"
+        },
+        "version": {
+          "$from": "declined",
+          "pointer": "/version"
+        },
+        "expected_revision": {
+          "$from": "declined",
+          "pointer": "/version"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "response",
+        "id": {
+          "$fixture": "noContact",
+          "pointer": "/responseId"
         }
       }
     },

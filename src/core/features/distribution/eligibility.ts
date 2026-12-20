@@ -15,18 +15,24 @@ export const revisionOpen = `r.admission_closed_at IS NULL AND (r.deadline_at IS
 
 // Agent-originated mail, including delayed reminders, stops with its sponsor,
 // grant or Business. Operator launches have no agent in the saved policy.
-export const senderActive = `(json_extract(l.policy_json,'$.agentOperation') IS NULL OR EXISTS(
-  SELECT 1 FROM agent_door_audit op JOIN agent_door_agents a ON a.id=op.agent AND a.sponsor=l.actor_operator_id
+export function activeSender(operation: string, sponsor: string, tool: string, extra = '') {
+  return `EXISTS(
+  SELECT 1 FROM agent_door_audit op JOIN agent_door_agents a ON a.id=op.agent AND a.sponsor=${sponsor}
   JOIN agent_door_state s ON s.id=1
-  JOIN operator_auth_links link ON link.operator_id=l.actor_operator_id
+  JOIN operator_auth_links link ON link.operator_id=${sponsor}
   JOIN oa_operators o ON o.id=link.auth_id AND o.status='active'
   JOIN bs_settings b ON b.singleton=1 AND b.stopped=0 AND b.owner_id IS NOT NULL
-  WHERE op.id=json_extract(l.policy_json,'$.agentOperation') AND a.revoked=0
-    AND json_extract(op.row,'$.tool')='pencil.flows.invite'
+  WHERE op.id=${operation} AND a.revoked=0
+    AND json_extract(op.row,'$.tool')='${tool}'
     AND json_extract(op.row,'$.revision')=json_extract(s.envelope,'$.revision')
     AND s.local_paused=0 AND json_extract(s.envelope,'$.paused')=0
     AND json_extract(s.envelope,'$.document') IS NOT NULL
     AND json_extract(s.envelope,'$.exp')>unixepoch()
     AND NOT EXISTS(SELECT 1 FROM json_each(s.envelope,'$.revoked.agents') WHERE value=a.id)
     AND NOT EXISTS(SELECT 1 FROM json_each(s.envelope,'$.revoked.consents') WHERE value=json_extract(op.row,'$.consent'))
-))`
+  ${extra}
+)`
+}
+
+const invitationOperation = "json_extract(l.policy_json,'$.agentOperation')"
+export const senderActive = `(${invitationOperation} IS NULL OR ${activeSender(invitationOperation, 'l.actor_operator_id', 'pencil.flows.invite')})`

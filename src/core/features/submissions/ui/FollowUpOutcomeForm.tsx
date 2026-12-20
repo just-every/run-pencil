@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { FollowUpDetail } from '../follow-up-model'
+import { followUpMessage, type FollowUpDetail } from '../follow-up-model'
 import { submissionsApi } from './client'
 
 const permissionLabel = {
@@ -29,7 +29,19 @@ export function FollowUpOutcomeForm({ item, assignee, version, responseId, flowI
     <h3 className="display">{item.metric.toUpperCase()} follow-up · score {item.score}</h3>
     <p>Assigned to {assignee ?? 'no one'} · Due {time(item.dueAt)}</p>
     <p>{permissionLabel[item.permission]} {item.contactEmail}</p>
-    {item.closedAt ? <><p>{item.contactedAt ? 'Outreach recorded' : 'Closed without outreach'} · {time(item.closedAt)}</p><p>{item.outcome}</p></> :
+    {item.delivery && <p>Follow-up email · {item.delivery}{item.deliveryAt && ' · ' + time(item.deliveryAt)}
+      {item.delivery === 'accepted' && ' · The mail service accepted the message. Delivery is unconfirmed.'}
+      {item.delivery === 'unknown' && ' · Check with the mail service before any further contact.'}
+      {item.delivery === 'queued' && ' · Closing cancels the queued email.'}
+      {item.deliveryReason === 'respondent_email_unavailable' && ' · Respondent email is unavailable. Check mail settings or review the request here.'}
+      {item.deliveryReason === 'external_approval_required' && ' · A person must approve external email in Agents.'}
+      {item.deliveryReason === 'approval_or_authority' && ' · Check approval, Pause and current access in Agents.'}
+      {item.deliveryReason === 'permission_or_deadline' && ' · Check permission and the deadline.'}
+    </p>}
+    {item.delivery === 'handoff' && item.isAssignee && !item.closedAt && item.contactEmail && Date.parse(item.dueAt) > Date.now() &&
+      <details><summary>Review the proposed email</summary><p><strong>{followUpMessage.subject}</strong></p>
+        <p>{followUpMessage.body}</p><p>No email has been sent. Check permission again before contacting the respondent.</p></details>}
+    {item.closedAt ? <><p>{item.contactedAt ? 'Outreach recorded' : item.delivery ? 'Closed without confirmed contact' : 'Closed without outreach'} · {time(item.closedAt)}</p><p>{item.outcome}</p></> :
       item.isAssignee ? <form onSubmit={e=>{e.preventDefault(); void close()}}>
         {item.contactEmail && <label><input type="checkbox" checked={contacted} onChange={e=>setContacted(e.target.checked)} /> I contacted the respondent</label>}
         <label className="inspector-field">Follow-up outcome<textarea className="text-area" required maxLength={2000} value={outcome} onChange={e=>setOutcome(e.target.value)} /></label>

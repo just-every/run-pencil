@@ -50,7 +50,8 @@ function fixture() {
   insert('response_edit_links',{hash:'synthetic-pencil-edit-token-hash',response_id:'completed',version:1,expires_at:stamp,created_at:stamp});
   for(const kind of ['slack','teams'])insert('integration_connections',{kind,sealed:'synthetic-pencil-private-chat-ciphertext',updated_at:stamp});
   insert('submission_workflows', { response_id: 'completed', status_id: 'done', assignee_id: 'operator', version: 2, updated_at: stamp,
-    follow_up_metric: 'csat', follow_up_score: 2, due_at: stamp, closed_at: stamp, outcome: 'Reviewed internally.' });
+    follow_up_metric: 'csat', follow_up_score: 2, due_at: stamp, closed_at: stamp, outcome: 'Reviewed internally.',
+    reply_state: 'unknown', reply_at: stamp, reply_operation: 'synthetic-reply-operation' });
   insert('answer_alert_evaluations',{response_id:'completed',created_at:stamp});
   insert('answer_alert_deliveries',{id:'synthetic-pencil-alert',response_id:'completed',rule_id:'synthetic-pencil-rule',rule_name:'Synthetic rule',operator_id:'operator',status:'pending',idempotency_key:'synthetic-pencil-alert-key',attempts:1,first_attempt_at:stamp,last_attempt_at:stamp,available_at:stamp,armed:1,created_at:stamp,updated_at:stamp});
   insert('answer_alert_attempts',{id:'synthetic-pencil-alert-attempt',delivery_id:'synthetic-pencil-alert',ordinal:1,event:'started',created_at:stamp});
@@ -151,6 +152,8 @@ const archiveCase1 = { name: "full current-data roundtrip preserves prefill mark
     assert.deepEqual({...database.prepare("SELECT status,armed,attempts FROM answer_alert_deliveries WHERE id='synthetic-pencil-alert'").get()},{status:'pending',armed:0,attempts:1});
     assert.equal(database.prepare("SELECT follow_up_hours FROM flows WHERE follow_up_assignee='operator' AND follow_up_metric='csat'").get().follow_up_hours, 24);
     assert.equal(database.prepare("SELECT outcome FROM submission_workflows WHERE response_id='completed' AND closed_at=due_at AND contacted_at IS NULL").get().outcome, 'Reviewed internally.');
+    assert.deepEqual({...database.prepare("SELECT reply_state,reply_at,reply_operation FROM submission_workflows WHERE response_id='completed'").get()},
+      {reply_state:'unknown',reply_at:stamp,reply_operation:null});
     assert.equal(database.prepare("SELECT count(*) AS n FROM answer_alert_evaluations WHERE response_id='completed'").get().n,1);
     assert.equal(database.prepare("SELECT count(*) AS n FROM answer_alert_attempts WHERE delivery_id='synthetic-pencil-alert'").get().n,1);
     assert.equal(database.prepare("SELECT armed FROM chat_form_links WHERE id='synthetic-pencil-chat-link'").get().armed,0);

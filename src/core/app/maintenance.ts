@@ -36,6 +36,7 @@ export async function runScheduledMaintenance(controller: ScheduledController, e
   const result = await maintainPencil(environment, controller.scheduledTime)
   const services = createPencilServices(await configuredIntegrationPlatform(createScheduledPencilPlatform(environment)))
   await services.distribution.dispatcher.run(new Date(controller.scheduledTime).toISOString())
+  await services.followUpEmail.run()
   await services.notifications.dispatcher.run(new Date(controller.scheduledTime).toISOString())
   await services.notifications.answerAlerts.run(new Date(controller.scheduledTime).toISOString())
   await services.chat.run(new Date(controller.scheduledTime).toISOString())

@@ -1,3 +1,4 @@
+import { followUpTools } from './follow-up-tools'
 import { audienceRead, inviteWrite, readAudience, inviteContact } from './audience-tools'
 import { ToolRefusal, type ClassId } from '../base/agent-door/index.ts'
 import type { ClassAndFacts, JsonSchema, JsonSchemaObject, ResourceDefinition, ToolContext, ToolDefinition } from '../base/agent-door/types.ts'
@@ -159,7 +160,8 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
           ? { ...question, summary: { ...question.summary, ...await readTexts({ workspaceId: person.workspaceId, flowId, revisionId: question.revisionId, questionId: question.id }) } }
           : question)), testResponses }
       } }),
-    make({ ...audienceRead, run: (args, _flows, person) => readAudience(services, person.workspaceId, args) }),
+    make({ ...audienceRead, run: (args, _flows, person) => readAudience(services, person.workspaceId, person.id, args) }),
+    ...followUpTools(services, ctx => operator(resolve, ctx.person.id), native),
     make({ ...inviteWrite, revision: 'published', classes: ['external'],
       classification: async () => [{ class: 'external', facts: { measure: 1, counterparty: 'known' } }],
       run: (args, _flows, person, ctx) => inviteContact(services, person.workspaceId, args, ctx) }),
