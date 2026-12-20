@@ -1,3 +1,4 @@
+import { reportSession } from './report-session'
 import { resultSummary } from '../core/features/reporting/summary'
 import type { TestPage } from '../core/features/reporting/repository'
 import { contextRead, readContext } from './response-context'
@@ -122,7 +123,7 @@ async function draft(services: PencilServices, resolve: ResolveFlowOperator, per
 }
 
 const testPosition = object({ completedAt: { type: 'string', format: 'date-time' }, responseId: id })
-/** Continue the native report under the same agent, sponsor and consent. */
+/** Continue the native report under the same sponsoring delegation. */
 export type ReadTexts = (input: { workspaceId: string; flowId: string; revisionId: string; questionId: string; sessionId: string; cursor?: string }) => Promise<{ texts: string[]; testTextIndexes?: number[]; nextText: string | null }>
 
 /** Every operation calls the same workspace-scoped native service as Pencil's UI. */
@@ -227,7 +228,7 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
         if (args.questionId && !questions.length) throw new ToolRefusal('NOT_FOUND', 'This text question is unavailable.')
         const tests = await services.reporting.testResponses(person.workspaceId, flowId, revisionId, args as TestPage)
         const { followUp } = await resultSummary(ctx.db, { workspaceId: person.workspaceId, flowId, filter: { revisionId } })
-        const sessionId = JSON.stringify(['agent-door', person.id, ctx.agent.id, ctx.clientId, ctx.consent])
+        const sessionId = await reportSession(ctx)
         return { questions: await Promise.all(questions.map(async question => question.summary.texts && question.questionType !== 'email' && readTexts
           ? { ...question, summary: { ...question.summary, ...await readTexts({ workspaceId: person.workspaceId, flowId,
             revisionId: question.revisionId, questionId: question.id, sessionId, cursor: args.textCursor as string | undefined }) } }

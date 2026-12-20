@@ -1,12 +1,12 @@
 # Release notes
 
-## Candidate — 2026-12-20 23:21:15 UTC
+## 0.7.26 — 2026-12-20
 
-Company agents with the new `pencil.responses.read` scope can match selected answers on one released response. A separate read policy governs this sensitive access. Existing Results and queue grants retain their limits. The first screen explains agent access. Private resume saves stay private.
+A company agent with the sensitive pencil.responses.read grant can match selected answers from one released survey response. Use the original question IDs to connect the reason for leaving, request for help and email consent. A reported paying status does not verify payment. The first screen explains agent access. Private resume saves stay private. Restricted forms wait until verification controls are ready before accepting input.
 
-Use `assign_follow_up` with `start` to put an individual request in the submission inbox without a score rule. New deadlines count alongside score items. Check `reviewBlocker` and `nextAction` before requesting the fixed message. Consent and an original email invitation are still required. Only a person can confirm contact.
+Start an assigned follow-up without a score rule. Check current permission, reviewBlocker and nextAction before requesting the fixed email. Only an eligible email invitee who gave permission can receive it. Mail acceptance leaves delivery unconfirmed. Only a person can record contact. Existing Results and queue grants retain their limits.
 
-No migration is needed. Follow [the rollback steps](OPERATIONS.md#verification-and-release) and retain the inbox support for items without a score. Preserve current data, history and delivery state.
+No migration is needed from v0.7.25. Grant only the required scopes. To roll back, pause agents and the minute timer, settle pending work and revoke the new access. Restore v0.7.25 with the scoreless inbox change from 5d2e1a4 on the same stores. Preserve private settings, history, erasures, opt-outs and delivery state. Inspect open and closed work and reconcile uncertain attempts without replay before resuming.
 
 ## 0.7.25 — 2026-12-20
 

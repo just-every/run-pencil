@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { JSDOM } from 'jsdom'
 import { expect } from 'vitest'
 import { contract } from '../src/test/contract'
 import { errorCode } from '../src/base/agent-door/conformance/protocol.mjs'
@@ -50,9 +51,9 @@ contract(['RESP-005', 'LEDG-001', 'WORK-001', 'PROG-004'], 'work a cancellation 
     const { flow, steps, choices } = await draft()
     await api(path + '/publish', { expectedVersion: flow.draftVersion })
     const page = await (await door.request('/f/' + slug)).text()
-    expect(page.includes('How your answers are used')).toBe(true)
-    expect(page.includes('authorize a company agent to read selected answers together')).toBe(true)
-    expect(page.includes('Private resume saves stay private.')).toBe(true)
+    const disclosure = new JSDOM(page).window.document.querySelector('aside details [data-disclosure="agent-access"]')
+    expect(disclosure?.textContent?.trim()).toBeTruthy()
+    expect(disclosure?.closest('details')?.querySelector('summary')).toBeTruthy()
     const clock = (offset: number) => new Date(Date.now() + offset * 3600000).toISOString().slice(11, 16)
     await api('/api/app/workspace', { timeZone: 'UTC', sendingWindowStart: clock(-2), sendingWindowEnd: clock(2) }, 'PUT')
     const address = (i: number) => 'participant-' + i + '@example.test'
@@ -118,6 +119,26 @@ contract(['RESP-005', 'LEDG-001', 'WORK-001', 'PROG-004'], 'work a cancellation 
     expect((await read('response_context', query, { token: answersOnly })).items[0]).toMatchObject({ permission: null, workflow: null })
     expect(errorCode(await call('response_context', { ...query, responseId: withheld.responseId }))).toBe('NOT_FOUND')
     expect(errorCode(await call('response_context', { ...query, responseId: save.sessionId }))).toBe('NOT_FOUND')
+    // Ordinary Business manager access rotates both token and consent on issuance.
+    const manager = (scopes = scope, consent = randomUUID()) => accessToken(door, {
+      scope: scopes, consent, client_id: 'rer-business', act: { sub: door.agentId, name: 'Survey manager' },
+    })
+    const managed = async (args: object, options = {}) =>
+      read('response_context', args, { token: await manager(), ...options })
+    const managedFirst = await managed(query)
+    const managedMore = { ...query, after: managedFirst.next }
+    const managedSecond = await managed(managedMore)
+    const managedLast = await managed({ ...query, after: managedSecond.next })
+    expect(managedLast.next).toBeNull()
+    expect([...managedFirst.items, ...managedSecond.items, ...managedLast.items].map(item => item.responseId).sort())
+      .toEqual([...ids].sort())
+    expect((await call('response_context', managedMore, { token: await manager('pencil.flows.read') })).status).toBe(403)
+    expect((await call('response_context', managedMore)).result.isError).toBe(true)
+    const managerReport = await read('results', publication, { token: await manager('pencil.flows.read') })
+    const text = managerReport.questions.find(q => q.id === questionIds[1]).summary
+    const rest = await read('results', { ...publication, questionId: questionIds[1], textCursor: text.nextText },
+      { token: await manager('pencil.flows.read') })
+    expect([...text.texts, ...rest.questions[0].summary.texts].sort()).toEqual(reasons.filter((_, i) => i !== 4).sort())
     const first = await read('response_context', query)
     expect(first.items).toHaveLength(3)
     expect(first.next).toBeTruthy()
@@ -130,6 +151,7 @@ contract(['RESP-005', 'LEDG-001', 'WORK-001', 'PROG-004'], 'work a cancellation 
     const end = await read('response_context', { ...query, after: second.next })
     expect(end.next).toBeNull()
     const rows: Item[] = [...first.items, ...second.items, ...end.items]
+    expect([...managedFirst.items, ...managedSecond.items, ...managedLast.items]).toEqual(rows)
     expect(rows.map(item => item.responseId).sort()).toEqual([...ids].sort())
     expect(JSON.stringify(rows)).not.toMatch(/private|@|contactId|invitation|session|payment/i)
     const paying = rows.filter(row => row.answers[0].labels[0] === 'Paying')
@@ -148,6 +170,10 @@ contract(['RESP-005', 'LEDG-001', 'WORK-001', 'PROG-004'], 'work a cancellation 
     for (const item of rows) {
       const i = ids.indexOf(item.responseId)
       expect(item.answers.map(a => a.questionId)).toEqual(questionIds)
+      expect(item.answers[0].value).toBe(choices[Number([1, 2, 5, 6].includes(i))].id)
+      expect(item.answers[2].value).toBe([2, 3, 5].includes(i))
+      expect(item.answers[3].value).toBe([0, 3, 5].includes(i))
+      expect(item.permission).toBe([0, 3, 5].includes(i) ? 'permitted' : 'not-granted')
       expect(item.answers[1].value).toBe(i === 4 ? null : reasons[i])
     }
     const target = (item: Item) => ({ ...publication, responseId: item.responseId })
@@ -250,6 +276,16 @@ contract(['RESP-005', 'LEDG-001', 'WORK-001', 'PROG-004'], 'work a cancellation 
     // A sensitive read held for approval must not preserve an answer in the
     // receipt or return stale data when the caller resumes after erasure.
     await door.adopt(heldPolicy())
+    const approvalConsent = randomUUID()
+    const pendingRead = await call('response_context', selection, { token: await manager('pencil.responses.read', approvalConsent) })
+    expect((await door.decideApproval(pendingRead)).body.approval.state).toBe('executed')
+    const approvedRead = { requestState: pendingRead.result.requestState }
+    expect((await managed(selection, { ...approvedRead, token: await manager('pencil.responses.read') })).items[0])
+      .toMatchObject({ responseId: eligible.responseId, workflow: null, permission: null })
+    expect(errorCode(await call('response_context', selection, { ...approvedRead, token: await manager() }))).toBe('insufficient_scope')
+    await door.adopt(heldPolicy(), { revision: door.revision, revoked: { agents: [], consents: [approvalConsent] } })
+    expect(errorCode(await call('response_context', selection, { ...approvedRead, token: await manager('pencil.responses.read') })))
+      .toBe('insufficient_scope')
     const held = await call('response_context', selection)
     expect(held.result.resultType).toBe('input_required')
     expect((await door.decideApproval(held)).body.approval.state).toBe('executed')

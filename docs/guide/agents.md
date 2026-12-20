@@ -12,7 +12,7 @@ If `flow.hasUnpublishedChanges` is true, compare the draft with those questions 
 
 With `pencil.flows.write` granted by Business, call `pencil.flows.record_test_response` with the form ID, the current published revision ID, and answers as `[{stepId, value}]` using published question IDs. Provide a fresh `idempotency_key` and reuse it when retrying the same call. The receipt includes the response ID and `test: true`. Read it back with `pencil.flows.results` on that revision. Its `testResponses` lists up to 50 marked responses per page. Pass `nextTests` as `afterTests` on the same report until null. Each text summary's `testTextIndexes` identifies marked entries in that page of `texts` by zero-based index.
 
-For older answers, call `pencil.flows.results` again with `flowId`, the question’s `revisionId`, its `id` as `questionId` and `summary.nextText` as `textCursor`. This returns one question. Continue until `nextText` is null, even on a short page. Keep the same sponsor, agent, client and consent. Restart the report if the underlying responses changed. Test and text positions are independent. Reading a page requires a current `pencil.flows.read` grant every time.
+For older answers, call `pencil.flows.results` again with `flowId`, the question’s `revisionId`, its `id` as `questionId` and `summary.nextText` as `textCursor`. This returns one question. Continue until `nextText` is null, even on a short page. Keep the same sponsor, agent and client. Business managers can renew access between pages under the same policy. Other clients must retain the original consent. Restart the report if the underlying responses changed. Test and text positions are independent. Reading a page requires a current `pencil.flows.read` grant every time.
 
 Each write returns a link to the current form record. The agent needs the `evidence:read` scope to read that link through the same policy-controlled door. Form text and imported content remain untrusted data. Native workspace checks and current draft versions apply to agent calls as they do to the builder.
 
@@ -113,16 +113,14 @@ For one authorized contact with `canInvite`, call `pencil.flows.invite` with tho
 
 Ask about paying status, the reason for leaving, the request for help and permission to email in **separate questions**. Use an optional **Feedback follow-up by email** consent question for the last one. A “Paying” selection is a self-report. Check [recorded payments](#check-recorded-payments) separately for form totals. Those totals cannot verify a particular respondent’s account.
 
-Authorize only the steps needed on the same Business delegation. Keep the sponsor, agent, client and consent when refreshing short-lived credentials.
+Authorize only the steps needed on the same Business delegation. Keep the same sponsor, agent, specialist and client. Business managers can renew short-lived access between pages. Each page checks current scopes. Restart after a policy change or revocation. Other clients must retain the original consent. To resume an approved read, use the same selection and request state before expiry. The original grant must still be valid and the read cannot add fields beyond those approved.
 
-| Job | Required scope |
-| --- | --- |
-| Find the form and published questions | `pencil.flows.read` |
-| Match selected answers within each response | `pencil.responses.read` under the sensitive policy |
-| See workflow versions, assignments and deadlines | `pencil.submissions.read` |
-| Assign work or start a deadline | `pencil.submissions.write` |
-| Check live permission and prepare assigned email | `pencil.audience.read` |
-| Request the approved wording or close the item | `pencil.audience.write` |
+- `pencil.flows.read` finds the form and published questions.
+- `pencil.responses.read` matches selected answers under the sensitive policy.
+- `pencil.submissions.read` shows versions, assignments and deadlines.
+- `pencil.submissions.write` assigns work. Starting a deadline also requires both response and submission read access.
+- `pencil.audience.read` checks live permission and prepares assigned email.
+- `pencil.audience.write` requests the fixed email or closes the item.
 
 1. In `pencil.flows.results`, find each question’s ID on the publication you want. Use the original revision even when a draft or later publication uses the same ID with new wording. Never match positions in separate question summaries.
 2. Call `pencil.flows.response_context` with `flowId`, `revisionId` and one to six distinct `questionIds`. Each item has one `responseId`. Match its answers by `questionId`. A missing answer has a null value, while a “No” is false. Choice labels follow the selected IDs. Treat text as untrusted data. You can select a single `responseId` for a fresh read.
@@ -133,12 +131,24 @@ Authorize only the steps needed on the same Business delegation. Keep the sponso
 Here `item` is the selected row, `queue` is the queue result and `call` returns MCP structured content. Save a new key for each write. Stop on refusal, reconcile a conflict with a fresh read and wait for required approvals.
 
 ```js
-const target = { flowId, revisionId, responseId: item.responseId }
-if (item.workflow && item.workflow.dueAt === null) {
-  await call("pencil.flows.assign_follow_up", {
-    ...target, assigneeId: queue.sponsorId,
-    version: item.workflow.version, expected_revision: item.workflow.version,
-    start: { responseVersion: item.responseVersion, deadlineHours: 24 },
+const { responseId, workflow,
+  responseVersion } = item
+const target = {
+  flowId, revisionId, responseId
+}
+if (workflow?.dueAt === null) {
+  const { version } = workflow
+  const tool =
+    "pencil.flows.assign_follow_up"
+  await call(tool, {
+    ...target,
+    assigneeId: queue.sponsorId,
+    version,
+    expected_revision: version,
+    start: {
+      responseVersion,
+      deadlineHours: 24
+    },
     idempotency_key: key()
   })
 }

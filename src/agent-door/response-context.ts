@@ -1,3 +1,4 @@
+import { reportSession } from './report-session'
 import { ToolRefusal, type JsonSchema, type JsonSchemaObject, type ToolContext } from '../base/agent-door/index.ts'
 import type { PencilServices } from '../core/app/services'
 import type { ContextQuery } from '../core/features/reporting/response-context'
@@ -35,15 +36,21 @@ export async function readContext(services: PencilServices, workspaceId: string,
     // Base persists the result of person-side execution, then runs approved
     // reads afresh on MCP replay. Retain only an acknowledgement at approval.
     const approved = await ctx.db.prepare(`SELECT state,json_extract(saved,'$.principal.scopes') AS scopes
-      FROM agent_door_approvals WHERE json_extract(saved,'$.decision_id')=?
-      AND json_extract(saved,'$.principal.consent')=? AND json_extract(saved,'$.principal.clientId')=?`)
-      .bind(ctx.operationId, ctx.consent, ctx.clientId).first<{ state: string; scopes: string }>()
+      FROM agent_door_approvals a JOIN agent_door_state s ON s.id=1
+      WHERE json_extract(saved,'$.decision_id')=? AND json_extract(saved,'$.principal.clientId')=?
+      AND json_extract(saved,'$.principal.agent.specialist') IS ?
+      AND json_extract(saved,'$.expires_at')>?
+      AND json_extract(saved,'$.revision')=json_extract(s.envelope,'$.revision')
+      AND (json_extract(saved,'$.principal.consent')=? OR ?='rer-business')
+      AND NOT EXISTS (SELECT 1 FROM json_each(s.envelope,'$.revoked.consents')
+        WHERE value=json_extract(a.saved,'$.principal.consent'))`)
+      .bind(ctx.operationId, ctx.clientId, ctx.agent.specialist ?? null, new Date(ctx.now()).toISOString(), ctx.consent, ctx.clientId).first<{ state: string; scopes: string }>()
     if (!approved) throw new ToolRefusal('insufficient_scope')
     if (approved.state === 'executing') return { flowId: query.flowId, revisionId: query.revisionId, items: [], next: null }
     const scopes: string[] = JSON.parse(approved.scopes)
     if (approved.state !== 'executed' || workflow && !scopes.includes('pencil.submissions.read') ||
       audience && !scopes.includes('pencil.audience.read')) throw new ToolRefusal('insufficient_scope')
   }
-  const sessionId = JSON.stringify([ctx.person.id, ctx.agent.id, ctx.clientId, ctx.consent])
+  const sessionId = await reportSession(ctx)
   return services.responseContext({ workspaceId, sessionId, workflow, audience }, query)
 }
