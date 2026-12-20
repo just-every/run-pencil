@@ -825,11 +825,11 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "de0fc6b382c38a7cec188a14a20fd1bc04331a2053c098062d3ab6ac55218e41",
+      "sha256": "e9dd2cf7c64bcbad74195c3820c00d0c0465fddfe875e62d0d613fe69b4fc440",
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "b7f777966cbf8ed3811cb165f2285b63c833a9aded7d715e209d13faa5e029a2",
+      "sha256": "b7ec1f765357136a4ec8f8e03f333af7e1a89dc32205cc158ccb60b00526fd51",
       "executable": false
     },
     "AGENTS.consumer.md": {
@@ -853,7 +853,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "f92b664351176b1b257a8b5d02efc08314bc704a2a131622c3dcb12820f7e3c1",
+      "sha256": "f82803b47f69d6cc5cce2952d70fe0244c9b443972201eead9f92d3d08f89c92",
       "executable": false
     },
     "CLAIMS.md": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "3f5f95be83663dfbb6406fd910f63a2c30bdf541090effc4c7232a61c32037fd",
+      "sha256": "d952ef285a63c3447f31a466891bcf0c45822e55d8771b07504ee2797f89d747",
       "executable": false
     },
     "DEMO.md": {
@@ -897,7 +897,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "37b0c5733377427a3017c81c50b782c6baf492e6a783973a8430a93e8957f05b",
+      "sha256": "9422dd36cab3f3a940b7f84d31a305fa66e7ca165ebef13b1a1b360798e79b7f",
       "executable": false
     },
     "docs/contract-changes-20261002.json": {
@@ -1033,7 +1033,7 @@
       "executable": false
     },
     "docs/guide/agents.md": {
-      "sha256": "4f7b51c867df02a1c6f1ea1da17a83397be8ca0e406e2b8216bfa7b8be0fbfec",
+      "sha256": "c1ab5c60bcda020b2ba1ace816efb665717c6a8c87e1dadcada9df858b4e56ea",
       "executable": false
     },
     "docs/guide/analysis.md": {
@@ -1497,7 +1497,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "93889a364965adc02df6775da51d9481fb3cc0aa46016638c021c7c12cbd43c8",
+      "sha256": "750c6c7203f4fbee1b5c5e08727a2cd8db33391aaf757c1d02d26b1495d0714c",
       "executable": false
     },
     "playwright.admission.config.ts": {
@@ -1557,7 +1557,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "d0ee9f282d14155768e0e05533179e875f8a4fd2f09b9187ff42ac62f794f25b",
+      "sha256": "1fa911ba6c81e12b51fd35f6af3256fc9bc3d7063a3bcc54b16fe098324ee241",
       "executable": false
     },
     "rer-project.json": {
@@ -2617,7 +2617,7 @@
       "executable": false
     },
     "scripts/release-upgrade-inputs.mjs": {
-      "sha256": "7de812dd6bf1c683b081b951f65a1bc5b30e2195613c50d827d700eccdd1750c",
+      "sha256": "6f30db6781905b7bfb296aad5ff934987028f7d1c23d9862fa60b7784a7deea6",
       "executable": false
     },
     "scripts/run-browser-checks.mjs": {
@@ -2705,7 +2705,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "9f37a8d865fb1cc31f764a0ada276a09636595d99978131318f8070c01b3369e",
+      "sha256": "381c1f32e86b1c75a302e2affa3d360e6494b7001c06e880ffca63c63b5a2410",
       "executable": false
     },
     "src/agent-door/audience-tools.ts": {
@@ -2713,7 +2713,7 @@
       "executable": false
     },
     "src/agent-door/flow-tools.ts": {
-      "sha256": "4ac78f220acc853ebb850c160a742ce45f49affc381e4a3f961886962ebbc066",
+      "sha256": "3906974743bfd9cdfb4febceb8b1f0195a496e2818f86812e15feb51c70efb2f",
       "executable": false
     },
     "src/agent-door/follow-up-tools.ts": {
@@ -2721,7 +2721,7 @@
       "executable": false
     },
     "src/agent-door/index.ts": {
-      "sha256": "5523be62decf217c151e24f0aeb35043963b9f8e508e34ebbd24a774995325f6",
+      "sha256": "3491c9aa5cdb08de9db9bf2d9fcdade25ca52d0aa4fafd0e79d230086b8c3ed2",
       "executable": false
     },
     "src/agent-door/people.ts": {
@@ -9298,6 +9298,10 @@
     },
     "tests/e2e/wordpress-embed.ts": {
       "sha256": "15fe66828ecc4cf6ecd40041dd4adf61c9e88fcb8de0c8355b092194c1bc6c53",
+      "executable": false
+    },
+    "tests/fixed-offer.emitted.test.ts": {
+      "sha256": "2dce7b18fe7e383515759f347364a6d5f844036f707391bf11553d7441496966",
       "executable": false
     },
     "tests/fixtures/completion-redirects.ts": {

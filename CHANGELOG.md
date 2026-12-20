@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.7.21 — 2026-12-20
+
+Company agents can discover a fixed USD offer in pencil.flows.add_step, add required consent, preview the draft and request publication. After approval they can check the public price and read results for that revision. A disconnected checkout saves no response or payment. A marked test records assent without charging anyone.
+
+No new migration or grant is needed from v0.7.20. Keep 0084 and all existing data. Monthly billing requires subscription mode and an existing matching Stripe price. To withdraw an offer, close the form with authorization and confirm it is closed. Pause agents and resolve pending approvals before restoring the v0.7.20 application over the same storage. Closing or reverting does not cancel billing or refund payments.
+
 ## 0.7.20 — 2026-12-20
 
 For an assigned low score, an agent can request one email to the original survey invitee who explicitly asked for help. A person reviews the fixed message in Agents. The inbox shows the outcome. Mail acceptance alone never counts as confirmed contact.
