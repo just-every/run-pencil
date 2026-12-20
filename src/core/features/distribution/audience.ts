@@ -1,5 +1,6 @@
 import { collectorAdmissionSql, invitationCollectorAdmissionSql, systemCollectorId } from '../collectors'
 import { admittedResponseSql } from '../payments/admission'
+import { followUpSource } from '../submissions'
 import { permittedReply } from './follow-up-email'
 import { NotFoundError } from '../../shared/errors'
 import { candidateOutcome, revisionOpen, senderActive } from './eligibility'
@@ -35,7 +36,7 @@ export async function emailAudience(db: D1Database, input: AudienceQuery, exclud
       CASE WHEN ? AND f.accepting AND d.status='pending' AND p.token IS NOT NULL AND c.opted_out_at IS NULL
         AND p.delivery_status='sent' AND p.response_status!='completed' AND ${reminders.sql} AND ${senderActive}
         THEN 1 ELSE 0 END AS canRemind,
-      CASE WHEN w.assignee_id=? AND (${permittedReply})
+      CASE WHEN w.assignee_id=? AND (${followUpSource()}) AND (${permittedReply})
         AND (w.reply_state IS NULL OR w.reply_state IN ('handoff','cancelled'))
         THEN r.id END AS replyToResponseId, w.due_at AS dueAt
     FROM publication f JOIN distribution_contacts c ON c.workspace_id=f.workspace_id

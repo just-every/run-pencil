@@ -21,9 +21,14 @@ const outputSchema = object({
   permission: { enum: ['opted-out', 'anonymous', 'no-address', 'not-granted', 'permitted'] },
   delivery: { enum: [null, 'queued', 'handoff', 'cancelled', 'unknown', 'accepted', 'rejected'] },
   deliveryAt: nullable(date), scheduledFor: nullable(date), reason: nullable({ type: 'string' }),
+  reviewBlocker: nullable({ enum: ['closed', 'contact-recorded', 'form-unavailable', 'deadline-passed', 'opted-out',
+    'anonymous', 'no-address', 'not-granted', 'no-email-invitation', 'invitation-unavailable', 'queued', 'unknown', 'accepted', 'rejected'] }),
+  nextAction: { enum: ['done', 'wait', 'reconcile-without-resending', 'close_follow_up', 'operator-handoff', 'send_follow_up'] },
+  recordedOutcome: nullable({ type: 'string' }),
   dependency: nullable({ type: 'string' }), review: nullable(review),
 })
-const scope = (args: Args, person: Operator) => ({ workspaceId: person.workspaceId, operatorId: person.id,
+const scope = (args: Args, person: Operator, ctx: ToolContext) => ({
+  includeNonEmail: ctx.scopes.includes('pencil.submissions.read'), workspaceId: person.workspaceId, operatorId: person.id,
   flowId: String(args.flowId), revisionId: String(args.revisionId), responseId: String(args.responseId) })
 const actor = (ctx: ToolContext) => ({ ...ctx.actor, operationId: ctx.operationId, approvers: ctx.approvers })
 const clauses = ['PROG-004', 'AUD-006']
@@ -31,7 +36,7 @@ const clauses = ['PROG-004', 'AUD-006']
 export function followUpTools(services: PencilServices, operator: (ctx: ToolContext) => Promise<Operator>,
   native: <T>(call: () => Promise<T>) => Promise<T>): ToolDefinition[] {
   const email = services.followUpEmail
-  const read = (args: Args, ctx: ToolContext) => native(async () => email.read(scope(args, await operator(ctx))))
+  const read = (args: Args, ctx: ToolContext) => native(async () => email.read(scope(args, await operator(ctx), ctx)))
   const base = {
     clauses, outputSchema, untrusted: true,
     target: async (args: Args, ctx: ToolContext) => ({ kind: 'response', id: (await read(args, ctx)).responseId }),
@@ -45,7 +50,7 @@ export function followUpTools(services: PencilServices, operator: (ctx: ToolCont
     resources: [{ uri: `pencil://flows/${args.flowId}`, name: `Pencil form ${args.flowId}` }] })
   return [
     { ...base, name: 'pencil.flows.follow_up', title: 'Read one assigned follow-up', readOnly: true, scope: 'pencil.audience.read',
-      description: 'Use the three IDs from follow_up_queue or replyToResponseId from audience as responseId. Check permission, deadline, review and delivery. Accepted is unconfirmed. Recover closed items with follow_up_queue state closed.',
+      description: 'Use the three IDs from follow_up_queue or replyToResponseId from audience as responseId. Check permission, deadline, reviewBlocker and nextAction. A null review forbids sending. With pencil.submissions.read also inspect assigned non-email work. recordedOutcome returns fixed closure text only. Accepted is unconfirmed. Recover closed items with follow_up_queue state closed.',
       inputSchema: object(ids), classes: ['standard'],
       classify: () => [{ class: 'standard', facts: { measure: 1 } }],
       run: async (args, ctx) => ({ result: await read(args, ctx) }) },
@@ -60,18 +65,18 @@ export function followUpTools(services: PencilServices, operator: (ctx: ToolCont
         return [followUpClass]
       },
       run: async (args, ctx) => receipt(args, await native(async () =>
-        email.request(scope(args, await operator(ctx)), args.review as Review, {
+        email.request(scope(args, await operator(ctx), ctx), args.review as Review, {
           ...actor(ctx), idempotencyKey: ctx.idempotencyKey, consent: ctx.consent, clientId: ctx.clientId,
         }))) },
     { ...write, name: 'pencil.flows.close_follow_up', title: 'Close one assigned follow-up without claiming confirmed contact',
-      description: 'Record the observed outcome and close with the latest version from follow_up. Wait for queued attempts. Only a person can confirm actual contact in Results.',
+      description: 'Record the observed outcome and close with the latest version from follow_up. Wait for queued attempts. Only a person can confirm actual contact in Results. Non-email work also needs pencil.submissions.read.',
       inputSchema: object({ ...ids, version }), classes: ['standard'],
       classify: async (args, ctx) => {
         await read(args, ctx)
         return [{ class: 'standard', facts: { measure: 1 } }]
       },
       run: async (args, ctx) => receipt(args, await native(async () =>
-        email.close(scope(args, await operator(ctx)), Number(args.version), actor(ctx)))) },
+        email.close(scope(args, await operator(ctx), ctx), Number(args.version), actor(ctx)))) },
   ]
 }
 

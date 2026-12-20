@@ -107,7 +107,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | RESP-002 | Truthful progress | published | done | `tests/e2e/question-progress.spec.ts` |
 | RESP-003 | Answers | published | done | `tests/e2e/new-question-types.spec.ts`; `tests/e2e/question-accessibility-foundation.spec.ts`; `tests/e2e/question-progress.spec.ts` |
 | RESP-004 | Back navigation | published | done | `tests/e2e/journey.spec.ts`; `tests/e2e/question-progress.spec.ts`; `tests/runtime/journey.worker.test.ts` |
-| RESP-005 | Privacy disclosure | published | done | `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/analysis-safety.worker.test.ts` |
+| RESP-005 | Privacy disclosure | published | done | `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/analysis-safety.worker.test.ts`; `tests/cancellation.emitted.test.ts` |
 | RESP-006 | Anonymous means anonymous | published | done | `tests/runtime/distribution.worker.test.ts`; `tests/runtime/foundation.worker.test.ts` |
 | RESP-007 | Final submission | published | done | `tests/e2e/journey.spec.ts`; `tests/runtime/distribution.worker.test.ts` |
 | RESP-008 | Admission per invitation | published | done | `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/distribution.worker.test.ts` |
@@ -129,13 +129,13 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | RESP-022 | Response-quality flags | target | partial | `src/core/features/responses/service.ts`; `tests/runtime/journey.worker.test.ts` |
 | RESP-023 | Identified public links | target | partial | `src/core/shared/hiddenFields.ts`; `tests/runtime/hidden-fields.worker.test.ts`; `tests/e2e/hidden-fields.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs` |
 | RESP-024 | Review before submit | target | done | `src/core/shared/flowPolicies.ts`; `src/core/features/responses/ui/RespondentFlowPage.tsx`; `src/core/features/responses/ui/ReviewAnswers.tsx`; `tests/e2e/date-format.spec.ts`; `tests/e2e/review-journey.ts` |
-| LEDG-001 | Ledger | published | done | `tests/e2e/answer-results.spec.ts`; `tests/e2e/distribution-foundation.spec.ts`; `tests/e2e/imported-results.spec.ts` |
+| LEDG-001 | Ledger | published | done | `tests/e2e/answer-results.spec.ts`; `tests/e2e/distribution-foundation.spec.ts`; `tests/e2e/imported-results.spec.ts`; `tests/cancellation.emitted.test.ts` |
 | LEDG-002 | Counts | published | done | `tests/runtime/form-import.worker.test.ts`; `tests/runtime/journey.worker.test.ts`; `tests/runtime/reporting-bounded.worker.test.ts` |
 | LEDG-003 | Filters | published | done | `tests/e2e/distribution-foundation.spec.ts`; `tests/e2e/ledger-filters.spec.ts`; `tests/e2e/reporting-counts.spec.ts` |
 | LEDG-004 | Response export | published | done | `tests/e2e/journey.spec.ts`; `tests/e2e/ledger-filters.spec.ts`; `tests/e2e/new-question-types.spec.ts` |
 | LEDG-005 | Spreadsheet and statistics exports | target | done | `src/core/features/reporting/export.ts`; `src/core/features/reporting/xlsxExport.ts`; `src/core/features/reporting/zip.ts`; `src/core/features/reporting/savDictionary.ts`; `src/core/features/reporting/savWriter.ts`; `src/core/features/reporting/exportInventory.ts`; `tests/runtime/ledger-filters.worker.test.ts`; `tests/runtime/collectors-trends.worker.test.ts`; `tests/runtime/export-reader.global.ts`; `tests/e2e/ledger-filters.spec.ts`; `docs/evidence/ledg005-exports-1440.png`; `docs/evidence/ledg005-exports-390.png` |
 | LEDG-006 | Response search | target | done | `migrations/core/0053_response_search_values.sql`; `src/core/features/reporting/search.ts`; `tests/runtime/ledger-filters.worker.test.ts`; `tests/runtime/ledger-search-upgrade.worker.test.ts`; `tests/runtime/other-choices.worker.test.ts`; `scripts/deployment-data-custody-replay.check.mjs`; `tests/e2e/response-search.spec.ts`; `tests/release/ledger-search.worker.test.ts`; `docs/evidence/ledger-search-2026-10-20.json`; `scripts/run-contract-lane.mjs`; `tests/release/ledger-search.worker.test.ts` |
-| WORK-001 | Submission inbox | target | done | `tests/e2e/response-search.spec.ts`; `tests/e2e/submission-inbox-journey.ts`; `tests/runtime/submissions.worker.test.ts` |
+| WORK-001 | Submission inbox | target | done | `tests/e2e/response-search.spec.ts`; `tests/e2e/submission-inbox-journey.ts`; `tests/runtime/submissions.worker.test.ts`; `tests/cancellation.emitted.test.ts` |
 | WORK-002 | Approval flows | target | missing |  |
 | WORK-003 | Multi-person forms | target | missing |  |
 | WORK-004 | Workflow reminders and escalation | target | missing |  |
@@ -215,7 +215,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | PROG-001 | Program setup | target | partial | `src/core/features/flows/templates.ts`; `tests/runtime/new-question-types.worker.test.ts` |
 | PROG-002 | Transactional triggers | target | missing |  |
 | PROG-003 | Score tracking | target | missing |  |
-| PROG-004 | Closed-loop follow-up | target | partial | `tests/runtime/submissions.worker.test.ts`; `tests/e2e/score-follow-ups.spec.ts`; `tests/follow-up.emitted.test.ts`; `tests/follow-up-results.emitted.test.ts` |
+| PROG-004 | Closed-loop follow-up | target | partial | `tests/runtime/submissions.worker.test.ts`; `tests/e2e/score-follow-ups.spec.ts`; `tests/follow-up.emitted.test.ts`; `tests/follow-up-results.emitted.test.ts`; `tests/cancellation.emitted.test.ts` |
 | INTEG-001 | Google Sheets | target | done | `tests/runtime/google-sheets.worker.test.ts`; `src/core/features/google-sheets/`; `migrations/core/0066_google_sheets.sql` |
 | INTEG-002 | Microsoft Excel | target | missing |  |
 | INTEG-003 | HubSpot | target | missing |  |

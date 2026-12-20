@@ -1,5 +1,13 @@
 # Release notes
 
+## Candidate — 2026-12-20 23:21:15 UTC
+
+Company agents with the new `pencil.responses.read` scope can match selected answers on one released response. A separate read policy governs this sensitive access. Existing Results and queue grants retain their limits. The first screen explains agent access. Private resume saves stay private.
+
+Use `assign_follow_up` with `start` to put an individual request in the submission inbox without a score rule. New deadlines count alongside score items. Check `reviewBlocker` and `nextAction` before requesting the fixed message. Consent and an original email invitation are still required. Only a person can confirm contact.
+
+No migration is needed. Follow [the rollback steps](OPERATIONS.md#verification-and-release) and retain the inbox support for items without a score. Preserve current data, history and delivery state.
+
 ## 0.7.25 — 2026-12-20
 
 New Managed project copies use a supported delivery workflow. Setup, build, verification and packaging run with Node and npm alone, using npx to start pnpm 10.12.4. Setup installs the frozen dependency graph.

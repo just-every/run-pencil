@@ -2,6 +2,7 @@ import { ToolRefusal, type JsonSchema, type JsonSchemaObject, type ToolContext, 
 import { followUpRuleSchema, type FollowUpRule } from '../core/features/submissions/follow-up-model'
 import { saveFollowUpRule } from '../core/features/submissions/follow-ups'
 import { followUpAssignment, followUpQueue, requireSubmissionFlow, type QueueQuery } from '../core/features/submissions/read'
+import type { FollowUpStart } from '../core/features/submissions/write'
 import { SubmissionService } from '../core/features/submissions/service'
 import { submissionLimits } from '../core/features/submissions/model'
 
@@ -28,12 +29,14 @@ const totals = object({
 const summary = object({ fromInclusive: date, toExclusive: date, asOf: date, revisionId: nullable(id),
   assignmentBasis: { const: 'current' }, assignment: assignments, state: states, all: totals, due: totals })
 const assignment = { responseId: id, version, assigneeId: nullable(id) }
+const start = object({ responseVersion: date, deadlineHours: { type: 'integer', minimum: 1, maximum: 8760 } })
 const rule = nullable(object({
   metric: { enum: ['nps', 'csat', 'ces'] }, threshold: { type: 'integer', minimum: 0, maximum: 10 },
   deadlineHours: { type: 'integer', minimum: 1, maximum: 8760 }, assigneeId: id,
 }))
 const item = object({ ...assignment, revisionId: id, dueAt: date, closedAt: nullable(date),
-  delivery: nullable({ type: 'string' }), emailInvitation: { type: 'boolean' } })
+  delivery: nullable({ type: 'string' }), emailInvitation: { type: 'boolean' },
+  nextAction: { enum: ['done', 'assign_follow_up', 'follow_up', 'with-assignee'] } })
 const actor = (ctx: ToolContext) => ({ ...ctx.actor, approvers: ctx.approvers })
 const resources = (args: Args) => [{ uri: `pencil://flows/${args.flowId}`, name: `Pencil form ${args.flowId}` }]
 
@@ -73,11 +76,16 @@ export function queueTools(operator: (ctx: ToolContext) => Promise<{ id: string;
       return { kind: 'flow', id: String(args.flowId) }
     }),
   }
-  const current = (args: Args, ctx: ToolContext) => native(async () =>
-    followUpAssignment(ctx.db, (await operator(ctx)).workspaceId, String(args.flowId), String(args.revisionId), String(args.responseId)))
+  const current = (args: Args, ctx: ToolContext) => native(async () => {
+    if (args.start && (!ctx.scopes.includes('pencil.responses.read') || !ctx.scopes.includes('pencil.submissions.read'))) {
+      throw new ToolRefusal('insufficient_scope', 'Starting work requires response and submission read access.')
+    }
+    return followUpAssignment(ctx.db, (await operator(ctx)).workspaceId, String(args.flowId), String(args.revisionId),
+      String(args.responseId), Boolean(args.start))
+  })
   return [
-    { ...base, name: 'pencil.flows.follow_up_queue', title: 'Find score follow-ups and measure outcomes by deadline', readOnly: true, scope: 'pencil.submissions.read',
-      description: 'Page by deadline across published revisions. Pass next as after until null. Defaults to open. With pencil.flows.read too, supply dueWindow {from,to} (inclusive start, exclusive end, ISO timestamps) to include open and closed and get full filtered totals on every page. summary.all covers the window, summary.due only deadlines reached by asOf. Rates use each total. closedEvidence counts each closure once. Only recorded contact confirms outreach. Acceptance alone is unconfirmed and unknown attempts must never be resent. Filter by revisionId or current assignment (all, assigned, mine, unassigned or operator ID). Use sponsorId for your sponsor. Assignment grants no contact permission. Check follow_up for assigned email invitations.',
+    { ...base, name: 'pencil.flows.follow_up_queue', title: 'Find feedback follow-ups and measure outcomes by deadline', readOnly: true, scope: 'pencil.submissions.read',
+      description: 'Page by deadline across published revisions. Pass next as after until null. Defaults to open. With pencil.flows.read too, supply dueWindow {from,to} (inclusive start, exclusive end, ISO timestamps) to include open and closed and get full filtered totals on every page. summary.all covers the window, summary.due only deadlines reached by asOf. Rates use each total. closedEvidence counts each closure once. Only recorded contact confirms outreach. Acceptance alone is unconfirmed and unknown attempts must never be resent. Filter by revisionId or current assignment (all, assigned, mine, unassigned or operator ID). Use sponsorId for your sponsor. Follow nextAction. Leave with-assignee to its operator unless authorized to reassign. Assignment grants no contact permission. For help requests without an item use response_context. Check follow_up for work assigned to your sponsor.',
       inputSchema: object({ flowId: id, state: states, assignment: assignments, revisionId: id,
         dueWindow: object({ from: instant, to: instant }), after: position,
         limit: { type: 'integer', minimum: 1, maximum: submissionLimits.pageSize } }, ['flowId']),
@@ -93,9 +101,10 @@ export function queueTools(operator: (ctx: ToolContext) => Promise<{ id: string;
         const person = await operator(ctx)
         return { result: await followUpQueue(ctx.db, person.workspaceId, String(args.flowId), person.id, query) }
       }) },
-    { ...base, name: 'pencil.flows.assign_follow_up', title: 'Assign an open score follow-up', readOnly: false, scope: 'pencil.submissions.write',
-      description: 'Use the IDs and version from follow_up_queue. Set assigneeId to a workspace operator ID or null to unassign. A changed assignment invalidates prior email proposals. This never requests mail.',
-      inputSchema: object({ flowId: id, revisionId: id, ...assignment }), outputSchema: object(assignment),
+    { ...base, name: 'pencil.flows.assign_follow_up', title: 'Start or assign a feedback follow-up', readOnly: false, scope: 'pencil.submissions.write',
+      description: 'For open work use IDs and version from follow_up_queue. To start work once on a released request with workflow.dueAt null, use response_context (pencil.responses.read and pencil.submissions.read), workflow.version (0 if new), assigneeId and start {responseVersion, deadlineHours}. Deadline runs from assignment. Set assigneeId to a workspace operator ID or null to unassign. A changed assignment invalidates prior email proposals. This never requests mail.',
+      inputSchema: object({ flowId: id, revisionId: id, ...assignment, version: count, start },
+        ['flowId', 'revisionId', 'responseId', 'version', 'assigneeId']), outputSchema: object(assignment),
       target: async (args, ctx) => {
         await current(args, ctx)
         return { kind: 'response', id: String(args.responseId) }
@@ -103,17 +112,22 @@ export function queueTools(operator: (ctx: ToolContext) => Promise<{ id: string;
       revision: async (args, ctx) => (await current(args, ctx)).version,
       classify: async (args, ctx, completed) => {
         const item = await current(args, ctx)
+        const opening = args.start as FollowUpStart | undefined
+        if (!completed && opening && (!args.assigneeId || item.dueAt || item.responseVersion !== opening.responseVersion)) {
+          throw new ToolRefusal('conflict', 'Refresh the request and assign an unopened item to a current operator.')
+        }
         if (!completed && (item.closedAt || item.version !== args.version)) {
           throw new ToolRefusal('conflict', 'Refresh the open follow-up before assigning it.')
         }
         return standard()
       },
       summary: async args => ({ target: { id: String(args.responseId), name: 'Feedback follow-up' },
-        items: [`Revision ${args.revisionId}, workflow version ${args.version}`, args.assigneeId ? `Assign to ${args.assigneeId}` : 'Unassign'] }),
+        items: [`Revision ${args.revisionId}, workflow version ${args.version}`, args.assigneeId ? `Assign to ${args.assigneeId}` : 'Unassign',
+          ...(args.start ? [`Start follow-up on response version ${(args.start as FollowUpStart).responseVersion}, due in ${(args.start as FollowUpStart).deadlineHours} hours`] : [])] }),
       run: (args, ctx) => native(async () => {
         const person = await operator(ctx)
         const result = await new SubmissionService(ctx.db).assignFollowUp(person.workspaceId, String(args.flowId), person.id,
-          String(args.revisionId), String(args.responseId), Number(args.version), args.assigneeId as string | null, actor(ctx))
+          String(args.revisionId), String(args.responseId), Number(args.version), args.assigneeId as string | null, actor(ctx), args.start as FollowUpStart | undefined)
         return { result, resources: resources(args) }
       }) },
     { ...base, name: 'pencil.flows.set_follow_up_rule', title: 'Set future score follow-up assignments', readOnly: false, scope: 'pencil.submissions.write',

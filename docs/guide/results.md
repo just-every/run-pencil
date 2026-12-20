@@ -19,6 +19,8 @@ Results open on **Answers**, with one block for each question in the order of yo
 
 Under each question, **How we count** explains the numbers. Every percentage names the numbers behind it, and it only counts people who answered that question. A question with no answers yet says so instead of showing a blank.
 
+For a cancellation survey, use one response to check the reason, help request and email permission together. A [company agent](agents.md#find-requests-for-help-in-a-cancellation-survey) with separate response access can start a feedback follow-up without a score. These items appear alongside score follow-ups in the submission inbox and count toward the same deadline totals. A mail service accepting a message leaves contact unconfirmed. The assigned operator can record actual contact and the outcome.
+
 To act on what a question shows, choose **Turn this into an action** under it, or **Turn these results into an action** for the whole revision. The action keeps a copy of these counts. See [Actions and follow-up](actions.md).
 
 Use **Published revision** at the top to look at the current revision, an older revision or **All published revisions**. This selector combines with the response filters below and applies to the summary cards, answer summaries, device split, ledger and exports. Each published question version keeps its own answers and labels. When a flow has more than one revision, **Compare revisions** shows each question side by side. It never treats a question added later as unanswered by people who answered an earlier revision.

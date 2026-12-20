@@ -81,6 +81,14 @@ export async function afterStep(context) {
       'The new contact was not eligible on this revision.')
     return
   }
+  if (verb === 'response_context') {
+    const ledger = await personJson(context, `/api/app/flows/${flowId}/ledger?revisionId=${args.revisionId}`)
+    const [item] = result.items
+    ensure(result.items.length === 1 && item.responseId === ledger.responses[0].id
+      && item.answers[0].value === 2 && item.answers[1].value === true && !JSON.stringify(item).includes('@'),
+      'Selected answers differ from the native response.')
+    return
+  }
   if (verb === 'follow_up_queue') {
     ensure(result.items.length === 1 && result.items[0].assigneeId === null, 'Unassigned follow-up missing from the queue.')
     return

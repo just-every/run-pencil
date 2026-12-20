@@ -1,5 +1,5 @@
 export { followUpMessage } from './follow-up-model'
-export { contactScope, recordFollowUp, permission as followUpPermission } from './follow-ups'
+export { contactScope, followUpSource, recordFollowUp, permission as followUpPermission } from './follow-ups'
 export { openScoreFollowUp } from './open-follow-up'
 export { SubmissionService } from './service'
 export { registerSubmissionRoutes } from './routes'

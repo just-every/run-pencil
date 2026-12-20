@@ -1,7 +1,6 @@
-import { admittedResponseSql } from '../payments/admission'
 import { followUpCounts, followUpTotals, type DueWindow } from './follow-up-summary'
 import type { FollowUpRule } from './follow-up-model'
-import { readFollowUp } from './follow-ups'
+import { followUpSource, readFollowUp } from './follow-ups'
 import { NotFoundError } from '../../shared/errors'
 import { builtinStatuses, submissionLimits, type SubmissionDetail, type SubmissionMetadata, type SubmissionNote, type SubmissionOptions, type SubmissionOperator, type SubmissionStatus } from './model'
 export const releasedSubmission = "r.state='released' AND (r.source!='imported' OR EXISTS(SELECT 1 FROM form_import_targets it WHERE it.target_id=r.id AND it.kind='response' AND it.workspace_id=r.workspace_id))"
@@ -58,8 +57,8 @@ export async function followUpQueue(db: D1Database, workspaceId: string, flowId:
   const { followUpRule, operators } = await submissionOptions(db, workspaceId, flowId)
   const { dueWindow, revisionId, assignment = 'all', state = dueWindow ? 'all' : 'open' } = query
   const asOf = new Date().toISOString()
-  const parts = ['r.workspace_id=?', 'r.flow_id=?', admittedResponseSql('r'), 'w.due_at IS NOT NULL']
-  const bindings = [workspaceId, flowId]
+  const parts = ['r.workspace_id=?', 'r.flow_id=?', followUpSource('?'), 'w.due_at IS NOT NULL']
+  const bindings = [workspaceId, flowId, asOf, asOf]
   if (state !== 'all') parts.push(state === 'open' ? 'w.closed_at IS NULL' : 'w.closed_at IS NOT NULL')
   if (assignment === 'assigned') parts.push('w.assignee_id IS NOT NULL')
   else if (assignment === 'unassigned') parts.push('w.assignee_id IS NULL')
@@ -72,9 +71,8 @@ export async function followUpQueue(db: D1Database, workspaceId: string, flowId:
     bindings.push(revisionId)
   }
   if (dueWindow) {
-    parts.push("EXISTS (SELECT 1 FROM flow_revisions v WHERE v.id=r.revision_id AND v.flow_id=r.flow_id AND v.state='published')",
-      "r.source!='imported'", 'r.completed_at<=?', 'r.released_at<=?', 'w.due_at>=?', 'w.due_at<?')
-    bindings.push(asOf, asOf, dueWindow.from, dueWindow.to)
+    parts.push('w.due_at>=?', 'w.due_at<?')
+    bindings.push(dueWindow.from, dueWindow.to)
   }
   const where = parts.join(' AND ')
   const limit = query.limit ?? submissionLimits.pageSize
@@ -94,18 +92,24 @@ export async function followUpQueue(db: D1Database, workspaceId: string, flowId:
     assignmentBasis: 'current', assignment, state, revisionId: revisionId ?? null,
     all: followUpTotals(counts.results[0] as Record<string, number>),
     due: followUpTotals(counts.results[1] as Record<string, number>) }
-  const items = (rows.results as Row[]).slice(0, limit).map(row => ({ ...row, emailInvitation: Boolean(row.emailInvitation) }))
+  const items = (rows.results as Row[]).slice(0, limit).map(row => ({
+    ...row, emailInvitation: Boolean(row.emailInvitation),
+    nextAction: row.closedAt ? 'done' : !row.assigneeId ? 'assign_follow_up'
+      : row.assigneeId === sponsorId ? 'follow_up' : 'with-assignee',
+  }))
   const last = items.at(-1)
   return { sponsorId, operatorIds: operators.map(o => o.id), followUpRule, items, ...(summary && { summary }),
     next: last && rows.results.length > limit ? { dueAt: last.dueAt, responseId: last.responseId } : null }
 }
 
-export async function followUpAssignment(db: D1Database, workspaceId: string, flowId: string, revisionId: string, responseId: string) {
-  const item = await db.prepare(`SELECT w.version, w.assignee_id AS assigneeId, w.closed_at AS closedAt
-    FROM responses r JOIN submission_workflows w ON w.response_id=r.id
+export async function followUpAssignment(db: D1Database, workspaceId: string, flowId: string, revisionId: string, responseId: string, includeUnopened = false) {
+  const item = await db.prepare(`SELECT COALESCE(w.version,0) AS version, w.assignee_id AS assigneeId, w.closed_at AS closedAt,
+      r.updated_at AS responseVersion, w.due_at AS dueAt
+    FROM responses r LEFT JOIN submission_workflows w ON w.response_id=r.id
     WHERE r.workspace_id=? AND r.flow_id=? AND r.revision_id=? AND r.id=?
-      AND ${admittedResponseSql('r')} AND w.due_at IS NOT NULL`)
-    .bind(workspaceId, flowId, revisionId, responseId).first<{ version: number; assigneeId: string | null; closedAt: string | null }>()
+      AND ${followUpSource()} AND (? OR w.due_at IS NOT NULL)`)
+    .bind(workspaceId, flowId, revisionId, responseId, Number(includeUnopened))
+    .first<{ version: number; assigneeId: string | null; closedAt: string | null; responseVersion: string; dueAt: string | null }>()
   if (!item) throw new NotFoundError('No follow-up for this response.')
   return item
 }

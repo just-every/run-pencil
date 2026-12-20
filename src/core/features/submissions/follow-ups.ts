@@ -1,3 +1,4 @@
+import { admittedResponseSql } from '../payments/admission'
 import { ConflictError, NotFoundError } from '../../shared/errors'
 import { agentAuditDetails, type NativeAgentAttribution } from '../audit'
 import type { FollowUpDetail, FollowUpOutcome, FollowUpRule } from './follow-up-model'
@@ -21,6 +22,13 @@ export async function saveFollowUpRule(db: D1Database, workspaceId: string, flow
   ])
   if (change && !saved.results.length) throw new ConflictError('Refresh the follow-up rule and workspace assignees.')
   if (!saved.results.length) throw new NotFoundError('The form or assignee is unavailable in this workspace.')
+}
+
+// Every agent read, guarded write and delayed attempt uses the original
+// publication, including when a newer revision has since gone live.
+export function followUpSource(cutoff = "strftime('%Y-%m-%dT%H:%M:%fZ','now')") {
+  return `${admittedResponseSql('r')} AND r.source!='imported' AND r.completed_at<=${cutoff} AND r.released_at<=${cutoff}
+    AND EXISTS(SELECT 1 FROM flow_revisions v WHERE v.id=r.revision_id AND v.flow_id=r.flow_id AND v.state='published')`
 }
 
 // Read the current purpose-bound answer, including respondent edits, and live suppression.
@@ -56,7 +64,7 @@ export async function readFollowUp(db: D1Database, workspaceId: string, flowId: 
   return row && { ...row, isAssignee: Boolean(row.isAssignee) }
 }
 
-export async function recordFollowUp(db: D1Database, workspaceId: string, flowId: string, responseId: string, operatorId: string, input: FollowUpOutcome, agent?: NativeAgentAttribution) {
+export async function recordFollowUp(db: D1Database, workspaceId: string, flowId: string, responseId: string, operatorId: string, input: FollowUpOutcome, agent?: { actor: NativeAgentAttribution; revisionId: string }) {
   const now = new Date().toISOString()
   const [result] = await db.batch([
     db.prepare(`UPDATE submission_workflows SET outcome=?, closed_at=?, contacted_at=?,
@@ -64,11 +72,13 @@ export async function recordFollowUp(db: D1Database, workspaceId: string, flowId
       reply_reason=CASE WHEN reply_state='queued' THEN 'closed' ELSE reply_reason END, version=version+1, updated_at=?
     WHERE response_id=? AND assignee_id=? AND version=? AND due_at IS NOT NULL AND closed_at IS NULL
       AND EXISTS(SELECT 1 ${contactScope} WHERE r.id=submission_workflows.response_id AND r.workspace_id=? AND r.flow_id=?
-        AND r.state='released' AND (?=0 OR (${permission})='permitted')) RETURNING response_id`)
-    .bind(input.outcome, now, input.contacted ? now : null, now, responseId, operatorId, input.version, workspaceId, flowId, Number(input.contacted)),
+        AND r.state='released'
+        ${agent ? `AND r.revision_id=? AND ${followUpSource()}` : ''}
+        AND (?=0 OR (${permission})='permitted')) RETURNING response_id`)
+    .bind(input.outcome, now, input.contacted ? now : null, now, responseId, operatorId, input.version, workspaceId, flowId, ...(agent ? [agent.revisionId] : []), Number(input.contacted)),
     db.prepare(`INSERT INTO audit_entries(id,workspace_id,kind,actor_operator_id,subject_type,subject_id,details_json,created_at)
       SELECT ?,?,'submission.follow_up_closed',?,'response',?,?,? WHERE changes()=1`)
-      .bind(crypto.randomUUID(), workspaceId, operatorId, responseId, agentAuditDetails(agent, 'follow-up'), now),
+      .bind(crypto.randomUUID(), workspaceId, operatorId, responseId, agentAuditDetails(agent?.actor, 'follow-up'), now),
   ])
   if (!result.results.length) throw new ConflictError('Check the assignment, contact permission and latest outcome before recording this follow-up.')
 }

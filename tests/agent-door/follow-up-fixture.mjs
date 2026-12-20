@@ -28,7 +28,7 @@ export async function followUpFixture({ request, origin, cookie, email, mail }) 
       const { responseId, disposition } = await api(base + '/responses', { ...session, invitationToken, idempotencyKey: randomUUID(),
         answers: [2, consent].map((value, i) => ({ stepId: steps[i].id, value })) })
       if (disposition !== 'released') throw new Error('Expected a released response.')
-      return { flowId, revisionId: session.revisionId, responseId }
+      return { flowId, revisionId: session.revisionId, responseId, scoreId: steps[0].id, consentId: steps[1].id }
     }
   }
   const send = await start(), close = await start()

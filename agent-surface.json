@@ -62,6 +62,18 @@
       ]
     },
     {
+      "name": "pencil.flows.response_context",
+      "scope": "pencil.responses.read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "LEDG-001",
+        "PROG-004"
+      ]
+    },
+    {
       "name": "pencil.flows.audience",
       "scope": "pencil.audience.read",
       "readOnly": true,
@@ -1098,6 +1110,47 @@
         "id": {
           "$from": "create",
           "pointer": "/id"
+        }
+      }
+    },
+    {
+      "id": "context",
+      "tool": "pencil.flows.response_context",
+      "args": {
+        "flowId": {
+          "$fixture": "reply",
+          "pointer": "/flowId"
+        },
+        "revisionId": {
+          "$fixture": "reply",
+          "pointer": "/revisionId"
+        },
+        "questionIds": [
+          {
+            "$fixture": "reply",
+            "pointer": "/scoreId"
+          },
+          {
+            "$fixture": "reply",
+            "pointer": "/consentId"
+          }
+        ],
+        "limit": 1
+      },
+      "expect": [
+        {
+          "class": "sensitive",
+          "facts": {
+            "kind": "survey_responses",
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "flow",
+        "id": {
+          "$fixture": "reply",
+          "pointer": "/flowId"
         }
       }
     },

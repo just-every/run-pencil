@@ -2,12 +2,11 @@ import type { Trust } from '../../../base/agent-door/types'
 import type { MailSender } from '../../../base/operator-auth/index.mjs'
 import { ConflictError, NotFoundError } from '../../shared/errors'
 import { agentAuditDetails, type NativeAgentAttribution } from '../audit'
-import { admittedResponseSql } from '../payments/admission'
-import { contactScope, followUpMessage, followUpPermission, recordFollowUp } from '../submissions'
+import { contactScope, followUpSource, followUpMessage, followUpPermission, recordFollowUp } from '../submissions'
 import { followUpAuthority, type RequestActor } from './follow-up-authority'
 import { nextSendingInstant, type SendingWindow } from './schedule'
 
-export type ReplyScope = { workspaceId: string; operatorId: string; flowId: string; revisionId: string; responseId: string }
+export type ReplyScope = { workspaceId: string; operatorId: string; flowId: string; revisionId: string; responseId: string; includeNonEmail?: boolean }
 export type Review = typeof followUpMessage & {
   version: number; responseVersion: string; contactId: string; contactVersion: string; dueAt: string
 }
@@ -15,16 +14,31 @@ type DispatchRow = SendingWindow & Pick<ReplyScope, 'flowId' | 'revisionId' | 'r
   address: string; optOut: string; permitted: number; authorized: number
 }
 const followUpRows = `${contactScope}
-  JOIN invitation_launches l ON l.id=p.launch_id
+  LEFT JOIN invitation_launches l ON l.id=p.launch_id AND l.workspace_id=r.workspace_id AND l.revision_id=r.revision_id
   JOIN flows f ON f.id=r.flow_id AND f.workspace_id=r.workspace_id
   JOIN submission_workflows w ON w.response_id=r.id`
-const invitation = `r.source='invitation' AND ${admittedResponseSql('r')}
-  AND coalesce(json_extract(l.policy_json,'$.channel'),'email')='email' AND w.due_at IS NOT NULL`
-const scoped = `r.workspace_id=? AND r.flow_id=? AND r.revision_id=? AND r.id=? AND w.assignee_id=? AND ${invitation}`
+const emailRoute = `r.source='invitation' AND l.id IS NOT NULL AND coalesce(json_extract(l.policy_json,'$.channel'),'email')='email'`
+const released = `${followUpSource()} AND w.due_at IS NOT NULL`
+const invitation = `${emailRoute} AND ${released}`
+const assigned = `r.workspace_id=? AND r.flow_id=? AND r.revision_id=? AND r.id=? AND w.assignee_id=?`
+const scoped = `${assigned} AND ${invitation}`
 const ids = (s: ReplyScope) => [s.workspaceId, s.flowId, s.revisionId, s.responseId, s.operatorId]
-export const permittedReply = `w.closed_at IS NULL AND w.contacted_at IS NULL AND f.status IN ('open','closed')
-  AND p.token IS NOT NULL AND p.opt_out_token IS NOT NULL AND p.response_status='completed'
-  AND w.due_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND (${followUpPermission})='permitted'`
+const replyBlocker = `CASE
+  WHEN w.closed_at IS NOT NULL THEN 'closed'
+  WHEN w.contacted_at IS NOT NULL THEN 'contact-recorded'
+  WHEN f.status NOT IN ('open','closed') THEN 'form-unavailable'
+  WHEN w.due_at IS NULL OR w.due_at<=strftime('%Y-%m-%dT%H:%M:%fZ','now') THEN 'deadline-passed'
+  WHEN (${followUpPermission})!='permitted' THEN 'permission'
+  WHEN NOT (${emailRoute}) THEN 'no-email-invitation'
+  WHEN p.token IS NULL OR p.opt_out_token IS NULL OR p.response_status!='completed' THEN 'invitation-unavailable'
+  END`
+export const permittedReply = `(${replyBlocker}) IS NULL`
+
+const outcomes = {
+  accepted: 'Email accepted by the mail service. Delivery unconfirmed.',
+  unknown: 'Email outcome unknown. Do not resend.',
+  reviewed: 'Reviewed without confirmed contact.',
+}
 
 export class FollowUpEmail {
   constructor(private readonly db: D1Database, private readonly sender: MailSender, private readonly from: string,
@@ -33,17 +47,25 @@ export class FollowUpEmail {
 
   async read(scope: ReplyScope) {
     const row = await this.db.prepare(`SELECT w.version,w.due_at AS dueAt,w.closed_at AS closedAt,w.contacted_at AS contactedAt,
-      w.reply_state AS delivery,w.reply_reason AS reason,w.reply_at AS deliveryAt,w.reply_due AS scheduledFor,
+      w.reply_state AS delivery,w.reply_at AS deliveryAt,w.reply_due AS scheduledFor,
+      CASE WHEN w.reply_reason IN ('closed','approval_or_authority','permission_or_deadline',
+        'external_approval_required','respondent_email_unavailable') THEN w.reply_reason END AS reason,
       c.id AS contactId,c.updated_at AS contactVersion,r.updated_at AS responseVersion,
-      (${followUpPermission}) AS permission, (${permittedReply}) AS eligible
-      ${followUpRows} WHERE ${scoped}`).bind(...ids(scope)).first<Omit<Review, 'subject' | 'body'> & {
+      (${followUpPermission}) AS permission, (${replyBlocker}) AS blocker,
+      CASE WHEN w.outcome IN (?,?,?) THEN w.outcome END AS recordedOutcome
+      ${followUpRows} WHERE ${assigned} AND ${released} AND (? OR (${emailRoute}))`)
+      .bind(...Object.values(outcomes), ...ids(scope), Number(Boolean(scope.includeNonEmail))).first<Omit<Review, 'subject' | 'body'> & {
         closedAt: string | null; contactedAt: string | null; delivery: string | null; reason: string | null
-        deliveryAt: string | null; scheduledFor: string | null; permission: string; eligible: number
+        deliveryAt: string | null; scheduledFor: string | null; permission: string; blocker: string | null; recordedOutcome: string | null
       }>()
-    if (!row) throw new NotFoundError('No assigned email follow-up for this response.')
-    const { contactId, contactVersion, responseVersion, version, dueAt, eligible, ...status } = row
-    const available = Boolean(eligible) && (!row.delivery || row.delivery === 'handoff' || row.delivery === 'cancelled')
-    return { responseId: scope.responseId, version, dueAt, ...status,
+    if (!row) throw new NotFoundError('No assigned follow-up for this response.')
+    const { contactId, contactVersion, responseVersion, version, dueAt, blocker, ...status } = row
+    const reviewBlocker = blocker === 'permission' ? row.permission : blocker ?? (row.delivery === 'handoff' || row.delivery === 'cancelled' ? null : row.delivery)
+    const available = !reviewBlocker
+    const nextAction = row.closedAt ? 'done' : row.delivery === 'queued' ? 'wait'
+      : row.delivery === 'unknown' ? 'reconcile-without-resending'
+      : !available ? 'close_follow_up' : this.unavailable ? 'operator-handoff' : 'send_follow_up'
+    return { responseId: scope.responseId, version, dueAt, ...status, reviewBlocker, nextAction,
       inbox: `/app/flows/${scope.flowId}/inbox?followUp=${scope.responseId}`, scheduledFor: row.delivery === 'queued' ? row.scheduledFor : null,
       confirmed: Boolean(row.contactedAt), dependency: available ? this.unavailable : null,
       review: available ? { contactId, contactVersion, responseVersion, version, dueAt, ...followUpMessage } : null }
@@ -79,10 +101,9 @@ export class FollowUpEmail {
     if (current.version !== version || current.closedAt || current.delivery === 'queued') {
       throw new ConflictError('Refresh the follow-up and wait for any queued attempt before closing.')
     }
-    const outcome = current.delivery === 'accepted' ? 'Email accepted by the mail service. Delivery unconfirmed.'
-      : current.delivery === 'unknown' ? 'Email outcome unknown. Do not resend.' : 'Reviewed without confirmed contact.'
+    const outcome = current.delivery === 'accepted' || current.delivery === 'unknown' ? outcomes[current.delivery] : outcomes.reviewed
     await recordFollowUp(this.db, scope.workspaceId, scope.flowId, scope.responseId, scope.operatorId,
-      { version, contacted: false, outcome }, actor)
+      { version, contacted: false, outcome }, { actor, revisionId: scope.revisionId })
     return this.read(scope)
   }
 

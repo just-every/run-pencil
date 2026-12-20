@@ -1,59 +1,19 @@
-import { randomUUID, webcrypto } from 'node:crypto'
 import { ulid } from 'ulid'
 import { expect } from 'vitest'
 import { contract } from '../src/test/contract'
-import { emittedWorker } from './helpers/emitted-worker.mjs'
-import { createProtocol, errorCode } from '../src/base/agent-door/conformance/protocol.mjs'
-import { accessToken, autonomousPolicy, heldPolicy, seconds, signJws } from '../src/base/agent-door/conformance/crypto.mjs'
+import { errorCode } from '../src/base/agent-door/conformance/protocol.mjs'
+import { accessToken, autonomousPolicy, heldPolicy } from '../src/base/agent-door/conformance/crypto.mjs'
 import { scoreForm } from './agent-door/follow-up-fixture.mjs'
-import surface from '../agent-surface.json'
+import { signedWorker } from './helpers/signed-worker'
 
-const origin = 'https://forms.example.test', email = 'owner@example.test'
 const queue = 'pencil.flows.follow_up_queue'
 const from = '2020-01-01T00:00:00.000Z', to = '2020-02-01T00:00:00.000Z'
 const dueWindow = { from: '2019-12-31T19:00:00-05:00', to }
 
 contract('PROG-004', 'deadline cohorts distinguish closure, confirmation and transport across assignments and revisions', async () => {
-  const pair = await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
-  const kid = randomUUID(), installationId = randomUUID(), issuer = 'https://issuer.example.test'
-  const { kty, crv, x, y } = await webcrypto.subtle.exportKey('jwk', pair.publicKey)
-  const business = 'synthetic-pencil', sub = randomUUID()
-  const bindings = {
-    APP_ORIGIN: origin, SEED_ADMIN_EMAIL: email, SESSION_SECRET: randomUUID(), SETUP_TOKEN: randomUUID(),
-    RER_OWNER_CLAIM_ISSUER: issuer, RER_OWNER_CLAIM_INSTALLATION_ID: installationId,
-    RER_OWNER_CLAIM_APP_ORIGIN: origin,
-    RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify({ [kid]: { kty, crv, x, y, kid, alg: 'ES256', use: 'sig' } }),
-    MAIL_PROVIDER: 'rer', MAIL_FROM: 'Studio <apps@relay.example.test>', MAIL_RELAY_URL: 'https://mail.example.test/api/managed-mail/send',
-    MAIL_API_KEY: randomUUID(), PENCIL_LOCAL_DEVELOPMENT: 'false', SEED_SAMPLE_DATA: 'false',
-  }
   let outbound = 0
-  const runtime = await emittedWorker(bindings, async () => { outbound++; throw new Error('No outbound requests permitted') })
+  const { runtime, door, api, link, email } = await signedWorker(async () => { outbound++; throw new Error('No outbound requests permitted') })
   try {
-    let serial = 0
-    const fetch = (url: string, init: RequestInit) => runtime.dispatchFetch(url, { ...init,
-      headers: { Host: new URL(origin).host, 'CF-Connecting-IP': '192.0.2.' + ++serial, ...init.headers } })
-    const boot = await fetch(origin + '/auth/bootstrap', { method: 'POST', redirect: 'manual',
-      headers: { Origin: origin, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: bindings.SETUP_TOKEN, displayName: 'Synthetic owner' }) })
-    expect(boot.status).toBe(303)
-    const cookie = boot.headers.get('set-cookie')!.split(';')[0]
-    const door = createProtocol({ origin, fetch, surface, business, consent: randomUUID(), agentId: randomUUID(),
-      signer: { privateKey: pair.privateKey, issuer, installationId, kid }, person: { email, sub, cookie },
-      points: [], seq: 0, revision: 0 })
-    const api = async (path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST') => {
-      const response = await door.personRequest(path, { method, body: JSON.stringify(body) })
-      expect(response.ok, path).toBe(true)
-      return response.status === 204 ? undefined : response.json()
-    }
-    const link = async (rev: number, detached = false) => {
-      const iat = seconds()
-      await api('/api/rer/business-settings', { settings: await signJws(pair.privateKey, kid, 'rer-business-settings+jwt', {
-        v: 1, iss: issuer, aud: origin, sub: installationId, business, email, owner_id: sub,
-        jti: randomUUID(), iat, exp: iat + 300, rev, values: {}, logo: null, team: null, ...(detached && { detached }),
-      }) })
-    }
-    await link(1)
-    await door.adopt(autonomousPolicy())
     const { path, flowId, steps } = await scoreForm(api)
     const draft = await api(path + '/draft')
     const first = draft.flow.currentPublishedRevisionId
@@ -154,6 +114,9 @@ contract('PROG-004', 'deadline cohorts distinguish closure, confirmation and tra
     expect((await door.tool('pencil.flows.follow_up', target, { token: reader })).status).toBe(403)
     expect((await door.tool('pencil.flows.follow_up', target)).result.structuredContent)
       .toMatchObject({ permission: 'permitted', confirmed: true, delivery: 'accepted', review: null })
+    const overdue = (await door.tool('pencil.flows.follow_up', { flowId, revisionId: second, responseId: ids[3] })).result.structuredContent
+    expect(overdue).toMatchObject({ review: null, reviewBlocker: 'deadline-passed', nextAction: 'close_follow_up', reason: null })
+    expect(JSON.stringify(overdue)).not.toContain('private')
     await api('/api/app/distribution/contacts/' + contactId + '/consent', { renewed: false, source: 'Synthetic withdrawal' })
     expect((await api(inbox + ids[0])).followUp.permission).toBe('opted-out')
     expect((await report()).summary.due).toEqual(totals)

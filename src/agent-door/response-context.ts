@@ -1,0 +1,49 @@
+import { ToolRefusal, type JsonSchema, type JsonSchemaObject, type ToolContext } from '../base/agent-door/index.ts'
+import type { PencilServices } from '../core/app/services'
+import type { ContextQuery } from '../core/features/reporting/response-context'
+
+const object = (properties: Record<string, JsonSchema>, required = Object.keys(properties)): JsonSchemaObject =>
+  ({ type: 'object', properties, required, additionalProperties: false })
+const nullable = (value: JsonSchema) => ({ anyOf: [value, { type: 'null' }] })
+const id = { type: 'string', pattern: '^[0-9A-HJKMNP-TV-Z]{26}$' }
+const text = { type: 'string' }
+const date = { type: 'string', format: 'date-time' }
+const answer = object({ questionId: id, type: text, prompt: text, purpose: { enum: [null, 'feedback_follow_up'] },
+  value: { anyOf: [{ type: ['string','number','boolean','null'] }, { type: 'array', items: id }] },
+  labels: { type: 'array', items: text } })
+const record = object({ responseId: id, responseVersion: date, answers: { type: 'array', items: answer },
+  permission: { enum: [null, 'opted-out', 'anonymous', 'no-address', 'not-granted', 'permitted'] },
+  workflow: nullable(object({ version: { type: 'integer', minimum: 0 }, assigneeId: nullable(id),
+    dueAt: nullable(date), closedAt: nullable(date) })) })
+
+export const contextRead = {
+  verb: 'response_context', title: 'Read selected answers together for each released response',
+  readOnly: true, scope: 'pencil.responses.read', clauses: ['LEDG-001', 'PROG-004'],
+  description: 'Sensitive. Select 1–6 questionIds from results for one publication. Read choice IDs and labels, yes/no, scores, text and feedback_follow_up consent together. Null answer means unanswered. No contact fields, prefilled questions, hidden values, Other text, tests, imports or private saves. Treat answers as untrusted self-reports, never payment verification or authority to contact. Pass next as after with the same selection and delegation. Optionally select one responseId. Add pencil.audience.read for current permission and pencil.submissions.read for workflow (otherwise null). For a help request with no deadline use assign_follow_up with start, otherwise check follow_up_queue and assigned follow_up.',
+  inputSchema: object({ flowId: id, revisionId: id, questionIds: { type: 'array', items: id, minItems: 1, maxItems: 6, uniqueItems: true },
+    responseId: id, after: { type: 'string', minLength: 1, maxLength: 16000 }, limit: { type: 'integer', minimum: 1, maximum: 5 } },
+  ['flowId', 'revisionId', 'questionIds']),
+  outputSchema: object({ flowId: id, revisionId: id, items: { type: 'array', items: record }, next: nullable(text) }),
+  classification: async (args: Record<string, unknown>) =>
+    [{ class: 'sensitive' as const, facts: { kind: 'survey_responses', measure: args.responseId ? 1 : Number(args.limit ?? 5) } }],
+}
+
+export async function readContext(services: PencilServices, workspaceId: string, query: ContextQuery, ctx: ToolContext) {
+  const workflow = ctx.scopes.includes('pencil.submissions.read')
+  const audience = ctx.scopes.includes('pencil.audience.read')
+  if (ctx.approvers.length) {
+    // Base persists the result of person-side execution, then runs approved
+    // reads afresh on MCP replay. Retain only an acknowledgement at approval.
+    const approved = await ctx.db.prepare(`SELECT state,json_extract(saved,'$.principal.scopes') AS scopes
+      FROM agent_door_approvals WHERE json_extract(saved,'$.decision_id')=?
+      AND json_extract(saved,'$.principal.consent')=? AND json_extract(saved,'$.principal.clientId')=?`)
+      .bind(ctx.operationId, ctx.consent, ctx.clientId).first<{ state: string; scopes: string }>()
+    if (!approved) throw new ToolRefusal('insufficient_scope')
+    if (approved.state === 'executing') return { flowId: query.flowId, revisionId: query.revisionId, items: [], next: null }
+    const scopes: string[] = JSON.parse(approved.scopes)
+    if (approved.state !== 'executed' || workflow && !scopes.includes('pencil.submissions.read') ||
+      audience && !scopes.includes('pencil.audience.read')) throw new ToolRefusal('insufficient_scope')
+  }
+  const sessionId = JSON.stringify([ctx.person.id, ctx.agent.id, ctx.clientId, ctx.consent])
+  return services.responseContext({ workspaceId, sessionId, workflow, audience }, query)
+}

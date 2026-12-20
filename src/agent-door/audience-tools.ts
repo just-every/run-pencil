@@ -18,7 +18,7 @@ const member = object({
 })
 export const audienceRead = {
   verb: 'audience', title: 'Read email invitation progress', scope: 'pencil.audience.read', readOnly: true,
-  description: 'For a published revision, count email invitations, released completions, eligible new contacts, eligible pending reminders and permitted open score follow-ups assigned to your sponsor. Members are opaque IDs only. Use replyToResponseId as responseId with pencil.flows.follow_up. Pass next as after for another page of 50. Optional contactId narrows both counts and rows.',
+  description: 'For a published revision, count email invitations, released completions, eligible new contacts, eligible pending reminders and permitted open feedback follow-ups assigned to your sponsor. Members are opaque IDs only. Incomplete invitations and private saves grant no feedback contact permission. Use replyToResponseId as responseId with pencil.flows.follow_up. Pass next as after for another page of 50. Optional contactId narrows both counts and rows.',
   clauses: ['AUD-003', 'AUD-004', 'DIST-004', 'PROG-004'],
   inputSchema: object({ flowId: id, revisionId: id, after: id, contactId: id }, ['flowId', 'revisionId']),
   outputSchema: object({ revisionId: id, counts: object({ invited: count, sent: count, completed: count,

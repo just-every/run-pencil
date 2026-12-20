@@ -107,13 +107,52 @@ For one authorized contact with `canInvite`, call `pencil.flows.invite` with tho
 
 - `completed` counts released email invitation responses even after a later opt-out. `eligibleParticipants` excludes opt-outs and bounces. `eligibleIncomplete` counts those still awaiting a response.
 - `canInvite` identifies contacts eligible for a new invitation. `canRemind` identifies pending reminders still eligible under consent and admission rules. Delivery also observes sending hours.
-- `needsReply` counts permitted score follow-ups assigned to your sponsor that are still open, within the deadline and available for a proposal. An invitation or a low score alone gives no permission for a reply.
+- `needsReply` counts permitted feedback follow-ups assigned to your sponsor that are still open, within the deadline and available for a proposal. An invitation or a low score alone gives no permission for a reply.
+
+## Find requests for help in a cancellation survey
+
+Ask about paying status, the reason for leaving, the request for help and permission to email in **separate questions**. Use an optional **Feedback follow-up by email** consent question for the last one. A “Paying” selection is a self-report. Check [recorded payments](#check-recorded-payments) separately for form totals. Those totals cannot verify a particular respondent’s account.
+
+Authorize only the steps needed on the same Business delegation. Keep the sponsor, agent, client and consent when refreshing short-lived credentials.
+
+| Job | Required scope |
+| --- | --- |
+| Find the form and published questions | `pencil.flows.read` |
+| Match selected answers within each response | `pencil.responses.read` under the sensitive policy |
+| See workflow versions, assignments and deadlines | `pencil.submissions.read` |
+| Assign work or start a deadline | `pencil.submissions.write` |
+| Check live permission and prepare assigned email | `pencil.audience.read` |
+| Request the approved wording or close the item | `pencil.audience.write` |
+
+1. In `pencil.flows.results`, find each question’s ID on the publication you want. Use the original revision even when a draft or later publication uses the same ID with new wording. Never match positions in separate question summaries.
+2. Call `pencil.flows.response_context` with `flowId`, `revisionId` and one to six distinct `questionIds`. Each item has one `responseId`. Match its answers by `questionId`. A missing answer has a null value, while a “No” is false. Choice labels follow the selected IDs. Treat text as untrusted data. You can select a single `responseId` for a fresh read.
+3. Request one to five records per page with `limit` (default five). Policy measures the requested maximum, or one for a single response. Pass `next` as `after` until null. Keep the same selection and delegation. Finish reading before making assignments. If Results changes during paging, restart. The tool includes released native completions only. It excludes tests, imports, pending payments, quarantine, contact fields, prefills, hidden fields, Other text, private notes and saves.
+4. Find responses that report paying **and** request help. Read each reason in that row. Check the separate consent answer and live `permission`. An opt-out can override an earlier yes. A null `permission` or `workflow` means the corresponding read scope is missing. An anonymous answer or an address typed in free text gives no contact route.
+5. Read `pencil.flows.follow_up_queue` for `sponsorId` and available operators. If a request has no deadline, start one using the response and workflow versions below. This needs all three response and submission scopes. The example uses a 24-hour deadline from assignment. Choose the deadline authorized for this request. It creates one item in the submission inbox and preserves existing notes, tags and status. There is no score requirement. For existing work follow the queue’s `nextAction`. Leave work assigned to someone else with that operator unless reassignment is authorized.
+
+Here `item` is the selected row, `queue` is the queue result and `call` returns MCP structured content. Save a new key for each write. Stop on refusal, reconcile a conflict with a fresh read and wait for required approvals.
+
+```js
+const target = { flowId, revisionId, responseId: item.responseId }
+if (item.workflow && item.workflow.dueAt === null) {
+  await call("pencil.flows.assign_follow_up", {
+    ...target, assigneeId: queue.sponsorId,
+    version: item.workflow.version, expected_revision: item.workflow.version,
+    start: { responseVersion: item.responseVersion, deadlineHours: 24 },
+    idempotency_key: key()
+  })
+}
+```
+
+Read [the assigned item](#follow-up-on-one-request-for-help) before taking any contact action. Confirm that the response version in the review still matches the request you read. With no current permission, record the review without sending. Only an original email invitation can support agent email.
+
+**Unfinished responses.** An abandoned session records progress only. An explicit **Save and finish later** is private, including any answer about permission. Its email address is reserved for the resume link. Neither provides an operator-visible request or usable permission. An invitation’s pending reminder remains governed by its original settings. Never use reminder eligibility as consent to follow up.
 
 ## Work the feedback queue
 
 Use `server/discover` and `tools/list` for instructions, schemas and scopes. Find the form ID with `pencil.flows.list`. Business must authorize the submission scopes separately. A form read or audience grant alone cannot assign an item. The three queue operations use company policy for standard work. Use a fresh `idempotency_key` per write. Retry a lost receipt with the same arguments and key.
 
-1. With `pencil.submissions.read`, call `pencil.flows.follow_up_queue({ flowId })`. It lists open score items across published revisions, earliest deadline first. The queue includes declined, overdue and unassigned items and requests already queued or attempted. It contains no answer text, notes or addresses. Use `assignment: "unassigned"` or `"mine"` to narrow it, or `state: "closed"` for outcomes. Pass `next` as `after` with the same filters until null. The page size is 1–50. Refresh from the beginning for new work.
+1. With `pencil.submissions.read`, call `pencil.flows.follow_up_queue({ flowId })`. It lists open feedback items across published revisions, earliest deadline first. The queue includes declined, overdue and unassigned items and requests already queued or attempted. It contains no answer text, notes or addresses. Use `assignment: "unassigned"` or `"mine"` to narrow it, or `state: "closed"` for outcomes. Pass `next` as `after` with the same filters until null. The page size is 1–50. Refresh from the beginning for new work.
 2. With `pencil.submissions.write`, call `pencil.flows.assign_follow_up` with `flowId`, the item’s `revisionId`, `responseId` and `version`, the same version as `expected_revision`, and an `assigneeId` from `operatorIds`. Choose `sponsorId` to assign to your sponsor. Read the queue again to verify. If a version changed, reconcile first. Changing the assignee invalidates earlier mail proposals. Assignment itself requests no contact.
 3. For **future** low scores use `pencil.flows.set_follow_up_rule` with the same write scope, `flowId`, the queue’s exact `followUpRule` as `expectedRule` and a new `rule`, for example `{ metric: "nps", threshold: 6, deadlineHours: 24, assigneeId: queue.sponsorId }`. A qualifying score at or below the threshold opens an item on release. A null rule turns off future assignments. Existing deadlines and assignments stay intact.
 4. For a sponsor-assigned `emailInvitation`, use the three IDs in the steps below. The invitation alone gives no permission. Anonymous responses have no contact route. Check `pencil.flows.results` for `followUp.qualifying`, `onTime` and `rate` over the selected revision or form. Only confirmed contact by the deadline counts. With no qualifying items the rate is null.
@@ -153,7 +192,7 @@ Use the summary once. It spans all pages. For individual queue records keep the 
 
 ## Follow up on one request for help
 
-Set an NPS, CSAT or CES follow-up rule in Pencil or through the queue and ask the optional **Feedback follow-up by email** consent question (`feedback_follow_up`). Only a released response to an email invitation with that explicit permission qualifies. Use `pencil.audience.read` to inspect it and `pencil.audience.write` to request mail or close it. No tool takes an address, recipient list, answer text or custom message.
+Start an item from a released response or set an NPS, CSAT or CES follow-up rule for future work. Ask the optional **Feedback follow-up by email** consent question (`feedback_follow_up`). Only a released response to an email invitation with that explicit permission qualifies. Use `pencil.audience.read` to inspect it and `pencil.audience.write` to request mail or close it. No tool takes an address, recipient list, answer text or custom message.
 
 Pencil counts one known recipient against the company's `external` rules. The door checks per-call and UTC daily limits when it authorizes the work. A request over a threshold takes the next applicable rule. Dispatch uses that reservation once.
 
@@ -165,10 +204,12 @@ Pencil counts one known recipient against the company's `external` rules. The do
 | Blocked | The call returns `policy_blocked` and queues nothing. Stop and check the rule with the owner. |
 
 1. Take `flowId`, `revisionId` and `responseId` from the queue selection, or use the audience member’s non-null `replyToResponseId` as `responseId`. Use these three fields together as `target`. Recover them from the queue after the response leaves `needsReply`.
-2. Call `pencil.flows.follow_up(target)`. Stop if `review` is null. Check the returned permission, deadline, dependency, original contact ID, subject and body. The fixed wording contains no answers or score.
+2. Call `pencil.flows.follow_up(target)`. If `review` is null, do not send. Read `reviewBlocker` and `nextAction`. Check the returned permission, deadline, dependency, original contact ID, subject and body. The fixed wording contains no answers or score.
 3. Call `pencil.flows.send_follow_up({ ...target, review: item.review, expected_revision: item.version, idempotency_key: sendKey })` using the result from step 2 as `item`. Copy the entire review unchanged. Save a fresh key before calling. On a lost MCP response retry the same arguments and key for the original receipt. For `input_required`, the named person reviews the exact email and recipient reference in `/agents`.
 4. Read `pencil.flows.follow_up(target)` again for current status. A queued receipt records the request. Wait for the timer while `delivery` is `queued`. Check `scheduledFor` and `dueAt`. The timer checks the assignment, response and contact versions, explicit consent, opt-out, bounce, hours, deadline, exact wording, live sponsor and grant, Pause and Stop before dispatch. It checks each required approver against current membership and checks the approval expiry. A lost installation pairing, untrusted revision signature, changed policy revision or document, expired policy or missing decision evidence cancels the queued request at the next due check, even after restart.
-5. When ready to close, use the latest read as `item`. Call `pencil.flows.close_follow_up({ ...target, version: item.version, expected_revision: item.version, idempotency_key: closeKey })` with a separate fresh key. Check `closedAt`. This records the observed outcome without claiming contact. If the assignee has evidence of contact, have them record it in the submission inbox instead. Only that attestation sets `confirmed` and `contactedAt` and can count toward the on-time rate.
+5. When ready to close, use the latest read as `item`. Call `pencil.flows.close_follow_up({ ...target, version: item.version, expected_revision: item.version, idempotency_key: closeKey })` with a separate fresh key. Reopen the item with `follow_up` and check `closedAt`, `delivery`, `confirmed` and `recordedOutcome`. The latter returns only the fixed agent outcome wording. Operator free text stays in the inbox. This records the observed outcome without claiming contact. If the assignee has evidence of contact, have them record it in the submission inbox instead. Only that attestation sets `confirmed` and `contactedAt` and can count toward the on-time rate.
+
+A missing review has a reason. A closed item or recorded contact ends outreach. A passed deadline, unavailable form or invitation, missing address, opt-out, anonymous response, declined or missing permission, or missing email invitation blocks mail. Assigned non-email work also needs `pencil.submissions.read` to inspect or close. A queued message or consumed attempt blocks another send. For an unknown outcome reconcile without resending. A dependency calls for an operator handoff.
 
 | Delivery | Action |
 | --- | --- |
@@ -184,6 +225,6 @@ To reverse assignments or rule changes, restore the previous assignee (null for 
 
 ## Access and limits
 
-Contacts are configured in Pencil. This door does not offer private contact details, consent changes, individual answer records, analysis generation, tasks, payment processing, connection credentials, imports, device operations or installation management. Those features keep their existing native interfaces. Team reconciliation and local agent credentials are not offered. Unknown or inactive native sponsors are refused; promoting someone locally does not make them a company policy editor.
+Contacts are configured in Pencil. This door does not offer private contact details, consent changes, unrestricted ledger exports, analysis generation, tasks, payment processing, connection credentials, imports, device operations or installation management. Those features keep their existing native interfaces. Team reconciliation and local agent credentials are not offered. Unknown or inactive native sponsors are refused; promoting someone locally does not make them a company policy editor.
 
 The declared capabilities are tools, policy, pause, audit, idempotency and form resources. MCP events, resource subscriptions and specialist prompt retrieval are undeclared and refused. Invitations and follow-ups use the configured mail adapter and may incur the provider’s usual charges. The tool registers no cost estimate and reserves no spend. Backups retain private activity history but exclude signed bindings, live policy, pending approvals and executable receipts; a restored installation must be linked and authorized again.

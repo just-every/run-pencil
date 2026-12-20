@@ -1,5 +1,5 @@
 import { agentAuditDetails, type NativeAgentAttribution } from '../audit'
-import { admittedResponseSql } from '../payments/admission'
+import { followUpSource } from './follow-ups'
 import { ConflictError } from '../../shared/errors'
 import { builtinStatuses, type SubmissionBulkInput } from './model'
 import { releasedSubmission } from './read'
@@ -23,13 +23,16 @@ export async function submissionBatch(db: D1Database, statements: D1PreparedStat
     throw error
   }
 }
+export type FollowUpStart = { responseVersion: string; deadlineHours: number }
 export async function bulkSubmissions(db: D1Database, workspaceId: string, flowId: string, operatorId: string, input: SubmissionBulkInput,
-  assignment?: { revisionId: string; actor: NativeAgentAttribution }) {
+  assignment?: { revisionId: string; actor: NativeAgentAttribution; start?: FollowUpStart }) {
   const args = [JSON.stringify(input.changes), workspaceId, flowId, operatorId, new Date().toISOString(), JSON.stringify(input.responses)]
   const statement = (sql: string) => db.prepare(cte + sql).bind(...args)
+  const start = assignment?.start
   const assignmentGuard = assignment ? `AND NOT EXISTS(SELECT 1 FROM selected s JOIN responses r ON r.id=s.id
     LEFT JOIN submission_workflows w ON w.response_id=r.id
-    WHERE r.revision_id!=? OR NOT (${admittedResponseSql('r')}) OR w.due_at IS NULL OR w.closed_at IS NOT NULL)` : ''
+    WHERE r.revision_id!=? OR (${followUpSource()}) IS NOT TRUE OR w.closed_at IS NOT NULL
+      OR ${start ? 'w.due_at IS NOT NULL OR r.updated_at!=?' : 'w.due_at IS NULL'})` : ''
   const guard = `EXISTS(SELECT 1 FROM flows f,input i WHERE f.id=i.flow AND f.workspace_id=i.workspace)
     AND EXISTS(SELECT 1 FROM operators o,input i WHERE o.id=i.actor AND o.workspace_id=i.workspace)
     AND NOT EXISTS(SELECT 1 FROM selected s LEFT JOIN responses r ON r.id=s.id LEFT JOIN submission_workflows w ON w.response_id=r.id CROSS JOIN input i
@@ -48,12 +51,16 @@ export async function bulkSubmissions(db: D1Database, workspaceId: string, flowI
     .bind(...args, details)
   await submissionBatch(db, [
     db.prepare(cte + `INSERT INTO submission_write_assertions(ok) SELECT CASE WHEN ${guard} ${assignmentGuard} THEN 1 ELSE 0 END`)
-      .bind(...args, ...(assignment ? [assignment.revisionId] : [])),
+      .bind(...args, ...(assignment ? [assignment.revisionId] : []), ...(start ? [start.responseVersion] : [])),
+    ...(start ? [audit('submission.follow_up_opened', '1')] : []),
     audit('submission.status_changed', statusChanged), audit('submission.assignment_changed', assignmentChanged), audit('submission.tags_changed', tagsChanged), audit('submission.note_added', noteAdded),
-    statement(`INSERT INTO submission_workflows(response_id,status_id,assignee_id,version,updated_at)
+    db.prepare(cte + `INSERT INTO submission_workflows(response_id,status_id,assignee_id,version,updated_at,due_at)
       SELECT r.id,COALESCE(json_extract(i.changes,'$.statusId'),COALESCE(w.status_id,'new')),
-        CASE WHEN json_type(i.changes,'$.assigneeId') IS NOT NULL THEN json_extract(i.changes,'$.assigneeId') ELSE w.assignee_id END,COALESCE(w.version,0)+1,i.now ${cohort} AND ${changed}
-      ON CONFLICT(response_id) DO UPDATE SET status_id=excluded.status_id,assignee_id=excluded.assignee_id,version=excluded.version,updated_at=excluded.updated_at`),
+        CASE WHEN json_type(i.changes,'$.assigneeId') IS NOT NULL THEN json_extract(i.changes,'$.assigneeId') ELSE w.assignee_id END,COALESCE(w.version,0)+1,i.now,
+        ${start ? "strftime('%Y-%m-%dT%H:%M:%fZ',i.now,'+' || ? || ' hours')" : 'w.due_at'}
+      ${cohort} AND ${start ? '1' : changed}
+      ON CONFLICT(response_id) DO UPDATE SET status_id=excluded.status_id,assignee_id=excluded.assignee_id,version=excluded.version,updated_at=excluded.updated_at,
+        due_at=excluded.due_at`).bind(...args, ...(start ? [start.deadlineHours] : [])),
     statement(`DELETE FROM submission_tags WHERE response_id IN(SELECT id FROM selected) AND tag IN(SELECT value FROM input i,json_each(i.changes,'$.removeTags'))`),
     statement(`INSERT INTO submission_tags(response_id,tag) SELECT DISTINCT s.id,a.value FROM selected s CROSS JOIN input i JOIN json_each(i.changes,'$.addTags') a WHERE NOT EXISTS(SELECT 1 FROM submission_tags t WHERE t.response_id=s.id AND t.tag=a.value) ON CONFLICT(response_id,tag) DO NOTHING`),
     statement(`INSERT INTO submission_notes(id,response_id,text,author_id,created_at) SELECT lower(hex(randomblob(16))),s.id,json_extract(i.changes,'$.note'),i.actor,i.now FROM selected s CROSS JOIN input i WHERE ${noteAdded}`),
