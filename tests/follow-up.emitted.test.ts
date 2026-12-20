@@ -381,6 +381,20 @@ contract('PROG-004', 'one consented follow-up follows external policy from reque
     expect(await read('excess')).toMatchObject(cancelled)
     expect(messages.length).toBe(cases.length + 6)
 
+    const named = heldPolicy()
+    named.rules[0].approver = ['person:' + sub, 'role:owner']
+    await door.adopt(named)
+    const namedApproval = await approve(await propose('excess'), async () => {
+      expect((await read('excess')).delivery).toBe('cancelled')
+    })
+    expect((await read('excess')).delivery).toBe('queued')
+    expect(namedApproval.approvals.map(mark => mark.ref).sort()).toEqual(['person:' + sub, 'role:owner'])
+    // Reopen the same storage without the installation's pairing.
+    const unpaired = Object.fromEntries(Object.entries(bindings).filter(([key]) => !key.startsWith('RER_OWNER_CLAIM_')))
+    runtime = await runtime.restart(unpaired)
+    await tick()
+    runtime = await runtime.restart(bindings)
+    expect(await read('excess')).toMatchObject(cancelled)
     await door.adopt(heldPolicy())
     await approve(await propose('disabled'))
     runtime = await runtime.restart({ ...bindings, MAIL_PROVIDER: 'none' })
@@ -409,6 +423,16 @@ contract('PROG-004', 'one consented follow-up follows external policy from reque
     const held = await read('late')
     expect(held.delivery).toBe('queued')
     expect(Date.parse(held.scheduledFor)).toBeGreaterThan(Date.now())
+    const waiting = await send(await propose('excess'))
+    expect(waiting.result.resultType).toBe('input_required')
+    await api('/agents/api/pause', { paused: true })
+    expect((await door.decideApproval(waiting, 'reject')).body.approval.state).toBe('rejected')
+    await api(path + '/submissions/' + held.responseId + '/outcome',
+      { version: held.version, contacted: false, outcome: 'Cancelled before the next sending window.' })
+    runtime = await runtime.restart()
+    await tick()
+    expect((await detail('late')).followUp).toMatchObject({ delivery: 'cancelled', deliveryReason: 'closed', contactedAt: null })
+    await api('/agents/api/pause', { paused: false })
     await hours(true)
     await approve(await propose('stopped'))
     const stopped = seconds()

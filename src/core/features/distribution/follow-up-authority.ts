@@ -1,10 +1,11 @@
 import type { ApprovalMark, SavedApproval } from '../../../base/agent-door/approvals'
 import { type AuditRow, type Evidence, usageToday } from '../../../base/agent-door/audit'
-import type { CallResult } from '../../../base/agent-door/types'
+import { verifyJws } from '../../../base/agent-door/credentials'
+import type { CallResult, Trust } from '../../../base/agent-door/types'
 import { restrictDecision } from '../../../base/agent-door/company-policy'
 import { digest } from '../../../base/agent-door/execution'
 import { decide } from '../../../base/agent-door/policy/decide'
-import { canonical, validateDocument } from '../../../base/agent-door/policy/document'
+import { canonical, document_sha256, validateDocument } from '../../../base/agent-door/policy/document'
 import type { NativeAgentAttribution } from '../audit'
 import { activeSender } from './eligibility'
 import type { ReplyScope, Review } from './follow-up-email'
@@ -14,7 +15,7 @@ export const followUpClass = { class: 'external', facts: { measure: 1, counterpa
 export type RequestActor = NativeAgentAttribution & {
   operationId: string; idempotencyKey: string | null; consent?: string; clientId?: string
 }
-type Records = { row: string; evidence: string; digest: string; outcome: string | null; saved: string | null; marks: string | null }
+type Records = { envelope: string; row: string; evidence: string; digest: string; outcome: string | null; saved: string | null; marks: string | null }
 
 // Reproduce the door's decision with its pre-reservation usage. Recounting
 // today's usage here would charge the last allowed recipient twice.
@@ -41,16 +42,27 @@ function admitted(row: AuditRow, evidence: Evidence) {
   return decision
 }
 
-export async function followUpAuthority(db: D1Database, operation: string | null, actor?: RequestActor) {
+export async function followUpAuthority(db: D1Database, trust: () => Trust | null, operation: string | null, actor?: RequestActor) {
   if (!operation) return null
-  const records = await db.prepare(`SELECT op.row,op.evidence,claim.digest,claim.outcome,ap.saved,ap.approvals AS marks
-    FROM agent_door_audit op
+  const records = await db.prepare(`SELECT s.envelope,op.row,op.evidence,claim.digest,claim.outcome,ap.saved,ap.approvals AS marks
+    FROM agent_door_audit op JOIN agent_door_state s ON s.id=1
     JOIN agent_door_calls claim ON claim.agent=op.agent AND claim.key=json_extract(op.row,'$.idempotency_key')
     LEFT JOIN agent_door_approvals ap ON ap.id=json_extract(op.row,'$.approval.id')
     WHERE op.id=? AND json_valid(op.row) AND claim.decision_id=op.id`).bind(operation).first<Records>()
   if (!records?.evidence) return null
-  try { return authority(operation, records, actor) }
-  catch { return null } // Incomplete or malformed retained evidence grants nothing.
+  try {
+    // A scheduled Worker can reopen paired storage after installation trust
+    // was removed or replaced. Recheck the adopted revision with today's keys.
+    const current = trust()
+    const envelope = JSON.parse(records.envelope)
+    if (!current || envelope?.iss !== current.issuer || envelope.aud !== current.appOrigin ||
+      envelope.sub !== current.installationId) return null
+    const revision = await verifyJws(envelope.revision_signature, 'rer-agent-policy-revision+jwt', current.publicKeys)
+    if (!revision || revision.business !== envelope.business || revision.revision !== envelope.revision ||
+      revision.document_sha256 !== await document_sha256(envelope.document) ||
+      canonical(envelope.document) !== canonical(JSON.parse(records.evidence).document)) return null
+    return authority(operation, records, actor)
+  } catch { return null } // Incomplete or malformed retained evidence grants nothing.
 }
 
 function authority(operation: string, records: Records, actor?: RequestActor) {
@@ -69,7 +81,7 @@ function authority(operation: string, records: Records, actor?: RequestActor) {
   const checks = [activeSender('?', 'w.assignee_id', tool, `
     AND (op.row=? AND op.evidence=? AND json_extract(op.row,'$.agent.id')=a.id AND json_extract(op.row,'$.agent.specialist') IS a.specialist)
     AND (json_extract(op.row,'$.role')=o.role AND json_extract(op.row,'$.sponsor.id')=w.assignee_id AND json_extract(op.row,'$.resource.id')=r.id)
-    AND (json_extract(op.evidence,'$.document')=json_extract(s.envelope,'$.document')
+    AND (s.envelope=?
       AND json_extract(b.document,'$.business')=json_extract(s.envelope,'$.business'))
     AND EXISTS(SELECT 1 FROM operators sponsor WHERE sponsor.id=w.assignee_id AND sponsor.workspace_id=r.workspace_id
       AND ((sponsor.is_setup_operator=1 AND o.role='owner' AND json_extract(b.document,'$.email')=o.email COLLATE NOCASE)
@@ -77,7 +89,7 @@ function authority(operation: string, records: Records, actor?: RequestActor) {
           AND member.business_id IS NOT NULL AND member.email=o.email COLLATE NOCASE)))`),
     `EXISTS(SELECT 1 FROM agent_door_calls WHERE agent=? AND key=? AND decision_id=? AND digest=? AND state=? AND outcome IS ?
       ${actor ? '' : 'AND expires_at>unixepoch()*1000'})`]
-  const values: (string | null)[] = [operation, records.row, records.evidence,
+  const values: (string | null)[] = [operation, records.row, records.evidence, records.envelope,
     row.agent.id, row.idempotency_key, operation, records.digest, state, records.outcome]
 
   // A held call stays pending in the first audit. Its separate execution
@@ -114,16 +126,29 @@ function authority(operation: string, records: Records, actor?: RequestActor) {
       proposal.principal.agent.id !== row.agent.id || proposal.decision_id !== operation || proposal.tool !== tool || proposal.digest !== records.digest ||
       proposal.revision !== row.revision || proposal.principal.consent !== row.consent ||
       canonical(proposal.evidence.document) !== canonical(evidence.document) ||
+      canonical(proposal.approvers) !== canonical(decision.approvers) ||
       !decision.approvers?.every(ref => marks.some(mark => mark.ref === ref))) return null
     checks.push(`EXISTS(SELECT 1 FROM agent_door_approvals ap
       JOIN operator_auth_links link ON link.operator_id=w.assignee_id JOIN oa_operators o ON o.id=link.auth_id
       WHERE (ap.id=? AND ap.saved=? AND ap.approvals=? AND ap.state=? AND ap.result IS ?)
         AND json_extract(ap.saved,'$.principal.person.email')=o.email COLLATE NOCASE
-        AND json_extract(ap.saved,'$.expires_at')>strftime('%Y-%m-%dT%H:%M:%fZ','now')
-        AND NOT EXISTS (SELECT 1 FROM json_each(ap.approvals) mark WHERE NOT EXISTS (
-          SELECT 1 FROM operator_auth_links al JOIN oa_operators ao ON ao.id=al.auth_id
-          WHERE al.operator_id=json_extract(mark.value,'$.person') AND ao.status='active')))`)
+        AND json_extract(ap.saved,'$.expires_at')>strftime('%Y-%m-%dT%H:%M:%fZ','now'))`)
     values.push(approvalId, records.saved, records.marks, actor ? 'executing' : 'executed', actor ? null : records.outcome)
+    // The pinned marks must still resolve as they did in the door. Keep
+    // this independent of the approval join to stay within D1's depth limit.
+    checks.push(`NOT EXISTS (SELECT 1 FROM json_each(?) mark
+      LEFT JOIN operators person ON person.id=json_extract(mark.value,'$.person') AND person.workspace_id=r.workspace_id
+      LEFT JOIN operator_auth_links al ON al.operator_id=person.id
+      LEFT JOIN oa_operators ao ON ao.id=al.auth_id
+      LEFT JOIN bs_settings settings ON settings.singleton=1
+      LEFT JOIN bs_team member ON member.operator_id=person.id AND member.state IN ('active','invited') AND member.business_id IS NOT NULL
+      WHERE ao.status IS NOT 'active' OR (CASE
+        WHEN json_extract(mark.value,'$.ref')='sponsor' THEN person.id=w.assignee_id
+        WHEN person.is_setup_operator=1 AND ao.role='owner'
+          THEN json_extract(mark.value,'$.ref') IN ('role:owner','person:' || settings.owner_id)
+        WHEN json_extract(mark.value,'$.ref')='role:editor' THEN member.business_role='admin'
+        ELSE json_extract(mark.value,'$.ref')='person:' || member.business_id END) IS NOT 1)`)
+    values.push(records.marks)
     if (!actor) {
       if (!call.execution_id) return null
       checks.push(`EXISTS(SELECT 1 FROM agent_door_audit WHERE id=? AND agent=? AND json_extract(row,'$.operation_id')=?

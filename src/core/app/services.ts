@@ -1,3 +1,4 @@
+import { pencilTrust } from '../../agent-door/trust'
 import { FollowUpEmail } from '../features/distribution/follow-up-email'
 import { AnswerAlerts } from '../features/notifications/answer-alerts'
 import { ChatIntegrations } from '../features/chat-integrations'
@@ -118,7 +119,7 @@ export function createPencilServices(platform: PencilPlatform) {
     },
     followUpEmail: new FollowUpEmail(platform.databaseBinding, sender, from, platform.configuration.appOrigin,
       senderFailure || !mailReachesRespondents(platform.configuration.mail) || mailProvider === 'local-development' || platform.configuration.isHostedDemo
-        ? 'respondent_email_unavailable' : null),
+        ? 'respondent_email_unavailable' : null, () => pencilTrust(platform)),
     distribution: { segments: new DistributionSegments(platform.databaseBinding), importer: new ContactImport(platform.databaseBinding), contacts: new DistributionContacts(platform.databaseBinding,sms), launches: new InvitationLaunches(platform.databaseBinding, extensions.distributionPolicies, collectors, mailReachesRespondents(platform.configuration.mail)), deliveries, dispatcher },
     reporting: new ReportingService(new ReportingRepository(platform.databaseBinding)),
     audit,

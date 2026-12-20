@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.7.22 — 2026-12-20
+
+For an assigned survey response with explicit permission, company policy can authorize one fixed follow-up email to the original invitee. Autonomous requests queue immediately. Review also records the request in Agents. Approval waits for the named people. Denial queues nothing.
+
+With the current owner's separate pencil.payments.read grant, pencil.flows.payment_outcomes reports released Results for one flowId and published revisionId. It separates test records and imports from live captures, refunds and recorded subscription status. It omits respondent and provider identifiers and never infers renewals. Pencil verifies subscription prices only at checkout.
+
+No migration from v0.7.21. Check the adopted external policy before enabling dispatch. To return, pause agents in /agents, suspend the minute timer and let running attempts settle. Reject pending proposals and have assignees record an outcome and close every queued item in the inbox, even outside sending hours. Confirm the queue is empty. Reconcile unknown attempts against mail service records without replay. Revoke the payment grant and outstanding consent. Restore the v0.7.21 application on the same storage and keep 0084, delivery history and payment records. Restoring code does not cancel billing or issue refunds.
+
 ## 0.7.21 — 2026-12-20
 
 Company agents can discover a fixed USD offer in pencil.flows.add_step, add required consent, preview the draft and request publication. After approval they can check the public price and read results for that revision. A disconnected checkout saves no response or payment. A marked test records assent without charging anyone.

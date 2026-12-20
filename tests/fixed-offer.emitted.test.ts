@@ -297,6 +297,8 @@ contract(['PAY-001', 'PAY-003', 'PAY-005'], 'payment outcomes use released Resul
       inputSchema: { required: ['flowId', 'revisionId'], additionalProperties: false },
     })
     const token = await accessToken(door, { scope })
+    const otherSubject = await accessToken(door, { scope, sub: randomUUID() })
+    expect((await door.tool(tool, target, { token: otherSubject })).status).toBe(401)
     const read = async (args = target) => {
       const before = requests
       const response = await door.tool(tool, args, { token })

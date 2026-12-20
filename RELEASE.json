@@ -1,19 +1,35 @@
 {
-  "version": "0.7.21",
-  "previousVersion": "0.7.20",
+  "version": "0.7.22",
+  "previousVersion": "0.7.21",
   "date": "2026-12-20",
   "contractChanges": {
-    "PAY-001": {
+    "PROG-004": {
       "change": "changed",
-      "summary": "Discover fixed USD pricing and consent through the form tools.",
-      "was": "The add_step tool listed payment without describing its settings.",
-      "now": "Company agents can discover a fixed USD offer in pencil.flows.add_step, add required consent, preview the draft and request publication. After approval they can check the public price and read results for that revision. A disconnected checkout saves no response or payment. A marked test records assent without charging anyone."
+      "summary": "Honor external policy for one consented follow-up.",
+      "was": "The follow-up required human approval even under an autonomous policy.",
+      "now": "For an assigned survey response with explicit permission, company policy can authorize one fixed follow-up email to the original invitee. Autonomous requests queue immediately. Review also records the request in Agents. Approval waits for the named people. Denial queues nothing."
+    },
+    "PAY-005": {
+      "change": "changed",
+      "summary": "Read aggregate payment outcomes through the agent door.",
+      "was": "Only the signed-in ledger showed recorded payment and subscription states.",
+      "now": "With the current owner's separate pencil.payments.read grant, pencil.flows.payment_outcomes reports released Results for one flowId and published revisionId. It separates test records and imports from live captures, refunds and recorded subscription status. It omits respondent and provider identifiers and never infers renewals. Pencil verifies subscription prices only at checkout."
     }
   },
-  "proseChanges": [],
+  "proseChanges": [
+    {
+      "document": "README.md",
+      "section": "Company agents",
+      "date": "2026-12-20",
+      "change": "changed",
+      "summary": "Read aggregate payment outcomes through the agent door.",
+      "was": "Only the signed-in ledger showed recorded payment and subscription states.",
+      "now": "With the current owner's separate pencil.payments.read grant, pencil.flows.payment_outcomes reports released Results for one flowId and published revisionId. It separates test records and imports from live captures, refunds and recorded subscription status. It omits respondent and provider identifiers and never infers renewals. Pencil verifies subscription prices only at checkout."
+    }
+  ],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "publicReleaseNotes": "Company agents can discover a fixed USD offer in pencil.flows.add_step, add required consent, preview the draft and request publication. After approval they can check the public price and read results for that revision. A disconnected checkout saves no response or payment. A marked test records assent without charging anyone.",
-  "agentUpdateInstructions": "No new migration or grant is needed from v0.7.20. Keep 0084 and all existing data. Monthly billing requires subscription mode and an existing matching Stripe price. To withdraw an offer, close the form with authorization and confirm it is closed. Pause agents and resolve pending approvals before restoring the v0.7.20 application over the same storage. Closing or reverting does not cancel billing or refund payments."
+  "publicReleaseNotes": "For an assigned survey response with explicit permission, company policy can authorize one fixed follow-up email to the original invitee. Autonomous requests queue immediately. Review also records the request in Agents. Approval waits for the named people. Denial queues nothing. With the current owner's separate pencil.payments.read grant, pencil.flows.payment_outcomes reports released Results for one flowId and published revisionId. It separates test records and imports from live captures, refunds and recorded subscription status. It omits respondent and provider identifiers and never infers renewals. Pencil verifies subscription prices only at checkout.",
+  "agentUpdateInstructions": "No migration from v0.7.21. Check the adopted external policy before enabling dispatch. To return, pause agents in /agents, suspend the minute timer and let running attempts settle. Reject pending proposals and have assignees record an outcome and close every queued item in the inbox, even outside sending hours. Confirm the queue is empty. Reconcile unknown attempts against mail service records without replay. Revoke the payment grant and outstanding consent. Restore the v0.7.21 application on the same storage and keep 0084, delivery history and payment records. Restoring code does not cancel billing or issue refunds."
 }

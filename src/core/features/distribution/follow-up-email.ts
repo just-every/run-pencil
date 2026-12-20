@@ -1,3 +1,4 @@
+import type { Trust } from '../../../base/agent-door/types'
 import type { MailSender } from '../../../base/operator-auth/index.mjs'
 import { ConflictError, NotFoundError } from '../../shared/errors'
 import { agentAuditDetails, type NativeAgentAttribution } from '../audit'
@@ -27,7 +28,8 @@ export const permittedReply = `w.closed_at IS NULL AND w.contacted_at IS NULL AN
 
 export class FollowUpEmail {
   constructor(private readonly db: D1Database, private readonly sender: MailSender, private readonly from: string,
-    private readonly origin: string, private readonly unavailable: string | null) {}
+    private readonly origin: string, private readonly unavailable: string | null,
+    private readonly trust: () => Trust | null) {}
 
   async read(scope: ReplyScope) {
     const row = await this.db.prepare(`SELECT w.version,w.due_at AS dueAt,w.closed_at AS closedAt,w.contacted_at AS contactedAt,
@@ -51,7 +53,7 @@ export class FollowUpEmail {
     if (review.subject !== followUpMessage.subject || review.body !== followUpMessage.body) {
       throw new ConflictError('Refresh the reviewed email wording.')
     }
-    const authority = await followUpAuthority(this.db, actor.operationId, actor)
+    const authority = await followUpAuthority(this.db, this.trust, actor.operationId, actor)
     if (!authority || !await authority.matches(scope, review)) throw new ConflictError('Refresh the follow-up authorization.')
     const reason = this.unavailable
     const state = reason ? 'handoff' : 'queued'
@@ -106,7 +108,7 @@ export class FollowUpEmail {
   }
 
   private async dispatch(id: string, operation: string | null) {
-    const authority = await followUpAuthority(this.db, operation)
+    const authority = await followUpAuthority(this.db, this.trust, operation)
     const row = await this.db.prepare(`SELECT ws.time_zone AS timeZone,ws.sending_window_start AS sendingWindowStart,
       ws.sending_window_end AS sendingWindowEnd,p.email_snapshot AS address,p.opt_out_token AS optOut,w.due_at AS dueAt,
       r.flow_id AS flowId,r.revision_id AS revisionId,r.id AS responseId,w.version AS version,
