@@ -1,29 +1,18 @@
 {
-  "version": "0.7.23",
-  "previousVersion": "0.7.22",
+  "version": "0.7.24",
+  "previousVersion": "0.7.23",
   "date": "2026-12-20",
   "contractChanges": {
     "PROG-004": {
       "change": "changed",
-      "summary": "Delegate feedback assignment and measure confirmed follow-up.",
-      "was": "Agents could act on assigned invitations but could not recover unassigned work or set score rules.",
-      "now": "With pencil.submissions.read, an agent can page through the feedback queue across published revisions. With pencil.submissions.write, it can assign open items and set NPS, CSAT or CES rules for future responses. Existing items keep their deadlines when the rule changes. Company policy governs each action. Email still requires separate audience authority, assignment and respondent consent."
+      "summary": "Measure follow-up outcomes by deadline.",
+      "was": "Agents could page through queue records and read confirmed contact rates in Results. Neither reported closures and unresolved work for a deadline window.",
+      "now": "With pencil.submissions.read and pencil.flows.read, pass dueWindow to pencil.flows.follow_up_queue to count unresolved work, on-time and late closures, and confirmed contact across all matching pages and published revisions. The ordinary queue still needs only pencil.submissions.read and defaults to open work."
     }
   },
-  "proseChanges": [
-    {
-      "document": "README.md",
-      "section": "Company agents",
-      "date": "2026-12-20",
-      "change": "changed",
-      "summary": "Delegate feedback assignment and measure confirmed follow-up.",
-      "was": "Agents could act on assigned invitations but could not recover unassigned work or set score rules.",
-      "now": "With pencil.submissions.read, an agent can page through the feedback queue across published revisions. With pencil.submissions.write, it can assign open items and set NPS, CSAT or CES rules for future responses. Existing items keep their deadlines when the rule changes. Company policy governs each action. Email still requires separate audience authority, assignment and respondent consent."
-    }
-  ],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "publicReleaseNotes": "With pencil.submissions.read, an agent can page through the feedback queue across published revisions. With pencil.submissions.write, it can assign open items and set NPS, CSAT or CES rules for future responses. Existing items keep their deadlines when the rule changes. Company policy governs each action. Email still requires separate audience authority, assignment and respondent consent. With pencil.flows.read, an agent can page through older text answers and marked tests, read private imported history and measure confirmed contact by the deadline. Payment outcomes still require the current owner’s separate pencil.payments.read grant. Pencil updates its build and test tools, Hono, Zod, Seroval and Undici. The historical restore test keeps the original controller’s Zod separate. The rer pin stays at 0.2.223.",
-  "agentUpdateInstructions": "No migration from v0.7.22. Before changing assignments or rules, save the previous values. To return, pause agents at /agents, suspend the minute timer and let running attempts settle. Reject pending proposals. Have each assignee record an outcome and close every queued item in the inbox, including work outside sending hours. Confirm the queue is empty. Reconcile uncertain attempts against mail service records and never replay them. Restore previous rules and open assignments in Pencil using fresh reads and version checks. Revoke the new grants. Restore v0.7.22 on the same stores with migration 0084, responses, consent withdrawals, audit, delivery history and payments intact. Check Results and the queue before resuming the timer."
+  "publicReleaseNotes": "With pencil.submissions.read and pencil.flows.read, pass dueWindow to pencil.flows.follow_up_queue to count unresolved work, on-time and late closures, and confirmed contact across all matching pages and published revisions. The ordinary queue still needs only pencil.submissions.read and defaults to open work. The window includes its start and excludes its end. It uses fixed deadlines and current assignments. The due totals cover deadlines already reached. Mail acceptance alone cannot confirm contact. A later withdrawal preserves recorded outcomes. Erasure removes the response from the report.",
+  "agentUpdateInstructions": "No migration or new grant is required from v0.7.23. To return, stop requesting deadline reports and remove the new filters. Pause agents and the minute timer, let active attempts settle and check pending requests. Restore v0.7.23 on the same stores. Keep migration 0084, responses, erasures, consent withdrawals, assignments, rules, audit and delivery history. Check Results and the queue before resuming the existing schedule and authorized work. Reconcile uncertain attempts without replay."
 }

@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.7.24 — 2026-12-20
+
+With pencil.submissions.read and pencil.flows.read, pass dueWindow to pencil.flows.follow_up_queue to count unresolved work, on-time and late closures, and confirmed contact across all matching pages and published revisions. The ordinary queue still needs only pencil.submissions.read and defaults to open work.
+
+The window includes its start and excludes its end. It uses fixed deadlines and current assignments. The due totals cover deadlines already reached. Mail acceptance alone cannot confirm contact. A later withdrawal preserves recorded outcomes. Erasure removes the response from the report.
+
+No migration or new grant is required from v0.7.23. To return, stop requesting deadline reports and remove the new filters. Pause agents and the minute timer, let active attempts settle and check pending requests. Restore v0.7.23 on the same stores. Keep migration 0084, responses, erasures, consent withdrawals, assignments, rules, audit and delivery history. Check Results and the queue before resuming the existing schedule and authorized work. Reconcile uncertain attempts without replay.
+
 ## 0.7.23 — 2026-12-20
 
 With pencil.submissions.read, an agent can page through the feedback queue across published revisions. With pencil.submissions.write, it can assign open items and set NPS, CSAT or CES rules for future responses. Existing items keep their deadlines when the rule changes. Company policy governs each action. Email still requires separate audience authority, assignment and respondent consent.

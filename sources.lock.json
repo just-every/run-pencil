@@ -853,7 +853,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "493413a6e1376d621f98f791b7faec558ea2d05bbc9fd534ac98d9daab5d62a2",
+      "sha256": "30fe3ae7217ec42e25f4b10a1bab91dd26b450ea115b181c86e0cbe2cabf4831",
       "executable": false
     },
     "CLAIMS.md": {
@@ -1497,7 +1497,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "632650f567beb1d75887eb90a580615eb74c30033b9987f6c72bdaf61afc3b50",
+      "sha256": "9c0a3c29ddb3edd689e7d8b93e49eb3fa4e777cc5251bfc3e470b57e58c717a4",
       "executable": false
     },
     "playwright.admission.config.ts": {
@@ -1557,7 +1557,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "11eb98af1c7ae69d4b7fed95765b5876432f7ca6e14c100672606252b28f645e",
+      "sha256": "b8f29bf1b0fe296fa074c8ab5b0a7e9021b354fd5dde4ff1c420ed33997e963b",
       "executable": false
     },
     "rer-project.json": {
@@ -2617,7 +2617,7 @@
       "executable": false
     },
     "scripts/release-upgrade-inputs.mjs": {
-      "sha256": "449c77e92ebb5f619a62fa6e3642f13a45453d6ae80ee6281b0abd92e6a73f70",
+      "sha256": "2dc34c8b419b21ffc6fc6337b669ca2464a6d348c2a3ea64328fe26e900c1019",
       "executable": false
     },
     "scripts/run-browser-checks.mjs": {
@@ -2705,7 +2705,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "4cc4fb75c71f259a4ce906ef0064d583b04556321449db56c55ed70df1b67de0",
+      "sha256": "64129fe74b5473541f0e8c9c496c1db363cc52d7c473be5654fea337341768bc",
       "executable": false
     },
     "src/agent-door/audience-tools.ts": {
