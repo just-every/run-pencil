@@ -1,7 +1,7 @@
 {
   "name": "pencil",
   "private": true,
-  "version": "0.7.22",
+  "version": "0.7.23",
   "license": "MIT",
   "description": "Pencil self-hosted adaptive form builder and feedback workspace.",
   "type": "module",
@@ -86,6 +86,7 @@
     "@types/react-dom": "^19.2.5",
     "@types/sql.js": "^1.4.11",
     "@vitejs/plugin-react": "^6.1.1",
+    "archive-zod": "npm:zod@4.5.4",
     "drizzle-kit": "^0.31.10",
     "highlight.js": "10.7.3",
     "jsdom": "^26.1.0",

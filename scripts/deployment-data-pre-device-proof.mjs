@@ -63,8 +63,10 @@ export async function preDeviceArchiveProof() {
       const lock = readFileSync(join(controller, 'pnpm-lock.yaml'), 'utf8');
       const zodVersion = lock.match(/^      zod:\n        specifier: [^\n]+\n        version: ([^\n]+)/m)?.[1];
       const require = createRequire(import.meta.url);
-      assert.equal(JSON.parse(readFileSync(require.resolve('zod/package.json'))).version, zodVersion);
-      symlinkSync(join(root, 'node_modules'), join(controller, 'node_modules'), 'dir');
+      const historicalZod = require.resolve('archive-zod/package.json');
+      assert.equal(JSON.parse(readFileSync(historicalZod)).version, zodVersion);
+      mkdirSync(join(controller, 'node_modules'));
+      symlinkSync(dirname(historicalZod), join(controller, 'node_modules', 'zod'), 'junction');
       const original = await import(pathToFileURL(join(controller, 'scripts/deployment-data.mjs')));
       const { hashedLedger } = await import(pathToFileURL(join(controller, 'scripts/deployment-data-ledger.mjs')));
       const { testRestore } = await import(pathToFileURL(join(controller, 'scripts/deployment-data-restore-test.mjs')));

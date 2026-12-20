@@ -1,5 +1,15 @@
 # Release notes
 
+## 0.7.23 — 2026-12-20
+
+With pencil.submissions.read, an agent can page through the feedback queue across published revisions. With pencil.submissions.write, it can assign open items and set NPS, CSAT or CES rules for future responses. Existing items keep their deadlines when the rule changes. Company policy governs each action. Email still requires separate audience authority, assignment and respondent consent.
+
+With pencil.flows.read, an agent can page through older text answers and marked tests, read private imported history and measure confirmed contact by the deadline. Payment outcomes still require the current owner’s separate pencil.payments.read grant.
+
+Pencil updates its build and test tools, Hono, Zod, Seroval and Undici. The historical restore test keeps the original controller’s Zod separate. The rer pin stays at 0.2.223.
+
+No migration from v0.7.22. Before changing assignments or rules, save the previous values. To return, pause agents at /agents, suspend the minute timer and let running attempts settle. Reject pending proposals. Have each assignee record an outcome and close every queued item in the inbox, including work outside sending hours. Confirm the queue is empty. Reconcile uncertain attempts against mail service records and never replay them. Restore previous rules and open assignments in Pencil using fresh reads and version checks. Revoke the new grants. Restore v0.7.22 on the same stores with migration 0084, responses, consent withdrawals, audit, delivery history and payments intact. Check Results and the queue before resuming the timer.
+
 ## 0.7.22 — 2026-12-20
 
 For an assigned survey response with explicit permission, company policy can authorize one fixed follow-up email to the original invitee. Autonomous requests queue immediately. Review also records the request in Agents. Approval waits for the named people. Denial queues nothing.

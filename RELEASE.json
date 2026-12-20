@@ -1,19 +1,13 @@
 {
-  "version": "0.7.22",
-  "previousVersion": "0.7.21",
+  "version": "0.7.23",
+  "previousVersion": "0.7.22",
   "date": "2026-12-20",
   "contractChanges": {
     "PROG-004": {
       "change": "changed",
-      "summary": "Honor external policy for one consented follow-up.",
-      "was": "The follow-up required human approval even under an autonomous policy.",
-      "now": "For an assigned survey response with explicit permission, company policy can authorize one fixed follow-up email to the original invitee. Autonomous requests queue immediately. Review also records the request in Agents. Approval waits for the named people. Denial queues nothing."
-    },
-    "PAY-005": {
-      "change": "changed",
-      "summary": "Read aggregate payment outcomes through the agent door.",
-      "was": "Only the signed-in ledger showed recorded payment and subscription states.",
-      "now": "With the current owner's separate pencil.payments.read grant, pencil.flows.payment_outcomes reports released Results for one flowId and published revisionId. It separates test records and imports from live captures, refunds and recorded subscription status. It omits respondent and provider identifiers and never infers renewals. Pencil verifies subscription prices only at checkout."
+      "summary": "Delegate feedback assignment and measure confirmed follow-up.",
+      "was": "Agents could act on assigned invitations but could not recover unassigned work or set score rules.",
+      "now": "With pencil.submissions.read, an agent can page through the feedback queue across published revisions. With pencil.submissions.write, it can assign open items and set NPS, CSAT or CES rules for future responses. Existing items keep their deadlines when the rule changes. Company policy governs each action. Email still requires separate audience authority, assignment and respondent consent."
     }
   },
   "proseChanges": [
@@ -22,14 +16,14 @@
       "section": "Company agents",
       "date": "2026-12-20",
       "change": "changed",
-      "summary": "Read aggregate payment outcomes through the agent door.",
-      "was": "Only the signed-in ledger showed recorded payment and subscription states.",
-      "now": "With the current owner's separate pencil.payments.read grant, pencil.flows.payment_outcomes reports released Results for one flowId and published revisionId. It separates test records and imports from live captures, refunds and recorded subscription status. It omits respondent and provider identifiers and never infers renewals. Pencil verifies subscription prices only at checkout."
+      "summary": "Delegate feedback assignment and measure confirmed follow-up.",
+      "was": "Agents could act on assigned invitations but could not recover unassigned work or set score rules.",
+      "now": "With pencil.submissions.read, an agent can page through the feedback queue across published revisions. With pencil.submissions.write, it can assign open items and set NPS, CSAT or CES rules for future responses. Existing items keep their deadlines when the rule changes. Company policy governs each action. Email still requires separate audience authority, assignment and respondent consent."
     }
   ],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "publicReleaseNotes": "For an assigned survey response with explicit permission, company policy can authorize one fixed follow-up email to the original invitee. Autonomous requests queue immediately. Review also records the request in Agents. Approval waits for the named people. Denial queues nothing. With the current owner's separate pencil.payments.read grant, pencil.flows.payment_outcomes reports released Results for one flowId and published revisionId. It separates test records and imports from live captures, refunds and recorded subscription status. It omits respondent and provider identifiers and never infers renewals. Pencil verifies subscription prices only at checkout.",
-  "agentUpdateInstructions": "No migration from v0.7.21. Check the adopted external policy before enabling dispatch. To return, pause agents in /agents, suspend the minute timer and let running attempts settle. Reject pending proposals and have assignees record an outcome and close every queued item in the inbox, even outside sending hours. Confirm the queue is empty. Reconcile unknown attempts against mail service records without replay. Revoke the payment grant and outstanding consent. Restore the v0.7.21 application on the same storage and keep 0084, delivery history and payment records. Restoring code does not cancel billing or issue refunds."
+  "publicReleaseNotes": "With pencil.submissions.read, an agent can page through the feedback queue across published revisions. With pencil.submissions.write, it can assign open items and set NPS, CSAT or CES rules for future responses. Existing items keep their deadlines when the rule changes. Company policy governs each action. Email still requires separate audience authority, assignment and respondent consent. With pencil.flows.read, an agent can page through older text answers and marked tests, read private imported history and measure confirmed contact by the deadline. Payment outcomes still require the current owner’s separate pencil.payments.read grant. Pencil updates its build and test tools, Hono, Zod, Seroval and Undici. The historical restore test keeps the original controller’s Zod separate. The rer pin stays at 0.2.223.",
+  "agentUpdateInstructions": "No migration from v0.7.22. Before changing assignments or rules, save the previous values. To return, pause agents at /agents, suspend the minute timer and let running attempts settle. Reject pending proposals. Have each assignee record an outcome and close every queued item in the inbox, including work outside sending hours. Confirm the queue is empty. Reconcile uncertain attempts against mail service records and never replay them. Restore previous rules and open assignments in Pencil using fresh reads and version checks. Revoke the new grants. Restore v0.7.22 on the same stores with migration 0084, responses, consent withdrawals, audit, delivery history and payments intact. Check Results and the queue before resuming the timer."
 }

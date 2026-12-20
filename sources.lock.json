@@ -853,7 +853,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "8142c5bb4a785fd71c9f342f7b469243cfeacb1f2b0e062483de832d9be1cc59",
+      "sha256": "493413a6e1376d621f98f791b7faec558ea2d05bbc9fd534ac98d9daab5d62a2",
       "executable": false
     },
     "CLAIMS.md": {
@@ -1497,7 +1497,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "8af2af2a754a44c18f15afc9b65e33cabca03a158ee4ba1d68216e93d96de821",
+      "sha256": "632650f567beb1d75887eb90a580615eb74c30033b9987f6c72bdaf61afc3b50",
       "executable": false
     },
     "playwright.admission.config.ts": {
@@ -1517,7 +1517,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "7ba944c7f733febfc69cf27b20b42bb8c5593cbbe422071da21f6131b181890e",
+      "sha256": "9f84f7421f6c87bcef30a7796d384db63f7ff457ac3ba4148bcbf7bc46e28f84",
       "executable": false
     },
     "public/brand/band.svg": {
@@ -1557,7 +1557,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "ac3d4b36ffdf475e7fb2d1040cdc7e50ce5717e9e1fda667e81ad6663325d6bb",
+      "sha256": "11eb98af1c7ae69d4b7fed95765b5876432f7ca6e14c100672606252b28f645e",
       "executable": false
     },
     "rer-project.json": {
@@ -1877,7 +1877,7 @@
       "executable": false
     },
     "scripts/deployment-data-pre-device-proof.mjs": {
-      "sha256": "0bdb8a5cf0cc3e0c406810906d2c6c202ae717edb2f8441423465b1440adb17e",
+      "sha256": "acad5638135ef9f2ce6626a0d4e2958d6fdff38dfd01d31c7a5d03bc951b21a7",
       "executable": false
     },
     "scripts/deployment-data-provider.mjs": {
@@ -2617,7 +2617,7 @@
       "executable": false
     },
     "scripts/release-upgrade-inputs.mjs": {
-      "sha256": "d7f9bf8427b4e704aae89939b6741a3a72bb5b5d4122bbe4d14206d75c77b1e3",
+      "sha256": "449c77e92ebb5f619a62fa6e3642f13a45453d6ae80ee6281b0abd92e6a73f70",
       "executable": false
     },
     "scripts/run-browser-checks.mjs": {
@@ -2705,7 +2705,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "1c089d0c53257e10669b0b34ef49d345ad8a5a64cdf23dbd70004b45db850df4",
+      "sha256": "4cc4fb75c71f259a4ce906ef0064d583b04556321449db56c55ed70df1b67de0",
       "executable": false
     },
     "src/agent-door/audience-tools.ts": {
