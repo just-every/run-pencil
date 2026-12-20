@@ -202,7 +202,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | IMPORT-007 | Typeform and Google Forms by connection | target | partial | `src/core/features/importing/typeform-definition.ts`; `tests/runtime/typeform-definition.worker.test.ts`; `tests/e2e/google-forms-import.spec.ts`; `tests/e2e/form-import.spec.ts` |
 | IMPORT-008 | Up-and-comer and Microsoft exports | target | missing |  |
 | IMPORT-009 | Migration checklist | target | missing |  |
-| PAY-001 | Stripe payments on a form | target | partial | `src/core/features/payments/`; `src/core/features/responses/payment-responses.ts`; `src/core/features/flows/payment-proof.ts`; `src/core/shared/payments.ts`; `migrations/core/0055_payments.sql`; `tests/runtime/calculations.worker.test.ts`; `tests/runtime/archive-stream.worker.test.ts`; `tests/e2e/calculations.spec.ts` |
+| PAY-001 | Stripe payments on a form | target | partial | `src/core/features/payments/`; `src/core/features/responses/payment-responses.ts`; `src/core/features/flows/payment-proof.ts`; `src/core/shared/payments.ts`; `migrations/core/0055_payments.sql`; `tests/runtime/calculations.worker.test.ts`; `tests/runtime/archive-stream.worker.test.ts`; `tests/e2e/calculations.spec.ts`; `tests/runtime/fixed-offer.emitted.test.ts` |
 | PAY-002 | Sales tax, coupons and receipts | target | partial | `tests/runtime/calculations.worker.test.ts`; `tests/e2e/calculations.spec.ts` |
 | PAY-003 | Subscriptions and donations | target | partial | `tests/runtime/calculations.worker.test.ts`; `tests/e2e/calculations.spec.ts` |
 | PAY-004 | ACH and other US payment methods | target | partial | `tests/runtime/calculations.worker.test.ts`; `tests/e2e/calculations.spec.ts` |

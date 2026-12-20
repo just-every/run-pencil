@@ -825,11 +825,11 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "0c278491e23f172a6cdbb6ed40683c7fe70da3d6e125df16da1d9efd43115cbd",
+      "sha256": "797e09c19c03c7072e28f4b9d921d8fb7ad22d1a4f952eaf4f6476de6f90235b",
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "b7f777966cbf8ed3811cb165f2285b63c833a9aded7d715e209d13faa5e029a2",
+      "sha256": "b7ec1f765357136a4ec8f8e03f333af7e1a89dc32205cc158ccb60b00526fd51",
       "executable": false
     },
     "AGENTS.consumer.md": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "4e6b8b733be06ad4b0920e238d97531bb2c0a4cef3a0d181a07462d964039cd7",
+      "sha256": "4e8f9f5caf24499c026daf4cc0ffd3812d21ba78933dd6cff39bda609621159f",
       "executable": false
     },
     "DEMO.md": {
@@ -897,7 +897,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "0a4a062b999bd6915528c16d8b40e185a1861ed912be6332d4ee1dcebda9ea9e",
+      "sha256": "d370780472793fdf5c833a5a9fa23861cff1d7931b2564fa049369a8fe06396d",
       "executable": false
     },
     "docs/contract-changes-20261002.json": {
@@ -1033,7 +1033,7 @@
       "executable": false
     },
     "docs/guide/agents.md": {
-      "sha256": "b75b1b3636cba18ff4cf42a7b9d4e053168f38f0898063ebcac32cb1352554f8",
+      "sha256": "689f2e28e1d75582b831ad7fa2b6df6da7eec5da287123cd421bbc63c4548cb3",
       "executable": false
     },
     "docs/guide/analysis.md": {
@@ -2713,7 +2713,7 @@
       "executable": false
     },
     "src/agent-door/flow-tools.ts": {
-      "sha256": "4ac78f220acc853ebb850c160a742ce45f49affc381e4a3f961886962ebbc066",
+      "sha256": "d4f6709bc32069697dab4a23992064b70256bd3ce422140484c3708d265c53d4",
       "executable": false
     },
     "src/agent-door/follow-up-tools.ts": {
@@ -2721,7 +2721,7 @@
       "executable": false
     },
     "src/agent-door/index.ts": {
-      "sha256": "5523be62decf217c151e24f0aeb35043963b9f8e508e34ebbd24a774995325f6",
+      "sha256": "3491c9aa5cdb08de9db9bf2d9fcdade25ca52d0aa4fafd0e79d230086b8c3ed2",
       "executable": false
     },
     "src/agent-door/people.ts": {
@@ -9734,6 +9734,10 @@
     },
     "tests/runtime/first-waitlist.worker.test.ts": {
       "sha256": "f1c9fa63cc3f30307970c5bdeecd37c3fe67d592cf4c8380cd15bda70a2cc64d",
+      "executable": false
+    },
+    "tests/runtime/fixed-offer.emitted.test.ts": {
+      "sha256": "8fccb738cf81a68ac2c52b54550d1576aa1347f79483f536b0f91a6440379b98",
       "executable": false
     },
     "tests/runtime/follow-up.emitted.test.ts": {

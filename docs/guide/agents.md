@@ -16,6 +16,66 @@ Each write returns a link to the current form record. The agent needs the `evide
 
 Open `/agents` while signed in (Settings links it) to inspect policy, audit and pending approvals, or pause agents. A held action waits for the named person's decision on the exact saved summary and revision. Native form activity names the agent and the person it acted for; approval names the person who decided. Retrying the same completed operation key returns its receipt without repeating the native effect; changed arguments conflict. Unset or paused policy cannot make a change.
 
+## Show a visitor an existing fixed-price offer
+
+Start with the owner's offer, exact price, billing frequency and approved terms. If any are missing, ask the owner. Pencil has no offer catalogue or plan creation tool. A draft can show the price without connecting a provider. Before inviting anyone to pay, have the installation owner [connect and test Stripe](build-a-form.md#take-a-payment) in **Settings → Payments**, including the signed webhook. Keep credentials out of MCP.
+
+### Draft a one-time USD 19 workshop pass
+
+In `tools/list`, open `pencil.flows.add_step` and look at `inputSchema.properties.step.examples`. These are separate steps in insertion order for a blank form. Use `pencil.flows.read` and `pencil.flows.write` scopes. In this example `call` means MCP `tools/call` returning `structuredContent`. Stop on a refusal or pending approval. Each `key()` represents a fresh saved idempotency key. Retry a lost call with its original key and arguments.
+
+```js
+const { id: flowId } = await call("pencil.flows.create", {
+  title: "Workshop", slug: "workshop", idempotency_key: key()
+})
+const read = () => call("pencil.flows.read", { flowId })
+const guard = v => ({
+  flowId, expectedVersion: v, expected_revision: v, idempotency_key: key()
+})
+let v = (await read()).flow.draftVersion
+const steps = [
+  { kind: "question", questionType: "consent", prompt: "Order terms",
+    required: true, questionSettings: {
+      statement: "I agree to buy one workshop pass for a one-time payment of USD 19."
+    } },
+  { kind: "payment", questionType: null, prompt: "Review your workshop pass",
+    questionSettings: { payment: {
+      products: [{ id: "pass", name: "Workshop pass", unitAmount: 1900, quantity: 1 }],
+      options: [], minimum: 1900, maximum: 1900
+    } } },
+  { kind: "completion", questionType: null, prompt: "Thank you" }
+]
+for (const step of steps) {
+  const added = await call("pencil.flows.add_step", { ...guard(v), step })
+  v = added.draftVersion
+}
+const draft = await read()
+const [terms, offer, end] = draft.steps
+const preview = await call("pencil.flows.preview", {
+  flowId, answers: { [terms.id]: true }
+})
+```
+
+- Amounts are **whole USD cents**. Omit `currency`. The product needs a distinct local `id`, a name and a positive `unitAmount`. Quantity defaults to one. Include both arrays and both bounds. Here the only possible total is 1900, so both limits are 1900. Allowed charge limits run from 50 to 99,999,999 cents. Omitting `mode` means `one_time`.
+- Keep the required consent question on every path to payment. Use the owner's exact statement, leave the checkbox for the visitor, and keep marketing permission separate. A committed consent answer retains the published statement and acceptance together. A required yes/no question still allows “No”. Preview simulates routing and records no assent.
+- Check `draft.flow.draftVersion === v`, the saved terms and price, `preview.draftVersion === v`, `preview.complete` and the sequence of `preview.screens[].stepId` against `[terms.id, offer.id, end.id]`. A payment must follow the questions that determine its amount and lead directly to completion. Adding it before an existing completion preserves earlier routes. Inspect `nextStepId` and branch rules for bypasses. If needed, use `pencil.flows.update_step` with the same guards, the preceding question’s `stepId`, current `prompt` and `required`, and `nextStepId: offer.id`. Preserve its settings and review all branches. On a conflict, read again, reconcile edits and preview again before proposing publication.
+
+### Publish and check the outcome
+
+Leave the draft private unless the owner authorizes this revision and policy permits publication. Publishing is an external, live action. Save the reviewed `draft.revision.id` and call `pencil.flows.publish` with `guard(v)`. For `input_required`, wait for the named person to decide in `/agents`. Pause or Stop ends the agent's work. A held or refused call gives no evidence of publication.
+
+After execution, get `const { flow } = await read()`. Verify `flow.status` is `open` and `flow.currentPublishedRevisionId` equals the reviewed revision ID. The returned `revision` now describes the next draft. The visitor URL is the Pencil origin plus `/f/` and `flow.slug`, here `/f/workshop`. Check the statement, item and **$19.00** total there. Without Stripe setup the visitor can see the offer, but submission fails before saving a response or opening Checkout.
+
+Call `pencil.flows.results` with `{ flowId, revisionId: flow.currentPublishedRevisionId }`. Match the payment step by `offer.id` in `questions` and parse its `settingsJson` to verify the published `payment`. Check the consent question's counts separately. For a marked test, use `pencil.flows.record_test_response` with that published ID in both `revisionId` and `expected_revision`, `flowId`, a fresh `idempotency_key` and `answers: [{ stepId: terms.id, value: true }]`. Match the receipt in `testResponses`. This saves a test and skips payment.
+
+Publication, answer counts, a test and a return from Checkout cannot prove payment. For an actual order the owner checks the response's payment record in **Results**. Only a verified Stripe event can mark it **Paid**. MCP has no payment ledger or collection action.
+
+To take the offer offline, use an authorized `pencil.flows.close` with `flowId`, a fresh `idempotency_key` and `expected_revision` equal to the latest `flow.draftVersion` followed by `:open`. Check for `closed` after approval. Closing preserves history and does not refund or cancel billing.
+
+### If the owner charges monthly
+
+Keep the monthly terms explicit in the offer and the consent statement. Never substitute a one-time charge. For an existing Stripe subscription price, add `mode: "subscription"`, `interval: "month"` and the owner's `priceId` inside `payment`. Use exactly one fixed product of quantity one, empty options and no calculation. At checkout Pencil checks that the Stripe price is active, in USD, matches the amount and bills once per month. This needs Stripe Prices read access. Stripe Checkout handles signup and Stripe manages recurring billing. Drafting and publishing create no subscription. If the matching price or permission is missing, leave the offer in draft for the owner. The agent cannot create a price, set the owner's terms or change a plan.
+
 ## Invite a contact and check replies
 
 Use `pencil.flows.audience` with `flowId` and the published `revisionId`. It needs `pencil.audience.read`. It returns up to 50 email audience members as opaque IDs. Pass `next` as `after` until it is null. Counts cover the whole selection. An optional `contactId` narrows both rows and counts.
@@ -50,6 +110,6 @@ To roll back, pause agents, decline pending approvals and have assignees close q
 
 ## Access and limits
 
-Contacts and score rules are configured in Pencil. This door does not offer private contact details, consent changes, individual answer records, analysis generation, tasks, payments, connection credentials, imports, device operations or installation management. Those features keep their existing native interfaces. Team reconciliation and local agent credentials are not offered. Unknown or inactive native sponsors are refused; promoting someone locally does not make them a company policy editor.
+Contacts and score rules are configured in Pencil. This door does not offer private contact details, consent changes, individual answer records, analysis generation, tasks, payment processing, connection credentials, imports, device operations or installation management. Those features keep their existing native interfaces. Team reconciliation and local agent credentials are not offered. Unknown or inactive native sponsors are refused; promoting someone locally does not make them a company policy editor.
 
-The declared capabilities are tools, policy, pause, audit, idempotency and form resources. Events, subscriptions and specialist prompt retrieval are undeclared and refused. Invitations and follow-ups use the configured mail adapter and may incur the provider’s usual charges. The tool registers no cost estimate and reserves no spend. Backups retain private activity history but exclude signed bindings, live policy, pending approvals and executable receipts; a restored installation must be linked and authorized again.
+The declared capabilities are tools, policy, pause, audit, idempotency and form resources. MCP events, resource subscriptions and specialist prompt retrieval are undeclared and refused. Invitations and follow-ups use the configured mail adapter and may incur the provider’s usual charges. The tool registers no cost estimate and reserves no spend. Backups retain private activity history but exclude signed bindings, live policy, pending approvals and executable receipts; a restored installation must be linked and authorized again.
