@@ -45,7 +45,7 @@ export function followUpTools(services: PencilServices, operator: (ctx: ToolCont
     resources: [{ uri: `pencil://flows/${args.flowId}`, name: `Pencil form ${args.flowId}` }] })
   return [
     { ...base, name: 'pencil.flows.follow_up', title: 'Read one assigned follow-up', readOnly: true, scope: 'pencil.audience.read',
-      description: 'Use replyToResponseId from audience as responseId. Check permission, deadline, review and delivery. Accepted is unconfirmed. Keep the ID to check status after the item leaves needsReply.',
+      description: 'Use the three IDs from follow_up_queue or replyToResponseId from audience as responseId. Check permission, deadline, review and delivery. Accepted is unconfirmed. Recover closed items with follow_up_queue state closed.',
       inputSchema: object(ids), classes: ['standard'],
       classify: () => [{ class: 'standard', facts: { measure: 1 } }],
       run: async (args, ctx) => ({ result: await read(args, ctx) }) },

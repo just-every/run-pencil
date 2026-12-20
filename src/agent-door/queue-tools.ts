@@ -13,6 +13,20 @@ const id = { type: 'string', pattern: '^[0-9A-HJKMNP-TV-Z]{26}$' }
 const date = { type: 'string', format: 'date-time' }
 const version = { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER }
 const position = object({ dueAt: date, responseId: id })
+const states = { enum: ['open', 'closed', 'all'] }
+const assignments = { anyOf: [{ enum: ['mine', 'assigned', 'unassigned', 'all'] }, id] }
+const instant = { ...date, pattern: '^[^.]+(\\.[0-9]{1,3}([zZ]|[+-][0-9]{2}:[0-9]{2}))?$' }
+const count = { type: 'integer', minimum: 0 }
+const rate = nullable({ type: 'number', minimum: 0, maximum: 1 })
+const totals = object({
+  total: count, unassigned: count, unresolved: count, closedOnTime: count, closedLate: count, closedOnTimeRate: rate,
+  confirmedOnTime: count, confirmedLate: count, confirmedOnTimeRate: rate, closedWithoutConfirmedContact: count,
+  acceptedWithoutConfirmation: count,
+  closedEvidence: object({ confirmed: count, acceptedOnly: count, unknown: count, none: count }),
+  transport: object({ none: count, queued: count, handoff: count, cancelled: count, accepted: count, rejected: count, unknown: count }),
+})
+const summary = object({ fromInclusive: date, toExclusive: date, asOf: date, revisionId: nullable(id),
+  assignmentBasis: { const: 'current' }, assignment: assignments, state: states, all: totals, due: totals })
 const assignment = { responseId: id, version, assigneeId: nullable(id) }
 const rule = nullable(object({
   metric: { enum: ['nps', 'csat', 'ces'] }, threshold: { type: 'integer', minimum: 0, maximum: 10 },
@@ -22,6 +36,18 @@ const item = object({ ...assignment, revisionId: id, dueAt: date, closedAt: null
   delivery: nullable({ type: 'string' }), emailInvitation: { type: 'boolean' } })
 const actor = (ctx: ToolContext) => ({ ...ctx.actor, approvers: ctx.approvers })
 const resources = (args: Args) => [{ uri: `pencil://flows/${args.flowId}`, name: `Pencil form ${args.flowId}` }]
+
+function queueQuery(args: Args, ctx: ToolContext): QueueQuery {
+  const query = args as QueueQuery
+  if (!query.dueWindow) return query
+  // Confirmed contact totals belong to Results. Queue access alone only exposes workflow metadata.
+  if (!ctx.scopes.includes('pencil.flows.read')) throw new ToolRefusal('insufficient_scope', 'The deadline report also requires pencil.flows.read.')
+  const from = Date.parse(query.dueWindow.from), to = Date.parse(query.dueWindow.to)
+  if (!(from < to) || from < Date.parse('0000-01-01T00:00:00Z') || to > Date.parse('9999-12-31T23:59:59.999Z')) {
+    throw new ToolRefusal('invalid_arguments', 'Choose a valid deadline window with the start before the end.')
+  }
+  return { ...query, dueWindow: { from: new Date(from).toISOString(), to: new Date(to).toISOString() } }
+}
 
 function parseRule(value: unknown) {
   const parsed = followUpRuleSchema.nullable().safeParse(value)
@@ -50,14 +76,22 @@ export function queueTools(operator: (ctx: ToolContext) => Promise<{ id: string;
   const current = (args: Args, ctx: ToolContext) => native(async () =>
     followUpAssignment(ctx.db, (await operator(ctx)).workspaceId, String(args.flowId), String(args.revisionId), String(args.responseId)))
   return [
-    { ...base, name: 'pencil.flows.follow_up_queue', title: 'Find score follow-ups and assignees', readOnly: true, scope: 'pencil.submissions.read',
-      description: 'Open items across published revisions, earliest deadline first. Pass next as after until null. Use sponsorId for your sponsor or choose a workspace operatorId. Assignment grants no contact permission. For assigned email invitations check follow_up before proposing mail.',
-      inputSchema: object({ flowId: id, state: { enum: ['open', 'closed'] }, assignment: { enum: ['mine', 'unassigned', 'all'] },
-        after: position, limit: { type: 'integer', minimum: 1, maximum: submissionLimits.pageSize } }, ['flowId']),
-      outputSchema: object({ sponsorId: id, operatorIds: { type: 'array', items: id }, followUpRule: rule, items: { type: 'array', items: item }, next: nullable(position) }),
+    { ...base, name: 'pencil.flows.follow_up_queue', title: 'Find score follow-ups and measure outcomes by deadline', readOnly: true, scope: 'pencil.submissions.read',
+      description: 'Page by deadline across published revisions. Pass next as after until null. Defaults to open. With pencil.flows.read too, supply dueWindow {from,to} (inclusive start, exclusive end, ISO timestamps) to include open and closed and get full filtered totals on every page. summary.all covers the window, summary.due only deadlines reached by asOf. Rates use each total. closedEvidence counts each closure once. Only recorded contact confirms outreach. Acceptance alone is unconfirmed and unknown attempts must never be resent. Filter by revisionId or current assignment (all, assigned, mine, unassigned or operator ID). Use sponsorId for your sponsor. Assignment grants no contact permission. Check follow_up for assigned email invitations.',
+      inputSchema: object({ flowId: id, state: states, assignment: assignments, revisionId: id,
+        dueWindow: object({ from: instant, to: instant }), after: position,
+        limit: { type: 'integer', minimum: 1, maximum: submissionLimits.pageSize } }, ['flowId']),
+      outputSchema: object({ sponsorId: id, operatorIds: { type: 'array', items: id }, followUpRule: rule,
+        items: { type: 'array', items: item }, next: nullable(position), summary },
+        ['sponsorId', 'operatorIds', 'followUpRule', 'items', 'next']),
+      classify: (args, ctx) => {
+        queueQuery(args, ctx) // Refuse missing report authority before a policy can hold the read.
+        return standard()
+      },
       run: (args, ctx) => native(async () => {
+        const query = queueQuery(args, ctx)
         const person = await operator(ctx)
-        return { result: await followUpQueue(ctx.db, person.workspaceId, String(args.flowId), person.id, args as QueueQuery) }
+        return { result: await followUpQueue(ctx.db, person.workspaceId, String(args.flowId), person.id, query) }
       }) },
     { ...base, name: 'pencil.flows.assign_follow_up', title: 'Assign an open score follow-up', readOnly: false, scope: 'pencil.submissions.write',
       description: 'Use the IDs and version from follow_up_queue. Set assigneeId to a workspace operator ID or null to unassign. A changed assignment invalidates prior email proposals. This never requests mail.',

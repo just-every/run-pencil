@@ -1,5 +1,5 @@
 import { admittedResponseSql } from '../payments/admission'
-import { workflowScope } from './filter'
+import { followUpCounts, followUpTotals, type DueWindow } from './follow-up-summary'
 import type { FollowUpRule } from './follow-up-model'
 import { readFollowUp } from './follow-ups'
 import { NotFoundError } from '../../shared/errors'
@@ -44,8 +44,10 @@ export async function submissionDetail(db: D1Database, workspaceId: string, flow
 
 export type QueuePosition = { dueAt: string; responseId: string }
 export type QueueQuery = {
-  assignment?: 'mine' | 'unassigned' | 'all'
-  state?: 'open' | 'closed'
+  assignment?: string // mine, assigned, unassigned, all or an operator ID
+  state?: 'open' | 'closed' | 'all'
+  revisionId?: string
+  dueWindow?: DueWindow
   after?: QueuePosition
   limit?: number
 }
@@ -54,23 +56,47 @@ export type QueueQuery = {
 // assigning or closing it must not shift the next page. Never load answers.
 export async function followUpQueue(db: D1Database, workspaceId: string, flowId: string, sponsorId: string, query: QueueQuery) {
   const { followUpRule, operators } = await submissionOptions(db, workspaceId, flowId)
-  const filter = workflowScope({ followUp: query.state ?? 'open',
-    workflowAssignee: query.assignment === 'mine' ? sponsorId : query.assignment === 'unassigned' ? 'unassigned' : undefined })
+  const { dueWindow, revisionId, assignment = 'all', state = dueWindow ? 'all' : 'open' } = query
+  const asOf = new Date().toISOString()
+  const parts = ['r.workspace_id=?', 'r.flow_id=?', admittedResponseSql('r'), 'w.due_at IS NOT NULL']
+  const bindings = [workspaceId, flowId]
+  if (state !== 'all') parts.push(state === 'open' ? 'w.closed_at IS NULL' : 'w.closed_at IS NOT NULL')
+  if (assignment === 'assigned') parts.push('w.assignee_id IS NOT NULL')
+  else if (assignment === 'unassigned') parts.push('w.assignee_id IS NULL')
+  else if (assignment !== 'all') {
+    parts.push('w.assignee_id=?')
+    bindings.push(assignment === 'mine' ? sponsorId : assignment)
+  }
+  if (revisionId) {
+    parts.push('r.revision_id=?')
+    bindings.push(revisionId)
+  }
+  if (dueWindow) {
+    parts.push("EXISTS (SELECT 1 FROM flow_revisions v WHERE v.id=r.revision_id AND v.flow_id=r.flow_id AND v.state='published')",
+      "r.source!='imported'", 'r.completed_at<=?', 'r.released_at<=?', 'w.due_at>=?', 'w.due_at<?')
+    bindings.push(asOf, asOf, dueWindow.from, dueWindow.to)
+  }
+  const where = parts.join(' AND ')
   const limit = query.limit ?? submissionLimits.pageSize
-  const rows = await db.prepare(`SELECT r.id AS responseId,r.revision_id AS revisionId,w.version,w.due_at AS dueAt,
+  const page = db.prepare(`SELECT r.id AS responseId,r.revision_id AS revisionId,w.version,w.due_at AS dueAt,
       w.assignee_id AS assigneeId,w.closed_at AS closedAt,w.reply_state AS delivery,
       CASE WHEN r.source='invitation' AND l.id IS NOT NULL AND coalesce(json_extract(l.policy_json,'$.channel'),'email')='email'
         THEN 1 ELSE 0 END AS emailInvitation
     FROM responses r JOIN submission_workflows w ON w.response_id=r.id
     LEFT JOIN invitation_participants p ON p.id=r.participant_id AND p.workspace_id=r.workspace_id AND p.revision_id=r.revision_id
-    LEFT JOIN invitation_launches l ON l.id=p.launch_id
-    WHERE r.workspace_id=? AND r.flow_id=? AND ${admittedResponseSql('r')} AND ${filter.parts.join(' AND ')}
-      AND (w.due_at,r.id)>(?,?) ORDER BY w.due_at,r.id LIMIT ?`)
-    .bind(workspaceId, flowId, ...filter.bindings, query.after?.dueAt ?? '', query.after?.responseId ?? '', limit + 1)
-    .all<QueuePosition & { revisionId: string; version: number; assigneeId: string | null; closedAt: string | null; delivery: string | null; emailInvitation: number }>()
-  const items = rows.results.slice(0, limit).map(row => ({ ...row, emailInvitation: Boolean(row.emailInvitation) }))
+    LEFT JOIN invitation_launches l ON l.id=p.launch_id AND l.workspace_id=p.workspace_id AND l.revision_id=p.revision_id
+    WHERE ${where} AND (w.due_at,r.id)>(?,?) ORDER BY w.due_at,r.id LIMIT ?`)
+    .bind(...bindings, query.after?.dueAt ?? '', query.after?.responseId ?? '', limit + 1)
+  // Read both selections in one snapshot. Pagination never limits the denominator.
+  const [rows, counts] = await db.batch(dueWindow ? [page, followUpCounts(db, where, bindings, asOf)] : [page])
+  type Row = QueuePosition & { revisionId: string; version: number; assigneeId: string | null; closedAt: string | null; delivery: string | null; emailInvitation: number }
+  const summary = dueWindow && { fromInclusive: dueWindow.from, toExclusive: dueWindow.to, asOf,
+    assignmentBasis: 'current', assignment, state, revisionId: revisionId ?? null,
+    all: followUpTotals(counts.results[0] as Record<string, number>),
+    due: followUpTotals(counts.results[1] as Record<string, number>) }
+  const items = (rows.results as Row[]).slice(0, limit).map(row => ({ ...row, emailInvitation: Boolean(row.emailInvitation) }))
   const last = items.at(-1)
-  return { sponsorId, operatorIds: operators.map(o => o.id), followUpRule, items,
+  return { sponsorId, operatorIds: operators.map(o => o.id), followUpRule, items, ...(summary && { summary }),
     next: last && rows.results.length > limit ? { dueAt: last.dueAt, responseId: last.responseId } : null }
 }
 

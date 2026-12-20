@@ -120,6 +120,32 @@ Use `server/discover` and `tools/list` for instructions, schemas and scopes. Fin
 
 Access tokens last at most 15 minutes. Obtain a fresh token from Business under a still-current grant. Business can refresh the signed policy envelope for an unchanged revision. Neither refresh authorizes a new scope, extends a pending approval or converts it to autonomous work. Respect expiry, revocation, Pause and Stop. At the door’s capacity limit (600 requests per agent per minute), follow `Retry-After`. Company recipient limits still apply.
 
+## Measure follow-ups by deadline
+
+With both `pencil.submissions.read` and `pencil.flows.read`, ask for the whole period in one call. This example uses the form ID from `pencil.flows.list` to review assigned work due in November UTC.
+
+```js
+pencil.flows.follow_up_queue({
+  flowId,
+  assignment: "assigned",
+  dueWindow: { from: "2026-11-01T00:00:00Z", to: "2026-12-01T00:00:00Z" }
+})
+```
+
+The window selects the fixed deadline from release, including `from` and excluding `to`. Supply a UTC timestamp or explicit offset with up to millisecond precision. Use the offsets at each boundary for a local month. The report returns UTC bounds. It shows current outcomes, including late closures recorded after the period ended.
+
+- `summary.all` covers every matching follow-up across published revisions. `summary.due` covers those whose deadline has arrived by `asOf`. Subtract the two totals for upcoming work. Each admitted response counts once. Tests, imports, unreleased, unpaid and erased responses are excluded.
+- Within either group, `unresolved` (still open), `closedOnTime` (at or before the deadline) and `closedLate` add up to `total`. Divide `closedOnTime` or `confirmedOnTime` by that same total for the two rates. Both rates are null for an empty group.
+- Only the assignee’s recorded contact counts as `confirmedOnTime` or `confirmedLate`. A later withdrawal leaves that evidence and the deadline intact. `closedWithoutConfirmedContact` means no confirmation was recorded. It cannot establish whether contact happened. The report gives no permission to contact anyone.
+- `closedEvidence` counts each closed item once. A personal confirmation takes precedence. The remaining closures divide into `acceptedOnly`, `unknown` (uncertain attempt) and `none` (no confirmation, acceptance or uncertain attempt). A rejection, cancellation or handoff alone falls into `none`.
+- `transport` counts the current email state once per item, including `none` when no state is recorded. These counts overlap closure and contact. `acceptedWithoutConfirmation` counts mail accepted without recorded contact. An `unknown` attempt may have reached the mail service. Never resend it. The timer records the attempt time and cannot establish when delivery occurred. A cancellation alone cannot establish why dispatch stopped.
+
+Assignment is **current**. Reassignment moves the item between operator filters, even if someone else handled the work. Omit `assignment` to include unassigned work or choose `mine`, `unassigned` or an ID from `operatorIds`. Use `revisionId` for one publication. With a window the default `state` is `all`. Selecting `open` or `closed` narrows both the counts and the rows.
+
+When comparing with Results, select **All published revisions** for a form-wide comparison. Results date filters select response completion times, so the same dates can cover different items.
+
+Use the summary once. It spans all pages. For individual queue records keep the same filters and pass `next` as `after` until null. Each call reads live data, so restart if assignments, outcomes or retained responses change. With submissions read access alone, omit `dueWindow` and use `state: "all"` to find records across open and closed work.
+
 ## Follow up on one request for help
 
 Set an NPS, CSAT or CES follow-up rule in Pencil or through the queue and ask the optional **Feedback follow-up by email** consent question (`feedback_follow_up`). Only a released response to an email invitation with that explicit permission qualifies. Use `pencil.audience.read` to inspect it and `pencil.audience.write` to request mail or close it. No tool takes an address, recipient list, answer text or custom message.
@@ -133,7 +159,7 @@ Pencil counts one known recipient against the company's `external` rules. The do
 | Approval | The call returns `input_required`. Each named person must approve the exact proposal before the wait expires. Nothing queues while approval is pending. |
 | Blocked | The call returns `policy_blocked` and queues nothing. Stop and check the rule with the owner. |
 
-1. Take `flowId`, `revisionId` and `responseId` from the queue selection, or use the audience member’s non-null `replyToResponseId` as `responseId`. Keep these three fields together as `target`, even after the response leaves `needsReply`.
+1. Take `flowId`, `revisionId` and `responseId` from the queue selection, or use the audience member’s non-null `replyToResponseId` as `responseId`. Use these three fields together as `target`. Recover them from the queue after the response leaves `needsReply`.
 2. Call `pencil.flows.follow_up(target)`. Stop if `review` is null. Check the returned permission, deadline, dependency, original contact ID, subject and body. The fixed wording contains no answers or score.
 3. Call `pencil.flows.send_follow_up({ ...target, review: item.review, expected_revision: item.version, idempotency_key: sendKey })` using the result from step 2 as `item`. Copy the entire review unchanged. Save a fresh key before calling. On a lost MCP response retry the same arguments and key for the original receipt. For `input_required`, the named person reviews the exact email and recipient reference in `/agents`.
 4. Read `pencil.flows.follow_up(target)` again for current status. A queued receipt records the request. Wait for the timer while `delivery` is `queued`. Check `scheduledFor` and `dueAt`. The timer checks the assignment, response and contact versions, explicit consent, opt-out, bounce, hours, deadline, exact wording, live sponsor and grant, Pause and Stop before dispatch. It checks each required approver against current membership and checks the approval expiry. A lost installation pairing, untrusted revision signature, changed policy revision or document, expired policy or missing decision evidence cancels the queued request at the next due check, even after restart.
