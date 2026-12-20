@@ -2,6 +2,7 @@ import type { JsonSchema, JsonSchemaObject, ToolContext, ToolDefinition } from '
 import { ToolRefusal } from '../base/agent-door/index.ts'
 import type { PencilServices } from '../core/app/services'
 import { followUpMessage } from '../core/features/submissions'
+import { followUpClass } from '../core/features/distribution/follow-up-authority'
 import type { Review } from '../core/features/distribution/follow-up-email'
 
 type Args = Record<string, unknown>
@@ -49,17 +50,19 @@ export function followUpTools(services: PencilServices, operator: (ctx: ToolCont
       classify: () => [{ class: 'standard', facts: { measure: 1 } }],
       run: async (args, ctx) => ({ result: await read(args, ctx) }) },
     { ...write, name: 'pencil.flows.send_follow_up', title: 'Request one feedback follow-up email',
-      description: 'Pass the exact review from follow_up. Requires human external approval. Queues one email to the original participant during sending hours or leaves a handoff. Read follow_up for the outcome. Never resend unknown mail.',
+      description: 'Pass the exact review from follow_up. Company external policy can allow, log for review, hold for approval or block this request. Queues one email to the original participant during sending hours or leaves a handoff. Read follow_up for the outcome. Never resend unknown mail.',
       inputSchema: object({ ...ids, review }), classes: ['external'],
       classify: async (args, ctx, completed) => {
         const current = await read(args, ctx)
         if (!completed && (!current.review || Object.entries(current.review).some(([key, value]) => (args.review as Args)[key] !== value))) {
           throw new ToolRefusal('follow_up_ineligible', 'Refresh the assigned follow-up before requesting mail.')
         }
-        return [{ class: 'external', facts: { measure: 1, counterparty: 'known' } }]
+        return [followUpClass]
       },
       run: async (args, ctx) => receipt(args, await native(async () =>
-        email.request(scope(args, await operator(ctx)), args.review as Review, actor(ctx)))) },
+        email.request(scope(args, await operator(ctx)), args.review as Review, {
+          ...actor(ctx), idempotencyKey: ctx.idempotencyKey, consent: ctx.consent, clientId: ctx.clientId,
+        }))) },
     { ...write, name: 'pencil.flows.close_follow_up', title: 'Close one assigned follow-up without claiming confirmed contact',
       description: 'Record the observed outcome and close with the latest version from follow_up. Wait for queued attempts. Only a person can confirm actual contact in Results.',
       inputSchema: object({ ...ids, version }), classes: ['standard'],

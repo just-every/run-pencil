@@ -3,14 +3,16 @@ import { ConflictError, NotFoundError } from '../../shared/errors'
 import { agentAuditDetails, type NativeAgentAttribution } from '../audit'
 import { admittedResponseSql } from '../payments/admission'
 import { contactScope, followUpMessage, followUpPermission, recordFollowUp } from '../submissions'
-import { activeSender } from './eligibility'
+import { followUpAuthority, type RequestActor } from './follow-up-authority'
 import { nextSendingInstant, type SendingWindow } from './schedule'
 
 export type ReplyScope = { workspaceId: string; operatorId: string; flowId: string; revisionId: string; responseId: string }
 export type Review = typeof followUpMessage & {
   version: number; responseVersion: string; contactId: string; contactVersion: string; dueAt: string
 }
-type Sender = NativeAgentAttribution & { operationId: string }
+type DispatchRow = SendingWindow & Pick<ReplyScope, 'flowId' | 'revisionId' | 'responseId'> & Omit<Review, 'subject' | 'body'> & {
+  address: string; optOut: string; permitted: number; authorized: number
+}
 const followUpRows = `${contactScope}
   JOIN invitation_launches l ON l.id=p.launch_id
   JOIN flows f ON f.id=r.flow_id AND f.workspace_id=r.workspace_id
@@ -22,32 +24,6 @@ const ids = (s: ReplyScope) => [s.workspaceId, s.flowId, s.revisionId, s.respons
 export const permittedReply = `w.closed_at IS NULL AND w.contacted_at IS NULL AND f.status IN ('open','closed')
   AND p.token IS NOT NULL AND p.opt_out_token IS NOT NULL AND p.response_status='completed'
   AND w.due_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND (${followUpPermission})='permitted'`
-
-// Compare the committed version with the exact proposal saved by the door.
-// An expired, retired, pending or superseded approval cannot drive a timer.
-const approved = activeSender('w.reply_operation', 'w.assignee_id', 'pencil.flows.send_follow_up', `
-  AND (json_extract(op.row,'$.decision')='approval' AND json_extract(op.row,'$.role')=o.role
-    AND json_extract(op.row,'$.sponsor.id')=w.assignee_id AND json_extract(op.row,'$.consent') IS NOT NULL)
-  AND EXISTS(SELECT 1 FROM operators sponsor WHERE sponsor.id=w.assignee_id AND sponsor.workspace_id=r.workspace_id
-    AND ((sponsor.is_setup_operator=1 AND o.role='owner') OR EXISTS(
-      SELECT 1 FROM bs_team member WHERE member.operator_id=sponsor.id AND member.state IN ('active','invited'))))
-  AND EXISTS(SELECT 1 FROM json_each(op.row,'$.scopes') WHERE value='pencil.audience.write')
-  AND EXISTS(SELECT 1 FROM agent_door_approvals ap
-    WHERE ap.id=json_extract(op.row,'$.approval.id') AND ap.state='executed'
-      AND (json_extract(ap.saved,'$.principal.person.email')=o.email COLLATE NOCASE
-        AND json_extract(ap.saved,'$.evidence.document')=json_extract(s.envelope,'$.document'))
-      AND (json_extract(ap.saved,'$.decision_id')=op.id AND json_extract(ap.saved,'$.revision')=json_extract(s.envelope,'$.revision')
-        AND json_extract(ap.saved,'$.expires_at')>strftime('%Y-%m-%dT%H:%M:%fZ','now')
-        AND json_extract(ap.saved,'$.args.flowId')=r.flow_id AND json_extract(ap.saved,'$.args.revisionId')=r.revision_id)
-      AND (json_extract(ap.saved,'$.args.responseId')=r.id AND json_extract(ap.saved,'$.args.review.version')+1=w.version
-        AND json_extract(ap.saved,'$.args.review.contactId')=c.id AND json_extract(ap.saved,'$.args.review.contactVersion')=c.updated_at)
-      AND (json_extract(ap.saved,'$.args.review.responseVersion')=r.updated_at AND json_extract(ap.saved,'$.args.review.dueAt')=w.due_at
-        AND json_extract(ap.saved,'$.args.review.subject')=? AND json_extract(ap.saved,'$.args.review.body')=?)
-      AND json_array_length(ap.approvals)>0 AND NOT EXISTS (
-        SELECT 1 FROM json_each(ap.approvals) mark WHERE NOT EXISTS (
-          SELECT 1 FROM operator_auth_links al JOIN oa_operators ao ON ao.id=al.auth_id
-          WHERE al.operator_id=json_extract(mark.value,'$.person') AND ao.status='active')))
-`)
 
 export class FollowUpEmail {
   constructor(private readonly db: D1Database, private readonly sender: MailSender, private readonly from: string,
@@ -71,20 +47,22 @@ export class FollowUpEmail {
       review: available ? { contactId, contactVersion, responseVersion, version, dueAt, ...followUpMessage } : null }
   }
 
-  async request(scope: ReplyScope, review: Review, actor: Sender) {
+  async request(scope: ReplyScope, review: Review, actor: RequestActor) {
     if (review.subject !== followUpMessage.subject || review.body !== followUpMessage.body) {
       throw new ConflictError('Refresh the reviewed email wording.')
     }
-    const reason = this.unavailable ?? (actor.approvers.length ? null : 'external_approval_required')
+    const authority = await followUpAuthority(this.db, actor.operationId, actor)
+    if (!authority || !await authority.matches(scope, review)) throw new ConflictError('Refresh the follow-up authorization.')
+    const reason = this.unavailable
     const state = reason ? 'handoff' : 'queued'
     const now = new Date().toISOString()
     const [change] = await this.db.batch([
       this.db.prepare(`UPDATE submission_workflows SET reply_state=?,reply_reason=?,reply_operation=?,reply_due=?,reply_at=?,
         version=version+1,updated_at=? WHERE response_id=? AND version=? AND (reply_state IS NULL OR reply_state IN ('handoff','cancelled'))
-        AND EXISTS(SELECT 1 ${followUpRows} WHERE ${scoped} AND ${permittedReply}
-          AND c.id=? AND c.updated_at=? AND r.updated_at=? AND w.due_at=?)`)
+        AND EXISTS(SELECT 1 ${followUpRows} WHERE (${scoped}) AND (${permittedReply})
+          AND (c.id=? AND c.updated_at=? AND r.updated_at=? AND w.due_at=?) AND ${authority.sql})`)
         .bind(state, reason, reason ? null : actor.operationId, reason ? null : now, now, now, scope.responseId, review.version,
-          ...ids(scope), review.contactId, review.contactVersion, review.responseVersion, review.dueAt),
+          ...ids(scope), review.contactId, review.contactVersion, review.responseVersion, review.dueAt, ...authority.values),
       this.db.prepare(`INSERT INTO audit_entries(id,workspace_id,kind,actor_operator_id,subject_type,subject_id,details_json,created_at)
         SELECT ?,?,?,?,'response',?,?,? WHERE changes()=1`)
         .bind(crypto.randomUUID(), scope.workspaceId, 'submission.follow_up_' + state, scope.operatorId, scope.responseId,
@@ -94,7 +72,7 @@ export class FollowUpEmail {
     return this.read(scope)
   }
 
-  async close(scope: ReplyScope, version: number, actor: Sender) {
+  async close(scope: ReplyScope, version: number, actor: NativeAgentAttribution) {
     const current = await this.read(scope)
     if (current.version !== version || current.closedAt || current.delivery === 'queued') {
       throw new ConflictError('Refresh the follow-up and wait for any queued attempt before closing.')
@@ -128,17 +106,23 @@ export class FollowUpEmail {
   }
 
   private async dispatch(id: string, operation: string | null) {
+    const authority = await followUpAuthority(this.db, operation)
     const row = await this.db.prepare(`SELECT ws.time_zone AS timeZone,ws.sending_window_start AS sendingWindowStart,
       ws.sending_window_end AS sendingWindowEnd,p.email_snapshot AS address,p.opt_out_token AS optOut,w.due_at AS dueAt,
-      (${permittedReply}) AS permitted, (${approved}) AS approved
+      r.flow_id AS flowId,r.revision_id AS revisionId,r.id AS responseId,w.version AS version,
+      c.id AS contactId,c.updated_at AS contactVersion,r.updated_at AS responseVersion,
+      (${permittedReply}) AS permitted, (${authority?.sql ?? '0'}) AS authorized
       ${followUpRows} JOIN workspaces ws ON ws.id=r.workspace_id WHERE r.id=? AND ${invitation}`)
-      .bind(followUpMessage.subject, followUpMessage.body, id)
-      .first<SendingWindow & { address: string; optOut: string; dueAt: string; permitted: number; approved: number }>()
+      .bind(...(authority?.values ?? []), id).first<DispatchRow>()
     const now = new Date().toISOString()
     const pending = "response_id=? AND reply_state='queued' AND reply_operation IS ?"
-    if (!row?.permitted || !row.approved || this.unavailable) {
-      const state = row?.permitted && row.approved && this.unavailable ? 'handoff' : 'cancelled'
-      const reason = !row?.permitted ? 'permission_or_deadline' : !row.approved ? 'approval_or_authority' : this.unavailable
+    const authorized = authority && row?.authorized && await authority.matches(row, {
+      version: row.version - 1, contactId: row.contactId, contactVersion: row.contactVersion,
+      responseVersion: row.responseVersion, dueAt: row.dueAt, ...followUpMessage,
+    })
+    if (!row?.permitted || !authorized || this.unavailable) {
+      const state = row?.permitted && authorized && this.unavailable ? 'handoff' : 'cancelled'
+      const reason = !row?.permitted ? 'permission_or_deadline' : !authorized ? 'approval_or_authority' : this.unavailable
       await this.transition(id, this.db.prepare(`UPDATE submission_workflows SET reply_state=?,reply_reason=?,reply_at=?,updated_at=?,
         version=version+1 WHERE ${pending} RETURNING response_id`).bind(state, reason, now, now, id, operation))
       return
@@ -154,9 +138,11 @@ export class FollowUpEmail {
     // send leaves an honest unknown, including when the provider accepted it.
     const claimed = await this.transition(id, this.db.prepare(`UPDATE submission_workflows SET reply_state='unknown',reply_at=?,updated_at=?,version=version+1
       WHERE ${pending} AND EXISTS(SELECT 1 ${followUpRows} JOIN workspaces ws ON ws.id=r.workspace_id
-        WHERE (r.id=? AND (${invitation})) AND (${permittedReply}) AND ${approved}
+        WHERE (r.id=? AND (${invitation})) AND (${permittedReply}) AND ${authority.sql}
+          AND (r.flow_id=? AND r.revision_id=? AND w.version=? AND c.id=? AND c.updated_at=? AND r.updated_at=? AND w.due_at=?)
           AND (p.email_snapshot=? AND p.opt_out_token=? AND ws.time_zone=? AND ws.sending_window_start=? AND ws.sending_window_end=?)) RETURNING response_id`)
-      .bind(now, now, id, operation, id, followUpMessage.subject, followUpMessage.body,
+      .bind(now, now, id, operation, id, ...authority.values,
+        row.flowId, row.revisionId, row.version, row.contactId, row.contactVersion, row.responseVersion, row.dueAt,
         row.address, row.optOut, row.timeZone, row.sendingWindowStart, row.sendingWindowEnd))
     if (!claimed) return
     let delivery: 'unknown' | 'accepted' | 'rejected' = 'unknown'

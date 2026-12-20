@@ -2,7 +2,7 @@ import { randomUUID, webcrypto } from 'node:crypto'
 import { expect } from 'vitest'
 import { contract } from '../src/test/contract'
 import { emittedWorker } from './helpers/emitted-worker.mjs'
-import { createProtocol } from '../src/base/agent-door/conformance/protocol.mjs'
+import { createProtocol, errorCode } from '../src/base/agent-door/conformance/protocol.mjs'
 import { accessToken, autonomousPolicy, heldPolicy, seconds, signJws } from '../src/base/agent-door/conformance/crypto.mjs'
 import { scoreForm } from './agent-door/follow-up-fixture.mjs'
 import surface from '../agent-surface.json'
@@ -12,7 +12,7 @@ const relay = 'https://mail.example.test/api/managed-mail/send'
 const email = 'owner@example.test'
 const flowName = (verb: string) => 'pencil.flows.' + verb
 
-contract('PROG-004', 'a consented low score permits one reviewed email, observable through closure and restart', async () => {
+contract('PROG-004', 'one consented follow-up follows external policy from request through dispatch and restart', async () => {
   const pair = await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
   const kid = randomUUID(), installationId = randomUUID(), issuer = 'https://issuer.example.test'
   const { kty, crv, x, y } = await webcrypto.subtle.exportKey('jwk', pair.publicKey)
@@ -70,7 +70,8 @@ contract('PROG-004', 'a consented low score permits one reviewed email, observab
     const { path, flowId, slug, steps } = await scoreForm(api, { editable: true })
     const published = (await door.tool(flowName('read'), { flowId })).result.structuredContent.flow.currentPublishedRevisionId
     const publicPath = '/api/public/flows/' + slug
-    const cases = ['reader', 'withdrawn', 'lost', 'expired', 'paused', 'stopped', 'handoff', 'declined', 'changed', 'late', 'autonomous', 'edited', 'rejected', 'revoked', 'disabled']
+    const cases = ['reader', 'withdrawn', 'lost', 'expired', 'paused', 'stopped', 'handoff', 'declined', 'changed', 'late',
+      'autonomous', 'edited', 'rejected', 'revoked', 'disabled', 'review', 'limit', 'excess', 'revised', 'unassigned', 'cancel']
     const records = new Map()
     for (const name of cases) {
       const address = name + '@example.test'
@@ -117,9 +118,10 @@ contract('PROG-004', 'a consented low score permits one reviewed email, observab
       return { ...records.get(name).target, review, expected_revision: version, idempotency_key: randomUUID() }
     }
     const send = (args: object) => door.tool(flowName('send_follow_up'), args)
-    const approve = async (args: object) => {
+    const approve = async (args: object, beforeDecision?: () => Promise<void>) => {
       const pending = await send(args)
       expect(pending.result?.resultType).toBe('input_required')
+      await beforeDecision?.()
       const decision = await door.decideApproval(pending)
       expect(decision.body.approval.state, decision.body.approval.code).toBe('executed')
       return decision.body.approval
@@ -142,7 +144,11 @@ contract('PROG-004', 'a consented low score permits one reviewed email, observab
       const bad = await send({ ...args, review: { ...args.review, ...extra }, idempotency_key: randomUUID() })
       expect(bad.result?.isError).toBe(true)
     }
-    const approval = await approve(args)
+    const approval = await approve(args, async () => {
+      expect((await read('reader')).delivery).toBeNull()
+      await tick()
+      expect(messages.length).toBe(cases.length)
+    })
     expect(approval.summary.items).toContain(before.review.body)
     expect(approval.summary.items).toContain('Subject: ' + before.review.subject)
     expect(approval.summary.items.join(' ')).toContain(contactId)
@@ -244,14 +250,146 @@ contract('PROG-004', 'a consented low score permits one reviewed email, observab
     await door.adopt(heldPolicy())
     expect(await read('revoked')).toMatchObject({ delivery: 'cancelled', reason: 'approval_or_authority' })
 
+    // Supersedes the unconditional external_approval_required handoff under autonomousPolicy().
     await door.adopt(autonomousPolicy())
-    expect((await send(await propose('autonomous'))).result.structuredContent)
-      .toMatchObject({ delivery: 'handoff', reason: 'external_approval_required' })
+    const auto = await propose('autonomous')
+    expect(errorCode(await send({ ...auto, review: { ...auto.review, subject: 'Changed' },
+      idempotency_key: randomUUID() }))).toBe('invalid_arguments')
+    const direct = await send(auto)
+    expect(direct.decision).toMatchObject({ disposition: 'autonomous', revision: door.revision,
+      classes: [{ class: 'external', rule: 'all', facts: { measure: 1, counterparty: 'known' } }] })
+    expect(direct.result.structuredContent).toMatchObject({ delivery: 'queued', reason: null })
+    expect(direct.result._meta['com.runeditrun/approval']).toBeUndefined()
+    expect(direct.result._meta['com.runeditrun/review']).toBeUndefined()
+    const native = await api('/api/app/audit?flowId=' + flowId + '&limit=100')
+    const entry = native.rows.find(row => row.kind === 'submission.follow_up_queued')
+    expect(entry.actor.name).toContain('Agent door conformance for ')
+    expect(entry.details.approvedBy).toBeUndefined()
+    expect((await send(auto)).result.structuredContent).toEqual(direct.result.structuredContent)
+    expect(errorCode(await send({ ...auto, responseId: records.get('declined').target.responseId,
+      idempotency_key: randomUUID() }))).toBe('follow_up_ineligible')
+    expect(messages.length).toBe(cases.length + 3)
+    runtime = await runtime.restart()
+    await Promise.all([tick(), tick()])
+    expect(await read('autonomous')).toMatchObject({ delivery: 'accepted', confirmed: false, review: null })
+    expect(messages.slice(cases.length + 3)).toMatchObject([
+      { to: 'autonomous@example.test', subject: auto.review.subject, text: auto.review.body },
+    ])
+    expect(errorCode(await send({ ...auto, idempotency_key: randomUUID() }))).toBe('revision_conflict')
+
+    const external = (rule: object) => ({ ...autonomousPolicy(), reviewers: ['sponsor'],
+      rules: [{ id: 'outside', class: 'external', ...rule }, ...autonomousPolicy().rules] })
+    const reviewPolicy = external({ do: 'review' })
+    await door.adopt(reviewPolicy)
+    const reviewArgs = await propose('review')
+    const reviewed = await send(reviewArgs)
+    expect(reviewed.decision).toMatchObject({ disposition: 'review', classes: [{ rule: 'outside' }] })
+    expect(reviewed.result.structuredContent.delivery).toBe('queued')
+    const reviewId = reviewed.result._meta['com.runeditrun/review'].id
+    const feed = (await api('/agents/api/reviews')).reviews.find(item => item.id === reviewId)
+    expect(feed).toMatchObject({ decision_id: reviewed.decision.id, tool: flowName('send_follow_up'), state: 'open',
+      summary: { target: { id: reviewArgs.responseId }, items: expect.arrayContaining([reviewArgs.review.body]) } })
+    await tick()
+    expect(await read('review')).toMatchObject({ delivery: 'accepted', confirmed: false })
+    expect(messages.at(-1)?.to).toBe('review@example.test')
+    expect((await api('/agents/api/reviews/' + reviewId + '/reviewed', {})).review.state).toBe('reviewed')
+
+    // Use a fresh agent so this limit is independent of the earlier invitations.
+    const cappedAgent = randomUUID()
+    const cappedToken = await accessToken(door, { act: { sub: cappedAgent, name: 'Limited agent', specialist: surface.specialist } })
+    const capped = (args: object) => door.tool(flowName('send_follow_up'), args, { token: cappedToken })
+    const blocked = external({ do: 'blocked' })
+    const cap = (max: number) => ({ ...blocked, rules: [...blocked.rules,
+      { id: 'one', class: 'external', seed: 'pencil', agent: cappedAgent, counterparty: 'known', max, max_per_day: 1, do: 'autonomous' }] })
+    const first = await propose('limit'), excess = await propose('excess')
+    await door.adopt(cap(0))
+    expect(errorCode(await capped(first))).toBe('policy_blocked')
+    expect((await read('limit')).delivery).toBeNull()
+    await door.adopt(cap(1))
+    expect((await capped(first)).decision).toMatchObject({ disposition: 'autonomous', classes: [{ rule: 'one' }] })
+    const denied = await capped(excess)
+    expect(errorCode(denied)).toBe('policy_blocked')
+    expect(denied.decision).toMatchObject({ disposition: 'blocked', classes: [{ rule: 'outside' }] })
+    expect((await read('excess')).delivery).toBeNull()
+    await tick()
+    expect((await read('limit')).delivery).toBe('accepted')
+    expect(messages.at(-1)?.to).toBe('limit@example.test')
+
+    // A new policy never upgrades an old operation or substitutes for a missing approval.
+    await door.adopt(autonomousPolicy())
+    expect((await send(excess)).result.structuredContent.delivery).toBe('queued')
+    await door.adopt(heldPolicy())
+    runtime = await runtime.restart()
+    await tick()
+    const cancelled = { delivery: 'cancelled', reason: 'approval_or_authority' }
+    expect(await read('excess')).toMatchObject(cancelled)
+    const refused = await send(await propose('excess'))
+    expect(refused.result.resultType).toBe('input_required')
+    expect((await door.decideApproval(refused, 'reject')).body.approval.state).toBe('rejected')
+    expect(await read('excess')).toMatchObject(cancelled)
+    await approve(await propose('excess'))
+    await door.adopt(autonomousPolicy())
+    await tick()
+    expect(await read('excess')).toMatchObject(cancelled)
+    expect((await send(await propose('excess'))).result.structuredContent.delivery).toBe('queued')
+    await door.adopt(blocked, { revision: door.revision })
+    await tick()
+    expect(await read('excess')).toMatchObject(cancelled)
+    const blockedArgs = await propose('excess')
+    expect(errorCode(await send(blockedArgs))).toBe('policy_blocked')
+    await door.adopt(null)
+    expect(errorCode(await send(blockedArgs))).toBe('policy_unset')
+
+    // Same recipient and permission, but an edited response invalidates the exact proposal.
+    await door.adopt(autonomousPolicy())
+    expect((await send(await propose('revised'))).result.structuredContent.delivery).toBe('queued')
+    await api(publicPath + '/edit', { token: edits.get('revised@example.test'),
+      answers: [3, true].map((value, i) => ({ stepId: steps[i].id, value })) })
+    await tick()
+    expect(await read('revised')).toMatchObject({ ...cancelled, permission: 'permitted' })
+
+    // Losing the assignment or closing from the signed-in inbox stops queued work.
+    const unassigned = (await send(await propose('unassigned'))).result.structuredContent
+    await api(path + '/submissions/bulk', { responses: [{ id: unassigned.responseId, version: unassigned.version }],
+      changes: { assigneeId: null } })
+    const cancel = (await send(await propose('cancel'))).result.structuredContent
+    await api(path + '/submissions/' + cancel.responseId + '/outcome',
+      { version: cancel.version, contacted: false, outcome: 'Closed before dispatch.' })
+    await tick()
+    expect((await detail('unassigned')).followUp).toMatchObject({ delivery: 'cancelled', isAssignee: false })
+    expect(await read('cancel')).toMatchObject({ delivery: 'cancelled', reason: 'closed', confirmed: false })
+    expect((await capped(await propose('excess'))).result.structuredContent.delivery).toBe('queued')
+    await api('/agents/api/agents/' + cappedAgent + '/revoke', {})
+    await tick()
+    expect(await read('excess')).toMatchObject(cancelled)
+
+    // Damage only retained evidence in the disposable database, never synthesize an authorization.
+    const storage = await runtime.getD1Database('DB')
+    const incomplete = await send(await propose('excess'))
+    expect(incomplete.result.structuredContent.delivery).toBe('queued')
+    await storage.prepare('UPDATE agent_door_audit SET evidence=NULL WHERE id=?').bind(incomplete.decision.id).run()
+    await tick()
+    expect(await read('excess')).toMatchObject(cancelled)
+    const stale = await send(await propose('excess'))
+    await storage.prepare("UPDATE agent_door_calls SET digest='' WHERE decision_id=?").bind(stale.decision.id).run()
+    await tick()
+    expect(await read('excess')).toMatchObject(cancelled)
+    await door.adopt(reviewPolicy)
+    const orphan = await send(await propose('excess'))
+    await storage.prepare("UPDATE agent_door_reviews SET saved='{}' WHERE id=?").bind(orphan.result._meta['com.runeditrun/review'].id).run()
+    await tick()
+    expect(await read('excess')).toMatchObject(cancelled)
+    expect(messages.length).toBe(cases.length + 6)
+
     await door.adopt(heldPolicy())
     await approve(await propose('disabled'))
     runtime = await runtime.restart({ ...bindings, MAIL_PROVIDER: 'none' })
     await tick()
     expect(await read('disabled')).toMatchObject({ delivery: 'handoff', dependency: 'respondent_email_unavailable' })
+    await door.adopt(autonomousPolicy())
+    expect((await send(await propose('excess'))).result.structuredContent)
+      .toMatchObject({ delivery: 'handoff', reason: 'respondent_email_unavailable' })
+    await door.adopt(heldPolicy())
     expect((await read('handoff')).dependency).toBe('respondent_email_unavailable')
     await approve(await propose('handoff'))
     const handoff = await detail('handoff')
@@ -280,7 +418,7 @@ contract('PROG-004', 'a consented low score permits one reviewed email, observab
     }) })
     await tick()
     expect((await detail('stopped')).followUp.delivery).toBe('cancelled')
-    expect(messages.length).toBe(cases.length + 3)
+    expect(messages.length).toBe(cases.length + 6)
     expect(door.points.every(point => point.ok)).toBe(true)
   } finally { await runtime.dispose() }
 }, 60_000)

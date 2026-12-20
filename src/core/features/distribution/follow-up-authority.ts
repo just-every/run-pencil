@@ -1,0 +1,147 @@
+import type { ApprovalMark, SavedApproval } from '../../../base/agent-door/approvals'
+import { type AuditRow, type Evidence, usageToday } from '../../../base/agent-door/audit'
+import type { CallResult } from '../../../base/agent-door/types'
+import { restrictDecision } from '../../../base/agent-door/company-policy'
+import { digest } from '../../../base/agent-door/execution'
+import { decide } from '../../../base/agent-door/policy/decide'
+import { canonical, validateDocument } from '../../../base/agent-door/policy/document'
+import type { NativeAgentAttribution } from '../audit'
+import { activeSender } from './eligibility'
+import type { ReplyScope, Review } from './follow-up-email'
+
+const tool = 'pencil.flows.send_follow_up'
+export const followUpClass = { class: 'external', facts: { measure: 1, counterparty: 'known' } } as const
+export type RequestActor = NativeAgentAttribution & {
+  operationId: string; idempotencyKey: string | null; consent?: string; clientId?: string
+}
+type Records = { row: string; evidence: string; digest: string; outcome: string | null; saved: string | null; marks: string | null }
+
+// Reproduce the door's decision with its pre-reservation usage. Recounting
+// today's usage here would charge the last allowed recipient twice.
+function admitted(row: AuditRow, evidence: Evidence) {
+  const document = validateDocument(evidence.document)
+  const classes = [followUpClass]
+  if (!row.agent?.id || !row.sponsor?.id || !row.consent?.trim() || !row.client_id?.trim() || !row.idempotency_key || !row.revision ||
+    row.tombstone || row.replay_of || row.operation_id !== row.id || row.tool !== tool ||
+    !row.resource || typeof row.resource === 'string' || row.resource.kind !== 'response' ||
+    !Array.isArray(row.scopes) || !row.scopes.includes('pencil.audience.write') ||
+    canonical(row.company_policy ?? null) !== canonical(evidence.company_policy ?? null) ||
+    canonical(row.classes) !== canonical(classes) || canonical(evidence.classes) !== canonical(classes)) return null
+  for (const rule of document.rules) {
+    const count = evidence.usage[rule.id + ':external']
+    if (!Number.isSafeInteger(count) || count < 0) return null
+  }
+  const policy = decide({ document, revision: row.revision, call: {
+    seed: 'pencil', agent: row.agent.id, specialist: row.agent.specialist ?? null, classes,
+  }, usageToday: usageToday(evidence.usage) })
+  const decision = restrictDecision(policy, evidence.company_policy)
+  if (!['autonomous', 'review', 'approval'].includes(decision.result) ||
+    row.decision !== decision.result || evidence.result !== decision.result ||
+    canonical(row.rules) !== canonical(decision.classes) || canonical(evidence.rules) !== canonical(decision.classes)) return null
+  return decision
+}
+
+export async function followUpAuthority(db: D1Database, operation: string | null, actor?: RequestActor) {
+  if (!operation) return null
+  const records = await db.prepare(`SELECT op.row,op.evidence,claim.digest,claim.outcome,ap.saved,ap.approvals AS marks
+    FROM agent_door_audit op
+    JOIN agent_door_calls claim ON claim.agent=op.agent AND claim.key=json_extract(op.row,'$.idempotency_key')
+    LEFT JOIN agent_door_approvals ap ON ap.id=json_extract(op.row,'$.approval.id')
+    WHERE op.id=? AND json_valid(op.row) AND claim.decision_id=op.id`).bind(operation).first<Records>()
+  if (!records?.evidence) return null
+  try { return authority(operation, records, actor) }
+  catch { return null } // Incomplete or malformed retained evidence grants nothing.
+}
+
+function authority(operation: string, records: Records, actor?: RequestActor) {
+  const row: AuditRow = JSON.parse(records.row)
+  const evidence: Evidence = JSON.parse(records.evidence)
+  const decision = admitted(row, evidence)
+  if (!decision || row.id !== operation) return null
+  const held = decision.result === 'approval'
+  const state = actor ? (held ? 'pending' : 'running') : 'done'
+  if (row.outcome !== (held ? 'pending' : state) || held !== Boolean(row.approval?.id)) return null
+  if (actor && (actor.agent.id !== row.agent.id || actor.for.id !== row.sponsor.id || actor.consent !== row.consent ||
+    actor.clientId !== row.client_id || actor.idempotencyKey !== row.idempotency_key || held !== Boolean(actor.approvers.length))) return null
+
+  // Pin the validated records in the same statement that queues or consumes
+  // the attempt. The adopted document must still match even at equal revision.
+  const checks = [activeSender('?', 'w.assignee_id', tool, `
+    AND (op.row=? AND op.evidence=? AND json_extract(op.row,'$.agent.id')=a.id AND json_extract(op.row,'$.agent.specialist') IS a.specialist)
+    AND (json_extract(op.row,'$.role')=o.role AND json_extract(op.row,'$.sponsor.id')=w.assignee_id AND json_extract(op.row,'$.resource.id')=r.id)
+    AND (json_extract(op.evidence,'$.document')=json_extract(s.envelope,'$.document')
+      AND json_extract(b.document,'$.business')=json_extract(s.envelope,'$.business'))
+    AND EXISTS(SELECT 1 FROM operators sponsor WHERE sponsor.id=w.assignee_id AND sponsor.workspace_id=r.workspace_id
+      AND ((sponsor.is_setup_operator=1 AND o.role='owner' AND json_extract(b.document,'$.email')=o.email COLLATE NOCASE)
+        OR EXISTS(SELECT 1 FROM bs_team member WHERE member.operator_id=sponsor.id AND member.state IN ('active','invited')
+          AND member.business_id IS NOT NULL AND member.email=o.email COLLATE NOCASE)))`),
+    `EXISTS(SELECT 1 FROM agent_door_calls WHERE agent=? AND key=? AND decision_id=? AND digest=? AND state=? AND outcome IS ?
+      ${actor ? '' : 'AND expires_at>unixepoch()*1000'})`]
+  const values: (string | null)[] = [operation, records.row, records.evidence,
+    row.agent.id, row.idempotency_key, operation, records.digest, state, records.outcome]
+
+  // A held call stays pending in the first audit. Its separate execution
+  // owns the reservation. The review feed is written after the native write.
+  const call: CallResult | null = records.outcome ? JSON.parse(records.outcome) : null
+  const result = call?.result as { delivery: string; responseId: string; version: number } | undefined
+  if (!actor) {
+    if (call?.outcome !== 'done' || call.decision?.id !== operation || call.decision.disposition !== row.decision ||
+      call.decision.revision !== row.revision || result?.delivery !== 'queued' ||
+      canonical(call.decision.classes) !== canonical([{ ...decision.classes[0], facts: followUpClass.facts }])) return null
+    if (decision.result === 'review') {
+      if (!row.review?.id || call.review?.id !== row.review.id) return null
+      checks.push(`EXISTS(SELECT 1 FROM agent_door_reviews WHERE id=? AND json_extract(saved,'$.decision_id')=?
+        AND json_extract(saved,'$.tool')=? AND json_extract(saved,'$.summary.nativeTarget.id')=r.id)`)
+      values.push(row.review.id, operation, tool)
+    }
+  }
+  if (!held || !actor) {
+    const reservation = held ? call?.execution_id : operation
+    if (!reservation) return null
+    checks.push(`EXISTS(SELECT 1 FROM agent_door_usage WHERE decision_id=? AND seed='pencil' AND agent=? AND specialist IS ? AND classes=?)`)
+    values.push(reservation, row.agent.id, row.agent.specialist ?? null, JSON.stringify(row.classes))
+  }
+
+  let proposal: SavedApproval | undefined
+  if (held) {
+    const approvalId = row.approval?.id
+    if (!approvalId || !records.saved || !records.marks || call?.approval?.id !== approvalId) return null
+    proposal = JSON.parse(records.saved) as SavedApproval
+    const marks: ApprovalMark[] = JSON.parse(records.marks)
+    const approvedBy = actor ? actor.approvers.map(person => person.id) : call.receipt?.approved_by
+    if (canonical([...new Set(marks.map(mark => mark.person))]) !== canonical(approvedBy) ||
+      proposal.expires_at !== call.approval.expires_at || proposal.principal.person.id !== row.sponsor.id ||
+      proposal.principal.agent.id !== row.agent.id || proposal.decision_id !== operation || proposal.tool !== tool || proposal.digest !== records.digest ||
+      proposal.revision !== row.revision || proposal.principal.consent !== row.consent ||
+      canonical(proposal.evidence.document) !== canonical(evidence.document) ||
+      !decision.approvers?.every(ref => marks.some(mark => mark.ref === ref))) return null
+    checks.push(`EXISTS(SELECT 1 FROM agent_door_approvals ap
+      JOIN operator_auth_links link ON link.operator_id=w.assignee_id JOIN oa_operators o ON o.id=link.auth_id
+      WHERE (ap.id=? AND ap.saved=? AND ap.approvals=? AND ap.state=? AND ap.result IS ?)
+        AND json_extract(ap.saved,'$.principal.person.email')=o.email COLLATE NOCASE
+        AND json_extract(ap.saved,'$.expires_at')>strftime('%Y-%m-%dT%H:%M:%fZ','now')
+        AND NOT EXISTS (SELECT 1 FROM json_each(ap.approvals) mark WHERE NOT EXISTS (
+          SELECT 1 FROM operator_auth_links al JOIN oa_operators ao ON ao.id=al.auth_id
+          WHERE al.operator_id=json_extract(mark.value,'$.person') AND ao.status='active')))`)
+    values.push(approvalId, records.saved, records.marks, actor ? 'executing' : 'executed', actor ? null : records.outcome)
+    if (!actor) {
+      if (!call.execution_id) return null
+      checks.push(`EXISTS(SELECT 1 FROM agent_door_audit WHERE id=? AND agent=? AND json_extract(row,'$.operation_id')=?
+        AND json_extract(row,'$.approval.id')=? AND json_extract(row,'$.outcome')='done'
+        AND json_extract(evidence,'$.document')=json_extract(?,'$.document'))`)
+      values.push(call.execution_id, row.agent.id, operation, approvalId, records.evidence)
+    }
+  }
+
+  return {
+    sql: '(' + checks.join(' AND ') + ')', values,
+    // The door hashes declared arguments, including an optional revision guard.
+    async matches({ flowId, revisionId, responseId }: Pick<ReplyScope, 'flowId' | 'revisionId' | 'responseId'>, review: Review) {
+      const args = { flowId, revisionId, responseId, review }
+      if (proposal && canonical(proposal.args) !== canonical(args)) return false
+      if (!actor && (result?.responseId !== responseId || result.version !== review.version + 1)) return false
+      const hash = (guard: object) => digest({ name: tool, arguments: { ...args, idempotency_key: row.idempotency_key, ...guard }, client_id: row.client_id })
+      return records.digest === await hash({ expected_revision: review.version }) || records.digest === await hash({})
+    },
+  }
+}

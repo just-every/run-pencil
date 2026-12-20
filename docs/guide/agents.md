@@ -90,23 +90,32 @@ For one authorized contact with `canInvite`, call `pencil.flows.invite` with tho
 
 Set an NPS, CSAT or CES follow-up rule in Pencil and ask the optional **Feedback follow-up by email** consent question (`feedback_follow_up`). Only a released response to an email invitation with that explicit permission qualifies. Use `pencil.audience.read` to inspect it and `pencil.audience.write` to request mail or close it. No tool takes an address, recipient list, answer text or custom message.
 
+Pencil counts one known recipient against the company's `external` rules. The door checks per-call and UTC daily limits when it authorizes the work. A request over a threshold takes the next applicable rule. Dispatch uses that reservation once.
+
+| Policy decision | What happens |
+| --- | --- |
+| Autonomous | Pencil queues the fixed message without a human step. |
+| Review | Pencil queues it and adds the request to the review feed in `/agents`. The timer can send before anyone marks it reviewed. |
+| Approval | The call returns `input_required`. Each named person must approve the exact proposal before the wait expires. Nothing queues while approval is pending. |
+| Blocked | The call returns `policy_blocked` and queues nothing. Stop and check the rule with the owner. |
+
 1. Save `flowId`, `revisionId` and the member’s non-null `replyToResponseId` as `responseId`. Keep these three fields together as `target`, even after the response leaves `needsReply`.
 2. Call `pencil.flows.follow_up(target)`. Stop if `review` is null. Check the returned permission, deadline, dependency, original contact ID, subject and body. The fixed wording contains no answers or score.
 3. Call `pencil.flows.send_follow_up({ ...target, review: item.review, expected_revision: item.version, idempotency_key: sendKey })` using the result from step 2 as `item`. Copy the entire review unchanged. Save a fresh key before calling. On a lost MCP response retry the same arguments and key for the original receipt. For `input_required`, the named person reviews the exact email and recipient reference in `/agents`.
-4. Read `pencil.flows.follow_up(target)` again for current status. A queued receipt records the request. Wait for the timer while `delivery` is `queued`. Check `scheduledFor` and `dueAt`. The timer checks the assignment, response and contact versions, explicit consent, opt-out, bounce, hours, deadline, approved wording, live sponsor and policy, approval expiry, Pause and Stop before dispatch.
+4. Read `pencil.flows.follow_up(target)` again for current status. A queued receipt records the request. Wait for the timer while `delivery` is `queued`. Check `scheduledFor` and `dueAt`. The timer checks the assignment, response and contact versions, explicit consent, opt-out, bounce, hours, deadline, exact wording, live sponsor and grant, Pause and Stop before dispatch. It checks any required approval and its expiry. A changed policy revision or document, expired policy or missing decision evidence cancels the queued request at the next due check, even after restart.
 5. When ready to close, use the latest read as `item`. Call `pencil.flows.close_follow_up({ ...target, version: item.version, expected_revision: item.version, idempotency_key: closeKey })` with a separate fresh key. Check `closedAt`. This records the observed outcome without claiming contact. If the assignee has evidence of contact, have them record it in the submission inbox instead. Only that attestation sets `confirmed` and `contactedAt` and can count toward the on-time rate.
 
 | Delivery | Action |
 | --- | --- |
-| `handoff` | Leave the item open for the assigned person. Open the returned `inbox` link to see the deadline, current permitted address, proposed wording and outcome form. `respondent_email_unavailable` requires a configured mail adapter that can reach respondents. `external_approval_required` requires policy to hold the external action for a person. Neither sends mail. |
-| `cancelled` | Dispatch stopped before the attempt. Check `reason`. After resolving a handoff or cancellation, read again and obtain fresh approval if still eligible. |
+| `handoff` | Leave the item open for the assigned person. Open the returned `inbox` link to see the deadline, current permitted address, proposed wording and outcome form. `respondent_email_unavailable` requires a configured mail adapter that can reach respondents. No mail was sent. |
+| `cancelled` | Dispatch stopped before the attempt. Check `reason`. After resolving a handoff or cancellation, read again and make a fresh request under the current policy if still eligible. |
 | `accepted` | The mail service accepted one message. Delivery and contact remain unconfirmed. |
 | `rejected` | The mail service refused the attempt. Record the outcome. |
 | `unknown` | The attempt was reserved but the receipt is missing or uncertain. Check independently. Never resend. |
 
 Pencil reserves the single attempt before contacting the mail adapter. A crash can therefore leave an unsent message marked unknown. Restarting, replaying a call or changing keys cannot repeat that attempt. There is no automatic retry or delivery confirmation. The original email invitation is the only supported route.
 
-To roll back, pause agents, decline pending approvals and have assignees close queued items in the inbox to cancel them. Stop the new timer and reconcile uncertain attempts with the mail service before restoring the prior application. Keep unresolved attempts marked unknown and never resend them. Keep the additive workflow columns and activity history. Restored archives omit executable authorization. Already attempted messages cannot be recalled.
+To roll back, pause agents and stop the timer. Decline pending approvals and have assignees close queued items in the inbox to cancel them, including those waiting for sending hours. Check that none remain queued before restoring the prior application over the same database. Keep migration 0084 and the activity history. Reconcile uncertain attempts with the mail service, leave unresolved attempts marked unknown and never resend them. Restored archives omit executable authorization. Already attempted messages cannot be recalled.
 
 ## Access and limits
 

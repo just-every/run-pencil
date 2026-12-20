@@ -34,8 +34,8 @@ export function FollowUpOutcomeForm({ item, assignee, version, responseId, flowI
       {item.delivery === 'unknown' && ' · Check with the mail service before any further contact.'}
       {item.delivery === 'queued' && ' · Closing cancels the queued email.'}
       {item.deliveryReason === 'respondent_email_unavailable' && ' · Respondent email is unavailable. Check mail settings or review the request here.'}
-      {item.deliveryReason === 'external_approval_required' && ' · A person must approve external email in Agents.'}
-      {item.deliveryReason === 'approval_or_authority' && ' · Check approval, Pause and current access in Agents.'}
+      {item.deliveryReason === 'external_approval_required' && ' · This earlier request was held. Check current policy in Agents before making a new request.'}
+      {item.deliveryReason === 'approval_or_authority' && ' · Check the current policy, required approvals, Pause and access in Agents.'}
       {item.deliveryReason === 'permission_or_deadline' && ' · Check permission and the deadline.'}
     </p>}
     {item.delivery === 'handoff' && item.isAssignee && !item.closedAt && item.contactEmail && Date.parse(item.dueAt) > Date.now() &&
