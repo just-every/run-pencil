@@ -46,7 +46,7 @@ Set an NPS, CSAT or CES follow-up rule in Pencil and ask the optional **Feedback
 
 Pencil reserves the single attempt before contacting the mail adapter. A crash can therefore leave an unsent message marked unknown. Restarting, replaying a call or changing keys cannot repeat that attempt. There is no automatic retry or delivery confirmation. The original email invitation is the only supported route.
 
-To roll back, pause agents, decline pending approvals and have assignees close queued items in the inbox to cancel them. Stop the new timer before restoring the prior application. Keep the additive workflow columns and activity history. Restored archives omit executable authorization. Already attempted messages cannot be recalled.
+To roll back, pause agents, decline pending approvals and have assignees close queued items in the inbox to cancel them. Stop the new timer and reconcile uncertain attempts with the mail service before restoring the prior application. Keep unresolved attempts marked unknown and never resend them. Keep the additive workflow columns and activity history. Restored archives omit executable authorization. Already attempted messages cannot be recalled.
 
 ## Access and limits
 

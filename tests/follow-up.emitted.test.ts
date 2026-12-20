@@ -1,11 +1,11 @@
 import { randomUUID, webcrypto } from 'node:crypto'
 import { expect } from 'vitest'
-import { contract } from '../../src/test/contract'
-import { emittedWorker } from '../helpers/emitted-worker.mjs'
-import { createProtocol } from '../../src/base/agent-door/conformance/protocol.mjs'
-import { accessToken, autonomousPolicy, heldPolicy, seconds, signJws } from '../../src/base/agent-door/conformance/crypto.mjs'
-import { scoreForm } from '../agent-door/follow-up-fixture.mjs'
-import surface from '../../agent-surface.json'
+import { contract } from '../src/test/contract'
+import { emittedWorker } from './helpers/emitted-worker.mjs'
+import { createProtocol } from '../src/base/agent-door/conformance/protocol.mjs'
+import { accessToken, autonomousPolicy, heldPolicy, seconds, signJws } from '../src/base/agent-door/conformance/crypto.mjs'
+import { scoreForm } from './agent-door/follow-up-fixture.mjs'
+import surface from '../agent-surface.json'
 
 const origin = 'https://forms.example.test'
 const relay = 'https://mail.example.test/api/managed-mail/send'
@@ -214,6 +214,15 @@ contract('PROG-004', 'a consented low score permits one reviewed email, observab
     expect(await read('rejected')).toMatchObject({ delivery: 'rejected', confirmed: false, review: null })
     expect(messages.at(-1)?.to).toBe('rejected@example.test')
 
+    // Age only the executed approval by the policy's one-hour wait.
+    // The same sponsor, policy and recipient remain eligible for a fresh request.
+    const timed = await approve(await propose('paused'))
+    const db = await runtime.getD1Database('DB')
+    const aged = new Date(Date.parse(timed.expires_at) - 3600000).toISOString()
+    await db.prepare(`UPDATE agent_door_approvals SET saved=json_set(saved,'$.expires_at',?)
+      WHERE id=? AND state='executed'`).bind(aged, timed.id).run()
+    await tick()
+    expect(await read('paused')).toMatchObject({ delivery: 'cancelled', reason: 'approval_or_authority', permission: 'permitted' })
     await approve(await propose('paused'))
     await api('/agents/api/pause', { paused: true })
     await tick()
@@ -274,4 +283,4 @@ contract('PROG-004', 'a consented low score permits one reviewed email, observab
     expect(messages.length).toBe(cases.length + 3)
     expect(door.points.every(point => point.ok)).toBe(true)
   } finally { await runtime.dispose() }
-})
+}, 60_000)

@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.7.20 — 2026-12-20
+
+For an assigned low score, an agent can request one email to the original survey invitee who explicitly asked for help. A person reviews the fixed message in Agents. The inbox shows the outcome. Mail acceptance alone never counts as confirmed contact.
+
+Apply 0084_follow_up_email.sql before starting the new Worker. It adds delivery history to submission workflows without queuing mail. Keep existing audience grants. Before returning to v0.7.19, pause agents, decline pending approvals, close queued items in the inbox to cancel them, stop the timer and reconcile uncertain attempts with the mail service. Never resend. Retain the database, migration ledgers and delivery history.
+
 ## 0.7.19 — 2026-12-19
 
 Agents can invite one eligible email contact to a published survey and check completions, outstanding reminders and permitted follow-ups. Choice results retain today’s UTC counts alongside the pooled totals.

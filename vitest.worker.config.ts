@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { readFile } from 'node:fs/promises'
 import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin'
 import { backupManifest } from './scripts/deployment-data-browser-manifest.mjs'
-import { defineConfig, defineProject } from 'vitest/config'
+import { defineConfig } from 'vitest/config'
 import { unstable_splitSqlQuery } from 'wrangler'
 
 const migrations = await readD1Migrations('./migrations/core')
@@ -17,7 +17,7 @@ const upgradeChecks = process.env.PENCIL_UPGRADE_CHECKS_JSON
   ? JSON.parse(process.env.PENCIL_UPGRADE_CHECKS_JSON)
   : []
 
-const runtime = defineProject({
+export default defineConfig({
   resolve: { alias: [{ find: /(?:.*\/)?platform\/mail\/(?:base|development)\.server(?:\.ts)?$/, replacement: fileURLToPath(new URL('./tests/helpers/captured-mail.server.ts', import.meta.url)) }] },
   define: {
     __PENCIL_CORE_MIGRATIONS__: JSON.stringify(migrations),
@@ -55,15 +55,6 @@ const runtime = defineProject({
     testTimeout: 30_000,
     include: ['tests/runtime/**/*.worker.test.ts'],
     globalSetup: ['tests/runtime/task-receiver.global.ts', 'tests/runtime/ai-receiver.global.ts', 'tests/runtime/export-reader.global.ts', 'tests/runtime/stripe-receiver.global.ts'],
-    name: 'runtime',
-  },
-})
-
-// Run the emitted Worker unchanged in Miniflare. The Node harness owns its
-// disposable disk and network edge across actual isolate restarts.
-export default defineConfig({
-  test: {
     fileParallelism: false,
-    projects: [runtime, { test: { name: 'emitted', include: ['tests/runtime/**/*.emitted.test.ts'], testTimeout: 60_000 } }],
   },
 })
