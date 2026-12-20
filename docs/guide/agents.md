@@ -125,10 +125,15 @@ Access tokens last at most 15 minutes. Obtain a fresh token from Business under 
 With both `pencil.submissions.read` and `pencil.flows.read`, ask for the whole period in one call. This example uses the form ID from `pencil.flows.list` to review assigned work due in November UTC.
 
 ```js
+const dueWindow = {
+  from: "2026-11-01T00:00:00Z",
+  to: "2026-12-01T00:00:00Z"
+}
+
 pencil.flows.follow_up_queue({
   flowId,
   assignment: "assigned",
-  dueWindow: { from: "2026-11-01T00:00:00Z", to: "2026-12-01T00:00:00Z" }
+  dueWindow
 })
 ```
 
