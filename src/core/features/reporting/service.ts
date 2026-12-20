@@ -23,6 +23,9 @@ export class ReportingService {
     const reports = await Promise.all(selected.map(revision => this.repository.questionReport(revision.id, filter, cutoff, includeNativeToday)))
     return reports.flat()
   }
+  paymentOutcomes(workspaceId: string, flowId: string, revisionId: string) {
+    return this.repository.paymentOutcomes(workspaceId, flowId, revisionId)
+  }
   async testResponses(workspaceId: string, flowId: string, revisionId?: string) {
     return this.repository.testResponses(workspaceId, flowId, revisionId)
   }

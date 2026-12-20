@@ -69,6 +69,13 @@ export async function afterStep(context) {
     ensure(isDeepStrictEqual(result.flow, draft.flow) && isDeepStrictEqual(result.steps, draft.steps), 'The tool read differs from the native builder.')
     return
   }
+  if (verb === 'payment_outcomes') {
+    const ledger = await personJson(context, `/api/app/flows/${flowId}/ledger?revisionId=${args.revisionId}`)
+    ensure(result.flowId === flowId && result.revisionId === args.revisionId && result.offers.length === 0
+      && result.withoutPayment + result.testResponses + result.importedResponses === ledger.total,
+      'Payment outcomes differ from the published feedback form in Results.')
+    return
+  }
   if (verb === 'audience') {
     ensure(result.members.length === 1 && result.members[0].canInvite && result.members[0].contactId === args.contactId,
       'The new contact was not eligible on this revision.')

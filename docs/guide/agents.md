@@ -68,13 +68,34 @@ After execution, get `const { flow } = await read()`. Verify `flow.status` is `o
 
 Call `pencil.flows.results` with `{ flowId, revisionId: flow.currentPublishedRevisionId }`. Match the payment step by `offer.id` in `questions` and parse its `settingsJson` to verify the published `payment`. Check the consent question's counts separately. For a marked test, use `pencil.flows.record_test_response` with that published ID in both `revisionId` and `expected_revision`, `flowId`, a fresh `idempotency_key` and `answers: [{ stepId: terms.id, value: true }]`. Match the receipt in `testResponses`. This saves a test and skips payment.
 
-Publication, answer counts, a test and a return from Checkout cannot prove payment. For an actual order the owner checks the response's payment record in **Results**. Only a verified Stripe event can mark it **Paid**. MCP has no payment ledger or collection action.
+Publication, answer counts, a test and a return from Checkout cannot prove payment. Only a verified Stripe event can mark an order **Paid**. For one order the owner checks the response's payment record in **Results**. For counts use the [payment report](#check-recorded-payments).
 
 To take the offer offline, use an authorized `pencil.flows.close` with `flowId`, a fresh `idempotency_key` and `expected_revision` equal to the latest `flow.draftVersion` followed by `:open`. Check for `closed` after approval. Closing preserves history and does not refund or cancel billing.
 
 ### If the owner charges monthly
 
-Keep the monthly terms explicit in the offer and the consent statement. Never substitute a one-time charge. For an existing Stripe subscription price, add `mode: "subscription"`, `interval: "month"` and the owner's `priceId` inside `payment`. Use exactly one fixed product of quantity one, empty options and no calculation. At checkout Pencil checks that the Stripe price is active, in USD, matches the amount and bills once per month. This needs Stripe Prices read access. Stripe Checkout handles signup and Stripe manages recurring billing. Drafting and publishing create no subscription. If the matching price or permission is missing, leave the offer in draft for the owner. The agent cannot create a price, set the owner's terms or change a plan.
+Keep the monthly terms explicit in the offer and the consent statement. Never substitute a one-time charge. For an existing Stripe subscription price, add `mode: "subscription"`, `interval: "month"` and the owner's `priceId` inside `payment`. Use exactly one fixed product of quantity one, empty options and no calculation. Only when the respondent submits for checkout does Pencil look up that Stripe price. It must be active, in USD, match the fixed amount and bill once per month (once per year for `interval: "year"`). A mismatch or failed lookup stops the submission before saving the order and opening Checkout. Draft, preview, publish and report calls cannot verify the price. This needs Stripe Prices read access. Stripe Checkout handles signup and Stripe manages recurring billing. Drafting and publishing create no subscription. If the matching price or permission is missing, leave the offer in draft for the owner. The agent cannot create a price, set the owner's terms or change a plan.
+
+## Check recorded payments
+
+The linked owner's agent needs a separate `pencil.payments.read` grant under company policy. Ordinary form and audience access does not include it. With `pencil.flows.read` get the published ID first, or use a known published ID for the same form. For a closed form the last published ID still works.
+
+```js
+const { flow } = await call("pencil.flows.read", { flowId })
+const revisionId = flow.currentPublishedRevisionId
+if (!revisionId) throw new Error("Choose a published revision from Results.")
+const report = await call("pencil.flows.payment_outcomes", { flowId, revisionId })
+const workshop = report.offers.find(item => item.stepId === offer.id)
+```
+
+Match by published step ID within the selected revision. Each offer shows its mode and interval. An empty `offers` list means this revision has no payment step. An empty `outcomes` list means Pencil has no payment records for that step in released Results. A denied call tells you nothing about payments.
+
+- Each group’s `count` covers responses with the same current payment `state`, `environment`, currency and last recorded `subscriptionStatus`. A retry counts once under its latest state. Quarantined and erased responses stay out. The response cutoff is UTC. The report includes the full revision across ledger pages.
+- Keep `test` provider records separate from `live`. Marked Pencil tests and committed imports appear only in `testResponses` and `importedResponses`. `withoutPayment` counts other released responses with no payment record, including paths that skip the offer.
+- For real orders, use only `live` groups. Report counts for `paid`, `partially_refunded` and `refunded` separately. Test-mode amounts are simulations. `capturedCents` sums recorded checkout totals after discounts and tax, before refunds. `refundedCents` sums confirmed refunds. A fully refunded payment retains its original capture. USD is the only supported currency. A null capture means the group has no confirmed charge total or at least one total is unavailable. A zero total records no money. Never multiply a price by a count.
+- Pending, processing, failed, expired and cancelled states do not prove collection. For subscriptions and recurring donations, `unknown` means no status has arrived. A one-time payment has null status. An active subscription can coexist with a failed checkout, and a canceled subscription can have a paid first order. Pencil does not check Stripe on a read or report renewals, recurring revenue or current provider balances.
+
+The report contains no individual orders, respondent details or provider IDs. It makes no payment or billing changes. Revoke the payment grant and its outstanding consent to end access, or use Pause or Business Stop. There is no payment change to undo. Returning to the previous application removes this read without a database change.
 
 ## Invite a contact and check replies
 

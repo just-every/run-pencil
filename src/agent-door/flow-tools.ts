@@ -6,12 +6,12 @@ import type { PencilServices } from '../core/app/services'
 import { PencilError } from '../core/shared/errors'
 import { questionTypes } from '../core/shared/questionKinds'
 import { flowTemplates } from '../core/features/flows/templates'
-import { paymentLimits, type PaymentSettings } from '../core/shared/payments'
+import { paymentLimits, paymentStateLabels, type PaymentSettings } from '../core/shared/payments'
 import { formLimits } from '../core/shared/formLimits'
 import { testResponseAnswers } from '../core/features/responses/test-response-input'
 import { conditionShape } from '../core/shared/conditionValidation'
 
-type Operator = { id: string; workspaceId: string }
+type Operator = { id: string; workspaceId: string; role: string }
 export type ResolveFlowOperator = (id: string) => Promise<Operator | null>
 type NativeFlows = PencilServices['flows']
 type Args = Record<string, unknown>
@@ -19,8 +19,26 @@ type Args = Record<string, unknown>
 const id: JsonSchema = { type: 'string', pattern: '^[0-9A-HJKMNP-TV-Z]{26}$' }
 const text = (maxLength: number, minLength = 0): JsonSchema => ({ type: 'string', minLength, maxLength })
 const object = (properties: Record<string, JsonSchema>, required = Object.keys(properties)): JsonSchemaObject => ({ type: 'object', properties, required, additionalProperties: false })
-const version: JsonSchema = { type: 'integer', minimum: 0 }
+const count: JsonSchema = { type: 'integer', minimum: 0 }
+const version = count
 const nullable = (value: JsonSchema): JsonSchema => ({ anyOf: [value, { type: 'null' }] })
+// Historical imports have stable IDs. Keep the existing write schemas unchanged.
+const reportId = { anyOf: [id, { type: 'string', pattern: '^i_[a-f0-9]{28}$' }] }
+const paymentSelection = { flowId: reportId, revisionId: reportId }
+const paymentOutcome = object({
+  environment: { enum: ['live', 'test'] }, currency: { const: 'usd' },
+  state: { enum: Object.keys(paymentStateLabels) }, count: { type: 'integer', minimum: 1 },
+  subscriptionStatus: { enum: [null, 'unknown', 'incomplete', 'incomplete_expired', 'trialing', 'active', 'past_due', 'canceled', 'unpaid', 'paused'] },
+  capturedCents: nullable(count), refundedCents: nullable(count),
+})
+const paymentReport = object({
+  ...paymentSelection, cutoff: { type: 'string', format: 'date-time' },
+  testResponses: count, importedResponses: count, withoutPayment: count,
+  offers: { type: 'array', items: object({
+    stepId: id, mode: { enum: ['one_time', 'subscription', 'donation'] }, interval: { enum: [null, 'month', 'year'] },
+    outcomes: { type: 'array', items: paymentOutcome },
+  }) },
+})
 const questionType: JsonSchema = { enum: [...questionTypes, null] }
 const choice = object({ id, newId: id, value: text(200), label: text(300) }, ['value', 'label'])
 const newChoice = object({ value: text(200, 1), label: text(300, 1) })
@@ -40,7 +58,7 @@ const payment = {
       stepId: text(200, 1), prices: { type: 'object', minProperties: 1, additionalProperties: { type: 'integer', minimum: 0, maximum: paymentLimits.maximum } },
     }) },
     minimum: chargeLimit, maximum: chargeLimit, calculationId: text(200, 1),
-    mode: { enum: ['one_time', 'subscription', 'donation'], description: 'Defaults to one_time. For monthly billing use subscription, interval month, one fixed unit and an existing active Stripe priceId matching the USD amount and monthly interval.' },
+    mode: { enum: ['one_time', 'subscription', 'donation'], description: 'Defaults to one_time. For monthly billing use subscription, interval month, one fixed unit and an existing active Stripe priceId matching the USD amount and monthly interval. Pencil verifies the saved price only at checkout, including interval_count = 1.' },
     priceId: text(200, 1), interval: { enum: ['month', 'year'] },
     customDonation: { type: 'boolean' }, ach: { type: 'boolean' }, automaticTax: { type: 'boolean' },
     promotionCodes: { type: 'boolean' }, couponId: text(200, 1), receipts: { type: 'boolean' },
@@ -194,6 +212,13 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
         return { questions: await Promise.all(questions.map(async question => question.summary.texts && question.questionType !== 'email' && question.revisionId && readTexts
           ? { ...question, summary: { ...question.summary, ...await readTexts({ workspaceId: person.workspaceId, flowId, revisionId: question.revisionId, questionId: question.id }) } }
           : question)), testResponses }
+      } }),
+    make({ verb: 'payment_outcomes', title: 'Read payment and subscription counts', readOnly: true, scope: 'pencil.payments.read',
+      clauses: ['PAY-001', 'PAY-003', 'PAY-005'], inputSchema: object(paymentSelection), outputSchema: paymentReport,
+      description: 'Requires pencil.payments.read for the current owner. Use one published revision from flows.read. Released Results by payment step, test/live mode, current state and last recorded subscription status (unknown until reported, null for nonrecurring). Empty outcomes mean no payment records. Only live captures count as money. Captured cents include later refunds, shown separately. Null amounts are unavailable. Excludes marked tests and imports. No renewal or revenue inference. A saved subscription price is verified only at checkout.',
+      run: async (args, _flows, person) => {
+        if (person.role !== 'owner') throw new ToolRefusal('forbidden', 'Payment outcomes require the current installation owner.')
+        return services.reporting.paymentOutcomes(person.workspaceId, String(args.flowId), String(args.revisionId))
       } }),
     make({ ...audienceRead, run: (args, _flows, person) => readAudience(services, person.workspaceId, person.id, args) }),
     ...followUpTools(services, ctx => operator(resolve, ctx.person.id), native),

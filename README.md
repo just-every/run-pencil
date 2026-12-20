@@ -35,7 +35,7 @@ Pencil is an editable form builder and feedback workspace with branching questio
 
 ## Company agents
 
-The shared `/mcp` door supports native form design and lifecycle work for a linked company owner under signed policy. People review approvals and Pause at `/agents`; draft edits retain native version guards and activity attribution. See the [company-agent guide](docs/guide/agents.md) for supported jobs, record links and current limits.
+The shared `/mcp` door supports native form design and lifecycle work for a linked company owner under signed policy. People review approvals and Pause at `/agents`; draft edits retain native version guards and activity attribution. With the separate `pencil.payments.read` scope, the owner’s agent can check payment counts, recorded totals, refunds and subscription status for one published form revision. See the [company-agent guide](docs/guide/agents.md) for supported jobs, record links and current limits.
 
 ## Run it on your computer
 

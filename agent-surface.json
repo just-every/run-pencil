@@ -48,6 +48,19 @@
       ]
     },
     {
+      "name": "pencil.flows.payment_outcomes",
+      "scope": "pencil.payments.read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "PAY-001",
+        "PAY-003",
+        "PAY-005"
+      ]
+    },
+    {
       "name": "pencil.flows.audience",
       "scope": "pencil.audience.read",
       "readOnly": true,
@@ -936,6 +949,35 @@
           "facts": {
             "measure": 1,
             "service": "pencil.forms"
+          }
+        }
+      ],
+      "target": {
+        "kind": "flow",
+        "id": {
+          "$from": "create",
+          "pointer": "/id"
+        }
+      }
+    },
+    {
+      "id": "payment-outcomes",
+      "tool": "pencil.flows.payment_outcomes",
+      "args": {
+        "flowId": {
+          "$from": "create",
+          "pointer": "/id"
+        },
+        "revisionId": {
+          "$from": "publish",
+          "pointer": "/revision/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
           }
         }
       ],

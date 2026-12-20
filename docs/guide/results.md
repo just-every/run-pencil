@@ -23,6 +23,12 @@ To act on what a question shows, choose **Turn this into an action** under it, o
 
 Use **Published revision** at the top to look at the current revision, an older revision or **All published revisions**. This selector combines with the response filters below and applies to the summary cards, answer summaries, device split, ledger and exports. Each published question version keeps its own answers and labels. When a flow has more than one revision, **Compare revisions** shows each question side by side. It never treats a question added later as unanswered by people who answered an earlier revision.
 
+## Check a payment
+
+Open the response in **Response ledger** to see its payment state, total charged, confirmed refunds and any recorded subscription status. A pending checkout has no confirmed capture. A recurring payment can have a known first charge while its subscription status is still unknown. Review the [webhook events](build-a-form.md#take-a-payment) if updates are missing.
+
+The linked owner can separately authorize a [company agent](agents.md#check-recorded-payments) to count payment outcomes across one published revision. The report uses released responses and separates provider test mode, marked tests and imports. It omits individual records and ignores any extra filters open in your browser.
+
 ## Starts, completion and drop-off
 
 Below the answers are four cards:
