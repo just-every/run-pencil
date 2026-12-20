@@ -24,8 +24,8 @@ export const followUpOutcomeSchema = z.object({
 export type FollowUpRule = z.infer<typeof followUpRuleSchema>
 export type FollowUpOutcome = z.infer<typeof followUpOutcomeSchema>
 export type FollowUpDetail = {
-  metric: FollowUpRule['metric']
-  score: number
+  metric: FollowUpRule['metric'] | null
+  score: number | null
   dueAt: string
   permission: 'anonymous' | 'opted-out' | 'not-granted' | 'no-address' | 'permitted'
   contactEmail: string | null

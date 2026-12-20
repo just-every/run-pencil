@@ -25,8 +25,8 @@ export function FollowUpOutcomeForm({ item, assignee, version, responseId, flowI
       onSaved()
     } catch (reason) { setError((reason as Error).message) } finally { setBusy(false) }
   }
-  return <section aria-label="Score follow-up">
-    <h3 className="display">{item.metric.toUpperCase()} follow-up · score {item.score}</h3>
+  return <section aria-label={item.metric ? 'Score follow-up' : 'Feedback follow-up'}>
+    <h3 className="display">{item.metric ? `${item.metric.toUpperCase()} follow-up · score ${item.score}` : 'Feedback follow-up'}</h3>
     <p>Assigned to {assignee ?? 'no one'} · Due {time(item.dueAt)}</p>
     <p>{permissionLabel[item.permission]} {item.contactEmail}</p>
     {item.delivery && <p>Follow-up email · {item.delivery}{item.deliveryAt && ' · ' + time(item.deliveryAt)}
