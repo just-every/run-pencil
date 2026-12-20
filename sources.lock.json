@@ -845,7 +845,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "4486479282c252264fc44e3047d51888122becee2f15bf9d2f6304845c3f3e30",
+      "sha256": "bf8abd138f5a5547dda8d10529957079869b48c120885baad22387f5e90056a8",
       "executable": false
     },
     "BASELINE.md": {
@@ -1497,7 +1497,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "94daf04a3bc7e3a0572ebd5a9e0904fdc3ed40e0f62c2d419e9a587c17199a2a",
+      "sha256": "8af2af2a754a44c18f15afc9b65e33cabca03a158ee4ba1d68216e93d96de821",
       "executable": false
     },
     "playwright.admission.config.ts": {
@@ -1517,7 +1517,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "891d84b70c51248ba81d90ecb3b6436ef0cce2134b2752ac2f826fbaa3a5aa7f",
+      "sha256": "7ba944c7f733febfc69cf27b20b42bb8c5593cbbe422071da21f6131b181890e",
       "executable": false
     },
     "public/brand/band.svg": {
@@ -4325,11 +4325,11 @@
       "executable": false
     },
     "src/base/mail/package.json": {
-      "sha256": "b6e2d1e285c44deffbec6ae94ab67599d8dda0aaa548066c415ec94418ffbd30",
+      "sha256": "887d3c7dbbeba0a38c924a17b396966245140642602d047e309cec29645c089f",
       "executable": false
     },
     "src/base/mail/pnpm-lock.yaml": {
-      "sha256": "4b8846fd11bb799afabcb07e44e9a3297086144ef18521fcfc458718233941e6",
+      "sha256": "65eea51d3f37f0ee7a4fadbda7c9d6d177fd6bfa1df844aa50a5afacfcf872a5",
       "executable": false
     },
     "src/base/mail/README.md": {
@@ -9413,7 +9413,7 @@
       "executable": false
     },
     "tests/follow-up.emitted.test.ts": {
-      "sha256": "9d975a186dad6b4b27c80164483f0dbcac2273d3c471d8a1f38ff3bea4ee3277",
+      "sha256": "9c3ea049dc69184d3f86642529f73f7808804a6f3270ae38a1a9516f1e98961a",
       "executable": false
     },
     "tests/helpers/answer-alert-capture.ts": {

@@ -160,8 +160,10 @@ contract('PROG-004', 'one consented follow-up follows external policy from reque
     expect((await send(args)).result.structuredContent.delivery).toBe('queued')
     expect((await send({ ...args, responseId: records.get('lost').target.responseId })).result.isError).toBe(true)
 
-    // Withdraw just feedback consent via the respondent's private edit link.
+    // Withdraw feedback consent via the private edit link after the queue survives a restart.
     await approve(await propose('edited'))
+    runtime = await runtime.restart()
+    expect(await read('edited')).toMatchObject({ delivery: 'queued', permission: 'permitted' })
     await api(publicPath + '/edit', { token: edits.get('edited@example.test'),
       answers: [2, false].map((value, i) => ({ stepId: steps[i].id, value })) })
     // Independently suppress the original invitation address.
