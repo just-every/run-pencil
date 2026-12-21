@@ -7,8 +7,8 @@ export const attemptScope = 'pencil.orders.read'
 // can refresh a token, but neither a revoked consent nor a changed delegation
 // can carry an approval forward.
 // The original audit points directly to the approval, even on a long history.
-export function paymentAccess(ctx: ToolContext): D1Sql {
-  if (ctx.door !== 'mcp' || !ctx.clientId || !ctx.consent || !ctx.scopes.includes(attemptScope)
+export function paymentAccess(ctx: ToolContext, tool = 'pencil.flows.payment_attempt', scope = attemptScope): D1Sql {
+  if (ctx.door !== 'mcp' || !ctx.clientId || !ctx.consent || !ctx.scopes.includes(scope)
     || ctx.person.role !== 'owner') throw new ToolRefusal('insufficient_scope')
   // The human approval call stores an acknowledgement only. It must never
   // read a payment into the durable result.
@@ -23,7 +23,7 @@ export function paymentAccess(ctx: ToolContext): D1Sql {
     WHERE op.id=? AND op.agent=? AND o.id=? AND a.specialist IS ?
       AND n.email=json_extract(b.document,'$.email') COLLATE NOCASE
       AND json_extract(b.document,'$.business')=json_extract(s.envelope,'$.business')
-      AND json_extract(op.row,'$.tool')='pencil.flows.payment_attempt'
+      AND json_extract(op.row,'$.tool')=?
       AND json_extract(op.row,'$.sponsor.id')=o.id AND json_extract(op.row,'$.role')=n.role
       AND json_extract(op.row,'$.agent.specialist') IS a.specialist
       AND json_extract(op.row,'$.client_id')=?
@@ -42,6 +42,6 @@ export function paymentAccess(ctx: ToolContext): D1Sql {
         AND json_extract(ap.saved,'$.principal.person.pairingRev')=b.rev
         AND json_extract(ap.saved,'$.principal.person.policySeq')=json_extract(s.envelope,'$.seq')
         AND ap.state IN ('executing','executed')))`,
-    params: [ctx.operationId, ctx.agent.id, ctx.person.id, ctx.agent.specialist ?? null,
-      ctx.clientId, ctx.consent, attemptScope, ctx.consent, Number(!!ctx.approvers.length), new Date(ctx.now()).toISOString()] }
+    params: [ctx.operationId, ctx.agent.id, ctx.person.id, ctx.agent.specialist ?? null, tool,
+      ctx.clientId, ctx.consent, scope, ctx.consent, Number(!!ctx.approvers.length), new Date(ctx.now()).toISOString()] }
 }

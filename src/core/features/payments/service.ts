@@ -54,20 +54,15 @@ export class PaymentService {
     return requestRefund(this.repository.refunds, payment, amount, stripe, load)
   }
 
+  /** The owner's provider comparison for a UTC day or month, kept apart from the recorded period read. */
   async reconcile(workspaceId:string,period:string) {
-    if(!/^\d{4}-\d{2}(?:-\d{2})?$/.test(period))throw new ValidationError('Choose a UTC day or month.')
-    const start=new Date(period.length===7 ? period+'-01T00:00:00.000Z' : period+'T00:00:00.000Z')
-    if(!Number.isFinite(start.getTime()) || start.toISOString().slice(0,period.length)!==period)throw new ValidationError('Choose a valid UTC day or month.')
-    const end=new Date(start); if(period.length===7)end.setUTCMonth(end.getUTCMonth()+1);else end.setUTCDate(end.getUTCDate()+1)
-    const rows=await this.repository.ledger(workspaceId)
-    if(rows.length>1000)throw new ValidationError('Reconciliation exceeds 1,000 payments; use Stripe reporting.')
-    let provider: Awaited<ReturnType<ReturnType<typeof stripeClient>['reconciliation']>>
-    try { provider=await stripeClient(this.options.apiOrigin,(await this.connection()).secretKey).reconciliation(start.getTime()/1000,end.getTime()/1000) } catch { throw new ValidationError('Stripe period totals could not be read. Reconciliation is incomplete.') }
-    const ids=new Set(rows.map(row=>row.paymentIntentId).filter(Boolean))
-    const paid=provider.charges.filter(row=>row.paid && ids.has(row.payment_intent)).reduce((sum,row)=>sum+row.amount,0)
-    const refunded=provider.refunds.filter(row=>row.status==='succeeded' && ids.has(row.payment_intent)).reduce((sum,row)=>sum+row.amount,0)
-    const pencil=await this.repository.periodNet(workspaceId,start.toISOString(),end.toISOString())
-    return {period,timezone:'UTC',pencil,providerPaid:paid,providerRefunded:refunded,providerNet:paid-refunded,mismatch:pencil!==paid-refunded,gap:'Historical payments from before the ledger upgrade use their recorded last-change date; verify those periods in Stripe.'}
+    const connection=await this.connection()
+    return this.repository.compare(workspaceId,period,connection.secretKey.includes('_live_'),stripeClient(this.options.apiOrigin,connection.secretKey))
+  }
+
+  /** Recorded money for one publication, mode and UTC window. No provider call. */
+  period(input: Parameters<PaymentRepository['period']>[1]) {
+    return this.repository.period(this.options.secret, input)
   }
 
   async connection(): Promise<PaymentConnection> {

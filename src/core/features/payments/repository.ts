@@ -5,6 +5,9 @@ import { RefundRepository } from './refund-repository'
 import { openScoreFollowUp } from '../submissions'
 import type { CheckoutOptions, PaymentLine, PaymentState } from '../../shared/payments'
 import { admittedResponseSql } from './admission/index'
+import { readPeriod } from './period'
+import { comparePeriod } from './comparison'
+import type { stripeClient } from './stripe'
 
 export type PaymentRow = {
   supportCode: string | null; unresolved: number
@@ -51,8 +54,12 @@ export class PaymentRepository {
     return (await this.db.prepare(`SELECT ${columns} FROM ${table} JOIN responses r ON r.id=p.response_id WHERE r.workspace_id=? ${state ? 'AND p.state=?' : ''} ORDER BY p.created_at DESC LIMIT 1001`).bind(...(state ? [workspaceId,state] : [workspaceId])).all<PaymentRow>()).results
   }
 
-  async periodNet(workspaceId:string,start:string,end:string) {
-    return (await this.db.prepare(`SELECT COALESCE(SUM(m.amount),0) AS net FROM payment_movements m JOIN responses r ON r.id=m.response_id WHERE r.workspace_id=? AND m.occurred_at>=? AND m.occurred_at<?`).bind(workspaceId,start,end).first<{net:number}>())!.net
+  period(secret: string, input: Parameters<typeof readPeriod>[2]) {
+    return readPeriod(this.db, secret, input)
+  }
+
+  compare(workspaceId: string, period: string, livemode: boolean, stripe: ReturnType<typeof stripeClient>) {
+    return comparePeriod(this.db, workspaceId, period, livemode, stripe)
   }
 
   async inWorkspace(workspaceId: string, responseId: string) {

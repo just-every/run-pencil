@@ -34,6 +34,26 @@ To check [cancellation follow-up](docs/guide/agents.md#find-requests-for-help-in
 
 To withdraw this capability, pause agents, stop the minute timer and settle pending and queued work as in the [agent rollback procedure](docs/guide/agents.md#follow-up-on-one-request-for-help). Revoke the sensitive grant and its Business consent. Keep the same stores, migrations, settings, erasures, opt-outs, workflow rows and audit. Restore v0.7.25 with commit `5d2e1a4` to render feedback without a score. Regenerate the edition source lock on the rollback branch before building. Older code assumes every deadline has a score. Inspect closed and open work before resuming. Never replay an attempted message.
 
+## Upgrade or withdraw period money reads
+
+Upgrade from v0.7.33 at `41eab8dd47d30d90373194c45dfe96d3b11404a3`. Pause agents, timers, checkout and return paths, form writers and webhook delivery. Drain requests and back up D1, R2, private settings and the migration ledger. Rehearse on an empty restored installation. Apply `0092_payment_period.sql` after 0091 before switching the Worker, client and archive tooling together. It adds two ledger indexes and anonymous change marks by publication and UTC day. It copies no amount, order, payer or provider identity, rewrites no movement and changes no grant. Upgraded movements keep their recorded dates; rows from before the ledger upgrade stay dated by their last change and are counted as such. A restore clears the clock's random epoch, ending every period continuation sealed before it.
+
+Read [recorded money by period](docs/guide/build-a-form.md#take-a-payment) natively first, then compare the same window with Stripe as the owner. Enable `pencil.movements.read` separately under signed sensitive policy only for approved managers. Existing `pencil.payments.read` and `pencil.orders.read` grants gain nothing. The comparison makes read-only Stripe list requests and never refunds, retries or replays.
+
+For local evidence keep the starting commit's built `dist/`, `migrations/core/` and `agent-surface.json` in one directory. Use fictional disposable stores and intercepted network traffic only.
+
+```sh
+pnpm typecheck
+pnpm exec vite build
+pnpm exec vitest run tests/payment-period.emitted.test.ts tests/payment-support.emitted.test.ts --maxWorkers=1
+node --experimental-strip-types scripts/payment-period-undo.check.mjs /path/to/predecessor
+node --test scripts/deployment-data-custody-replay.check.mjs
+```
+
+The rehearsal upgrades a store holding a paid order and 300 older orders, reads a day and a multi-part month, returns to the predecessor, records a refund of an older order and an erasure there, and comes forward again.
+
+For undo, pause and drain again. Revoke the dedicated scope and outstanding consent, reject pending period approvals and keep agents stopped. Discard partial period exports. Restore only v0.7.33 on the same stores. Keep 0092, its indexes and triggers, matching archive tools, payment evidence, erasures and decisions. The triggers keep marking changes under the predecessor, so a continuation sealed before the undo is refused after the return. The predecessor's Payments page shows its earlier total-only reconciliation, which can report a match for different orders; do not rely on it. Never rewind data, refund, or replay payments or messages.
+
 ## Upgrade or withdraw single-attempt payment support
 
 Upgrade from v0.7.32 at `56359664a11644a3d6608320681b6899a03cf630`.

@@ -520,10 +520,9 @@ contract(['LOGIC-003', 'LOGIC-006', 'PAY-001', 'PAY-005', 'PAY-003', 'PAY-004', 
     expect(await exported.text()).toContain('"4000","4000","1000","card","4242"')
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
     await page.screenshot({path:info.outputPath(`refund-ledger-${info.project.name}.png`),fullPage:true})
-    await page.getByText('Reconcile with Stripe',{exact:true}).click()
-    await page.getByRole('button',{name:'Reconcile period',exact:true}).click()
-    await expect(page.getByText('Totals match.',{exact:true})).toBeVisible()
-    await expect(page.getByText('Historical payments from before the ledger upgrade use their recorded last-change date; verify those periods in Stripe.',{exact:true})).toBeVisible()
+    await page.getByText('Compare with Stripe',{exact:true}).click()
+    await page.getByRole('button',{name:'Compare period',exact:true}).click()
+    await expect(page.getByText('No differences found in linked Stripe activity.',{exact:true})).toBeVisible()
     await page.screenshot({path:info.outputPath(`reconcile-${info.project.name}.png`),fullPage:true})
     // PAY-003: author both modes in the payment-owned settings and read their public response records.
     for(const mode of ['subscription','donation'] as const) {

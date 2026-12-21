@@ -43,3 +43,15 @@
 .payment-support-result { max-width: 36rem; }
 .payment-support-result h2 { font-size: 20px; font-weight: 600; }
 .payment-support-result p { margin: 6px 0; }
+
+.payment-period { display: grid; gap: 12px; min-width: 0; border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.payment-period h2, .payments-page > h2 { font-size: 20px; font-weight: 600; }
+.payment-period p { margin: 4px 0; }
+.payment-period .payments-tools input.text-input { width: min(100%, 18rem); min-width: 0; }
+.payment-period__totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 8px; margin: 8px 0; }
+.payment-period__totals div { min-width: 0; }
+.payment-period__totals dt { color: var(--muted); font-size: 13px; }
+.payment-period__totals dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.payment-period__rows { max-width: 100%; max-height: 24rem; overflow: auto; }
+.payment-period__rows table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.payment-period__rows th, .payment-period__rows td { padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: left; font-variant-numeric: tabular-nums; }

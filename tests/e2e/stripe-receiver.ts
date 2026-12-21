@@ -51,8 +51,10 @@ export async function startStripeReceiver(pencilOrigin: string) {
       if (request.headers.authorization !== `Bearer ${stripeFixture.secretKey}`) return json(401, { error: { message: 'Invalid API Key provided.' } })
       const form = Object.fromEntries(new URLSearchParams(body)), expire = /^\/v1\/checkout\/sessions\/(cs_test_\w+)\/expire$/.exec(url.pathname)
       if(request.method==='GET' && ['/v1/charges','/v1/refunds'].includes(url.pathname)) {
-        const now=Math.floor(Date.now()/1000)
-        const data=url.pathname==='/v1/charges'?[...sessions.values()].filter(row=>row.payment_status==='paid').map(row=>({id:chargeFor(row),amount:row.amount_total,payment_intent:intentFor(row),paid:true,created:now})):refunds.filter(row => !url.searchParams.has('payment_intent') || row.payment_intent === url.searchParams.get('payment_intent'))
+        const now=Math.floor(Date.now()/1000), from=Number(url.searchParams.get('created[gte]')??0), to=Number(url.searchParams.get('created[lt]')??Infinity)
+        // Stripe lists objects created inside the requested window, newest first.
+        const data=(url.pathname==='/v1/charges'?[...sessions.values()].filter(row=>row.payment_status==='paid').map(row=>({id:chargeFor(row),amount:row.amount_total,amount_captured:row.amount_total,payment_intent:intentFor(row),paid:true,captured:true,status:'succeeded',currency:'usd',livemode:false,created:now})):refunds.filter(row => !url.searchParams.has('payment_intent') || row.payment_intent === url.searchParams.get('payment_intent')))
+          .filter(row=>row.created>=from&&row.created<to).sort((a,b)=>b.created-a.created)
         return json(200,{data,has_more:false})
       }
       const charge = /^\/v1\/charges\/(ch_test_\w+)$/.exec(url.pathname)

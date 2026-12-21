@@ -171,10 +171,13 @@ export default async function setup(project: TestProject) {
       return json(response, 200, { object: 'list', data, has_more: start + size < rows.length })
     }
     if(request.method==='GET' && ['/v1/charges','/v1/refunds'].includes(url.pathname)) {
-      const data = url.pathname === '/v1/refunds' ? refundsFor(null)
+      // Stripe lists objects created inside the requested window, newest first.
+      const from = Number(url.searchParams.get('created[gte]') ?? 0), to = Number(url.searchParams.get('created[lt]') ?? Infinity)
+      const data = (url.pathname === '/v1/refunds' ? refundsFor(null)
         : [...sessions.values()].filter(row => row.payment_status === 'paid').map(row => ({
-          ...charge(row), amount: row.amount_total, paid: true, created: Math.floor(Date.now() / 1000),
-        }))
+          ...charge(row), amount: row.amount_total, amount_captured: row.amount_total, paid: true, captured: true,
+          status: 'succeeded', currency: 'usd', livemode: false, created: Math.floor(Date.now() / 1000),
+        }))).filter(row => row.created >= from && row.created < to).sort((a, b) => b.created - a.created)
       return json(response,200,{data,has_more:false})
     }
     if (request.method === 'GET' && url.pathname === '/v1/checkout/sessions') return json(response, 200, { object: 'list', data: [...sessions.values()].slice(0, Number(url.searchParams.get('limit') ?? 10)) })

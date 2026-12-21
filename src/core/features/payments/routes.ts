@@ -5,6 +5,7 @@ import { requireConnectionOwner } from '../../app/connection-owner'
 import { requireSameOriginRequest } from '../auth'
 import { NotFoundError, PencilError, RateLimitError } from '../../shared/errors'
 import { supportCodePattern } from '../../shared/payments'
+import { periodPattern } from '../../shared/payment-period'
 import { flowSlug, validateInput } from '../../shared/validation'
 
 function failure(context: Context<WorkerEnvironment>, error: unknown) {
@@ -32,12 +33,25 @@ export function registerPaymentRoutes(app: Hono<WorkerEnvironment>) {
     }
     return c.json({payments:rows})
   })
+  // PAY-005 recorded money for one publication, mode and UTC day or month.
+  // Positions stay sealed in the request body, never in a URL.
+  app.post('/api/app/payments/period', validateInput('json', z.strictObject({
+    selection: z.strictObject({ flowId: z.string().min(1).max(64), revisionId: z.string().min(1).max(64),
+      period: z.string().regex(periodPattern), mode: z.enum(['test', 'live']) }),
+    continuation: z.string().min(1).max(16000).optional(),
+  })), async c => {
+    requireSameOriginRequest(c.req.raw)
+    c.header('Cache-Control', 'no-store')
+    const { workspaceId, operatorId } = c.get('operatorSession'), { selection, continuation } = c.req.valid('json')
+    return c.json(await c.get('services').payments.period({ workspaceId, principal: 'native:' + operatorId, selection, continuation, rows: true }))
+  })
   app.post('/api/app/payments/:responseId/refund',validateInput('json',z.object({amount:z.number().int().positive(),confirm:z.literal(true)}).strict()),async c=>{
     await requireConnectionOwner(c)
     return c.json(await c.get('services').payments.refund(c.get('operatorSession').workspaceId,c.req.param('responseId'),c.req.valid('json').amount))
   })
   app.post('/api/app/payments/reconcile',validateInput('json',z.object({period:z.string().max(10)}).strict()),async c=>{
     await requireConnectionOwner(c)
+    c.header('Cache-Control', 'no-store')
     return c.json(await c.get('services').payments.reconcile(c.get('operatorSession').workspaceId,c.req.valid('json').period))
   })
   // Stripe's webhook. The raw body is verified against the saved signing secret before it is parsed; a forged or stale

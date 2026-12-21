@@ -575,9 +575,10 @@ contract(['PAY-002','PAY-005','PAY-003','PAY-004'], 'preserves signed tax and di
   const legacyApp=createWorkerApp(undefined,createPencilPlatform('http://localhost',{...env,DB:legacyDb}))
   const legacyCall=(path:string,data:unknown,method='POST')=>legacyApp.request('http://localhost'+path,{method,headers:{Host:'localhost',Origin:'http://localhost',Cookie:'operator_session_local_80='+legacyToken,'Content-Type':'application/json'},body:JSON.stringify(data)})
   await accepted(await legacyCall('/api/app/connections/payment',{secretKey:stripeKey,webhookSecret},'PUT'))
-  const disclosure='Historical payments from before the ledger upgrade use their recorded last-change date; verify those periods in Stripe.'
-  expect(await accepted(await legacyCall('/api/app/payments/reconcile',{period:'2020-01-01'}))).toMatchObject({pencil:0,gap:disclosure})
-  expect(await accepted(await legacyCall('/api/app/payments/reconcile',{period:'2020-01-02'}))).toMatchObject({pencil:900,mismatch:true,gap:disclosure})
+  // The upgraded capture is dated by its last change, so only that day holds it.
+  expect(await accepted(await legacyCall('/api/app/payments/reconcile',{period:'2020-01-01'}))).toMatchObject({pencil:0,status:'matched',differences:[]})
+  expect(await accepted(await legacyCall('/api/app/payments/reconcile',{period:'2020-01-02'}))).toMatchObject({pencil:900,mismatch:true,
+    differences:[{kind:'capture_not_at_provider',paymentIntentId:legacyId,recordedCents:900,providerCents:0}]})
   // The upgrade carries that reservation under the key 0.7.3 sent. Stripe lists nothing for it and no event names
   // it, so the owner is told how to reconcile and the amount stays reserved, a year on as on the first day.
   // No request reaches Stripe's refund API.
@@ -773,8 +774,8 @@ contract(['PAY-002','PAY-005','PAY-003','PAY-004'], 'preserves signed tax and di
     const refused=await f.call('/api/app/payments'+query);expect(refused.status).toBe(400)
     expect(await refused.json()).toMatchObject({message:'This payment view exceeds 1,000 rows. Export responses or narrow the status.'})
   }
-  const refusedReconcile=await f.call('/api/app/payments/reconcile',{period:'2026-01-01'})
-  expect(refusedReconcile.status).toBe(400);expect(await refusedReconcile.json()).toMatchObject({message:'Reconciliation exceeds 1,000 payments; use Stripe reporting.'})
+  // A long order history no longer blocks a period comparison: only the period's own movements are read.
+  expect(await accepted(await f.call('/api/app/payments/reconcile',{period:'2026-01-01'}))).toMatchObject({pencil:0,status:'matched',mismatch:false})
 
   // A subscription Checkout from another system is acknowledged without reading its invoice.
   const beforeInvoices=(await stripe.state()).requests.filter(row=>row.path.startsWith('/v1/invoices/')).length

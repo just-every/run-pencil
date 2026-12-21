@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { formatUsd, paymentStateLabels, paymentMethodLabel, type PaymentState } from '../../../shared/payments'
+import { PaymentComparison } from './PaymentComparison'
+import { PaymentPeriod } from './PaymentPeriod'
 import './payments.css'
 
 type Row = {attempt:number;endUnconfirmed:boolean;conflict:string|null;responseId:string;provider:string;id:string|null;state:PaymentState;amount:number;total:number|null;refundedAmount:number;methodType:string|null;methodLast4:string|null;subscriptionStatus:string|null;at:string}
@@ -14,14 +16,14 @@ async function read<T>(path:string,data?:unknown):Promise<T> {
 export function PaymentsPage() {
   const [rows,setRows]=useState<Row[]>([]),[state,setState]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false)
   const [selected,setSelected]=useState<Row>(),[amount,setAmount]=useState('10.00'),[confirmed,setConfirmed]=useState(false)
-  const [period,setPeriod]=useState(new Date().toISOString().slice(0,7))
-  const [report,setReport]=useState<{pencil:number;providerPaid:number;providerRefunded:number;providerNet:number;mismatch:boolean;gap:string}>()
   const load=async()=>{const result=await read<{payments:Row[]}>(`/api/app/payments${state?'?state='+encodeURIComponent(state):''}`);setRows(result.payments);return result.payments}
   useEffect(()=>{void load().catch(error=>setNotice(error.message))},[state])
   const act=async(action:()=>Promise<void>)=>{setBusy(true);setNotice('');try{await action()}catch(error){setNotice(error instanceof Error?error.message:'Payment request failed.')}finally{setBusy(false)}}
   return <main className="payments-page"><header><h1>Payments</h1><p>Stripe payments and refunds. Billing management belongs to Stripe’s customer portal.</p><a className="quiet-button focus-ring" href="/app/payment-support">Check one checkout by support code</a></header>
+    <PaymentPeriod />
+    <h2>Orders by current state</h2>
     <div className="payments-tools"><label>Status<select aria-label="Status" className="text-input" value={state} onChange={event=>setState(event.target.value)}><option value="">All statuses</option>{Object.entries(paymentStateLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
-      <a className="secondary-button focus-ring" href={`/api/app/payments?format=csv${state?'&state='+encodeURIComponent(state):''}`}>Export payments</a><button className="secondary-button focus-ring" disabled={busy} onClick={()=>void act(async()=>{await load()})}>Refresh payments</button></div>
+      <a className="secondary-button focus-ring" href={`/api/app/payments?format=csv${state?'&state='+encodeURIComponent(state):''}`}>Export orders</a><button className="secondary-button focus-ring" disabled={busy} onClick={()=>void act(async()=>{await load()})}>Refresh payments</button></div>
     {notice?<p role="status">{notice}</p>:null}
     <section aria-label="Payment ledger" className="payments-list">{rows.map(row=><article className="payments-row" key={row.responseId}>
       <div><strong>{paymentStateLabels[row.state]}</strong><p>{row.provider} · <code>{row.id??'Checkout unconfirmed'}</code></p>
@@ -39,8 +41,6 @@ export function PaymentsPage() {
       <label className="payment-choice"><input type="checkbox" required checked={confirmed} onChange={event=>setConfirmed(event.target.checked)} />I confirm a refund of {formatUsd(Math.round(Number(amount)*100))}</label>
       <div className="payments-tools"><button className="primary-button focus-ring" disabled={busy||!confirmed}>Issue refund</button><button type="button" className="secondary-button focus-ring" onClick={()=>setSelected(undefined)}>Cancel refund</button></div>
     </form>:null}
-    <details><summary>Reconcile with Stripe</summary><form className="payment-pricing" onSubmit={event=>{event.preventDefault();void act(async()=>setReport(await read('/api/app/payments/reconcile',{period})))}}><p>Only the installation owner can reconcile or refund.</p><label>UTC day or month<input className="text-input" value={period} required pattern="[0-9]{4}-[0-9]{2}(-[0-9]{2})?" onChange={event=>setPeriod(event.target.value)} /></label><button className="secondary-button focus-ring" disabled={busy}>Reconcile period</button></form>
-      {report?<div role="status"><p>{report.mismatch?'Mismatch: review Stripe records.':'Totals match.'}</p><p>Pencil net {formatUsd(report.pencil)} · Stripe charged {formatUsd(report.providerPaid)} · refunded {formatUsd(report.providerRefunded)} · net {formatUsd(report.providerNet)}</p><p>{report.gap}</p></div>:null}
-    </details>
+    <PaymentComparison />
   </main>
 }

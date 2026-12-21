@@ -12,6 +12,7 @@ The agent can list and read forms, create and duplicate drafts, edit questions a
 | Sensitive `pencil.responses.read` · `pencil.flows.response_context` | Selected answers together on one publication. Only released native responses without a test mark qualify, and only with no payment record or a currently paid record. Provider test mode counts as paid if the record says paid. Unpaid responses, both refund states, marked tests and imports stay out. |
 | Current owner with `pencil.payments.read` · `pencil.flows.payment_outcomes` | [Payment aggregates](#check-recorded-payments) by offer, provider mode and state. No individual answers or payer identities. |
 | Current owner with sensitive `pencil.orders.read` · `pencil.flows.payment_attempt` | [One incoming checkout](#check-one-payment-attempt) by exact buyer support code. No payer identity, answers or contact permission. |
+| Current owner with sensitive `pencil.movements.read` · `pencil.flows.payment_period` | [Money Pencil recorded](#check-money-recorded-in-a-day-or-month) for one publication, mode and UTC day or month. Totals by category only. No orders, payers, answers or identifiers. |
 
 Restrict both answer grants to agents you trust with personal information. Withholding sensitive access alone leaves ordinary text available, including submitted short or long text from prefilled questions and Other write-ins. Private saves and quarantined responses stay out. Never join question pages by position, label an answer with payment status or infer a payer from inclusion, absence, text or matching totals. A form can have paths that skip payment.
 
@@ -131,6 +132,36 @@ Match by published step ID within the selected revision. Each offer shows its mo
 
 The report contains no individual orders, respondent details or provider IDs. It makes no payment or billing changes. Revoke the payment grant and outstanding consent to end access. Pause or Business Stop alone cannot prove revocation. A count, an invitation reference or a matching note cannot identify a payer or confirm cancellation.
 
+## Check money recorded in a day or month
+
+Use this to answer “how much came in on 1 February?” or “what went back in March?” for one published form. The linked current owner's agent needs the separate **sensitive** `pencil.movements.read` grant under company policy. Aggregate payment, support-code, form and response grants do not confer it, and it confers none of them.
+
+```js
+const selection = { flowId, revisionId, period: "2026-02", mode: "live" }
+let page = await call("pencil.flows.payment_period", { selection })
+while (page.status === "partial") page = await call("pencil.flows.payment_period", { selection, continuation: page.next })
+```
+
+1. `period` is a whole UTC day (`YYYY-MM-DD`) or month (`YYYY-MM`). The window runs from its first instant up to, not including, the next day or month. `mode` is `live` or `test`. Use the publication's own `revisionId`; an earlier published revision of the form still works.
+2. A long history arrives in parts. Pass `next` unchanged as `continuation` with the identical selection and the same delegation. Totals appear only on `complete`. A refusal means the period changed, the continuation expired after 15 minutes, or authority changed: discard everything from that read and start again without `continuation`. A late refund, an erasure, a marked test or a changed mode inside the window forces that restart.
+3. If approval is required, the person reviews the request at `/agents`. Repeat the same arguments with the returned `requestState` under the same sponsor, agent, specialist, client and consent. The approval keeps no money figures.
+
+| Field | Meaning |
+| --- | --- |
+| `captures` | Checkout captures Pencil recorded from signed provider events in the window, with count and USD cents. |
+| `refunds` | Confirmed refunds recorded in the window, as positive cents. `orderBeforePeriod` is the part for orders placed before the window, such as a refund today of last year's order. |
+| `refundReversals` | Refunds the provider later reported failed or cancelled. Money returned to the business, never a sale. |
+| `adjustments` | Signed changes Pencil cannot classify safely. Inspect them in Payments. |
+| `recordedNetCents` | Captures minus refunds plus reversals and adjustments for the selected mode. |
+| `unattributed` | Movements whose order no longer states a mode. Outside the net in both modes. |
+| `lastChangeDated` | Movements upgraded from before the ledger, dated by the order's last change instead of when money moved. |
+| `excludedMovements` | Movements on marked tests, imports or unreleased responses. Outside every total. |
+| `providerComparison` | Always `not_checked`. Comparing with Stripe is the owner's separate native check. |
+
+`test` mode is simulated (`simulated: true`) and never money. Each read reports what Pencil recorded when it ran (`observedAt`). Erased orders leave no movements and missing history cannot prove absence. Equal totals for two periods or two forms say nothing about which orders they cover. This is not settlement, revenue, payout, fees or tax. The number of parts reflects all recorded activity in the window across the workspace, so it can suggest how busy other forms were; it never reveals their amounts.
+
+The read returns no orders, payers, answers, support codes, provider or internal identifiers, and makes no provider call. It cannot refund, collect, contact anyone, change prices or connect providers. A difference with what someone expected is a reason for the owner to inspect Payments, never to ask for or make another payment. Revoke the grant and outstanding consent to end access; Pause and Business Stop block the signed read but leave native access unchanged.
+
 ## Check one payment attempt
 
 If someone says “I tried to pay you”, keep the original checkout on hold. Ask for **only the payment support code** shown by Pencil on their original submission receipt or verified return. It starts with `PC-`. A buyer who sees an uncertain handoff can share the code shown there. Do not ask for a return, checkout, invitation or reminder link, a payment method, a screenshot or another payment. If the code is missing, keep the case unresolved. Names, answers, dates and matching totals cannot identify the attempt.
@@ -154,7 +185,7 @@ If someone says “I tried to pay you”, keep the original checkout on hold. As
 
 Check `environment` first. Only `live` concerns real funds. `test` is simulated. `mode` describes the checkout, not renewal status. All money fields are USD cents. `quotedCents` is the original quote. `capturedCents` is the recorded total after `discountCents` and `taxCents`. `refundedCents` is confirmed separately. Null means unknown, including when a paid record lacks a total. Zero is a known amount. Never substitute the quote. `endedUnpaid` and `replaced` refer only to the submitted code. A stored cancellation or expiry alone cannot rule out collection. An old unchanged event lacks an attempt reference and can leave an earlier end unresolved even when its replacement was paid. Never request redelivery or replay an event.
 
-A code grants no access. Neither the code nor payment status proves identity, consent or permission to contact anyone. Keep it out of URLs, notes, traces and exports. Handle any outreach under its own authority. This grant provides no payer details, answers, provider references, search or list. It cannot set prices or terms, make commitments, connect providers, move money, refund, cancel or send messages. Leave ledger work and period reconciliation in their existing native tools. Use [payment aggregates](#check-recorded-payments) separately for counts.
+A code grants no access. Neither the code nor payment status proves identity, consent or permission to contact anyone. Keep it out of URLs, notes, traces and exports. Handle any outreach under its own authority. This grant provides no payer details, answers, provider references, search or list. It cannot set prices or terms, make commitments, connect providers, move money, refund, cancel or send messages. Leave ledger work and the Stripe comparison in their existing native tools. Use [payment aggregates](#check-recorded-payments) separately for counts and [the period read](#check-money-recorded-in-a-day-or-month) for dated money.
 
 ## Help a buyer stop
 

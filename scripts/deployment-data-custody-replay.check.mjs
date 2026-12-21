@@ -263,6 +263,9 @@ test('[DATA-001,BASE-DATA-001,IMPORT-004,BASE-OPS-003,LEDG-006,PAY-001] whole-da
             started_at: stamp, operation_hash: 'synthetic-checkout-proof', claim_until: stamp, ending_at: stamp, ended_at: stamp,
             conflict_session_id: 'cs_earlier', conflict_event_id: 'evt_earlier' })
           insert('payment_events', { id: 'evt_test_archive', type: 'checkout.session.completed', response_id: 'response', outcome: 'applied', created_at: stamp, received_at: stamp })
+          insert('payment_movements', { id: 'capture:response:2', response_id: 'response', amount: 6400, occurred_at: stamp })
+          const clock = {...db.prepare('SELECT generation,epoch FROM payment_period_clock').get()}
+          assert.match(clock.epoch, /^[0-9a-f]{32}$/)
           insert('integration_connections', { kind: 'payment', sealed: 'synthetic-sealed-stripe-key', updated_at: stamp })
           db.close()
           assert.equal(readFileSync(source).includes('synthetic-sealed-stripe-key'), true)
@@ -312,6 +315,11 @@ test('[DATA-001,BASE-DATA-001,IMPORT-004,BASE-OPS-003,LEDG-006,PAY-001] whole-da
               {support_code:'PC-00000000000000000000000000000001',quoted_amount:3200,offer_mode:'one_time',end_state:'cancelled'})
             assert.equal(readFileSync(archive,'utf8').includes('synthetic-checkout-proof'),false)
             assert.deepEqual({...restored.prepare('SELECT id,response_id,outcome FROM payment_events').get()},{id:'evt_test_archive',response_id:'response',outcome:'applied'})
+            // PAY-005: the recorded movement and its anonymous change marks travel; the clock epoch does not,
+            // so a period continuation sealed before the restore is refused.
+            assert.deepEqual({...restored.prepare('SELECT id,amount,occurred_at FROM payment_movements').get()},{id:'capture:response:2',amount:6400,occurred_at:stamp})
+            assert.deepEqual({...restored.prepare('SELECT generation,epoch FROM payment_period_clock').get()},{generation:clock.generation,epoch:''})
+            assert.equal(restored.prepare("SELECT count(*) n FROM payment_period_changes WHERE revision_id='r'").get().n>0,true)
             assert.equal(restored.prepare('SELECT count(*) n FROM integration_connections').get().n,0)
             assert.equal(readFileSync(archive,'utf8').includes('synthetic-sealed-stripe-key')||readFileSync(archive,'utf8').includes('synthetic-return-hash')||readFileSync(archive,'utf8').includes('checkout.stripe.com'),false)
             assert.deepEqual(restored.prepare('PRAGMA foreign_key_check').all(), [])

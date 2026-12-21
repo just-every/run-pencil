@@ -193,6 +193,10 @@ const retained = {
   payment_refund_attempts: 'id response_id amount stripe_id status created_at sent_at',
   payment_other_refunds: 'stripe_id response_id amount status',
   payment_movements: 'id response_id amount occurred_at',
+  // 0092 anonymous change marks by revision and UTC day. The epoch never
+  // travels, so a restore ends every continuation sealed before it.
+  payment_period_clock: 'singleton generation',
+  payment_period_changes: 'revision_id day generation',
   payment_events: 'id type response_id outcome created_at received_at',
   revision_metric_counters: 'id revision_id starts completions total_completion_milliseconds mobile_starts tablet_starts desktop_starts created_at updated_at',
   revision_step_metric_counters: 'id revision_id step_stable_id reached dropped created_at updated_at',
@@ -286,6 +290,7 @@ export const exclusions = {
   // A restored payment keeps its state and Stripe IDs, but no live checkout link or respondent return key.
   response_payments: { checkout_url: nul, return_token_hash: nul },
   checkout_attempts: { operation_hash: nul, claim_until: nul },
+  payment_period_clock: { epoch: { type: 'text', value: '' } },
   response_outbox: { notification_eligible: { type: 'integer', value: '0' } },
   notification_deliveries: { explicit_retry_authorized: { type: 'integer', value: '0' } },
   // A restored analysis never calls a provider by itself: a queued run waits for an operator's retry, a running one fails.

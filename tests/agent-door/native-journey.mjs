@@ -62,6 +62,15 @@ export async function afterStep(context) {
       'Unknown checkout must have the same private result through both doors.')
     return
   }
+  if (step.id === 'payment-period') {
+    const response = await personRequest(context, '/api/app/payments/period', { method: 'POST', body: JSON.stringify(args) })
+    const native = response.ok ? await response.json() : {}
+    const same = ({ observedAt, rows, ...rest }) => rest
+    ensure(response.ok && isDeepStrictEqual(same(native), same(result)) && result.status === 'complete'
+      && result.recordedNetCents === 0 && result.providerComparison === 'not_checked',
+      'A new publication must report the same empty recorded period through both doors.')
+    return
+  }
   if (step.id === 'list') return
   if (step.id === 'preview') {
     ensure(result.preview === true && result.complete === true, 'The native preview must reach completion.')

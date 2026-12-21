@@ -1,4 +1,6 @@
 import { attemptScope, paymentAccess } from './payment-attempt'
+import { periodRead, readPeriodForAgent } from './payment-period'
+import type { PeriodSelection } from '../core/shared/payment-period'
 import { reportSession } from './report-session'
 import { resultSummary } from '../core/features/reporting/summary'
 import type { TestPage } from '../core/features/reporting/repository'
@@ -167,7 +169,7 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
     run: (args: Args, flows: NativeFlows, person: Operator, ctx: ToolContext) => Promise<unknown>
   }
   // Published reports do not depend on the draft graph or its contents.
-  const publishedRead = (spec: Spec) => spec.readOnly && ['history', 'results', 'audience', 'payment_outcomes', 'response_context'].includes(spec.verb)
+  const publishedRead = (spec: Spec) => spec.readOnly && ['history', 'results', 'audience', 'payment_outcomes', 'payment_period', 'response_context'].includes(spec.verb)
   const make = (spec: Spec): ToolDefinition => ({
     name: `pencil.flows.${spec.verb}`, title: spec.title, description: spec.description,
     scope: spec.scope ?? (spec.readOnly ? 'pencil.flows.read' : 'pencil.flows.write'), readOnly: Boolean(spec.readOnly),
@@ -290,6 +292,8 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
       },
       run: (args, _flows, person, ctx) =>
         services.payments.support(person.workspaceId, person.id, String(args.supportCode), paymentAccess(ctx)) }),
+    make({ ...periodRead, classes: ['sensitive'],
+      run: (args, _flows, person, ctx) => readPeriodForAgent(services, person.workspaceId, args as { selection: PeriodSelection; continuation?: string }, ctx) }),
     make({ ...contextRead, classes: ['sensitive'],
       run: (args, _flows, person, ctx) => readContext(services, person.workspaceId, args as ContextQuery, ctx) }),
     make({ ...audienceRead, run: (args, _flows, person, ctx) => audience(services, person.workspaceId, args, ctx) }),

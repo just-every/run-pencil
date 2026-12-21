@@ -88,6 +88,18 @@
       ]
     },
     {
+      "name": "pencil.flows.payment_period",
+      "scope": "pencil.movements.read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PAY-001",
+        "PAY-005"
+      ]
+    },
+    {
       "name": "pencil.flows.response_context",
       "scope": "pencil.responses.read",
       "readOnly": true,
@@ -1126,6 +1138,33 @@
           "facts": {
             "measure": 1,
             "kind": "payment_attempt"
+          }
+        }
+      ]
+    },
+    {
+      "id": "payment-period",
+      "tool": "pencil.flows.payment_period",
+      "args": {
+        "selection": {
+          "flowId": {
+            "$from": "create",
+            "pointer": "/id"
+          },
+          "revisionId": {
+            "$from": "publish",
+            "pointer": "/revision/id"
+          },
+          "period": "2026-02",
+          "mode": "test"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "payment_period"
           }
         }
       ]
