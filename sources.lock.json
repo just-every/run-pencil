@@ -853,7 +853,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "3ed499af2b41143ad0c0ec99b27eff2321bb1562fa7b5e56836ff32c2d23d71b",
+      "sha256": "3fb19aa987f49580055c210b77528d293be31218f4b95e20f88923fbb03399e8",
       "executable": false
     },
     "CLAIMS.md": {
@@ -1033,7 +1033,7 @@
       "executable": false
     },
     "docs/guide/agents.md": {
-      "sha256": "8ab143516aa95e2b6b2eeb1ce41a4e084a06473010751a534c83c3f29a7444e4",
+      "sha256": "b87fcfcd7f02f28d25042ad4c5e2cf0529c874ae65f091fe4a89d5480f265bbf",
       "executable": false
     },
     "docs/guide/analysis.md": {
@@ -1525,11 +1525,11 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "abcd58346db5f79a5b80bad0a2e01cf6c0fdf3458662d8a906ccae243b5fad51",
+      "sha256": "0301d55ac59483d6bd4069738051b48b5c4aefd9af903f781d5c73bc9df7be87",
       "executable": false
     },
     "package.json": {
-      "sha256": "4eabe3ce87f2636ae482eb11b7368585f3ad3ceb241f35305ef876020525e6a3",
+      "sha256": "d4f7d2241796035788c0e33d3ca1dc0af20925b417a9faac8d468601d7eb2e46",
       "executable": false
     },
     "playwright.admission.config.ts": {
@@ -1585,11 +1585,11 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "9c931d5da7a28da03a8328f0f4b705372db70bd0dc3f456d03366717826ed3fd",
+      "sha256": "36ae39f752b40b11b923a8c2dd8e62c806f133308b5c00246892022d1d52dbaf",
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "3d9ec64855c147b1d61e52aeaa4ecc4fd6fbc9bce9c116956b02f6a5447f31c0",
+      "sha256": "92f4311ab5b9e31a9e5a0bbb6480b40ae3af533aa16b83c02cb6fce226216b90",
       "executable": false
     },
     "rer-project.json": {
@@ -2669,7 +2669,7 @@
       "executable": false
     },
     "scripts/release-upgrade-inputs.mjs": {
-      "sha256": "29fb7f046bc1edd6b34e14d9417ee26f2b8b2e26027e0c78dc09f0001b3cef20",
+      "sha256": "f9d92ad297b6e0cc385853be690ab9554775261022697cee3fc1f2a79504a619",
       "executable": false
     },
     "scripts/response-context-undo.check.mjs": {
@@ -2761,7 +2761,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "b76e997ca61ad75dd64dc8b5d529ccfadb45c80ef17352ca9641cdd68204e972",
+      "sha256": "7ec053f6632fdb6ae040bb18aa73c519d3c01e0aa5020d9f47b5ff03d977d0d1",
       "executable": false
     },
     "src/agent-door/audience-tools.ts": {

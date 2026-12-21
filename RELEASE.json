@@ -1,42 +1,30 @@
 {
-  "version": "0.7.35",
-  "previousVersion": "0.7.34",
+  "version": "0.7.36",
+  "previousVersion": "0.7.35",
   "date": "2026-12-21",
   "contractChanges": {
     "PAY-005": {
       "change": "changed",
-      "summary": "Check linked Stripe orders even after a busy previous day.",
-      "was": "Only the owner could compare and previous-day charges shared the window limit.",
-      "now": "Explicit delegated checks isolate one publication and return private differences. Previous-day charges have a separate budget for timing evidence."
-    },
-    "BASE-AGENT-002": {
-      "change": "changed",
-      "summary": "The sensitive movement read permits an explicit Stripe comparison.",
-      "was": "A delegated period read only returned local figures.",
-      "now": "The same delegation can request a provider comparison under current policy and consent. Default calls stay local and cross-form comparison stays with the owner."
-    },
-    "BASE-AGENT-013": {
-      "change": "changed",
-      "summary": "Discover the comparison on the installed period tool.",
-      "was": "The period schema described local paging only.",
-      "now": "The installed schema and instructions describe compare and linked differences. Discovery policy is unchanged."
+      "summary": "An agent can find a buyer’s orders and request a refund.",
+      "was": "Refunds were owner-only, and an agent could look up a payment only by its support code.",
+      "now": "The owner can delegate an exact order lookup and refund requests through two new grants. The signed money policy decides each refund, and the standard rule sends each one to the owner."
     }
   },
   "proseChanges": [
     {
       "document": "README.md",
-      "section": "Payment reads for managers",
+      "section": "Payment reads and refund requests for managers",
       "date": "2026-12-21",
       "change": "changed",
-      "summary": "Check installed discovery and earlier grants before adoption.",
-      "was": "The guide described local period reads only.",
-      "now": "The catalogue explains how to request and interpret linked comparisons and points to the versioned operating procedure.",
-      "ownerAction": "Review all unexpired movement grants for explicit provider reads before switching."
+      "summary": "Find a buyer’s order and refund it.",
+      "was": "The guide described payment reads only.",
+      "now": "The catalogue explains both tools, their grants, when they are listed and what to settle before undo.",
+      "ownerAction": "Check the money rule in the signed policy before granting pencil.refunds.write."
     }
   ],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "publicReleaseNotes": "A delegated manager can ask pencil.flows.payment_period to compare linked Stripe orders for one publication in the connected mode and a UTC day or month. Send compare: \"stripe\" with selection and no continuation. Check providerComparison.status and each private order label. A $4 refund assigned to different orders produces two differences even when both nets are $15. Omit compare to stay local. Only the owner can compare across forms. The check uses current Stripe status and creation dates. It covers up to 2,000 local movements and 20 pages of up to 100 objects per list per pass. Window charges, window refunds and any previous-day timing evidence have separate limits. Incomplete or interrupted reads give no comparison. Test mode is simulated. A match cannot establish settlement, revenue or payout. No new scope, write or migration.",
-  "agentUpdateInstructions": "An unexpired pencil.movements.read grant can predate the tool itself and now permit an explicit Stripe read under current policy and consent. Before switching, inventory all unexpired grants, consents, retirements and approvals. Check the installed guide, OAuth resource metadata and fresh MCP tools/list at the intended origin separately from the reported installation version. Stop issuance, verify Business Stop adopted at Pencil and local Pause, isolate ingress, stop timers and drain. A per-token retirement can return HTTP 404 (unsupported) and remain pending while a page completes. Treat unresolved grants as usable until their actual expiry or verified enforcement. Stop and Pause do not revoke them. Only the owner decides whole-agent withdrawal and Resume. Named approvers decide pending requests. Back up stores, ledger and settings. Rehearse on an empty restore. Switch Worker and client together, verify both stops and refresh discovery under authorized conditions before use. For undo repeat these precautions and discard partials and continuations. Restore v0.7.34 Worker and client on the same stores. Keep 0092, matching archive tools, decisions, erasures and payment evidence. v0.7.34 can ignore compare and return not_checked, which proves nothing about Stripe. Never rewind data, replay events or move money for undo."
+  "publicReleaseNotes": "A support agent can finish a refund or receipt request. pencil.flows.buyer_orders finds one buyer's orders by the exact address they gave or their support code, with items, dates, state and what can still be refunded. pencil.flows.refund_order asks for a full or partial refund through the same path the owner uses. It is in the money class: under the standard policy the owner approves each one at /agents, seeing the buyer, amount and reason first. An order that changed voids the request, and a lost Stripe reply can only repeat the same refund. Both need new grants, pencil.orders.find (sensitive) and pencil.refunds.write (money). No existing grant gains anything. An address match is not proof of identity, because anyone can type any address on a form. Refunds do not cancel subscriptions or write to the customer. No migration.",
+  "agentUpdateInstructions": "Switch the Worker and client together on the same stores. Check the installed guide, OAuth resource metadata and fresh MCP tools/list. If the signed policy has no rule for all of money or for everything else, refund_order is not listed and answers policy_unset until the owner adds one. Other tools are unaffected. Keep money on approval unless the owner has chosen a limit. Then the owner can delegate either grant on its own. The Stripe key needs write access to Refunds. For undo, stop agents. First decide or reject every held refund request and finish due erasures, because v0.7.35 cannot clear an address kept in a decided request. Then restore the v0.7.35 Worker and client on the same stores. Refunds already made stay made. Never repeat a refund to undo a release."
 }

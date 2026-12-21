@@ -1,10 +1,14 @@
 # Release notes
 
-## Unreleased
+## 0.7.36 — 2026-12-21
 
 A support agent can finish a refund or receipt request. pencil.flows.buyer_orders finds one buyer's orders by the exact address they gave or their support code, with items, dates, state and what can still be refunded. pencil.flows.refund_order asks for a full or partial refund through the same path the owner uses. It is in the money class: under the standard policy the owner approves each one at /agents, seeing the buyer, amount and reason first. An order that changed voids the request, and a lost Stripe reply can only repeat the same refund.
 
-Both need new grants, pencil.orders.find (sensitive) and pencil.refunds.write (money). No existing grant gains anything. If the signed policy has no rule for money or for everything else, refund_order answers policy_unset until the owner adds one. Other tools are unaffected. No migration. For undo restore the earlier Worker and client on the same stores. Refunds already made stay. Decide or reject held refund requests first, and erase people before the undo where due: the earlier version does not clear an address kept in a decided request.
+Both need new grants, pencil.orders.find (sensitive) and pencil.refunds.write (money). No existing grant gains anything. An address match is not proof of identity, because anyone can type any address on a form. Refunds do not cancel subscriptions or write to the customer. No migration.
+
+Switch the Worker and client together on the same stores. Check the installed guide, OAuth resource metadata and fresh MCP tools/list. If the signed policy has no rule for all of money or for everything else, refund_order is not listed and answers policy_unset until the owner adds one. Other tools are unaffected. Keep money on approval unless the owner has chosen a limit. Then the owner can delegate either grant on its own. The Stripe key needs write access to Refunds.
+
+For undo, stop agents. First decide or reject every held refund request and finish due erasures, because v0.7.35 cannot clear an address kept in a decided request. Then restore the v0.7.35 Worker and client on the same stores. Refunds already made stay made. Never repeat a refund to undo a release.
 
 ## 0.7.35 — 2026-12-21
 

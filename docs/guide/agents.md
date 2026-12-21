@@ -229,10 +229,10 @@ A code grants no access. Neither the code nor payment status proves identity, co
 
 ## Find a buyer’s order and refund it
 
-Customers who ask for a refund or a receipt rarely still have their support code. Two separate grants let a support agent finish these requests. Neither comes with any other payment, form, response or audience grant.
+Customers who ask for a refund or a receipt rarely still have their support code. Two separate grants let a support agent finish these requests. Neither comes with any other payment, form, response or audience grant. Both tools start with v0.7.36.
 
 - Sensitive **`pencil.orders.find`** finds one buyer’s orders.
-- **`pencil.refunds.write`** asks for a refund. It belongs to the **money** class, so company policy decides who approves it. Leave that class on approval unless the owner has chosen a limit. Limits are whole US dollars and each refund rounds up to the next one.
+- **`pencil.refunds.write`** asks for a refund. It belongs to the **money** class, so company policy decides who approves it. Leave that class on approval unless the owner has chosen a limit. Limits are whole US dollars and each refund rounds up to the next one. The tool is listed only when the policy has a rule for all of `money` or for `*`.
 
 1. Search with the exact address the customer wrote from, as your help desk received it, or with their code.
 
@@ -257,6 +257,8 @@ Customers who ask for a refund or a receipt rarely still have their support code
 If a refusal says that Stripe did not confirm, the amount stays reserved in `pendingRefundCents`. Wait a minute, search again and request **the same amount** with the new revision and a new key. Pencil repeats the original Stripe request, which cannot refund twice. Follow the message if it says to stop, and leave that order to the owner. Refunds never cancel a subscription, change an order or write to the customer.
 
 Audit keeps the order ID and dollar amount without the address. A held request also shows the address and reason to its approver. Erasing the order removes both from its refund decisions. Erasing the person also removes searches for their address.
+
+**Before returning to v0.7.35**, decide or reject every held refund request and finish due erasures. That version cannot clear an address kept in a decided request. Refunds already made stay made. Follow the [same-store procedure](../../OPERATIONS.md#let-an-agent-find-orders-and-request-refunds).
 
 ## Help a buyer stop
 
