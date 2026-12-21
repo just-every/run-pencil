@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.7.27 — 2026-12-21
+
+An email invitee can ask for one reminder after a private save or before leaving for Stripe. A save, address or pending payment alone gives no permission. The respondent can cancel from the invitation. A request replaces any scheduled invitation reminder.
+
+Use pencil.flows.resume_requests with pencil.audience.read and pencil.flows.send_resume_reminder with pencil.audience.write under the company’s external policy. Checkout also requires the owner and pencil.payments.read. The agent sees status without answers, addresses or private links. Only the invitee gets a link to the saved step or original checkout. Mail acceptance does not confirm delivery, completion or payment.
+
+Apply 0085_resume_reminders.sql before starting the new Worker. It creates an empty request table and does not authorize or queue email. To return to v0.7.26, pause agents and the timer, stop new requests, resolve approvals and drain attempts. Follow OPERATIONS.md to revoke reminder links and cancel outstanding requests. Keep migration 0085, the same stores, settings and migration-aware archive tools. Reconcile unknown attempts without resending.
+
 ## 0.7.26 — 2026-12-20
 
 A company agent with the sensitive pencil.responses.read grant can match selected answers from one released survey response. Use the original question IDs to connect the reason for leaving, request for help and email consent. A reported paying status does not verify payment. The first screen explains agent access. Private resume saves stay private. Restricted forms wait until verification controls are ready before accepting input.

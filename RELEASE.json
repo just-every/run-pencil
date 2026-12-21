@@ -1,31 +1,42 @@
 {
-  "version": "0.7.26",
-  "previousVersion": "0.7.25",
-  "date": "2026-12-20",
+  "version": "0.7.27",
+  "previousVersion": "0.7.26",
+  "date": "2026-12-21",
   "contractChanges": {
+    "PART-002": {
+      "change": "changed",
+      "summary": "Offer one optional reminder after saving.",
+      "was": "A private save emailed a return link.",
+      "now": "After saving to the invitation mailbox, the respondent can separately request or cancel a reminder. The private save remains available on its own terms."
+    },
+    "DIST-004": {
+      "change": "changed",
+      "summary": "Act on voluntary requests through the agent door.",
+      "was": "Agents could schedule invitation reminders at launch.",
+      "now": "A request replaces the scheduled invitation reminder. With audience access and external authorization an agent can queue one fixed email. The timer checks authority, eligibility and sending hours again."
+    },
     "RESP-005": {
       "change": "changed",
-      "summary": "Explain agent access before the first answer.",
-      "was": "The disclosure covered the team and configured services.",
-      "now": "The disclosure also covers selected answers, the invitation and permission needed for agent email, and private resume saves."
+      "summary": "Explain who sees a request.",
+      "was": "The form described private saves and follow-up consent.",
+      "now": "Respondents learn that the team sees their request and status and how to withdraw it."
     },
-    "LEDG-001": {
+    "PAY-001": {
       "change": "changed",
-      "summary": "Match answers by response on one publication.",
-      "was": "Agents could read question summaries without a response-level join.",
-      "now": "With pencil.responses.read and sensitive policy approval, agents can match selected answers on released native responses. Existing grants alone cannot do this."
-    },
-    "PROG-004": {
-      "change": "changed",
-      "summary": "Start a feedback follow-up without a score.",
-      "was": "Agents could assign existing score items. Missing email proposals lacked a reason.",
-      "now": "Agents can assign a released request with a deadline, inspect blockers and read the recorded outcome. Only a person can confirm contact."
+      "summary": "Return to an unfinished checkout.",
+      "was": "An agent could not act on requests to resume payment.",
+      "now": "The owner must also grant pencil.payments.read. Only the original live checkout can be reopened. The reminder cannot create a charge or change the order."
     }
   },
   "proseChanges": [],
   "extensionPointChanges": [],
-  "migrations": [],
+  "migrations": [
+    {
+      "id": "0085_resume_reminders.sql",
+      "buyerSteps": "Apply 0085_resume_reminders.sql before starting the new Worker. It creates an empty request table and does not authorize or queue email."
+    }
+  ],
   "breaking": false,
-  "publicReleaseNotes": "A company agent with the sensitive pencil.responses.read grant can match selected answers from one released survey response. Use the original question IDs to connect the reason for leaving, request for help and email consent. A reported paying status does not verify payment. The first screen explains agent access. Private resume saves stay private. Restricted forms wait until verification controls are ready before accepting input. Start an assigned follow-up without a score rule. Check current permission, reviewBlocker and nextAction before requesting the fixed email. Only an eligible email invitee who gave permission can receive it. Mail acceptance leaves delivery unconfirmed. Only a person can record contact. Existing Results and queue grants retain their limits.",
-  "agentUpdateInstructions": "No migration is needed from v0.7.25. Grant only the required scopes. To roll back, pause agents and the minute timer, settle pending work and revoke the new access. Restore v0.7.25 with the scoreless inbox change from 5d2e1a4 on the same stores. Preserve private settings, history, erasures, opt-outs and delivery state. Inspect open and closed work and reconcile uncertain attempts without replay before resuming."
+  "publicReleaseNotes": "An email invitee can ask for one reminder after a private save or before leaving for Stripe. A save, address or pending payment alone gives no permission. The respondent can cancel from the invitation. A request replaces any scheduled invitation reminder. Use pencil.flows.resume_requests with pencil.audience.read and pencil.flows.send_resume_reminder with pencil.audience.write under the company’s external policy. Checkout also requires the owner and pencil.payments.read. The agent sees status without answers, addresses or private links. Only the invitee gets a link to the saved step or original checkout. Mail acceptance does not confirm delivery, completion or payment.",
+  "agentUpdateInstructions": "Apply 0085_resume_reminders.sql before starting the new Worker. It creates an empty request table and does not authorize or queue email. To return to v0.7.26, pause agents and the timer, stop new requests, resolve approvals and drain attempts. Follow OPERATIONS.md to revoke reminder links and cancel outstanding requests. Keep migration 0085, the same stores, settings and migration-aware archive tools. Reconcile unknown attempts without resending."
 }

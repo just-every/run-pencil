@@ -853,7 +853,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "eadab64108428c0808837065f5bf1b8881d21b8fbe6a37c80c562be10444e869",
+      "sha256": "8581e681e16044437612bc27329c76ebc63b3d66440d075b687f582a43f3d617",
       "executable": false
     },
     "CLAIMS.md": {
@@ -1129,7 +1129,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "5a71db96c81fa4f3138adea354fc10dbcd2f44e4718d32c92c60899ef80eebf7",
+      "sha256": "6ce1cac495231b3d9b027835da3c7be3354a2da5be6256bd9e6eb607fd849a7d",
       "executable": false
     },
     "migrations/core/0000_seeded_flowly_data_spine.sql": {
@@ -1497,11 +1497,11 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "8866c01a89d8301ddbf5f47d421cdb9bdc02b6decb475e1cd1019db636db8ab6",
+      "sha256": "dd45a165cc7f28a1341b4e650b7177537cf2a3b3c4927f2593c53e734b47e4ad",
       "executable": false
     },
     "package.json": {
-      "sha256": "3954ba040d9b567dfbb1053c2497ade669f3665c699136781847ae7f238ab16c",
+      "sha256": "5580667b6a473a7fa481e983e5f9a5244e1376f692e68b9937450462134308fb",
       "executable": false
     },
     "playwright.admission.config.ts": {
@@ -1561,7 +1561,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "ed22a6878d8db186c9180d6abd83435a7f87e74504359548a13630a8c37e35a8",
+      "sha256": "4ebfd4752da25589447a3ade3009ce2b179e482b47b3e90083844ca32dc9f506",
       "executable": false
     },
     "rer-project.json": {
@@ -2617,7 +2617,7 @@
       "executable": false
     },
     "scripts/release-upgrade-inputs.mjs": {
-      "sha256": "e64c7f329a18539a40fc8583e8770cba4afe930673096020b4797a5f96113855",
+      "sha256": "ada2920f3360f6500b84ab400585958695888d5058b5a6d5d0771802dc87f3d5",
       "executable": false
     },
     "scripts/run-browser-checks.mjs": {
@@ -2705,7 +2705,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "c3e98347ba68a5d1ab6b457157f68d95495759f6da9129b66ed87262c47569d1",
+      "sha256": "2aaaed3b88054ca671af33a6c8daa3c2dfcb8f81b7773392d1db7e9d423f564d",
       "executable": false
     },
     "src/agent-door/audience-tools.ts": {

@@ -36,7 +36,7 @@ To withdraw this capability, pause agents, stop the minute timer and settle pend
 
 ## Withdraw requested reminders
 
-Candidate checked at 2026-12-21T00:35:06Z. Run `pnpm run build` and `pnpm test resume-reminders.emitted` to exercise the [voluntary reminder](docs/guide/agents.md#help-someone-finish-a-form-or-checkout) with signed synthetic policy and intercepted mail and Stripe requests.
+When upgrading from v0.7.26, apply `0085_resume_reminders.sql` before starting the Worker. It leaves existing saves and payments alone. Check the invitation mailbox, sending window, sponsorship and external policy before enabling dispatch. Run `pnpm run build` and `pnpm test resume-reminders.emitted` to exercise the [voluntary reminder](docs/guide/agents.md#help-someone-finish-a-form-or-checkout) with signed synthetic policy and intercepted mail and Stripe requests.
 
 For same-store undo, pause agents in `/agents`, stop the minute timer, reject outstanding proposals, revoke the associated Business consent, stop new requests and drain running attempts. Back up the installation. In the same database, revoke remaining reminder links and cancel unattempted requests. Keep attempted outcomes for reconciliation.
 
