@@ -9037,7 +9037,7 @@
       "executable": false
     },
     "tests/e2e/calculations.spec.ts": {
-      "sha256": "ccf30d65fa33e0e3da7ed70336e0c422ba0d4cec43e1db1ac7197e048d4a4c42",
+      "sha256": "ba4601b9bfe976b4d6fe271c3a52c1b22eabf4307027a94ebdddf2891b90af40",
       "executable": false
     },
     "tests/e2e/chat-settings-proof.ts": {
