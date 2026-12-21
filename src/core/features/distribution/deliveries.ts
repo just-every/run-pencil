@@ -69,7 +69,7 @@ export class MailDeliveries {
       const next = nextSendingInstant(now, delivery)
       if (next > now) { await this.db.prepare("UPDATE mail_deliveries SET available_at = ?, updated_at = ? WHERE id = ? AND status = 'pending'").bind(next, now, id).run(); return null }
     }
-    const authority = delivery.job ? await invitationAuthority(this.db, this.trust, delivery.operation, delivery.flowId,
+    const authority = delivery.job ? await invitationAuthority(this.db, this.trust, delivery.operation, delivery.workspaceId, delivery.flowId,
       delivery.revisionId, delivery.sponsor, request, delivery) : null
     if (delivery.job && !authority) {
       // A simultaneous timer must not cancel a call still executing at the door.
@@ -111,13 +111,15 @@ export class MailDeliveries {
           JOIN invitation_launches l ON l.id=p.launch_id
           JOIN flow_revisions r ON r.id = p.revision_id JOIN flows f ON f.id = r.flow_id WHERE p.id = mail_deliveries.participant_id
           AND l.id=? AND p.email_snapshot IS ? AND p.token=?
+          AND json_extract(l.policy_json,'$.job') IS ? AND l.actor_operator_id IS ?
+          AND json_extract(l.policy_json,'$.agentOperation') IS ? AND p.revision_id=?
           AND c.opted_out_at IS NULL AND (COALESCE((SELECT json_extract(policy_json,'$.channel') FROM invitation_launches WHERE id=p.launch_id),'email')!='sms' OR (c.mobile IS NOT NULL AND c.sms_consent_at IS NOT NULL AND c.sms_stopped_at IS NULL AND c.mobile=c.sms_consent_mobile AND c.mobile=COALESCE(mail_deliveries.sms_mobile, (SELECT invitation.sms_mobile FROM mail_deliveries invitation WHERE invitation.participant_id=p.id AND invitation.kind='invitation'), p.sms_mobile_snapshot))) AND p.token IS NOT NULL AND f.status IN ('open', 'closed') AND r.admission_closed_at IS NULL
           AND (r.deadline_at IS NULL OR r.deadline_at > ?)
           AND ${collectorOpen.sql}
           AND (r.target_completed_responses IS NULL OR (SELECT count(*) FROM responses admitted WHERE admitted.revision_id = r.id AND ${admittedResponseSql('admitted')}) < r.target_completed_responses) AND p.delivery_status != 'bounced'
           AND (mail_deliveries.kind = 'invitation' OR (p.delivery_status = 'sent' AND p.response_status != 'completed'))
           AND ${currentRecipient('r')} AND ${senderActive})`)
-        .bind(now, now, now, now, id, delivery.attempts, now, now, ...(authority?.values ?? []), delivery.launchId, delivery.email, delivery.token, now, ...collectorOpen.params),
+        .bind(now, now, now, now, id, delivery.attempts, now, now, ...(authority?.values ?? []), delivery.launchId, delivery.email, delivery.token, delivery.job, delivery.sponsor, delivery.operation, delivery.revisionId, now, ...collectorOpen.params),
       this.db.prepare(`INSERT INTO mail_delivery_attempts (id, delivery_id, ordinal, event, created_at)
         SELECT ?, id, attempts, 'started', ? FROM mail_deliveries WHERE id = ? AND status = 'sending' AND attempts = ? AND last_attempt_at = ?
         AND NOT EXISTS (SELECT 1 FROM mail_delivery_attempts WHERE delivery_id = ? AND ordinal = ? AND event = 'started')`)

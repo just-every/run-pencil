@@ -61,7 +61,7 @@ contract(['AUD-003','DIST-003','LEDG-001','RESP-005'], 'one scoped invitation jo
     const page = await door.request('/i/' + invitationToken, { headers: { Accept: 'text/html' } })
     expect(page.status).toBe(200)
     const html = await page.text()
-    expect(html.includes('match a submitted response to the invitation')).toBe(true)
+    expect(html.includes('data-disclosure="agent-access"')).toBe(true)
     expect(html.includes(reference) || html.includes(mail[0].to)).toBe(false)
     const base = '/api/public/flows/' + form.slug
     const session = await api(base + '/sessions', { source: 'direct', deviceClass: 'desktop', invitationToken })
@@ -213,5 +213,36 @@ contract(['AUD-006','DIST-004'], 'held invitations and their reminders check pub
     expect(mail.length).toBe(6)
     expect((await invite({ ...fresh, idempotency_key: randomUUID() })).status).toBe(401)
     expect((await api(contacts)).length).toBe(6)
+  } finally { await worker.runtime.dispose() }
+}, 60000)
+
+contract(['AUD-006','DIST-004'], 'manager renewal preserves the job but re-pairing cannot revive old authority', async () => {
+  const { worker, api, door, mail, proposal, invite, status, tick } = await fixture()
+  try {
+    const clock = (offset: number) => new Date(Date.now() + offset * 3600000).toISOString().slice(11, 16)
+    await api('/api/app/workspace', { timeZone: 'UTC', sendingWindowStart: clock(-2), sendingWindowEnd: clock(2), reminderDelayHours: 0 }, 'PUT')
+    const manager = (consent = randomUUID()) => accessToken(door, { client_id: 'rer-business', consent })
+    const args = proposal('renew@example.test', true)
+    const ref = args.recipient.reference
+    const original = randomUUID()
+    expect((await invite(args, await manager(original))).result.structuredContent.invited).toBe(1)
+    await worker.link(2)
+    await door.adopt(autonomousPolicy(), { revision: door.revision })
+    expect(await status(ref, await manager())).toMatchObject({ reminder: 'pending' })
+    const second = proposal('other@example.test', true)
+    await invite(second, await manager())
+    await door.adopt(autonomousPolicy(), { revision: door.revision, revoked: { agents: [], consents: [original] } })
+    expect(await status(ref, await manager())).toBeUndefined()
+    await tick()
+    expect(mail.map(row => row.to)).toEqual(['renew@example.test','other@example.test','other@example.test'])
+    await door.adopt(autonomousPolicy(), { revision: door.revision })
+    expect(await status(ref, await manager())).toBeUndefined()
+    const last = proposal('final@example.test', true)
+    await invite(last, await manager())
+    await worker.link(3, true)
+    await worker.repair()
+    await tick()
+    expect({ deliveries: mail.length, inherited: !!await status(last.recipient.reference, await manager()) })
+      .toEqual({ deliveries: 4, inherited: false })
   } finally { await worker.runtime.dispose() }
 }, 60000)

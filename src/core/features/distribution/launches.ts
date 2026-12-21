@@ -1,5 +1,5 @@
 import type { Trust } from '../../../base/agent-door/types'
-import { invitationAuthority, fingerprint, newContact, invitationJob, type NewInvitation } from './invitation-jobs'
+import { jobScope, type Delegation, type JobScope, invitationAuthority, fingerprint, newContact, invitationJob, type NewInvitation } from './invitation-jobs'
 import { smsDeliveryMobile } from './deliveries'
 import { deliveryRetryAction, smsRefusal, smsRefusalReason } from '../sms'
 import { candidateOutcome, revisionOpen } from './eligibility'
@@ -14,13 +14,16 @@ import { contactLimits } from './contact-model'
 type LaunchRow={id:string;revisionId:string;commandKey:string;resumeEnabled:number;collectorId:string|null}
 export class InvitationLaunches {
   constructor(private readonly db: D1Database, private readonly policies: DistributionPolicies = defaultDistributionPolicies, private readonly collectors: CollectorService, private readonly mailAvailable = true, private readonly trust: () => Trust | null = () => null) {}
-  job(workspaceId: string, flowId: string, revisionId: string, job: string) {
-    return invitationJob(this.db, workspaceId, flowId, revisionId, job)
+  scope(workspaceId: string, sponsor: string, actor: Delegation, flowId: string, revisionId: string, reference: string) {
+    return jobScope(this.db, this.trust(), workspaceId, sponsor, actor, flowId, revisionId, reference)
+  }
+  job(workspaceId: string, flowId: string, revisionId: string, sponsor: string, scope: JobScope) {
+    return invitationJob(this.db, workspaceId, flowId, revisionId, sponsor, scope)
   }
   async inviteNew(workspaceId: string, flowId: string, revisionId: string, request: NewInvitation) {
     const { actor, recipient } = request
     const contact = newContact(recipient)
-    const authority = await invitationAuthority(this.db, this.trust, actor.operationId, flowId, revisionId, actor.for.id, request)
+    const authority = await invitationAuthority(this.db, this.trust, actor.operationId, workspaceId, flowId, revisionId, actor.for.id, request)
     if (!authority) throw new ConflictError('Refresh the invitation authorization.')
     return this.launch({ workspaceId, flowId, operatorId: actor.for.id, commandKey: 'agent:' + actor.operationId,
       contactIds: [ulid()], channel: 'email', agent: { ...actor, revisionId, contactVersion: new Date().toISOString(),

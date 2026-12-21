@@ -51,6 +51,13 @@ export async function signedWorker(outbound: (request: Request) => Promise<Respo
     await link(1)
     await door.adopt(autonomousPolicy())
     return { door, api, link, email, get runtime() { return runtime },
+      async repair() {
+        // Simulate provisioning a fresh pairing over the retained stores.
+        const db = await runtime.getD1Database('DB')
+        await db.prepare('DELETE FROM bs_settings').run()
+        await link(1)
+        await door.adopt(autonomousPolicy(), { revision: door.revision })
+      },
       async restart() { runtime = await runtime.restart() } }
   } catch (error) { await runtime.dispose(); throw error }
 }

@@ -1,42 +1,48 @@
 {
-  "version": "0.7.27",
-  "previousVersion": "0.7.26",
+  "version": "0.7.28",
+  "previousVersion": "0.7.27",
   "date": "2026-12-21",
   "contractChanges": {
-    "PART-002": {
+    "AUD-004": {
       "change": "changed",
-      "summary": "Offer one optional reminder after saving.",
-      "was": "A private save emailed a return link.",
-      "now": "After saving to the invitation mailbox, the respondent can separately request or cancel a reminder. The private save remains available on its own terms."
+      "summary": "Enroll a new recipient under external policy.",
+      "was": "Agents needed a contact ID.",
+      "now": "An explicitly authorized mailbox must be new and pass the exclusion check."
     },
-    "DIST-004": {
+    "AUD-005": {
       "change": "changed",
-      "summary": "Act on voluntary requests through the agent door.",
-      "was": "Agents could schedule invitation reminders at launch.",
-      "now": "A request replaces the scheduled invitation reminder. With audience access and external authorization an agent can queue one fixed email. The timer checks authority, eligibility and sending hours again."
+      "summary": "Track one invitation.",
+      "was": "Launches used a command key.",
+      "now": "An opaque reference also identifies one job within its original delegation and publication."
+    },
+    "AUD-006": {
+      "change": "changed",
+      "summary": "Recheck the original authority.",
+      "was": "Delivery checked eligibility and opt-out.",
+      "now": "A changed contact, publication, pairing or loss of sponsor or original permission stops new-recipient mail."
+    },
+    "DIST-003": {
+      "change": "changed",
+      "summary": "Invite without contact prefill.",
+      "was": "Agents could invite existing contacts.",
+      "now": "Agents can invite a new counterparty with a separate reminder choice and read the outcome."
     },
     "RESP-005": {
       "change": "changed",
-      "summary": "Explain who sees a request.",
-      "was": "The form described private saves and follow-up consent.",
-      "now": "Respondents learn that the team sees their request and status and how to withdraw it."
-    },
-    "PAY-001": {
-      "change": "changed",
-      "summary": "Return to an unfinished checkout.",
-      "was": "An agent could not act on requests to resume payment.",
-      "now": "The owner must also grant pencil.payments.read. Only the original live checkout can be reopened. The reminder cannot create a charge or change the order."
+      "summary": "Explain invitation matching.",
+      "was": "The disclosure described agent access to selected answers.",
+      "now": "It also explains that agents can match released responses to invitations and that links can be forwarded."
     }
   },
   "proseChanges": [],
   "extensionPointChanges": [],
   "migrations": [
     {
-      "id": "0085_resume_reminders.sql",
-      "buyerSteps": "Apply 0085_resume_reminders.sql before starting the new Worker. It creates an empty request table and does not authorize or queue email."
+      "id": "0086_invitation_jobs.sql",
+      "buyerSteps": "Apply 0086_invitation_jobs.sql before starting the Worker. Check prior exclusions separately because Pencil cannot reconstruct addresses erased before this upgrade."
     }
   ],
   "breaking": false,
-  "publicReleaseNotes": "An email invitee can ask for one reminder after a private save or before leaving for Stripe. A save, address or pending payment alone gives no permission. The respondent can cancel from the invitation. A request replaces any scheduled invitation reminder. Use pencil.flows.resume_requests with pencil.audience.read and pencil.flows.send_resume_reminder with pencil.audience.write under the company’s external policy. Checkout also requires the owner and pencil.payments.read. The agent sees status without answers, addresses or private links. Only the invitee gets a link to the saved step or original checkout. Mail acceptance does not confirm delivery, completion or payment.",
-  "agentUpdateInstructions": "Apply 0085_resume_reminders.sql before starting the new Worker. It creates an empty request table and does not authorize or queue email. To return to v0.7.26, pause agents and the timer, stop new requests, resolve approvals and drain attempts. Follow OPERATIONS.md to revoke reminder links and cancel outstanding requests. Keep migration 0085, the same stores, settings and migration-aware archive tools. Reconcile unknown attempts without resending."
+  "publicReleaseNotes": "A sponsored agent can invite one authorized new recipient to an open form and follow the invitation through a completed response. The company’s external policy applies to a new counterparty. Choose a scheduled reminder only with separate permission. Use pencil.flows.invite with pencil.audience.write, a private recipient and a random reference. Check delivery and completion with pencil.flows.audience and pencil.audience.read. Add pencil.responses.read to select released answers by reference with pencil.flows.response_context. A match establishes neither identity nor permission for later contact.",
+  "agentUpdateInstructions": "Apply 0086_invitation_jobs.sql before starting the Worker. Check prior exclusions separately because Pencil cannot reconstruct addresses erased before this upgrade. For same-store return to v0.7.27, follow OPERATIONS.md to stop writers, revoke authority and cancel pending deliveries. Keep 0086, the stores, exclusions and updated archive tools. Keep contact changes and erasures on migration-aware code. Never replay an uncertain attempt."
 }

@@ -853,7 +853,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "8581e681e16044437612bc27329c76ebc63b3d66440d075b687f582a43f3d617",
+      "sha256": "17efbd92c6f557f9421db68fa9aaea245b6d583bf70c11894fb79daa4682c6db",
       "executable": false
     },
     "CLAIMS.md": {
@@ -1033,7 +1033,7 @@
       "executable": false
     },
     "docs/guide/agents.md": {
-      "sha256": "fba11ee6034a75b1c3e71421f34e2c015a4225a045b924fad42b83fd57ee3c4f",
+      "sha256": "1b38ea157d5433299ba72b1abfd507d7f3e28539726101fbac0a23f86d522e9a",
       "executable": false
     },
     "docs/guide/analysis.md": {
@@ -1129,7 +1129,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "c93f1dfa9be3dc5da17c3e52b44428b113e09e319c3a3433bf9da8248ea26d02",
+      "sha256": "3251c1bbd7b1616d7e715e758160e6ca9c0d67e57b7357ea4487a9a3bde3015a",
       "executable": false
     },
     "migrations/core/0000_seeded_flowly_data_spine.sql": {
@@ -1485,7 +1485,7 @@
       "executable": false
     },
     "migrations/core/0086_invitation_jobs.sql": {
-      "sha256": "69971917e88a7e6d8a4e194ef3dac5865031fe4c5c3b586dcd9e5a72c1cfd2d8",
+      "sha256": "022d08371090070dfbfffc10d6fc8a57276181622fefbe172682b29c547f087d",
       "executable": false
     },
     "migrations/released-rewrites.json": {
@@ -1501,11 +1501,11 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "16432b56cb9a4c9fc45533023bc8c1bcafaa93ecb873f480877a40fbc2c9a935",
+      "sha256": "51b7150065048717cdf47fc749089387692b47206f80547bcd7fc57cb1db8e4f",
       "executable": false
     },
     "package.json": {
-      "sha256": "5580667b6a473a7fa481e983e5f9a5244e1376f692e68b9937450462134308fb",
+      "sha256": "ba70a730b6652bb9e899b93bfa5e865d2e6abb0824d8bbc0962e9b0542dd67cf",
       "executable": false
     },
     "playwright.admission.config.ts": {
@@ -1565,7 +1565,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "4ebfd4752da25589447a3ade3009ce2b179e482b47b3e90083844ca32dc9f506",
+      "sha256": "c4c09eb8c3eacd2e48cac77548580077b9a8e4587143e57aa3bda7eceb2b5f91",
       "executable": false
     },
     "rer-project.json": {
@@ -1801,7 +1801,7 @@
       "executable": false
     },
     "scripts/deployment-data-custody-replay.check.mjs": {
-      "sha256": "f080eebef135b294d4747990302fe9f7420ebb36ace8b48b2051906332c83ce8",
+      "sha256": "5dec3fb516fca10f3bbc7b5655e677f8d6a0b95f6ffa5c7ae9cdf4c2033c7a69",
       "executable": false
     },
     "scripts/deployment-data-dev.check.mjs": {
@@ -1877,7 +1877,7 @@
       "executable": false
     },
     "scripts/deployment-data-policy.mjs": {
-      "sha256": "b7e11275d19232d0763ee2c635492dd10071a27865009e80bc954bc4e256d840",
+      "sha256": "778013f0d21f86f0779ea9b0a0fb285ba8f2406c2e8e69356bb41ddd1b6814a8",
       "executable": false
     },
     "scripts/deployment-data-pre-device-proof.mjs": {
@@ -2621,7 +2621,7 @@
       "executable": false
     },
     "scripts/release-upgrade-inputs.mjs": {
-      "sha256": "ada2920f3360f6500b84ab400585958695888d5058b5a6d5d0771802dc87f3d5",
+      "sha256": "3f6a4ba65d1786e6afafa2db565c461daaf739db63230b357f665b31bd8e927c",
       "executable": false
     },
     "scripts/run-browser-checks.mjs": {
@@ -2709,15 +2709,15 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "2aaaed3b88054ca671af33a6c8daa3c2dfcb8f81b7773392d1db7e9d423f564d",
+      "sha256": "960da8ba79b5c9db4499ea7981351377d9309c0b1478ace5da4cb6448999d57d",
       "executable": false
     },
     "src/agent-door/audience-tools.ts": {
-      "sha256": "2cab74a1924556f921155d66ca16fb21e7f5acd984b9c4055a768638b7e26566",
+      "sha256": "457f51e03638028cdc0b5e8a36bd7254fb694a6a1fbaba9c35ead30ea61a8f07",
       "executable": false
     },
     "src/agent-door/flow-tools.ts": {
-      "sha256": "cff374f73d305212ebe9076122808f8d604924dec83068f4f69703fe8d702e42",
+      "sha256": "5ee1990b81c329eff46da24648601aaf5b689775f79501d5ee498eeb45ebcdf9",
       "executable": false
     },
     "src/agent-door/follow-up-tools.ts": {
@@ -2741,7 +2741,7 @@
       "executable": false
     },
     "src/agent-door/response-context.ts": {
-      "sha256": "2f1a138c6ea53266b42761352302b03e8f89068ebb97bf5471b40fda68a62544",
+      "sha256": "73afb00aa47c3c99bca4b78e6aeeefd8b03d991cc60516da8d1eeafbe7ce6e81",
       "executable": false
     },
     "src/agent-door/resume-tools.ts": {
@@ -5905,7 +5905,7 @@
       "executable": false
     },
     "src/core/features/distribution/deliveries.ts": {
-      "sha256": "132e2da72755e1b1871b9c5797e25306b8a159ac361e74596ba87bcd76934dcc",
+      "sha256": "3bed22532a936f2b160f6edee55c5f59b2ce9af2b70329be0aa49dca5b356643",
       "executable": false
     },
     "src/core/features/distribution/dispatcher.ts": {
@@ -5913,7 +5913,7 @@
       "executable": false
     },
     "src/core/features/distribution/eligibility.ts": {
-      "sha256": "e3c689d87330ec6a580584a3ea5542f42bf39a3e71f0a09d10f886c1bfd7f817",
+      "sha256": "49a06ce4574a8146b8a37a1f34809d5aaf72343f6487c62f8ddf13effa250b71",
       "executable": false
     },
     "src/core/features/distribution/erasure.ts": {
@@ -5933,11 +5933,11 @@
       "executable": false
     },
     "src/core/features/distribution/invitation-jobs.ts": {
-      "sha256": "1325a566551f6ac99359cdf4f0de70543ec00a3cb7e60aac9b8afb9fe5adfab4",
+      "sha256": "b0732610c51a4730bf29499dc06b3cd314c7c3994f5c4db5ceaba678caf7bbe8",
       "executable": false
     },
     "src/core/features/distribution/launches.ts": {
-      "sha256": "89b9feb4c12dfb703d064ceae05db90bbfb2da45dedf60eb0fb8b81f83525aed",
+      "sha256": "30c41bd2de6e9ed281ae91c8ee4c1da4cce14622de429e4cc34099d83a28766e",
       "executable": false
     },
     "src/core/features/distribution/message.ts": {
@@ -9553,7 +9553,7 @@
       "executable": false
     },
     "tests/helpers/signed-worker.ts": {
-      "sha256": "1f4ef0f016e58a8f109b0b8d9345b0df17d54baf748cfe163b21a99eecb2c933",
+      "sha256": "472614c96886573b96069e670d21420c65a5d0f76591e96b2306691ec699dc45",
       "executable": false
     },
     "tests/helpers/sql-tokens.ts": {
@@ -9577,7 +9577,7 @@
       "executable": false
     },
     "tests/invitation-jobs.emitted.test.ts": {
-      "sha256": "83122277c76fae219c157090d855c51a3e06409d26190cb2e225ff3d1892ad08",
+      "sha256": "a03084658b29b28084f6b03b7845215d0684453721965e219c657a068965ec21",
       "executable": false
     },
     "tests/invitation-links.test.ts": {

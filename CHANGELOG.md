@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.7.28 — 2026-12-21
+
+A sponsored agent can invite one authorized new recipient to an open form and follow the invitation through a completed response. The company’s external policy applies to a new counterparty. Choose a scheduled reminder only with separate permission.
+
+Use pencil.flows.invite with pencil.audience.write, a private recipient and a random reference. Check delivery and completion with pencil.flows.audience and pencil.audience.read. Add pencil.responses.read to select released answers by reference with pencil.flows.response_context. A match establishes neither identity nor permission for later contact.
+
+Apply 0086_invitation_jobs.sql before starting the Worker. Check prior exclusions separately because Pencil cannot reconstruct addresses erased before this upgrade. For same-store return to v0.7.27, follow OPERATIONS.md to stop writers, revoke authority and cancel pending deliveries. Keep 0086, the stores, exclusions and updated archive tools. Keep contact changes and erasures on migration-aware code. Never replay an uncertain attempt.
+
 ## 0.7.27 — 2026-12-21
 
 An email invitee can ask for one reminder after a private save or before leaving for Stripe. A save, address or pending payment alone gives no permission. The respondent can cancel from the invitation. A request replaces any scheduled invitation reminder.

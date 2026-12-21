@@ -36,7 +36,7 @@ To withdraw this capability, pause agents, stop the minute timer and settle pend
 
 ## Check and withdraw new-recipient invitations
 
-Candidate procedure recorded 2026-12-21T02:33:34Z. Apply `0086_invitation_jobs.sql` before starting the candidate. It adds lookup indexes, an empty workspace exclusion table and cleanup of completed private proposals. Existing invites and reminder choices stay in place. Confirm the signed company pairing, active sponsor, respondent mail configuration and external policy for **new** recipients. Run `pnpm run build` then `pnpm test invitation-jobs.emitted` for signed synthetic [invitation and response checks](docs/guide/agents.md#invite-someone-new) with intercepted mail.
+For v0.7.28, apply `0086_invitation_jobs.sql` before starting the Worker. It adds lookup indexes, a private pairing generation, an empty workspace exclusion table and cleanup of completed private proposals. Existing invites and reminder choices stay in place. Confirm the signed company pairing, active sponsor, respondent mail configuration and external policy for **new** recipients. Run `pnpm run build` then `pnpm test invitation-jobs.emitted` for signed synthetic [invitation and response checks](docs/guide/agents.md#invite-someone-new) with intercepted mail.
 
 Protect backups like the contact directory. Address replacement and erasure retain a workspace-scoped email fingerprint solely to refuse future agent enrollment. A guessed address can be compared to it. Pencil cannot reconstruct addresses erased before this migration. Check earlier suppressions independently before authorizing a new recipient. Human proposals retain private input while pending. Decision or expiry clears it. The timer requires live signed evidence, including the door's 30-day replay window, for delayed attempts.
 
@@ -53,7 +53,7 @@ SELECT count(*) FROM mail_deliveries d JOIN invitation_participants p ON p.id=d.
   WHERE json_extract(l.policy_json,'$.job') IS NOT NULL AND d.status IN ('sending','pending');
 ```
 
-Restore application commit `6c48781391cf853b429f3e1d9847978f6dd7bb26` on the same stores. Retain migration 0086, migration-aware archive tooling, contacts, exclusions, opt-outs, erasures, responses, attempts and audit. The older app cannot maintain the new exclusion list. Reconcile intervening changes before enabling new enrollment again. Sent invitations keep their native lifetimes. Never resend an unknown attempt. Review other queues before restarting timers.
+Restore application commit `6c48781391cf853b429f3e1d9847978f6dd7bb26` on the same stores. Retain migration 0086, migration-aware archive tooling, contacts, exclusions, opt-outs, erasures, responses, attempts and audit. The older app cannot maintain the new exclusion list. Keep address changes, contact removal and privacy erasure off the old Worker. Use the updated Worker with agents and timers paused to handle those requests on the same stores. If old code processed removals, reconcile them independently before allowing enrollment. Do not roll the database back to a snapshot. For disaster recovery, use a fresh export with writers stopped and supply the latest same-installation archive as `--journal`. An archive keeps the fingerprints but omits the pairing generation, invitation tokens and live authorizations. Restoring an older export alone can lose later exclusions. Sent invitations keep their native lifetimes. Never resend an unknown attempt. Review other queues before restarting timers.
 
 ## Withdraw requested reminders
 

@@ -1,3 +1,4 @@
+import { restoreCheckpoint } from '../../platform/restore/checkpoint'
 import type { Agent, Trust } from '../../../base/agent-door/types'
 import { followUpAuthority, inviteTool, type RequestActor } from './follow-up-authority'
 import { digest } from '../../../base/agent-door/execution'
@@ -26,7 +27,11 @@ export async function excludeAddress(db: D1Database, workspaceId: string, contac
   if (!row) throw new NotFoundError('This contact is not in your workspace.')
   const statements = [db.prepare(`SELECT json('Contact changed') WHERE NOT EXISTS(
     SELECT 1 FROM distribution_contacts WHERE workspace_id=? AND id=? AND email=?)`).bind(workspaceId, contactId, row.email)]
-  if (row.email !== replacement) statements.push(...await excludeMailbox(db, workspaceId, row.email))
+  if (row.email !== replacement) {
+    statements.push(...await excludeMailbox(db, workspaceId, row.email))
+    // Contact erasure already advances the checkpoint in its own batch.
+    if (replacement !== undefined) statements.push(db.prepare(restoreCheckpoint.sql))
+  }
   return statements
 }
 
@@ -43,22 +48,38 @@ export async function excludeMailbox(db: D1Database, workspaceId: string, email:
 
 // Business manager tokens rotate consent on each issue. Other clients must
 // retain the original grant. Neither a new pairing nor a new sponsor inherits jobs.
-type Delegation = { agent: Agent; clientId?: string; consent?: string }
-export async function jobScope(db: D1Database, workspaceId: string, sponsor: string, actor: Delegation,
-  flowId: string, revisionId: string, reference: string) {
-  const binding = await db.prepare(`SELECT json_extract(b.document,'$.business') AS company,
-      CASE WHEN o.is_setup_operator=1 THEN b.owner_id ELSE member.business_id END AS subject
-    FROM operators o JOIN bs_settings b ON b.singleton=1 AND b.stopped=0
-    JOIN agent_door_state s ON s.id=1 AND json_extract(b.document,'$.business')=json_extract(s.envelope,'$.business')
-    LEFT JOIN bs_team member ON member.operator_id=o.id AND member.state IN ('active','invited')
-    WHERE o.id=? AND o.workspace_id=?`).bind(sponsor,workspaceId).first<{ company: string; subject: string }>()
-  if (!binding?.subject || !actor.clientId || !actor.consent) return null
-  return digest(['invitation', workspaceId, binding.company, binding.subject, sponsor, actor.agent.id,
+export type Delegation = { agent: Agent; clientId?: string; consent?: string }
+type Binding = { generation: string; subject: string; company: string }
+export type JobScope = Binding & { job: string }
+const pairing = `SELECT g.generation, json_extract(b.document,'$.business') AS company,
+    CASE WHEN o.is_setup_operator=1 THEN b.owner_id ELSE member.business_id END AS subject
+  FROM operators o JOIN bs_settings b ON b.singleton=1 AND b.stopped=0
+  JOIN invitation_pairing g ON g.singleton=b.singleton
+  JOIN agent_door_state s ON s.id=1 AND json_extract(b.document,'$.business')=json_extract(s.envelope,'$.business')
+    AND json_extract(b.document,'$.sub')=json_extract(s.envelope,'$.sub')
+    AND json_extract(b.document,'$.iss')=json_extract(s.envelope,'$.iss')
+    AND json_extract(b.document,'$.aud')=json_extract(s.envelope,'$.aud')
+  LEFT JOIN bs_team member ON member.operator_id=o.id AND member.state IN ('active','invited')`
+
+export async function jobScope(db: D1Database, trust: Trust | null, workspaceId: string, sponsor: string, actor: Delegation,
+  flowId: string, revisionId: string, reference: string): Promise<JobScope | null> {
+  if (!trust || !actor.clientId || !actor.consent) return null
+  const binding = await db.prepare(`${pairing} WHERE o.id=? AND o.workspace_id=? AND json_extract(s.envelope,'$.sub')=?
+    AND json_extract(s.envelope,'$.iss')=? AND json_extract(s.envelope,'$.aud')=?`)
+    .bind(sponsor, workspaceId, trust.installationId, trust.issuer, trust.appOrigin).first<Binding>()
+  if (!binding?.subject) return null
+  const job = await digest(['invitation', workspaceId, binding, sponsor, actor.agent.id,
     actor.agent.specialist ?? null, actor.clientId, actor.clientId === 'rer-business' ? null : actor.consent,
     flowId, revisionId, reference])
+  return { ...binding, job }
 }
 
-export async function invitationJob(db: D1Database, workspaceId: string, flowId: string, revisionId: string, job: string) {
+const stillPaired = `EXISTS(SELECT 1 FROM (${pairing} WHERE o.id=? AND o.workspace_id=?)
+  WHERE generation=? AND subject=? AND company=?)`
+const bindingValues = (sponsor: string, workspaceId: string, binding: Binding) =>
+  [sponsor, workspaceId, binding.generation, binding.subject, binding.company]
+
+export async function invitationJob(db: D1Database, workspaceId: string, flowId: string, revisionId: string, sponsor: string, scope: JobScope) {
   const row = await db.prepare(`SELECT d.status AS delivery, m.status AS reminder, r.id AS responseId,
     CASE WHEN r.id IS NOT NULL THEN 'completed'
       WHEN c.opted_out_at IS NOT NULL THEN 'opted-out'
@@ -77,8 +98,10 @@ export async function invitationJob(db: D1Database, workspaceId: string, flowId:
     JOIN agent_door_audit op ON op.id=json_extract(l.policy_json,'$.agentOperation')
     JOIN agent_door_state s ON s.id=1
     WHERE l.workspace_id=? AND f.id=? AND v.id=? AND json_extract(l.policy_json,'$.job')=?
+      AND l.actor_operator_id=? AND ${stillPaired} AND json_extract(l.policy_json,'$.withdrawn') IS NULL
+      AND json_extract(op.row,'$.consent') IS NOT NULL AND json_extract(op.row,'$.tombstone') IS NULL
       AND NOT EXISTS(SELECT 1 FROM json_each(s.envelope,'$.revoked.consents') WHERE value=json_extract(op.row,'$.consent'))`)
-    .bind(workspaceId, flowId, revisionId, job).first<{delivery: string; reminder: string | null; progress: string; responseId: string | null}>()
+    .bind(workspaceId, flowId, revisionId, scope.job, sponsor, ...bindingValues(sponsor, workspaceId, scope)).first<{delivery: string; reminder: string | null; progress: string; responseId: string | null}>()
   if (!row) throw new NotFoundError('Invitation unavailable.')
   return row
 }
@@ -88,16 +111,16 @@ export type NewInvitation = { recipient: Recipient; job: string; actor: RequestA
 // Pin the door's signed authorization to the same form, sponsor and operation
 // in both the enrollment transaction and the final native delivery claim.
 export async function invitationAuthority(db: D1Database, trust: () => Trust | null,
-  operation: string, flowId: string, revisionId: string, sponsor: string, request?: NewInvitation,
+  operation: string, workspaceId: string, flowId: string, revisionId: string, sponsor: string, request?: NewInvitation,
   saved?: { workspaceId: string; launchId: string; job: string | null }) {
   const authority = await followUpAuthority(db, trust, operation, request?.actor, inviteTool)
   if (!authority || !await authority.invitation(flowId, revisionId, request?.recipient, saved?.launchId)) return null
-  if (saved) {
-    const reference = request?.recipient.reference ?? authority.reference
-    if (!reference || await jobScope(db, saved.workspaceId, sponsor, authority.delegation, flowId, revisionId, reference) !== saved.job) return null
-  }
+  const reference = request?.recipient.reference ?? authority.reference
+  if (!reference) return null
+  const scope = await jobScope(db, trust(), workspaceId, sponsor, authority.delegation, flowId, revisionId, reference)
+  if (!scope || scope.job !== (saved ? saved.job : request?.job)) return null
   return {
-    sql: `EXISTS(SELECT 1 FROM flows r CROSS JOIN (SELECT ? AS assignee_id) w WHERE r.id=? AND ${authority.sql})`,
-    values: [sponsor, flowId, ...authority.values],
+    sql: `${stillPaired} AND EXISTS(SELECT 1 FROM flows r CROSS JOIN (SELECT ? AS assignee_id) w WHERE r.id=? AND ${authority.sql})`,
+    values: [...bindingValues(sponsor, workspaceId, scope), sponsor, flowId, ...authority.values],
   }
 }

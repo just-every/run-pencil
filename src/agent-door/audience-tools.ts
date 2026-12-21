@@ -1,4 +1,4 @@
-import { jobScope, type Recipient } from '../core/features/distribution/invitation-jobs'
+import type { Recipient } from '../core/features/distribution/invitation-jobs'
 import { ToolRefusal } from '../base/agent-door/index.ts'
 import type { JsonSchema, JsonSchemaObject, ToolContext } from '../base/agent-door/types.ts'
 import type { PencilServices } from '../core/app/services'
@@ -43,8 +43,8 @@ export const inviteWrite = {
   outputSchema: object({ revisionId: id, launchId: id, invited: count, reference }, ['revisionId','launchId','invited']),
 }
 
-export async function scopedJob(ctx: ToolContext, workspaceId: string, flowId: string, revisionId: string, value: string) {
-  const job = await jobScope(ctx.db, workspaceId, ctx.person.id, ctx, flowId, revisionId, value)
+export async function scopedJob(services: PencilServices, ctx: ToolContext, workspaceId: string, flowId: string, revisionId: string, value: string) {
+  const job = await services.distribution.launches.scope(workspaceId, ctx.person.id, ctx, flowId, revisionId, value)
   if (!job) throw new ToolRefusal('insufficient_scope')
   return job
 }
@@ -53,8 +53,8 @@ export async function audience(services: PencilServices, workspaceId: string, ar
   if (!args.reference) return readAudience(services, workspaceId, ctx.person.id, args)
   if (args.after || args.contactId) throw new ToolRefusal('invalid_arguments')
   const flowId = String(args.flowId), revisionId = String(args.revisionId)
-  const job = await scopedJob(ctx, workspaceId, flowId, revisionId, String(args.reference))
-  const { delivery, reminder, progress } = await services.distribution.launches.job(workspaceId, flowId, revisionId, job)
+  const job = await scopedJob(services, ctx, workspaceId, flowId, revisionId, String(args.reference))
+  const { delivery, reminder, progress } = await services.distribution.launches.job(workspaceId, flowId, revisionId, ctx.person.id, job)
   return { revisionId, reference: args.reference, delivery, reminder, progress }
 }
 
@@ -68,7 +68,7 @@ export async function inviteContact(services: PencilServices, workspaceId: strin
   if (args.recipient) {
     const recipient = args.recipient as Recipient
     const flowId = String(args.flowId), revisionId = String(args.revisionId)
-    const job = await scopedJob(ctx, workspaceId, flowId, revisionId, recipient.reference)
+    const { job } = await scopedJob(services, ctx, workspaceId, flowId, revisionId, recipient.reference)
     const request = { recipient, job, actor: { ...ctx.actor, approvers: ctx.approvers, operationId: ctx.operationId,
       idempotencyKey: ctx.idempotencyKey, clientId: ctx.clientId, consent: ctx.consent } }
     const launch = await launches.inviteNew(workspaceId, flowId, revisionId, request)

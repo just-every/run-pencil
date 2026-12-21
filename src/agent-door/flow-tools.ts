@@ -174,8 +174,8 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
       if (args.recipient) {
         const recipient = args.recipient as { reference: string; reminder: boolean }
         const sponsor = await operator(resolve, ctx.person.id)
-        const binding = await native(() => scopedJob(ctx, sponsor.workspaceId, String(args.flowId), String(args.revisionId), recipient.reference))
-        items.push(`Create one new contact and invite once. Reference ${recipient.reference} (company scope ${binding.slice(0, 16)}). ${recipient.reminder ? 'Includes one scheduled reminder if eligible.' : 'No scheduled reminder.'} No permission for later outreach.`)
+        const binding = await native(() => scopedJob(services, ctx, sponsor.workspaceId, String(args.flowId), String(args.revisionId), recipient.reference))
+        items.push(`Create one new contact and invite once. Reference ${recipient.reference} (company scope ${binding.job.slice(0, 16)}). ${recipient.reminder ? 'Includes one scheduled reminder if eligible.' : 'No scheduled reminder.'} No permission for later outreach.`)
       }
       if ('deadlineAt' in args) items.push(`Deadline: ${String(args.deadlineAt ?? 'none')}`)
       if ('targetCompletedResponses' in args) items.push(`Completion target: ${String(args.targetCompletedResponses ?? 'none')}`)

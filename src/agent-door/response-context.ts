@@ -56,8 +56,8 @@ export async function readContext(services: PencilServices, workspaceId: string,
   }
   if (query.reference) {
     const { flowId, revisionId, reference } = query
-    const job = await scopedJob(ctx, workspaceId, flowId, revisionId, reference)
-    const { responseId } = await services.distribution.launches.job(workspaceId, flowId, revisionId, job)
+    const job = await scopedJob(services, ctx, workspaceId, flowId, revisionId, reference)
+    const { responseId } = await services.distribution.launches.job(workspaceId, flowId, revisionId, ctx.person.id, job)
     if (!responseId) throw new ToolRefusal('response_unavailable')
     query = { ...query, responseId }
   }

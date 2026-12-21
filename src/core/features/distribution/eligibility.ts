@@ -39,5 +39,5 @@ export const senderActive = `(${invitationOperation} IS NULL OR ${activeSender(i
 
 // Only new-recipient jobs bind reminders to an unchanged directory entry and the current publication.
 export const currentRecipient = (revision: 'r' | 'f' | 'v') => `(json_extract(l.policy_json,'$.job') IS NULL OR
-  (${revision}.is_current=1 AND f.status='open' AND c.workspace_id=l.workspace_id AND c.email=p.email_snapshot
+  (json_extract(l.policy_json,'$.withdrawn') IS NULL AND ${revision}.is_current=1 AND f.status='open' AND c.workspace_id=l.workspace_id AND c.email=p.email_snapshot
     AND c.updated_at=json_extract(l.policy_json,'$.contactVersion')))`
