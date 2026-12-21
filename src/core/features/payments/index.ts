@@ -4,3 +4,5 @@ export { PaymentRepository, paymentInsertStatement, type PaymentAttempt, type Pa
 export { PaymentService } from './service'
 export { registerPaymentRoutes } from './routes'
 export { registerPaymentConnectionRoutes } from './connection-routes'
+export { type Order, type OrderSelection } from './orders'
+export { eraseRefundDecisions, eraseBuyerSearches } from './decision-erasure'

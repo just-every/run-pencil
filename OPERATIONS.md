@@ -46,6 +46,14 @@ From v0.7.34 there is no new migration or scope. An unexpired `pencil.movements.
 
 Rehearse equal nets on different orders, a busy previous day, interrupted comparisons and erasure with fictional records. After building run `pnpm exec vitest run tests/payment-comparison.emitted.test.ts tests/payment-period.emitted.test.ts --maxWorkers=1`. See [the manager procedure](https://github.com/just-every/run-pencil/blob/v0.7.35/docs/guide/agents.md#compare-linked-orders-with-stripe).
 
+## Let an agent find orders and request refunds
+
+There is no migration. `pencil.orders.find` and `pencil.refunds.write` are new, so no issued grant changes when the Worker does. Check the signed policy's `money` rule before granting the second one. Without a limit chosen by the owner, keep it on approval. The Stripe key needs write access to Refunds, as for the owner's own refunds.
+
+Before undo, stop agents and decide or reject every held `refund_order` request. Restore only the earlier Worker and client on the same stores. Refunds, reservations and movements stay valid because the native refund records them. The earlier Worker cannot clear an address kept in a decided search or refund request, so complete due erasures first, and repeat any made in between after coming forward. Never repeat a refund to undo a release.
+
+After building run `pnpm exec vitest run tests/buyer-orders.emitted.test.ts`.
+
 ## Upgrade or withdraw period money reads
 
 For the earlier schema step, follow the same access inventory, stop and isolation procedure above. Upgrade from v0.7.33 at `41eab8dd47d30d90373194c45dfe96d3b11404a3`. Pause agents, timers, checkout and return paths, form writers and webhook delivery. Drain requests and back up D1, R2, private settings and the migration ledger. Rehearse on an empty restored installation. Apply `0092_payment_period.sql` after 0091 before switching the Worker, client and archive tooling together. It adds two ledger indexes and anonymous change marks by publication and UTC day. It copies no amount, order, payer or provider identity, rewrites no movement and changes no grant. Upgraded movements keep their recorded dates; rows from before the ledger upgrade stay dated by their last change and are counted as such. A restore clears the clock's random epoch, ending every period continuation sealed before it; the next multi-part read gives it a new one.

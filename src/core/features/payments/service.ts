@@ -4,6 +4,7 @@ import type { ChoiceOption, FlowStep } from '../../app/api'
 import { NotFoundError, ValidationError } from '../../shared/errors'
 import { paymentQuote, paymentSettings, type PaymentQuote, type PaymentState } from '../../shared/payments'
 import type { IntegrationConnections, PaymentConnection } from '../../platform/config/connections'
+import type { OrderSelection } from './orders'
 import type { EventMatch, PaymentAttempt, PaymentRepository, PaymentRow } from './repository'
 import { refundWebhook, requestRefund } from './refunds'
 import { canEnd, checkoutUrl, ended, matchesSession, settled, uncertainCheckout, validSessionId } from './checkout'
@@ -30,6 +31,12 @@ export class PaymentService {
   support(workspaceId: string, operatorId: string, code: string, delegation?: D1Sql) {
     return this.repository.support(workspaceId, operatorId, code, delegation)
   }
+
+  /** Orders behind one buyer's exact address, one support code or one order, under current owner authority. */
+  orders(workspaceId: string, operatorId: string, selection: OrderSelection, delegation?: D1Sql) {
+    return this.repository.orders(workspaceId, operatorId, selection, delegation)
+  }
+  orderEmails(workspaceId: string, order: string) { return this.repository.orderEmails(workspaceId, order) }
 
   async ledger(workspaceId: string, state?: string) {
     const rows=await this.repository.ledger(workspaceId,state)

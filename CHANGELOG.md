@@ -1,5 +1,11 @@
 # Release notes
 
+## Unreleased
+
+A support agent can finish a refund or receipt request. pencil.flows.buyer_orders finds one buyer's orders by the exact address they gave or their support code, with items, dates, state and what can still be refunded. pencil.flows.refund_order asks for a full or partial refund through the same path the owner uses. It is in the money class: under the standard policy the owner approves each one at /agents, seeing the buyer, amount and reason first. An order that changed voids the request, and a lost Stripe reply can only repeat the same refund.
+
+Both need new grants, pencil.orders.find (sensitive) and pencil.refunds.write (money). No existing grant gains anything. If the signed policy has no rule for money or for everything else, refund_order answers policy_unset until the owner adds one. Other tools are unaffected. No migration. For undo restore the earlier Worker and client on the same stores. Refunds already made stay. Decide or reject held refund requests first, and erase people before the undo where due: the earlier version does not clear an address kept in a decided request.
+
 ## 0.7.35 — 2026-12-21
 
 A delegated manager can ask pencil.flows.payment_period to compare linked Stripe orders for one publication in the connected mode and a UTC day or month. Send compare: "stripe" with selection and no continuation. Check providerComparison.status and each private order label. A $4 refund assigned to different orders produces two differences even when both nets are $15. Omit compare to stay local. Only the owner can compare across forms.

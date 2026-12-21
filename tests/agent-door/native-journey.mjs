@@ -71,6 +71,14 @@ export async function afterStep(context) {
       'A new publication must report the same empty recorded period through both doors.')
     return
   }
+  if (step.id === 'buyer-orders' || step.id === 'refund-order') {
+    const { payments } = await personJson(context, '/api/app/payments')
+    const id = args.order ?? result.orders[0]?.order, row = payments.find(item => item.responseId === id)
+    ensure(row && (args.order ? result.refundedCents === args.amountCents : result.orders.length === 1 && result.orders[0].capturedCents === row.total)
+      && row.refundedAmount === result.refundedCents || !args.order && row.refundedAmount === result.orders[0].refundedCents,
+      'An agent order or refund differs from the owner’s Payments ledger.')
+    return
+  }
   if (step.id === 'list') return
   if (step.id === 'preview') {
     ensure(result.preview === true && result.complete === true, 'The native preview must reach completion.')

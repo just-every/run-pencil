@@ -1,5 +1,6 @@
 import { followUpFixture } from './follow-up-fixture.mjs'
 import { randomUUID } from 'node:crypto'
+import { orderForm, placeOrders } from './order-fixture.mjs'
 
 // Provision a fresh known recipient through the ordinary signed-in route.
 export default async function phaseFixtures(context) {
@@ -10,6 +11,21 @@ export default async function phaseFixtures(context) {
   })
   if (!response.ok) throw new Error('Could not prepare a survey recipient.')
   const { id: contactId } = await response.json()
-  const replies = phase === 'autonomous' || phase === 'held' || phase.startsWith('blocked:') ? await followUpFixture(context) : {}
-  return { values: { ...replies, contactId, slug: `door-${randomUUID()}`, copySlug: `door-copy-${randomUUID()}` } }
+  const used = phase === 'autonomous' || phase === 'held' || phase.startsWith('blocked:')
+  const [replies, order] = used ? await Promise.all([followUpFixture(context), paidOrder(context)]) : [{}]
+  return { values: { ...replies, ...(order && { order }), contactId, slug: `door-${randomUUID()}`, copySlug: `door-copy-${randomUUID()}` } }
+}
+
+/** One paid order to find by its buyer's address and refund, on the test network edge. */
+async function paidOrder({ request, origin, cookie }) {
+  const send = (path, init) => request(new URL(path, origin).href, init)
+  const api = async (path, data, method = data === undefined ? 'GET' : 'POST') => {
+    const response = await send(path, { method, body: JSON.stringify(data),
+      headers: { Origin: origin, 'Content-Type': 'application/json', ...(path.startsWith('/api/app/') ? { Cookie: cookie } : {}) } })
+    if (!response.ok) throw new Error('Order fixture failed at the native door.')
+    return response.status === 204 ? undefined : response.json()
+  }
+  const email = `${randomUUID()}@example.invalid`
+  const [{ order }] = await placeOrders(api, send, await orderForm(api), [{ email, seats: 1 }])
+  return { order, email }
 }

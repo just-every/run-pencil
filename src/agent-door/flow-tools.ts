@@ -5,6 +5,7 @@ import { resultSummary } from '../core/features/reporting/summary'
 import type { TestPage } from '../core/features/reporting/repository'
 import { contextRead, readContext } from './response-context'
 import type { ContextQuery } from '../core/features/reporting/response-context'
+import { orderTools } from './order-tools'
 import { queueTools } from './queue-tools'
 import { resumeTools } from './resume-tools'
 import { followUpTools } from './follow-up-tools'
@@ -296,6 +297,7 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
     make({ ...contextRead, classes: ['sensitive'],
       run: (args, _flows, person, ctx) => readContext(services, person.workspaceId, args as ContextQuery, ctx) }),
     make({ ...audienceRead, run: (args, _flows, person, ctx) => audience(services, person.workspaceId, args, ctx) }),
+    ...orderTools(services, ctx => operator(resolve, ctx.person.id)),
     ...queueTools(ctx => operator(resolve, ctx.person.id), native),
     ...resumeTools(services, ctx => operator(resolve, ctx.person.id), native),
     ...followUpTools(services, ctx => operator(resolve, ctx.person.id), native),

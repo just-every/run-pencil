@@ -126,6 +126,29 @@
       ]
     },
     {
+      "name": "pencil.flows.buyer_orders",
+      "scope": "pencil.orders.find",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PAY-001",
+        "PAY-005"
+      ]
+    },
+    {
+      "name": "pencil.flows.refund_order",
+      "scope": "pencil.refunds.write",
+      "readOnly": false,
+      "classes": [
+        "money"
+      ],
+      "clauses": [
+        "PAY-005"
+      ]
+    },
+    {
       "name": "pencil.flows.invite",
       "scope": "pencil.audience.write",
       "readOnly": false,
@@ -1170,6 +1193,54 @@
       ]
     },
     {
+      "id": "buyer-orders",
+      "tool": "pencil.flows.buyer_orders",
+      "args": {
+        "email": {
+          "$fixture": "order",
+          "pointer": "/email"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "buyer_orders"
+          }
+        }
+      ]
+    },
+    {
+      "id": "refund-order",
+      "tool": "pencil.flows.refund_order",
+      "args": {
+        "order": {
+          "$fixture": "order",
+          "pointer": "/order"
+        },
+        "amountCents": 4750,
+        "reason": "Bought one seat too many."
+      },
+      "target": {
+        "kind": "order",
+        "id": {
+          "$fixture": "order",
+          "pointer": "/order"
+        }
+      },
+      "expect": [
+        {
+          "class": "money",
+          "facts": {
+            "measure": 48,
+            "currency": "USD",
+            "counterparty": "known"
+          }
+        }
+      ]
+    },
+    {
       "id": "audience",
       "tool": "pencil.flows.audience",
       "args": {
@@ -1769,6 +1840,12 @@
     "none": true
   },
   "verification": {
+    "network": {
+      "module": "tests/agent-door/stripe-network.mjs",
+      "origins": [
+        "https://api.stripe.com"
+      ]
+    },
     "fixtures": {
       "module": "tests/agent-door/phase-fixtures.mjs"
     },

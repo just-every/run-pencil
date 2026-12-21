@@ -1,5 +1,6 @@
 import type { D1Sql } from '../../../base/import-kit/src/d1/types'
 import { analysisErasureStatements } from '../analysis'
+import { eraseRefundDecisions } from '../payments'
 import { eraseResponseLocalMailStatement } from '../../platform/mail/erasure'
 
 /** Shared DATA-002 writes for manual and scheduled erasure, including quarantined rows. */
@@ -14,6 +15,7 @@ export function responseErasureStatements(input: { workspaceId:string; responseI
       { sql: `UPDATE audit_entries SET subject_id = NULL, details_json = '{}' WHERE workspace_id = ? AND subject_type = 'response' AND subject_id = ? AND EXISTS (SELECT 1 FROM audit_entries WHERE id = ?)`, params: [input.workspaceId, input.responseId, auditId] },
       eraseResponseLocalMailStatement(input.responseId, input.workspaceId, auditId),
       { sql: 'DELETE FROM response_outbox WHERE response_id = ? AND EXISTS (SELECT 1 FROM audit_entries WHERE id = ?)', params: [input.responseId, auditId] },
+      ...eraseRefundDecisions(input.responseId, auditId),
       ...analysisErasureStatements('SELECT id FROM responses WHERE id = ? AND EXISTS (SELECT 1 FROM audit_entries WHERE id = ?)', [input.responseId, auditId], input.now),
       { sql: 'DELETE FROM response_answers WHERE response_id = ? AND EXISTS (SELECT 1 FROM audit_entries WHERE id = ?)', params: [input.responseId, auditId] },
       { sql: `DELETE FROM respondent_session_step_events WHERE session_id = (SELECT session_id FROM responses WHERE id = ?) AND EXISTS (SELECT 1 FROM audit_entries WHERE id = ?)`, params: [input.responseId, auditId] },

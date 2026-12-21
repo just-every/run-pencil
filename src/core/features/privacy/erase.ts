@@ -1,6 +1,7 @@
 import { eraseContact, excludeMailbox } from '../distribution/server'
 import { eraseResponseAndImportCustody } from '../importing/server'
 import { responseErasureStatements } from '../responses'
+import { eraseBuyerSearches } from '../payments'
 import { restoreCheckpoint } from '../../platform/restore/checkpoint'
 import { identifierCte, matchingValue } from './identity'
 import type { PrivacySelection } from './selection'
@@ -15,9 +16,11 @@ export async function erasePrivacyData(db: D1Database, workspaceId: string, oper
     await eraseResponseAndImportCustody(db, input, responseErasureStatements(input, crypto.randomUUID()))
   }
   for (const contact of selected.contacts) await eraseContact(db, workspaceId, contact.id, operatorId)
+  const emails = (JSON.parse(selected.known) as { kind: string; value: string }[]).filter(item => item.kind === 'email').map(item => item.value)
   const participants = JSON.stringify(selected.participants.map(row => row.id))
   const sessions = JSON.stringify(selected.sessionIds)
   await db.batch([
+    ...emails.flatMap(eraseBuyerSearches).map(({ sql, params }) => db.prepare(sql).bind(...params)),
     db.prepare(`UPDATE mail_delivery_attempts SET reason=NULL,provider_id=NULL WHERE delivery_id IN(SELECT id FROM mail_deliveries WHERE participant_id IN(SELECT value FROM json_each(?)))`).bind(participants),
     db.prepare(`UPDATE mail_deliveries SET status=CASE WHEN status IN('pending','sending','unknown') THEN 'cancelled' ELSE status END,reason=NULL,provider_id=NULL WHERE participant_id IN(SELECT value FROM json_each(?))`).bind(participants),
     db.prepare(`DELETE FROM rer_mail_development_outbox WHERE json_extract(message,'$.deliveryId') IN(SELECT idempotency_key FROM mail_deliveries WHERE participant_id IN(SELECT value FROM json_each(?)))`).bind(participants),
