@@ -1,10 +1,12 @@
 # Release notes
 
-## Candidate — 2026-12-21T05:42:15Z
+## 0.7.30 — 2026-12-21
 
-Use `pencil.flows.history` with form read access to check published prices and form admission at a specific instant. Earlier gaps stay unknown. A deadline takes effect even before the stored status changes. With audience read access, `resume_requests` can match an explicit request by invitation reference and report why continuation ended. These reads confer no new permission.
+With pencil.flows.read, use pencil.flows.history to check the offer and form admission when someone asked. A deadline can close admission while the stored status still says open. Earlier gaps stay unknown. A published subtotal cannot establish individual access, submission or payment.
 
-Apply 0088 with writers stopped. Follow [the same-store procedure](OPERATIONS.md#check-and-withdraw-form-history) for upgrade and undo. [Verify pairing and pending work](docs/guide/agents.md#before-resume) independently before Resume.
+With pencil.audience.read and the original delegation, pass the form, revision and invitation reference to pencil.flows.resume_requests. Check why a requested reminder ended without seeing private answers or links. Checkout still requires the owner and pencil.payments.read. Business Stop alone cannot establish detachment or withdrawal. Verify pairing, policy, grants, consent, job, decisions and delivery before Resume.
+
+Pause agents, writers and timers, drain calls and back up. Apply 0088_flow_admissions.sql after 0087. Check exclusions separately for addresses erased before 0086. To return to v0.7.29 follow OPERATIONS.md on the same stores. Keep 0088 and its triggers, current archive tools, erasures, exclusions and attempt history. Never rewind the data or replay mail.
 
 ## 0.7.29 — 2026-12-21
 

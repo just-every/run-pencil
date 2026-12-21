@@ -86,6 +86,12 @@ export async function proveWordpressEmbed(operator: Page, browser: Browser, info
     // A repeated native capture keeps its response; it cannot insert a second one.
     const submission = await submitted
     const replay = await visitor.request.post(submission.url(), { headers: { Origin: 'null' }, data: submission.postDataJSON() })
+    // Keep only a known error code. Proxy errors may have no JSON body.
+    const code: unknown = replay.status() === 201 ? undefined : (await replay.json().catch(() => null))?.error
+    const known = ['SESSION_UNAVAILABLE', 'CONFLICT', 'NOT_FOUND', 'FORBIDDEN', 'FLOW_CLOSED',
+      'COLLECTOR_CLOSED', 'VALIDATION_ERROR', 'RATE_LIMITED', 'INTERNAL_ERROR']
+    const category = replay.status() === 201 ? 'CREATED' : typeof code === 'string' && known.includes(code) ? code : 'OTHER'
+    info.annotations.push({ type: 'wordpress-replay', description: `http=${replay.status()} category=${category}` })
     expect(replay.status()).toBe(201)
     expect((await replay.json()).responseId).toBe(added[0])
     expect((await responseRows()).ids.sort()).toEqual(after.ids.sort())

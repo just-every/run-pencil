@@ -1,6 +1,6 @@
 # Invitations, reminders and consent
 
-Besides a public link, you can email a person their own link to a form. Pencil then knows which person answered. This page covers adding recipients, sending invitations, the automatic reminder, opt-outs, and what to do when an email does not go through.
+Besides a public link, you can email a person their own link to a form. Pencil records which invitation was used. A forwarded link can be used by someone else, so the invitation alone cannot verify who answered. This page covers adding recipients, sending invitations, the automatic reminder, opt-outs, and what to do when an email does not go through.
 
 ## What to expect
 

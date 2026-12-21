@@ -1,30 +1,54 @@
 {
-  "version": "0.7.29",
-  "previousVersion": "0.7.28",
+  "version": "0.7.30",
+  "previousVersion": "0.7.29",
   "date": "2026-12-21",
   "contractChanges": {
+    "FLOW-001": {
+      "change": "changed",
+      "summary": "Select the publication in effect at a past instant.",
+      "was": "Agents read the current publication from the draft.",
+      "now": "History lists native publications with their publication and supersession times."
+    },
+    "FLOW-010": {
+      "change": "changed",
+      "summary": "Distinguish publication from admission.",
+      "was": "A close and reopen could leave the same revision and stored state.",
+      "now": "Admission changes are dated independently. Deadlines take effect before a delayed status update. Earlier gaps stay unknown."
+    },
+    "FLOW-018": {
+      "change": "changed",
+      "summary": "List native publications independently of results.",
+      "was": "Counts could not establish whether a form was open.",
+      "now": "The form read grant can check admission without relying on response counts for historical evidence."
+    },
+    "PAY-001": {
+      "change": "changed",
+      "summary": "Report published offer terms by payment step.",
+      "was": "Agents inspected the published settings in Results.",
+      "now": "History includes the USD subtotal before discounts and tax for fixed offers. Variable amounts are null. A price proves no payment."
+    },
     "DIST-004": {
       "change": "changed",
-      "summary": "Recover one requested reminder after a confirmed rate limit.",
-      "was": "All refused attempts were terminal.",
-      "now": "Only a confirmed rate limit allows a new decision after backoff. Unknown, accepted and other rejected attempts remain terminal."
+      "summary": "Match explicit requests by invitation reference.",
+      "was": "Agents could list requests without matching one invitation job.",
+      "now": "The original delegation can select requests by form, revision and reference. No reference grants permission."
     },
     "PART-002": {
       "change": "changed",
-      "summary": "Keep the original save or checkout and deadline.",
-      "was": "A requested reminder had a single mail attempt.",
-      "now": "The same authorized manager may resubmit the same link to the original mailbox before expiry after a confirmed rate refusal."
+      "summary": "Explain ended form reminders.",
+      "was": "Removing a private save could remove the request history.",
+      "now": "Closure or save replacement can retain the time and reason without answers, addresses or links. Contact erasure removes this history."
     }
   },
   "proseChanges": [],
   "extensionPointChanges": [],
   "migrations": [
     {
-      "id": "0087_reminder_recovery.sql",
-      "buyerSteps": "Pause writers and timers and apply 0087_reminder_recovery.sql after 0086. Earlier queued voluntary reminders are cancelled because their pairing cannot be verified. Older rejections stay final. Check exclusions for addresses erased before 0086 separately."
+      "id": "0088_flow_admissions.sql",
+      "buyerSteps": "Pause agents, writers and timers, drain calls and back up. Apply 0088_flow_admissions.sql after 0087. Check exclusions separately for addresses erased before 0086."
     }
   ],
   "breaking": false,
-  "publicReleaseNotes": "An authorized manager can recover a requested reminder for a saved form or pending checkout after the mail service confirms a rate limit. The respondent must have asked separately for one reminder. Read pencil.flows.resume_requests again at retryAt and before expiresAt. Only a fresh review allows pencil.flows.send_resume_reminder with a new key. The timer checks authority, consent and the original destination again. Never retry accepted, unknown or permanently rejected mail.",
-  "agentUpdateInstructions": "Pause writers and timers and apply 0087_reminder_recovery.sql after 0086. Earlier queued voluntary reminders are cancelled because their pairing cannot be verified. Older rejections stay final. Check exclusions for addresses erased before 0086 separately. Before returning to v0.7.28 on the same stores, follow OPERATIONS.md to close outstanding requests. Retain 0087, updated archive tools, exclusions, privacy changes and attempt history. Never rewind or replay mail."
+  "publicReleaseNotes": "With pencil.flows.read, use pencil.flows.history to check the offer and form admission when someone asked. A deadline can close admission while the stored status still says open. Earlier gaps stay unknown. A published subtotal cannot establish individual access, submission or payment. With pencil.audience.read and the original delegation, pass the form, revision and invitation reference to pencil.flows.resume_requests. Check why a requested reminder ended without seeing private answers or links. Checkout still requires the owner and pencil.payments.read. Business Stop alone cannot establish detachment or withdrawal. Verify pairing, policy, grants, consent, job, decisions and delivery before Resume.",
+  "agentUpdateInstructions": "Pause agents, writers and timers, drain calls and back up. Apply 0088_flow_admissions.sql after 0087. Check exclusions separately for addresses erased before 0086. To return to v0.7.29 follow OPERATIONS.md on the same stores. Keep 0088 and its triggers, current archive tools, erasures, exclusions and attempt history. Never rewind the data or replay mail."
 }

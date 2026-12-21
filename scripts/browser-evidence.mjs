@@ -39,6 +39,11 @@ export async function runPlaywrightJson(root, { project, shard } = {}) {
             if (typeof replay === 'string' && /^expected=[0-4] observed=(?:[0-9]|unknown) http=(?:[1-5][0-9]{2}|none) storedFailed\/Confirmed=(?:[0-5]\/[0-5]|unknown)$/.test(replay)) {
               console.error(`Webhook replay (attempt ${attempt + 1}): ${replay}`)
             }
+            const wordpress = /(?:^|\/)script-embed\.spec\.ts$/.test(suite.file)
+              && result.annotations?.find(item => item.type === 'wordpress-replay')?.description
+            if (typeof wordpress === 'string' && /^http=[1-5][0-9]{2} category=(?:CREATED|SESSION_UNAVAILABLE|CONFLICT|NOT_FOUND|FORBIDDEN|FLOW_CLOSED|COLLECTOR_CLOSED|VALIDATION_ERROR|RATE_LIMITED|INTERNAL_ERROR|OTHER)$/.test(wordpress)) {
+              console.error(`WordPress replay (attempt ${attempt + 1}): ${wordpress}`)
+            }
             if (test.status !== 'unexpected') continue
             const coordinates = [...(result.error?.stack ?? '').matchAll(/([^\s()]+\/tests\/[^:\s]+):(\d+):(\d+)/g)]
               .map(match => `${match[1]}:${match[2]}:${match[3]}`)

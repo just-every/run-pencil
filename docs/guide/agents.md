@@ -83,11 +83,18 @@ Keep the monthly terms explicit in the offer and the consent statement. Never su
 With `pencil.flows.read`, use the time the buyer asked, including the time zone. If the time is uncertain, ask for it. For a voluntary reminder you can use its recorded `requestedAt` to check that instant. Omit `at` for a separate live check.
 
 ```js
-const then = await call("pencil.flows.history", { flowId, at: "2026-12-20T15:05:00Z" })
-const now = await call("pencil.flows.history", { flowId })
+const tool =
+  "pencil.flows.history"
+const then = await call(tool, {
+  flowId,
+  at: "2026-12-20T15:05:00Z"
+})
+const now = await call(tool, {
+  flowId
+})
 ```
 
-- **Offer.** Match `publication.revisionId` and `offers[].stepId`. The revision applies from `publishedAt` up to but excluding `supersededAt`. A published revision can remain selected while closed or archived. A null publication gives no dated offer evidence. Private import history is excluded. Each payment step shows its mode, interval and fixed USD subtotal in cents before discounts or tax. Null means the amount varies. An offer may be on only one branch. For the exact published wording use Results on that revision. Keep private draft edits out of the answer.
+- **Offer.** Match `publication.revisionId` and `offers[].stepId`. The revision applies from `publishedAt` up to but excluding `supersededAt`. A published revision can remain selected while closed or archived. A null publication gives no dated offer evidence. Private import history is excluded. Each payment step shows its mode, interval and fixed USD subtotal in cents before discounts or tax. A null subtotal means pricing depends on the respondent’s choices, quantities, calculation or custom donation. Never quote a suggested donation as a fixed charge. An offer may be on only one branch. For the exact published wording use Results on that revision. Keep private draft edits out of the answer.
 - **Admission.** Check `admission.state`, `reason` and `effectiveAt`. A deadline closes admission at the cutoff even if `storedStatus` still says open. A manual close and reopen can have the same revision ID. `changes` records each transition when written, newest first. `recordedFrom` is the first retained transition. Before it, or if it is null, report unknown admission unless the published deadline rules out a start. A current open form cannot fill an earlier gap.
 - **Limits.** Open means the form allowed new starts at that instant. A restricted form, individual invitation, collector limit or routing condition can still prevent that buyer from reaching payment. Never use admission or aggregate counts to identify a visitor or attribute a response, request or payment to them. Check a released response with its own permissions and [payment evidence](#check-recorded-payments) separately.
 - **Pages.** `publications` lists dated revisions independently of response counts. Pass `nextNumber` as `beforeNumber` for older publications. For earlier changes through the selected instant pass `nextChange` as `beforeChange` with the same `flowId` and `at`. Each list has up to 50 entries. A null next value ends that list.
@@ -199,7 +206,7 @@ Only someone using a delivered email invitation can [request a reminder](invitat
 
 If the buyer supplies the original random invitation job reference, use `pencil.flows.resume_requests({ flowId, revisionId, reference })` under the same delegation as [the invitation](#invite-someone-new). This needs its own `pencil.audience.read` grant. It selects only explicit requests tied to that invitation. An empty or denied result establishes no identity, absence of a save or permission. Never substitute an email, a save link or a guess from the list. To check the offer at the request time, use [history](#which-offer-could-someone-start) separately with form read access. Compare the request revision with the publication then in effect.
 
-For `progress: "unavailable"`, check `unavailableReason`. A newer publication (`superseded`), closure, archive, deadline, target, collector or unavailable save or checkout can block continuation. When a private save is removed on closure, replacement or ordinary expiry, `endedAt` records the end of that request. Reopening cannot recover it. Check `delivery` and `reason` separately. Older missing records stay unknown. Erasure removes the association.
+For `progress: "unavailable"`, check `unavailableReason`. A newer publication (`superseded`), closure, archive, deadline, target, collector or unavailable save or checkout can block continuation. When a private save is removed on closure, replacement or ordinary expiry, `endedAt` records the end of that request. Reopening cannot recover it. Check `delivery` and `reason` separately. Older missing records stay unknown. Contact erasure removes the association. An ended request cannot authorize a new reminder, even if its last delivery was rate limited.
 
 1. With `pencil.audience.read`, call `pencil.flows.resume_requests({ flowId })`. Pass `next` as `after` until null. Checkout rows also require the current owner and `pencil.payments.read` for both reading and sending. The list contains only explicit requests. Each has an opaque request ID, form and revision, kind, times, version, progress and mail status. It omits names, answers, addresses, session and payment identifiers and private links.
 2. Use only an item with a non-null `review`. Keep the same company pairing, sponsor, agent, specialist and client. A Business manager may renew short-lived access. Other clients must retain the same consent. Save a fresh key before making the external call with `pencil.audience.write`. Copy the review exactly. You cannot substitute a recipient, link, amount or message.

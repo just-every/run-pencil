@@ -853,7 +853,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "430c5a8d2c1133af6d1f69b272b2b0202b9f2bd75b22ffef18477dd7f0d68515",
+      "sha256": "7c6fcd0ee7650d7d89732125da0c2f4b219a00909991178147c2164c8a74965d",
       "executable": false
     },
     "CLAIMS.md": {
@@ -1033,7 +1033,7 @@
       "executable": false
     },
     "docs/guide/agents.md": {
-      "sha256": "4e84e7211f5b05e480d92e304be53195c2da8ba1855a6a64576561fc4c82d6ff",
+      "sha256": "117a9346a7ebd70464dd5fbff074787e4eca2ad9227b6db06fa26f309e8c8752",
       "executable": false
     },
     "docs/guide/analysis.md": {
@@ -1065,7 +1065,7 @@
       "executable": false
     },
     "docs/guide/invitations.md": {
-      "sha256": "374280678ba707e3a9d635d318397a539adf1b6a22c3d024ee4735dfcce56eba",
+      "sha256": "bd37d9a8aaa1af4518c148debb456bc2d9d9b6a00a7c85dc731b57eafe24fdae",
       "executable": false
     },
     "docs/guide/moving-in.md": {
@@ -1509,11 +1509,11 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "d47e2184ae8a34cb3060eca6307866ad412559630769f5cb8f4dad875d85efb4",
+      "sha256": "e84e76f46869ff3c5fed06006e2370c8ec010afb928b1a368e0db3b461db817e",
       "executable": false
     },
     "package.json": {
-      "sha256": "860adc974b0bb9b221baebfe26c3ee23f25f9e68ee875dbff24ed448d04dd14b",
+      "sha256": "2173eae93c99ea2f44a6c0f388528d5290324dff121b57e2e2036d1ebccd8861",
       "executable": false
     },
     "playwright.admission.config.ts": {
@@ -1573,7 +1573,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "e29da856e92012354d871806294dee882205bf69490602395e31a171b4aeacdd",
+      "sha256": "c3769911d16d7d7beb7e8e67eb4e536a9279ff0cd0e9643c048bc45e06aa0a1d",
       "executable": false
     },
     "rer-project.json": {
@@ -1593,7 +1593,7 @@
       "executable": false
     },
     "scripts/browser-evidence.mjs": {
-      "sha256": "b612b3ace9034bf728d0ea73f7cc180f821e42a1e1bb03b72079056421fbd642",
+      "sha256": "7377f6ce6e51f61c358859c1068711196c1adc8ee74745cc0939c7b34ea3a25d",
       "executable": false
     },
     "scripts/build-delivery-artifact.mjs": {
@@ -2633,7 +2633,7 @@
       "executable": false
     },
     "scripts/release-upgrade-inputs.mjs": {
-      "sha256": "2040f93ba149f6d4f5536493194ad47134e3ef8e99443ed916fabfee4c3890c8",
+      "sha256": "cb1e44da9e9eee2f681be6fb60c0e9c6246ac4089313006fc74653b8d8f96a41",
       "executable": false
     },
     "scripts/run-browser-checks.mjs": {
@@ -2721,7 +2721,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "569e75d87f2476c214ba64aa0bd6e142b75a1f35352c6ab7bfde2053afb95ccd",
+      "sha256": "147a8404a6d1cca91757338374cc520dd4c31167a357159b4c9051c45f6fbf8e",
       "executable": false
     },
     "src/agent-door/audience-tools.ts": {
@@ -9369,7 +9369,7 @@
       "executable": false
     },
     "tests/e2e/wordpress-embed.ts": {
-      "sha256": "15fe66828ecc4cf6ecd40041dd4adf61c9e88fcb8de0c8355b092194c1bc6c53",
+      "sha256": "1eb196866308366db3c8705f067191ce56a81d196516462b95f0126d07ee7e03",
       "executable": false
     },
     "tests/fixed-offer.emitted.test.ts": {
