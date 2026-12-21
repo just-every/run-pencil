@@ -17,6 +17,10 @@ Results open on **Answers**, with one block for each question in the order of yo
 - Ratings show the **Average rating**. NPS shows the **NPS** score with **Promoters**, **Passives** and **Detractors**. Numbers show the minimum, median and maximum. Dates show the earliest and the latest. Priority questions show each option's average position.
 - Text answers are listed newest first. Use **Search answers** to find a word, and **Show more answers** to keep reading.
 
+**Results include released answers from unpaid and refunded orders, marked tests and imports.** An [agent with ordinary form read](agents.md#which-answers-can-an-agent-read) can read released open text, including personal details typed there. The sensitive view that groups selected answers by response has different eligibility. It excludes imports and marked tests and requires either no payment record or current paid status, including provider test mode. Both refund states exclude the response from that view. Never infer who paid from an answer or a difference in counts.
+
+Counts can change while older text pages keep the cutoff from the first page. Use **Latest answers** to start again. Refresh Results and check a fresh selection before acting on totals or quotes.
+
 Under each question, **How we count** explains the numbers. Every percentage names the numbers behind it, and it only counts people who answered that question. A question with no answers yet says so instead of showing a blank.
 
 For a cancellation survey, use one response to check the reason, help request and email permission together. A [company agent](agents.md#find-requests-for-help-in-a-cancellation-survey) with separate response access can start a feedback follow-up without a score. These items appear alongside score follow-ups in the submission inbox and count toward the same deadline totals. A mail service accepting a message leaves contact unconfirmed. The assigned operator can record actual contact and the outcome.
@@ -33,14 +37,15 @@ The linked owner can separately authorize a [company agent](agents.md#check-reco
 
 ## Starts, completion and drop-off
 
-Below the answers are four cards:
+In **Responses**, “live” means native responses excluding marked tests. This includes Stripe test mode. Check provider mode separately in the payment report.
 
 | Card | What it counts |
 |---|---|
 | **Responses** | Completed responses that have been released into results, split into live, imported and test. |
 | **Starts** | Recorded first interactions with the form in the revision and date selection; just opening the page is not a start. With a response-only filter, this counts matching native responses, including retained quarantine, instead. |
 | **Completion rate** | Native completed responses divided by views in the revision and date selection. With a response-only filter, this becomes started-to-completed among matching native responses, including retained quarantine in the denominator. Both counts are shown; a zero denominator shows **No rate**. |
-| **Average time** | How long live responses took to complete. |
+| **Average time** | How long native responses excluding marked tests took to complete. |
+| **On-time follow-up** | Confirmed contact by the deadline among qualifying responses. |
 
 Imported responses (see [Moving in](moving-in.md)) count in the answers and the ledger. They do not count towards starts, completion rate or average time.
 

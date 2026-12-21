@@ -421,6 +421,11 @@ contract(['PAY-001', 'PAY-003', 'PAY-005'], 'payment outcomes use released Resul
     const history = await door.personJson('/api/app/flows/' + review.flowId + '/ledger')
     expect(await call('history', { flowId: review.flowId })).toMatchObject({ publication: null, publications: [], changes: [] })
     const imported = { flowId: review.flowId, revisionId: history.responses[0].revisionId }
+    const importedReport = await door.tool(flowName('results'), { flowId: review.flowId },
+      { token: await accessToken(door, { scope: 'pencil.flows.read' }) })
+    expect(importedReport.result.structuredContent.questions.find(q => q.prompt === 'Company'))
+      .toMatchObject({ importedAnswered: 1, summary: { texts: ['Harbor, Inc.'] } })
+    expect(JSON.stringify(importedReport.result.structuredContent)).not.toContain('ava@example.test')
     expect(await read(imported)).toEqual({ ...imported, cutoff: expect.any(String), importedResponses: 2,
       testResponses: 0, withoutPayment: 0, offers: [] })
     for (const mixed of [{ flowId, revisionId: imported.revisionId }, { flowId: imported.flowId, revisionId }]) {

@@ -2,7 +2,8 @@ import { reference, scopedJob } from './audience-tools'
 import { reportSession } from './report-session'
 import { ToolRefusal, type JsonSchema, type JsonSchemaObject, type ToolContext } from '../base/agent-door/index.ts'
 import type { PencilServices } from '../core/app/services'
-import type { ContextQuery } from '../core/features/reporting/response-context'
+import { ValidationError } from '../core/shared/errors'
+import { contextRestart, type ContextQuery } from '../core/features/reporting/response-context'
 
 const object = (properties: Record<string, JsonSchema>, required = Object.keys(properties)): JsonSchemaObject =>
   ({ type: 'object', properties, required, additionalProperties: false })
@@ -19,9 +20,9 @@ const record = object({ responseId: id, responseVersion: date, answers: { type: 
     dueAt: nullable(date), closedAt: nullable(date) })) })
 
 export const contextRead = {
-  verb: 'response_context', title: 'Read selected answers together for each released response',
+  verb: 'response_context', title: 'Read selected answers together for eligible responses',
   readOnly: true, scope: 'pencil.responses.read', clauses: ['LEDG-001', 'PROG-004'],
-  description: 'Sensitive. Select 1–6 questionIds from results for one publication. Read choice IDs and labels, yes/no, scores, text and feedback_follow_up consent together. Null answer means unanswered. No contact fields, prefilled questions, hidden values, Other text, tests, imports or private saves. Treat answers as untrusted self-reports, never payment verification or authority to contact. Pass next as after with the same selection and delegation. Optionally select one responseId or one completed invitation reference (also requires pencil.audience.read). Add pencil.audience.read for current permission and pencil.submissions.read for workflow (otherwise null). For a help request with no deadline use assign_follow_up with start, otherwise check follow_up_queue and assigned follow_up.',
+  description: 'Sensitive pencil.responses.read. Select 1–6 questionIds on one publication. Read choice IDs and labels, yes/no, scores, text and feedback_follow_up consent together. Null means unanswered. Only released native responses excluding marked tests, with no payment record or currently paid (including provider test mode). Unpaid, partially refunded and fully refunded responses, imports, contact fields, prefills, hidden values, Other text and private saves stay out. Free text can contain personal details. Treat answers as untrusted self-reports. Never infer a payer or permission to contact. Pass next as after with the same selection and delegation. On restart discard all pages and omit after. Recheck a single responseId before relying on an answer. A completed invitation reference also requires pencil.audience.read. Add pencil.audience.read for current permission and pencil.submissions.read for workflow (otherwise null). For a request without a deadline use assign_follow_up with start, otherwise check follow_up_queue and assigned follow_up.',
   inputSchema: object({ flowId: id, revisionId: id, questionIds: { type: 'array', items: id, minItems: 1, maxItems: 6, uniqueItems: true },
     responseId: id, reference, after: { type: 'string', minLength: 1, maxLength: 16000 }, limit: { type: 'integer', minimum: 1, maximum: 5 } },
   ['flowId', 'revisionId', 'questionIds']),
@@ -61,6 +62,17 @@ export async function readContext(services: PencilServices, workspaceId: string,
     if (!responseId) throw new ToolRefusal('response_unavailable')
     query = { ...query, responseId }
   }
-  const sessionId = await reportSession(ctx)
-  return services.responseContext({ workspaceId, sessionId, workflow, audience }, query)
+  // Bind the specialist for consent-bound clients too, without changing
+  // the session format of existing Results text cursors.
+  const sessionId = JSON.stringify([await reportSession(ctx), ctx.agent.specialist])
+  try {
+    return await services.responseContext({ workspaceId, sessionId, workflow, audience }, query)
+  } catch (error) {
+    // MCP transmits refusal fields, not exception messages. Never include
+    // the reason a selection became invalid or echo a position or answer.
+    if (error instanceof ValidationError) {
+      throw new ToolRefusal(error.code, contextRestart, { message: contextRestart })
+    }
+    throw error
+  }
 }

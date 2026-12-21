@@ -1,15 +1,19 @@
 import { NotFoundError, ValidationError } from '../../shared/errors'
 import { isOtherAnswer, selectedChoiceIds } from '../../shared/otherChoices'
 import { contactScope, followUpSource, followUpPermission } from '../submissions'
-import { checkGeneration, generation, openCursor, sealCursor, type EvidenceScope } from './cursor'
+import { generation, openCursor, sealCursor, type EvidenceScope } from './cursor'
 import { retainedAnswer } from './retainedAnswer'
+
+export const contextRestart = 'Discard earlier pages and restart this selection without the “after” argument.'
 
 export type ContextQuery = {
   flowId: string; revisionId: string; questionIds: string[]
   responseId?: string; after?: string; limit?: number
 }
 type Access = { workspaceId: string; sessionId: string; workflow: boolean; audience: boolean }
-type Cursor = EvidenceScope & { kind: 'response-context'; selection: string; last: string }
+// Pre-migration cursors cannot account for earlier payment transitions.
+// A distinct kind also prevents old Workers accepting these positions on undo.
+type Cursor = EvidenceScope & { kind: 'response-context-v2'; selection: string; last: string }
 type Question = { id: string; prompt: string; type: string; settings: string | null; required: number }
 type Choice = { questionId: string; id: string; label: string }
 type Row = {
@@ -51,11 +55,11 @@ export async function responseContext(db: D1Database, secret: string, access: Ac
   const { flowId, revisionId, questionIds, responseId, limit = 5 } = query
   const selection = JSON.stringify([revisionId, questionIds, responseId])
   const cursor: Cursor = query.after ? await openCursor(query.after, secret) : {
-    kind: 'response-context', workspaceId, sessionId, flowId, selection, last: '',
+    kind: 'response-context-v2', workspaceId, sessionId, flowId, selection, last: '',
     cutoff: new Date().toISOString(), generation: await generation(db, workspaceId),
   }
-  if (cursor.kind !== 'response-context' || cursor.workspaceId !== workspaceId || cursor.sessionId !== sessionId ||
-      cursor.flowId !== flowId || cursor.selection !== selection) throw new ValidationError('Restart this response selection.')
+  if (cursor.kind !== 'response-context-v2' || cursor.workspaceId !== workspaceId || cursor.sessionId !== sessionId ||
+      cursor.flowId !== flowId || cursor.selection !== selection) throw new ValidationError(contextRestart)
   const ids = JSON.stringify(questionIds)
   const fields = [workspaceId, flowId, revisionId, ids]
   const page = `SELECT r.id FROM responses r
@@ -79,7 +83,12 @@ export async function responseContext(db: D1Database, secret: string, access: Ac
   if (steps.results.length !== questionIds.length || (responseId && !rows.results.length)) {
     throw new NotFoundError('Choose available questions and a released response on this publication.')
   }
-  await checkGeneration(db, cursor)
+  // Check the whole selection after reading the page. A swap can preserve
+  // the count, and the response that left may already have been returned.
+  const changed = await db.prepare(`SELECT 1 FROM reporting_context_changes
+    WHERE workspace_id=? AND revision_id=? AND generation>? AND eligible_at<=? LIMIT 1`)
+    .bind(workspaceId, revisionId, cursor.generation, cursor.cutoff).first()
+  if (changed) throw new ValidationError(contextRestart)
   const items = (rows.results as Row[]).slice(0, limit).map(({ responseId, responseVersion, permission, ...workflow }) => {
     const answers = (steps.results as Question[]).map(step => answer(step, options.results as Choice[],
       (values.results as Answer[]).find(a => a.responseId === responseId && a.questionId === step.id)))
