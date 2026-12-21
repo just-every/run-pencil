@@ -130,7 +130,7 @@ Match by published step ID within the selected revision. Each offer shows its mo
 - For real orders, use only `live` groups. Report counts for `paid`, `partially_refunded` and `refunded` separately. Test-mode amounts are simulations. `capturedCents` sums recorded checkout totals after discounts and tax, before refunds. `refundedCents` sums confirmed refunds. A fully refunded payment retains its original capture. USD is the only supported currency. A null capture means the group has no confirmed charge total or at least one total is unavailable. A zero total records no money. Never multiply a price by a count.
 - Pending, processing, failed, expired and cancelled states do not prove collection. For subscriptions and recurring donations, `unknown` means no status has arrived. A one-time payment has null status. An active subscription can coexist with a failed checkout, and a canceled subscription can have a paid first order. Pencil does not check Stripe on a read or report renewals, recurring revenue or current provider balances.
 
-The report contains no individual orders, respondent details or provider IDs. It makes no payment or billing changes. Revoke the payment grant and outstanding consent to end access. Pause or Business Stop alone cannot prove revocation. A count, an invitation reference or a matching note cannot identify a payer or confirm cancellation.
+The report contains no individual orders, respondent details or provider IDs. It makes no payment or billing changes. Ask the owner to review the grant and consent and verify enforcement or expiry. Pause or Business Stop alone cannot prove revocation. A count, an invitation reference or a matching note cannot identify a payer or confirm cancellation.
 
 ## Check money recorded in a day or month
 
@@ -173,9 +173,11 @@ while (page.status === "partial") {
 
 `test` mode is simulated (`simulated: true`) and never money. Each read reports what Pencil recorded when it ran (`observedAt`). Erased orders leave no movements and missing history cannot prove absence. Equal totals for two periods or two forms say nothing about which orders they cover. This is not settlement, revenue, payout, fees or tax. The number of parts reflects all recorded activity in the window across the workspace, so it can suggest how busy other forms were; it never reveals their amounts.
 
-The local read returns no orders, payers, answers, support codes, provider or internal identifiers, and makes no provider call. It cannot refund, collect, contact anyone, change prices or connect providers. A difference with what someone expected is a reason for the owner to inspect Payments, never to ask for or make another payment. Revoke the grant and outstanding consent to end access; Pause and Business Stop block the signed read but leave native access unchanged.
+The local read returns no orders, payers, answers, support codes, provider or internal identifiers, and makes no provider call. It cannot refund, collect, contact anyone, change prices or connect providers. A difference with what someone expected is a reason for the owner to inspect Payments, never to ask for or make another payment. Adopted Business Stop and local Pause block the signed read and leave native access unchanged.
 
 ### Compare linked orders with Stripe
+
+Check the installed guide, OAuth resource metadata and fresh MCP `tools/list` at the intended origin separately from the reported installation version. Listing requires a catch-all rule for `sensitive` or `*` in the adopted signed policy. A narrowed rule alone cannot supply it. A catch-all can block execution. Listing grants no access.
 
 Use the same sensitive grant, current owner delegation and consent. Check that the installed tool lists `compare` and that company policy permits the sensitive `payment_comparison` request. Choose one published revision, the connected mode and a whole UTC day or month. Use the `tool` and `selection` above in a fresh request without a continuation.
 
@@ -187,7 +189,7 @@ const check =
   result.providerComparison
 ```
 
-Require `status: "complete"` and a `check.status` of `matched` or `differences`. An older Worker can ignore an unfamiliar argument and return `not_checked`. A held request needs the same approval and replay procedure as a recorded read. Approval alone returns no figures.
+Require `status: "complete"` and a `check.status` of `matched` or `differences`. A v0.7.34 Worker can ignore the option and return `not_checked`. That gives no evidence about Stripe. A held request needs the same approval and replay procedure as a recorded read. Approval alone returns no figures.
 
 For example, Pencil records a $19 capture and a $4 refund of an older order. Stripe puts the refund on another linked order. Both nets are $15. You should see two `refund_differs` rows, one with 400 recorded cents and zero provider cents and one with the reverse. Group differences by `order` only within this selection and delegation. The label cannot open an order, identify a customer or connect reports across periods.
 
@@ -196,6 +198,8 @@ For example, Pencil records a $19 capture and a $4 refund of an older order. Str
 - Coverage is the linked subset of released native responses, excluding marked tests, imports, erased orders and other modes. No unrelated account counts or provider references are returned. A match cannot prove all activity was recorded. Test mode is simulated. This check says nothing about settlement, revenue or payout.
 - Pencil reads at most 2,000 local movements and 20 pages of up to 100 objects each for window charges, window refunds and, if needed, previous-day charges separately. When any list spans pages Pencil reads the lists again to check for changes. This is a point-in-time observation without a Stripe snapshot guarantee.
 - Treat a refusal, missing page, changed evidence or interrupted read as no comparison. Check access and connection with the owner. For an oversized month, check individual UTC days. For an oversized day or unresolved difference, ask the owner to inspect the records privately in Payments and Stripe. Only the owner has the account-wide comparison. Never collect again or issue a refund based on this read.
+
+**Before switching versions or returning to v0.7.34.** An unexpired `pencil.movements.read` grant can predate the tool itself and now permit an explicit Stripe read under current policy and consent. Inventory every unexpired issuance, consent and pending approval before the switch. Stop issuance, verify Business Stop at Pencil and local Pause independently, isolate the installation and drain requests. Discard partials. A per-token retirement can return HTTP 404 (unsupported) and remain pending while a page completes. Treat unresolved grants as usable until their actual expiry or verified enforcement. Stop and Pause do not revoke them. Only the owner decides whole-agent withdrawal and Resume. Named approvers decide pending requests. Follow the [same-store procedure](../../OPERATIONS.md#compare-linked-orders-on-an-installation-with-0092).
 
 ## Check one payment attempt
 
