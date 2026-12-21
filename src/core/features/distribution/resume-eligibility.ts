@@ -25,11 +25,14 @@ export const progress = `CASE
   WHEN p.response_status='completed' THEN 'completed'
   WHEN r.withdrawn_at IS NOT NULL THEN 'withdrawn'
   WHEN r.expires_at<=${now} THEN 'expired'
-  WHEN v.state!='published' OR v.is_current!=1 OR f.status!='open' OR v.admission_closed_at IS NOT NULL
-    OR v.deadline_at<=${now} OR NOT ${collector}
-    OR (v.target_completed_responses IS NOT NULL AND
-      (SELECT count(*) FROM responses admitted WHERE admitted.revision_id=v.id AND ${admittedResponseSql('admitted')})>=v.target_completed_responses)
-    THEN 'unavailable'
+  WHEN f.status='archived' THEN 'archived'
+  WHEN v.state!='published' OR v.is_current!=1 THEN 'superseded'
+  WHEN (v.admission_closed_at IS NOT NULL AND v.admission_close_reason='deadline') OR v.deadline_at<=${now} THEN 'deadline'
+  WHEN (v.admission_closed_at IS NOT NULL AND v.admission_close_reason='target') OR (v.target_completed_responses IS NOT NULL AND
+    (SELECT count(*) FROM responses admitted WHERE admitted.revision_id=v.id AND ${admittedResponseSql('admitted')})>=v.target_completed_responses)
+    THEN 'target'
+  WHEN f.status!='open' OR v.admission_closed_at IS NOT NULL THEN 'closed'
+  WHEN NOT ${collector} THEN 'collector'
   WHEN NOT ${senderActive} OR ${currentRecipient('v')} IS NOT 1 THEN 'suppressed'
   WHEN c.id IS NULL OR c.opted_out_at IS NOT NULL OR c.updated_at!=r.contact_version
     OR p.delivery_status!='sent' OR p.opt_out_token IS NULL OR p.token IS NULL OR p.email_snapshot IS NULL
@@ -45,6 +48,7 @@ export const progress = `CASE
     AND pay.provider='stripe' AND pay.attempt=r.attempt AND pay.state='pending' AND pay.checkout_expires_at=r.expires_at
     AND pay.checkout_session_id IS NOT NULL AND pay.checkout_url LIKE 'https://checkout.stripe.com/%' AND pay.return_token_hash IS NOT NULL
     THEN 'unfinished'
-  ELSE 'unavailable' END`
+  WHEN r.kind='checkout' THEN 'checkout_unavailable'
+  ELSE 'save_unavailable' END`
 
 export const eligible = `(${progress})='unfinished'`

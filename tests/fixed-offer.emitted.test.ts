@@ -418,6 +418,7 @@ contract(['PAY-001', 'PAY-003', 'PAY-005'], 'payment outcomes use released Resul
     for (let i = 0; job.state !== 'completed' && i < 10; i++) job = await importPost(job.id + '/resume', {})
     expect(job.state).toBe('completed')
     const history = await door.personJson('/api/app/flows/' + review.flowId + '/ledger')
+    expect(await call('history', { flowId: review.flowId })).toMatchObject({ publication: null, publications: [], changes: [] })
     const imported = { flowId: review.flowId, revisionId: history.responses[0].revisionId }
     expect(await read(imported)).toEqual({ ...imported, cutoff: expect.any(String), importedResponses: 2,
       testResponses: 0, withoutPayment: 0, offers: [] })
@@ -463,7 +464,7 @@ contract(['PAY-001', 'PAY-003', 'PAY-005'], 'payment outcomes use released Resul
     }
     expect(await outcomes()).toEqual(recorded)
 
-    // Reuse the original scoped credential across policy changes and Business Stop.
+    // Reuse the original scoped credential across policy changes and an adopted signed detach.
     await door.adopt({ ...heldPolicy(), rules: [{ id: 'blocked', class: '*', do: 'blocked' }] })
     expect(errorCode(await door.tool(tool, target, { token }))).toBe('policy_blocked')
     await door.adopt(heldPolicy())

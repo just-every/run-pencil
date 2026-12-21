@@ -11,10 +11,10 @@ The **Export JSON** and **Export CSV** buttons on Results download one flow’s 
 The archive contains these product records, with the exclusions below:
 
 - Operators, workspace settings, branding and your logo.
-- Flows, revisions, steps, choices and answer paths, with stable IDs.
+- Flows, publication dates, recorded admission changes, steps, choices and answer paths, with stable IDs.
 - Every response and answer, including quarantined answers and their state.
 - The stored Unicode search values for those answers, with the same private-data and erasure rules. Restoration retains them so existing answers remain searchable.
-- Contacts, custom fields, consent history, saved segments, invitation audiences and delivery history.
+- Contacts, custom fields, consent history, saved segments, invitation audiences, delivery history and ended reminder records. The archive excludes manager bindings, retry authority and continuation links.
 - Audit history, starts and drop-off counters, notification preferences and delivery history.
 - Analysis runs, evidence links, draft rewrite sources and decisions, and AI usage.
 - Actions, measurements, external task deliveries and their attempts.

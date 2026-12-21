@@ -1,3 +1,4 @@
+import type { HistoryQuery } from './history'
 import { NotFoundError, ValidationError } from '../../shared/errors'
 import { ReportingRepository, type LedgerFilter, type TestPage } from './repository'
 export class ReportingService {
@@ -22,6 +23,9 @@ export class ReportingService {
     const selected = revisions.filter(revision => !selectedRevision || revision.id === selectedRevision)
     const reports = await Promise.all(selected.map(revision => this.repository.questionReport(revision.id, filter, cutoff, includeNativeToday)))
     return reports.flat()
+  }
+  history(workspaceId: string, flowId: string, query: HistoryQuery) {
+    return this.repository.history(workspaceId, flowId, query)
   }
   paymentOutcomes(workspaceId: string, flowId: string, revisionId: string) {
     return this.repository.paymentOutcomes(workspaceId, flowId, revisionId)

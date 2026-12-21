@@ -1,6 +1,6 @@
 import type { Trust } from '../../../base/agent-door/types'
 import type { reminderSender } from '../../platform/mail/production.server'
-import { invitationAuthority, reminderScope, type Delegation } from './invitation-jobs'
+import { invitationAuthority, jobFilter, reminderScope, type Delegation, type JobScope } from './invitation-jobs'
 import { ConflictError, NotFoundError } from '../../shared/errors'
 import { agentAuditDetails, type NativeAgentAttribution } from '../audit'
 import { hashResumeValue, reminderBearer } from '../resuming'
@@ -18,13 +18,13 @@ type Manager = NonNullable<Awaited<ReturnType<typeof reminderScope>>>
 type Scope = { manager: Manager; workspaceId: string; includeCheckout: boolean; flowId: string; revisionId: string; requestId: string }
 type Item = Omit<Scope, 'manager' | 'workspaceId' | 'includeCheckout'> & {
   kind: 'checkout' | 'form'; version: number; requestedAt: string; expiresAt: string; delivery: string
-  progress: string; retryAt: string | null; attemptedAt: string | null; scheduledFor: string | null; reason: string | null
+  endedAt: string | null; progress: string; retryAt: string | null; attemptedAt: string | null; scheduledFor: string | null; reason: string | null
 }
 const projection = `r.flow_id AS flowId,r.revision_id AS revisionId,r.id AS requestId,r.kind,r.version,
   r.requested_at AS requestedAt,r.expires_at AS expiresAt,r.attempted_at AS attemptedAt,
   CASE WHEN r.delivery='rejected' AND r.reason='rate_limited' THEN 'rate_limited' ELSE r.delivery END AS delivery,
   r.retry_at AS retryAt,
-  CASE WHEN r.delivery='queued' THEN r.due_at END AS scheduledFor,r.reason,(${progress}) AS progress`
+  CASE WHEN r.delivery='queued' THEN r.due_at END AS scheduledFor,r.reason,(${progress}) AS progress,NULL AS endedAt`
 const visible = "(r.manager_scope IS NULL OR r.manager_scope=?) AND (? OR r.kind='form')"
 const target = 'r.workspace_id=? AND r.flow_id=? AND r.revision_id=? AND r.id=?'
 const ids = (s: Scope) => [s.workspaceId, s.flowId, s.revisionId, s.requestId]
@@ -37,6 +37,10 @@ export type ReminderReview = ReturnType<typeof proposal>
 // Only the bearer hash is persisted. Recheck these inputs in the final claim.
 const continuation = `json_array(p.id,p.email_snapshot,p.token,p.opt_out_token,sv.delivery_id,sv.token_hash,
   pay.checkout_session_id,pay.checkout_url,pay.return_token_hash)`
+export const unavailableReasons = ['archived', 'superseded', 'deadline', 'target', 'closed', 'collector', 'save_replaced', 'checkout_unavailable', 'save_unavailable']
+const deliveryReasons = new Set([...unavailableReasons, 'expired', 'suppressed', 'withdrawn', 'rate_limited', 'provider_rejected',
+  'authority_revoked', 'unbound_authority', 'rollback', 'no_longer_eligible', 'respondent_email_unavailable',
+  'approval_or_authority', 'invitation_authority', 'outside_sending_hours', 'eligibility_or_authority_changed'])
 const pending = "id=? AND operation IS ? AND delivery='queued'"
 
 export class ResumeReminders extends ResumeRequests {
@@ -54,14 +58,35 @@ export class ResumeReminders extends ResumeRequests {
   private present(item: Item) {
     const ready = item.progress === 'unfinished' && (item.delivery === 'requested' ||
       item.delivery === 'rate_limited' && item.retryAt !== null && item.retryAt <= new Date().toISOString())
-    return { ...item, review: ready && this.available ? proposal(item, item.version) : null,
+    const unavailableReason = unavailableReasons.includes(item.progress) ? item.progress : null
+    return { ...item, reason: item.reason && deliveryReasons.has(item.reason) ? item.reason : null,
+      progress: unavailableReason ? 'unavailable' : item.progress, unavailableReason,
+      review: ready && this.available ? proposal(item, item.version) : null,
       dependency: ready && !this.available ? 'respondent_email_unavailable' : null }
   }
 
-  async list({ workspaceId, flowId, manager, includeCheckout }: Scope, after = '') {
+  async list({ workspaceId, flowId, revisionId, manager, includeCheckout }: Scope, after = '',
+    selection?: { sponsor: string; job: JobScope }) {
+    const filter = selection && jobFilter(workspaceId, selection.sponsor, selection.job)
+    const lookup = filter ? `AND v.id=? AND v.state='published' AND c.id IS NOT NULL AND ${filter.sql}` : ''
+    const lookupValues = filter ? [revisionId, ...filter.values] : []
+    // Ended form requests participate only in the read page. The write,
+    // claim and continuation queries still require the original live row.
     const page = await this.db.prepare(`SELECT ${projection} ${rows}
-      WHERE r.workspace_id=? AND r.flow_id=? AND r.id>? AND ${visible} ORDER BY r.id LIMIT 51`)
-      .bind(workspaceId, flowId, after, manager.digest, Number(includeCheckout)).all<Item>()
+      WHERE r.workspace_id=? AND r.flow_id=? AND r.id>? AND ${visible} ${lookup}
+      UNION ALL
+      SELECT f.id,v.id,e.id,'form',e.version,e.requested_at,e.expires_at,e.attempted_at,e.delivery,
+        NULL,NULL,coalesce(e.delivery_reason,iif(e.delivery='cancelled',e.reason,NULL)),
+        iif(e.withdrawn_at IS NULL,e.reason,'withdrawn'),e.ended_at
+      FROM ended_form_reminders e JOIN invitation_participants p ON p.id=e.participant_id
+      JOIN invitation_launches l ON l.id=p.launch_id AND l.workspace_id=p.workspace_id AND l.revision_id=p.revision_id
+      JOIN flow_revisions v ON v.id=p.revision_id JOIN flows f ON f.id=v.flow_id AND f.workspace_id=p.workspace_id
+      JOIN distribution_contacts c ON c.id=p.contact_id AND c.workspace_id=p.workspace_id
+      WHERE f.workspace_id=? AND f.id=? AND e.id>? AND p.token IS NOT NULL
+        AND (e.manager_scope IS NULL OR e.manager_scope=?) ${lookup}
+      ORDER BY requestId LIMIT 51`)
+      .bind(workspaceId, flowId, after, manager.digest, Number(includeCheckout), ...lookupValues,
+        workspaceId, flowId, after, manager.digest, ...lookupValues).all<Item>()
     return { items: page.results.slice(0, 50).map(item => this.present(item)), next: page.results.length > 50 ? page.results[49].requestId : null }
   }
 
@@ -130,7 +155,7 @@ export class ResumeReminders extends ResumeRequests {
     const authority = await followUpAuthority(this.db, this.trust, operation, undefined, reminderTool)
     const cancel = (reason: string) => this.change(id, this.db.prepare(`UPDATE resume_reminders
       SET delivery='cancelled',retry_at=NULL,reason=?,version=version+1 WHERE ${pending} RETURNING id`).bind(reason, id, operation))
-    if (row.progress !== 'unfinished') return cancel('no_longer_eligible')
+    if (row.progress !== 'unfinished') return cancel(unavailableReasons.includes(row.progress) ? row.progress : 'no_longer_eligible')
     if (!this.available) return cancel('respondent_email_unavailable')
     if (!authority || !await authority.matches(row, proposal(row, row.version - 1))) return cancel('approval_or_authority')
     const manager = await reminderScope(this.db, this.trust(), row.workspaceId, row.sponsor, authority.delegation)

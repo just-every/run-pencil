@@ -19,8 +19,10 @@ export async function privacyBundle(db: D1Database, selected: PrivacySelection, 
   const contactIds = JSON.stringify(selected.contacts.map(row => row.id))
   const consent = (await db.prepare('SELECT contact_id AS contactId,consent,source,created_at AS createdAt FROM contact_consent_events WHERE contact_id IN(SELECT value FROM json_each(?)) ORDER BY created_at,id').bind(contactIds).all()).results
   const reminders = (await db.prepare(`SELECT participant_id AS participantId,kind,requested_at AS requestedAt,
-    withdrawn_at AS withdrawnAt,expires_at AS expiresAt,delivery,attempted_at AS attemptedAt
-    FROM resume_reminders WHERE participant_id IN(SELECT value FROM json_each(?)) ORDER BY requested_at`)
+    withdrawn_at AS withdrawnAt,expires_at AS expiresAt,delivery,attempted_at AS attemptedAt,NULL AS endedAt,NULL AS endedReason
+    FROM resume_reminders WHERE participant_id IN(SELECT value FROM json_each(?1))
+    UNION ALL SELECT participant_id,'form',requested_at,withdrawn_at,expires_at,delivery,attempted_at,ended_at,reason
+    FROM ended_form_reminders WHERE participant_id IN(SELECT value FROM json_each(?1)) ORDER BY requestedAt`)
     .bind(JSON.stringify(selected.participants.map(row => row.id))).all()).results
   const smsConsent = (await db.prepare('SELECT contact_id AS contactId,mobile,given,wording,source,created_at AS createdAt FROM sms_consent_events WHERE contact_id IN(SELECT value FROM json_each(?)) ORDER BY created_at,id').bind(contactIds).all()).results
   return {

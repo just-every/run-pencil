@@ -33,12 +33,12 @@ async function fixture() {
       return call.result.structuredContent.items
     }
     const save = async (job = false) => {
-      const email = randomUUID() + '@example.test'
+      const email = randomUUID() + '@example.test', reference = randomUUID()
       let id
       if (job) {
         const revisionId = (await door.tool('pencil.flows.read', { flowId })).result.structuredContent.flow.currentPublishedRevisionId
         const invite = await door.tool('pencil.flows.invite', { flowId, revisionId, idempotency_key: randomUUID(),
-          recipient: { email, authorized: true, reminder: false, reference: randomUUID() } })
+          recipient: { email, authorized: true, reminder: false, reference } })
         expect((await door.decideApproval(invite)).body.approval.state).toBe('executed')
       } else {
         id = (await api('/api/app/distribution/contacts', { name: 'Synthetic', email })).id
@@ -49,7 +49,7 @@ async function fixture() {
       const save = { invitationToken, sessionId, sessionToken, commandKey: randomUUID() }
       await api(base + '/sessions/save', { ...save, email, currentStepId: steps[1].id, answers: [{ stepId: steps[0].id, value: 2 }] })
       await api(base + '/resume/reminder', { ...save, kind: 'form' })
-      return { id, invitationToken, sessionId }
+      return { id, invitationToken, sessionId, reference, email }
     }
     const send = (args: object, token?: string) => door.tool('pencil.flows.send_resume_reminder', args, { token })
     const last = async () => (await list()).at(-1)
@@ -65,7 +65,7 @@ async function fixture() {
       await tick()
       return original
     }
-    return { worker, api, door, base, path, save, list, last, args, send, tick, refuse, attempts, replies }
+    return { worker, api, door, flowId, base, path, save, list, last, args, send, tick, refuse, attempts, replies }
   } catch (error) { await worker.runtime.dispose(); throw error }
 }
 
@@ -158,12 +158,13 @@ contract(['PART-002', 'DIST-004'], 'a refused reminder cannot outlive its permis
       if (change === 'publish') await api(path + '/publish', { expectedVersion: (await api(path + '/draft')).flow.draftVersion })
       await tick()
       expect(await last()).toMatchObject({ delivery: 'cancelled', review: null })
+      if (change === 'publish') expect((await last()).unavailableReason).toBe('superseded')
     }
     expect(attempts.length).toBe(5)
   } finally { await worker.runtime.dispose() }
 }, 40000)
 
-contract(['DIST-004'], 'a manager can renew access but revocation and Stop survive re-pairing', async () => {
+contract(['DIST-004'], 'a manager can renew access but revocation and adopted detach survive re-pairing', async () => {
   const { worker, door, save, refuse, list, args, send, tick, attempts } = await fixture()
   const manager = (consent = randomUUID()) => accessToken(door, { client_id: 'rer-business', consent })
   try {
@@ -203,5 +204,62 @@ contract(['DIST-004'], 'a separate voluntary reminder on a new invitation requir
     await tick()
     expect(await last()).toMatchObject({ delivery: 'accepted', review: null })
     expect(attempts.length).toBe(2)
+  } finally { await worker.runtime.dispose() }
+}, 30000)
+
+contract(['PART-002', 'DIST-004'], 'an invitation reference selects only its voluntary request under the original delegation', async () => {
+  const { worker, api, door, flowId, path, save, last, send, args, tick, attempts } = await fixture()
+  try {
+    await door.adopt(heldPolicy())
+    const { reference, email } = await save(true)
+    const item = await last()
+    const { revisionId } = item
+    const selection = { flowId, revisionId, reference }
+    const read = async (input = selection, token?: string) => {
+      const reply = await door.tool('pencil.flows.resume_requests', input, { token })
+      expect(/@|sessionId|checkoutUrl|answers|resume=|\/i\/|optout|[a-f0-9]{64}/i.test(JSON.stringify(reply.body))).toBe(false)
+      return reply.result?.structuredContent?.items
+    }
+    const other = await save(true)
+    expect(await read()).toEqual([item])
+    expect((await door.tool('pencil.flows.resume_requests', { flowId, reference })).result.isError).toBe(true)
+    const atRequest = await door.tool('pencil.flows.history', { flowId, at: item.requestedAt })
+    expect(atRequest.result.structuredContent).toMatchObject({ publication: { revisionId }, admission: { state: 'open' } })
+    await door.adopt(heldPolicy(), { revision: door.revision, paused: true })
+    expect(await read()).toBeUndefined()
+    await door.adopt(heldPolicy(), { revision: door.revision, paused: false })
+    expect(await read()).toEqual([item])
+    expect(await read({ ...selection, reference: randomUUID() })).toEqual([])
+    expect(await read({ ...selection, revisionId: item.requestId })).toEqual([])
+    expect(await read(selection, await accessToken(door, { consent: randomUUID() }))).toEqual([])
+    expect(await read(selection, await accessToken(door, { scope: 'pencil.flows.read' }))).toBeUndefined()
+    const pending = await send(args(item))
+    expect((await door.decideApproval(pending)).body.approval.state).toBe('executed')
+    expect(await read()).toMatchObject([{ delivery: 'queued' }])
+    await api(path + '/close', {})
+    expect(await read()).toMatchObject([{ progress: 'unavailable', unavailableReason: 'closed', review: null }])
+    await tick()
+    await api(path + '/reopen', {})
+    await worker.restart()
+    expect(await read()).toMatchObject([{ delivery: 'cancelled', reason: 'closed', endedAt: expect.any(String), unavailableReason: 'closed', review: null }])
+    await api(path + '/publish', { expectedVersion: (await api(path + '/draft')).flow.draftVersion })
+    expect(await read()).toMatchObject([{ requestId: item.requestId, unavailableReason: 'closed', review: null }])
+    const bundle = await api('/api/app/privacy/export', { identifier: email })
+    expect(bundle.reminders).toMatchObject([{ kind: 'form', delivery: 'cancelled', endedReason: 'closed' }])
+    expect(bundle.partials).toEqual([])
+    expect((await send(args(item))).result.isError).toBe(true)
+    const contacts = '/api/app/distribution/contacts'
+    const [{ id }] = await api(contacts + '?q=' + encodeURIComponent(email))
+    await api(contacts + '/' + id + '/erase', { confirm: true })
+    expect(await read()).toEqual([])
+    const db = await worker.runtime.getD1Database('DB')
+    expect(await db.prepare('SELECT 1 FROM ended_form_reminders WHERE id=?').bind(item.requestId).first()).toBeNull()
+    const remaining = { ...selection, reference: other.reference }
+    expect(await read(remaining)).toHaveLength(1)
+    await door.adopt(heldPolicy(), { revision: door.revision, revoked: { agents: [], consents: [door.consent] } })
+    expect(await read(remaining)).toBeUndefined()
+    await door.adopt(heldPolicy(), { revision: door.revision })
+    expect(await read(remaining)).toEqual([])
+    expect(attempts).toHaveLength(0)
   } finally { await worker.runtime.dispose() }
 }, 30000)

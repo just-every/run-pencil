@@ -93,7 +93,20 @@ const stillPaired = `EXISTS(SELECT 1 FROM (${pairing} WHERE o.id=? AND o.workspa
 const bindingValues = (sponsor: string, workspaceId: string, binding: Binding) =>
   [sponsor, workspaceId, binding.generation, binding.subject, binding.company]
 
+// Keep the same live authorization in the query that selects a job or its
+// explicit reminder requests. A reference alone is never a capability.
+export function jobFilter(workspaceId: string, sponsor: string, scope: JobScope) {
+  return { sql: `json_extract(l.policy_json,'$.job')=? AND l.actor_operator_id=? AND ${stillPaired}
+    AND json_extract(l.policy_json,'$.withdrawn') IS NULL
+    AND EXISTS(SELECT 1 FROM agent_door_audit op JOIN agent_door_state s ON s.id=1
+      WHERE op.id=json_extract(l.policy_json,'$.agentOperation')
+        AND json_extract(op.row,'$.consent') IS NOT NULL AND json_extract(op.row,'$.tombstone') IS NULL
+        AND NOT EXISTS(SELECT 1 FROM json_each(s.envelope,'$.revoked.consents') WHERE value=json_extract(op.row,'$.consent')))`,
+    values: [scope.job, sponsor, ...bindingValues(sponsor, workspaceId, scope)] }
+}
+
 export async function invitationJob(db: D1Database, workspaceId: string, flowId: string, revisionId: string, sponsor: string, scope: JobScope) {
+  const filter = jobFilter(workspaceId, sponsor, scope)
   const row = await db.prepare(`SELECT d.status AS delivery, m.status AS reminder, r.id AS responseId,
     CASE WHEN r.id IS NOT NULL THEN 'completed'
       WHEN c.opted_out_at IS NOT NULL THEN 'opted-out'
@@ -109,13 +122,8 @@ export async function invitationJob(db: D1Database, workspaceId: string, flowId:
     LEFT JOIN mail_deliveries m ON m.participant_id=p.id AND m.kind='reminder'
     LEFT JOIN responses r ON r.participant_id=p.id AND r.workspace_id=l.workspace_id AND r.flow_id=f.id
       AND r.revision_id=v.id AND r.source='invitation' AND ${followUpSource()}
-    JOIN agent_door_audit op ON op.id=json_extract(l.policy_json,'$.agentOperation')
-    JOIN agent_door_state s ON s.id=1
-    WHERE l.workspace_id=? AND f.id=? AND v.id=? AND json_extract(l.policy_json,'$.job')=?
-      AND l.actor_operator_id=? AND ${stillPaired} AND json_extract(l.policy_json,'$.withdrawn') IS NULL
-      AND json_extract(op.row,'$.consent') IS NOT NULL AND json_extract(op.row,'$.tombstone') IS NULL
-      AND NOT EXISTS(SELECT 1 FROM json_each(s.envelope,'$.revoked.consents') WHERE value=json_extract(op.row,'$.consent'))`)
-    .bind(workspaceId, flowId, revisionId, scope.job, sponsor, ...bindingValues(sponsor, workspaceId, scope)).first<{delivery: string; reminder: string | null; progress: string; responseId: string | null}>()
+    WHERE l.workspace_id=? AND f.id=? AND v.id=? AND ${filter.sql}`)
+    .bind(workspaceId, flowId, revisionId, ...filter.values).first<{delivery: string; reminder: string | null; progress: string; responseId: string | null}>()
   if (!row) throw new NotFoundError('Invitation unavailable.')
   return row
 }

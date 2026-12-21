@@ -222,7 +222,7 @@ test('[DATA-001,BASE-DATA-001,IMPORT-004,BASE-OPS-003,LEDG-006,PAY-001] whole-da
           insert('flows', { id: 'f', workspace_id: 'w', title: 'Archive flow', slug: 'archive-flow', status: 'open', draft_version: 1, last_activity_at: stamp, created_at: stamp, updated_at: stamp })
           const formSettings=JSON.stringify({access:{id:'access-rule',mode:'password'},identityMode:'anonymous',calculations:[{id:'label',name:'Campaign label',type:'text',expression:{kind:'hidden',fieldId:'campaign'}}],hiddenFields:[{id:'campaign',name:'utm_campaign',type:'text',category:'campaign'}]})
           const responseContext=JSON.stringify({hidden:{campaign:'spring'},calculations:{label:'spring'},discarded:1,identityMode:'anonymous'})
-          insert('flow_revisions', { form_settings_json:formSettings, id: 'r', flow_id: 'f', number: 1, state: 'published', title: 'Archive flow', is_current: 1, created_at: stamp, updated_at: stamp })
+          insert('flow_revisions', { form_settings_json:formSettings, id: 'r', flow_id: 'f', number: 1, state: 'published', title: 'Archive flow', is_current: 1, published_at: stamp, created_at: stamp, updated_at: stamp })
           const prompt = 'Exact\u0000 text 😀'
           insert('flow_steps', { id: 'question-row', revision_id: 'r', position: 0, kind: 'question', question_type: 'long_text', prompt, required: 1, stable_id: 'stable-question', created_at: stamp, updated_at: stamp })
           const conditionTree = {kind:'group',join:'and',conditions:[{kind:'test',stepId:'stable-question',operator:'is_answered'}]}
@@ -244,6 +244,8 @@ test('[DATA-001,BASE-DATA-001,IMPORT-004,BASE-OPS-003,LEDG-006,PAY-001] whole-da
             kind:'form', save_id:'saved-session', contact_version:stamp, expires_at:stamp, requested_at:stamp, delivery:'unknown',
             attempted_at:stamp, token_hash:'synthetic-reminder-hash', operation:'synthetic-admission', sponsor_id:'synthetic-sponsor',
             first_operation:'synthetic-first-decision', manager_scope:'synthetic-reminder-manager' })
+          insert('ended_form_reminders', { id:'ended',participant_id:'p',version:2,requested_at:stamp,expires_at:stamp,
+            delivery:'cancelled',manager_scope:'synthetic-ended-manager',ended_at:stamp,reason:'save_replaced' })
           insert('form_retention',{flow_id:'f',days:30,legal_hold:1,version:1,change_id:'retention-change',created_at:stamp,updated_at:stamp})
           for(const [kind,item_id] of [['response','response'],['save','saved-session']])insert('retention_notices',{flow_id:'f',kind,item_id,policy_version:1,notified_at:stamp,delete_after:'2026-11-06T00:00:00.000Z'})
           const value = JSON.stringify('CAFE\u0301 Straße · Original\n"quoted", =literal 😀\u0000')
@@ -274,6 +276,10 @@ test('[DATA-001,BASE-DATA-001,IMPORT-004,BASE-OPS-003,LEDG-006,PAY-001] whole-da
             assert.equal(restored.prepare('SELECT password_verifier FROM form_access_rules').get().password_verifier,null)
             assert.equal(restored.prepare('SELECT count(*) AS n FROM access_challenges').get().n,0)
             assert.equal(restored.prepare('SELECT email FROM response_access').get().email,'verified@example.test')
+            assert.deepEqual({...restored.prepare('SELECT * FROM flow_admissions').get()},
+              {revision_id:'r',sequence:1,changed_at:stamp,reason:'published'})
+            assert.deepEqual({...restored.prepare('SELECT delivery,reason,manager_scope FROM ended_form_reminders').get()},
+              {delivery:'cancelled',reason:'save_replaced',manager_scope:null})
             assert.equal(restored.prepare('SELECT form_settings_json FROM flow_revisions').get().form_settings_json,formSettings)
             assert.equal(restored.prepare('SELECT response_context_json FROM responses').get().response_context_json,responseContext)
             assert.equal(restored.prepare('SELECT response_context_json FROM respondent_saves').get().response_context_json,responseContext)

@@ -28,7 +28,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | TMPL-001 | Template gallery | target | partial | `tests/runtime/first-owner.worker.test.ts`; `tests/e2e/templates.spec.ts` |
 | TMPL-002 | Team templates | target | done | `src/core/features/flows/team-templates.ts`; `tests/runtime/team-templates.worker.test.ts`; `tests/e2e/team-templates.spec.ts` |
 | AI-001 | Generate a form from a prompt or a document | target | partial | `tests/runtime/feedback-rewrites.worker.test.ts`; `tests/e2e/analysis.spec.ts`; `tests/runtime/studio-scenario.ts`; `tests/e2e/studio-journey.ts`; `tests/runtime/feedback-rewrites.worker.test.ts`; `tests/runtime/studio-scenario.ts`; `tests/e2e/analysis.spec.ts`; `tests/e2e/studio-journey.ts` |
-| FLOW-001 | Lifecycle | published | done | `tests/runtime/foundation.worker.test.ts`; `tests/runtime/first-run.worker.test.ts` |
+| FLOW-001 | Lifecycle | published | done | `tests/history.emitted.test.ts`; `migrations/core/0088_flow_admissions.sql`; `scripts/history-upgrade.check.mjs`; `tests/runtime/foundation.worker.test.ts`; `tests/runtime/first-run.worker.test.ts` |
 | FLOW-002 | Ordered steps | published | done | `tests/e2e/journey.spec.ts` |
 | FLOW-003 | Question types | published | done | `tests/e2e/new-question-types.spec.ts`; `tests/runtime/new-question-types.worker.test.ts` |
 | FLOW-004 | Saved edits | published | done | `tests/e2e/review-corrections.spec.ts` |
@@ -37,7 +37,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | FLOW-007 | Preview isolation | published | done | `tests/runtime/journey.worker.test.ts` |
 | FLOW-008 | Published revisions | published | done | `tests/runtime/distribution.worker.test.ts`; `tests/runtime/journey.worker.test.ts` |
 | FLOW-009 | Live edits | published | done | `tests/runtime/distribution.worker.test.ts`; `tests/runtime/journey.worker.test.ts` |
-| FLOW-010 | Closure | published | done | `tests/e2e/publication-zone.spec.ts` |
+| FLOW-010 | Closure | published | done | `tests/history.emitted.test.ts`; `migrations/core/0088_flow_admissions.sql`; `scripts/history-upgrade.check.mjs`; `tests/e2e/publication-zone.spec.ts` |
 | FLOW-011 | Duplication | published | done | `tests/runtime/foundation.worker.test.ts` |
 | FLOW-012 | Valid references | published | done | `src/core/features/flows/graph.contract.test.ts` |
 | FLOW-013 | Reachable termination | published | done | `tests/runtime/graph-reachability.worker.test.ts` |
@@ -45,7 +45,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | FLOW-015 | Stable structure IDs | published | done | `tests/contract/data-release.contract.test.ts`; `tests/runtime/foundation.worker.test.ts` |
 | FLOW-016 | Published policy snapshot | published | done | `tests/runtime/graph-reachability.worker.test.ts`; `tests/runtime/policy-snapshot.worker.test.ts` |
 | FLOW-017 | Revision admission | published | done | `tests/runtime/distribution.worker.test.ts`; `tests/runtime/journey.worker.test.ts` |
-| FLOW-018 | Revision counts | published | done | `tests/runtime/journey.worker.test.ts` |
+| FLOW-018 | Revision counts | published | done | `tests/history.emitted.test.ts`; `tests/runtime/journey.worker.test.ts` |
 | FLOW-019 | Answer values by type | published | done | `tests/e2e/ledger-filters.spec.ts`; `tests/runtime/foundation.worker.test.ts`; `tests/runtime/ledger-filters.worker.test.ts` |
 | FLOW-020 | Required applies to the path taken | published | done | `tests/runtime/journey.worker.test.ts` |
 | FLOW-021 | Deleting a question keeps its answers | published | done | `tests/runtime/journey.worker.test.ts` |
@@ -85,7 +85,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | DIST-001 | Public link | published | done | `tests/e2e/public-flow.spec.ts`; `tests/e2e/review-corrections.spec.ts` |
 | DIST-002 | Embed | published | partial | `tests/e2e/public-flow.spec.ts`; `tests/e2e/script-embed.spec.ts`; `tests/e2e/calculations.spec.ts`; `tests/e2e/closed-flow.spec.ts` |
 | DIST-003 | Invitations | published | done | `tests/invitation-jobs.emitted.test.ts`; `tests/runtime/distribution.worker.test.ts` |
-| DIST-004 | Reminders | published | done | `tests/reminder-recovery.emitted.test.ts`; `migrations/core/0087_reminder_recovery.sql`; `tests/invitation-jobs.emitted.test.ts`; `tests/resume-reminders.emitted.test.ts`; `tests/runtime/distribution.worker.test.ts` |
+| DIST-004 | Reminders | published | done | `migrations/core/0088_flow_admissions.sql`; `tests/reminder-recovery.emitted.test.ts`; `migrations/core/0087_reminder_recovery.sql`; `tests/invitation-jobs.emitted.test.ts`; `tests/resume-reminders.emitted.test.ts`; `tests/runtime/distribution.worker.test.ts` |
 | DIST-005 | Opt-out | published | done | `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/distribution.worker.test.ts` |
 | DIST-006 | Mail retry | published | done | `tests/runtime/distribution.worker.test.ts`; `tests/runtime/feedback-digest.worker.test.ts`; `tests/runtime/notifications.worker.test.ts` |
 | DIST-007 | Adapter isolation | published | done | `tests/runtime/base-auth.worker.test.ts` |
@@ -125,7 +125,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | RESP-020 | Respondent confirmation email | target | partial | `tests/runtime/respondent-confirmations.worker.test.ts`; `tests/runtime/notification-restore.worker.test.ts`; `tests/e2e/distribution-foundation.spec.ts`; `scripts/deployment-data.check.mjs` |
 | RESP-021 | Edit after submission | target | done | `tests/runtime/response-webhooks.worker.test.ts`; `tests/runtime/respondent-confirmations.worker.test.ts`; `tests/e2e/save-resume.spec.ts`; `scripts/deployment-data.check.mjs`; `src/core/features/responses/edits.ts`; `migrations/core/0067_response_edits.sql` |
 | PART-001 | Consented partial-response capture | target | missing |  |
-| PART-002 | Save and resume | target | done | `tests/reminder-recovery.emitted.test.ts`; `migrations/core/0087_reminder_recovery.sql`; `tests/resume-reminders.emitted.test.ts`; `migrations/core/0085_resume_reminders.sql`; `src/core/features/distribution/resume-reminders.ts`; `src/agent-door/resume-tools.ts`; `src/core/features/resuming/`; `src/core/features/responses/ui/SaveResponse.tsx`; `src/core/features/responses/ui/ResumeFlowPage.tsx`; `migrations/core/0043_saved_responses.sql`; `tests/runtime/resuming.worker.test.ts`; `tests/e2e/save-resume.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs` |
+| PART-002 | Save and resume | target | done | `migrations/core/0088_flow_admissions.sql`; `tests/reminder-recovery.emitted.test.ts`; `migrations/core/0087_reminder_recovery.sql`; `tests/resume-reminders.emitted.test.ts`; `migrations/core/0085_resume_reminders.sql`; `src/core/features/distribution/resume-reminders.ts`; `src/agent-door/resume-tools.ts`; `src/core/features/resuming/`; `src/core/features/responses/ui/SaveResponse.tsx`; `src/core/features/responses/ui/ResumeFlowPage.tsx`; `migrations/core/0043_saved_responses.sql`; `tests/runtime/resuming.worker.test.ts`; `tests/e2e/save-resume.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs` |
 | RESP-022 | Response-quality flags | target | partial | `src/core/features/responses/service.ts`; `tests/runtime/journey.worker.test.ts` |
 | RESP-023 | Identified public links | target | partial | `src/core/shared/hiddenFields.ts`; `tests/runtime/hidden-fields.worker.test.ts`; `tests/e2e/hidden-fields.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs` |
 | RESP-024 | Review before submit | target | done | `src/core/shared/flowPolicies.ts`; `src/core/features/responses/ui/RespondentFlowPage.tsx`; `src/core/features/responses/ui/ReviewAnswers.tsx`; `tests/e2e/date-format.spec.ts`; `tests/e2e/review-journey.ts` |
@@ -202,7 +202,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | IMPORT-007 | Typeform and Google Forms by connection | target | partial | `src/core/features/importing/typeform-definition.ts`; `tests/runtime/typeform-definition.worker.test.ts`; `tests/e2e/google-forms-import.spec.ts`; `tests/e2e/form-import.spec.ts` |
 | IMPORT-008 | Up-and-comer and Microsoft exports | target | missing |  |
 | IMPORT-009 | Migration checklist | target | missing |  |
-| PAY-001 | Stripe payments on a form | target | partial | `tests/resume-reminders.emitted.test.ts`; `src/core/features/payments/`; `src/core/features/responses/payment-responses.ts`; `src/core/features/flows/payment-proof.ts`; `src/core/shared/payments.ts`; `migrations/core/0055_payments.sql`; `tests/runtime/calculations.worker.test.ts`; `tests/runtime/archive-stream.worker.test.ts`; `tests/e2e/calculations.spec.ts`; `tests/fixed-offer.emitted.test.ts`; `src/core/features/reporting/paymentOutcomes.ts` |
+| PAY-001 | Stripe payments on a form | target | partial | `tests/history.emitted.test.ts`; `tests/resume-reminders.emitted.test.ts`; `src/core/features/payments/`; `src/core/features/responses/payment-responses.ts`; `src/core/features/flows/payment-proof.ts`; `src/core/shared/payments.ts`; `migrations/core/0055_payments.sql`; `tests/runtime/calculations.worker.test.ts`; `tests/runtime/archive-stream.worker.test.ts`; `tests/e2e/calculations.spec.ts`; `tests/fixed-offer.emitted.test.ts`; `src/core/features/reporting/paymentOutcomes.ts` |
 | PAY-002 | Sales tax, coupons and receipts | target | partial | `tests/runtime/calculations.worker.test.ts`; `tests/e2e/calculations.spec.ts` |
 | PAY-003 | Subscriptions and donations | target | partial | `tests/runtime/calculations.worker.test.ts`; `tests/e2e/calculations.spec.ts`; `tests/fixed-offer.emitted.test.ts` |
 | PAY-004 | ACH and other US payment methods | target | partial | `tests/runtime/calculations.worker.test.ts`; `tests/e2e/calculations.spec.ts` |

@@ -1,5 +1,11 @@
 # Release notes
 
+## Candidate — 2026-12-21T05:42:15Z
+
+Use `pencil.flows.history` with form read access to check published prices and form admission at a specific instant. Earlier gaps stay unknown. A deadline takes effect even before the stored status changes. With audience read access, `resume_requests` can match an explicit request by invitation reference and report why continuation ended. These reads confer no new permission.
+
+Apply 0088 with writers stopped. Follow [the same-store procedure](OPERATIONS.md#check-and-withdraw-form-history) for upgrade and undo. [Verify pairing and pending work](docs/guide/agents.md#before-resume) independently before Resume.
+
 ## 0.7.29 — 2026-12-21
 
 An authorized manager can recover a requested reminder for a saved form or pending checkout after the mail service confirms a rate limit. The respondent must have asked separately for one reminder.

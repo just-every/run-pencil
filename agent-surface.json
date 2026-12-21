@@ -35,6 +35,20 @@
       ]
     },
     {
+      "name": "pencil.flows.history",
+      "scope": "pencil.flows.read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "FLOW-001",
+        "FLOW-010",
+        "FLOW-018",
+        "PAY-001"
+      ]
+    },
+    {
       "name": "pencil.flows.results",
       "scope": "pencil.flows.read",
       "readOnly": true,
@@ -1023,6 +1037,31 @@
           "facts": {
             "measure": 1,
             "service": "pencil.forms"
+          }
+        }
+      ],
+      "target": {
+        "kind": "flow",
+        "id": {
+          "$from": "create",
+          "pointer": "/id"
+        }
+      }
+    },
+    {
+      "id": "history",
+      "tool": "pencil.flows.history",
+      "args": {
+        "flowId": {
+          "$from": "create",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
           }
         }
       ],

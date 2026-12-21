@@ -9,8 +9,8 @@ const { Miniflare } = createRequire(require.resolve('wrangler/package.json'))('m
 
 // Load production modules unchanged. Observe fetch options without altering
 // them or its result; only the external relay returns a test response.
-export async function emittedWorker(bindings, outbound) {
-  const root = resolve('dist/server')
+async function loadBuild(directory) {
+  const root = resolve(directory, 'dist/server')
   const config = JSON.parse(await readFile(join(root, 'wrangler.json'), 'utf8'))
   const modules = {}
   for (const name of await readdir(root, { recursive: true })) {
@@ -37,32 +37,38 @@ export async function emittedWorker(bindings, outbound) {
       return response;
     } };
   ` }
+  return { root, config, modules, assets: resolve(directory, 'dist/client') }
+}
+
+export async function emittedWorker(bindings, outbound, directory = '.') {
+  const build = await loadBuild(directory)
   const state = await mkdtemp(join(tmpdir(), 'pencil-managed-mail-'))
-  const start = bindings => new Miniflare({ cf: false, upstream: bindings.APP_ORIGIN, resourcePersistencePath: state, workers: [{
+  const start = (bindings, { root, config, modules, assets }) => new Miniflare({ cf: false, upstream: bindings.APP_ORIGIN, resourcePersistencePath: state, workers: [{
     config: { type: 'worker', name: 'pencil-managed-mail', compatibilityDate: config.compatibility_date,
       compatibilityFlags: config.compatibility_flags,
       manifest: { mainModule: 'mail-observer.mjs', modulesRoot: root, modules },
       env: { ...Object.fromEntries(Object.entries(bindings).map(([name, value]) => [name, { type: 'text', value }])),
         DB: { type: 'd1', id: 'pencil-managed-mail' }, FORM_ASSETS: { type: 'r2', name: 'pencil-managed-form-assets' }, ASSETS: { type: 'assets' } },
-      assets: { directory: resolve('dist/client'), runWorkerFirst: true, hasUserWorker: true },
+      assets: { directory: assets, runWorkerFirst: true, hasUserWorker: true },
     },
     dev: { outboundService: { type: 'fetcher', handler: outbound } },
   }] })
-  function open(settings) {
-    const runtime = start(settings)
+  function open(settings, current) {
+    const runtime = start(settings, current)
     const dispose = runtime.dispose.bind(runtime)
     runtime.dispose = async () => { try { await dispose() } finally { await rm(state, { recursive: true, force: true }) } }
-    runtime.restart = async (next = settings) => {
+    runtime.restart = async (next = settings, source) => {
       await dispose()
-      return open(next)
+      return open(next, source ? await loadBuild(source) : current)
     }
     return runtime
   }
-  const runtime = open(bindings)
+  const runtime = open(bindings, build)
   try {
     const db = await runtime.getD1Database('DB')
-    for (const name of (await readdir('migrations/core')).filter(name => name.endsWith('.sql')).sort()) {
-      const queries = unstable_splitSqlQuery(await readFile(join('migrations/core', name), 'utf8'))
+    const migrations = resolve(directory, 'migrations/core')
+    for (const name of (await readdir(migrations)).filter(name => name.endsWith('.sql')).sort()) {
+      const queries = unstable_splitSqlQuery(await readFile(join(migrations, name), 'utf8'))
       await db.batch(queries.map(query => db.prepare(query)))
     }
     return runtime

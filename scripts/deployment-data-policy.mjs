@@ -70,6 +70,7 @@ const retained = {
   traffic_tracking: 'id started_at',
   team_templates: 'id workspace_id name structure_json created_by created_at retired_at',
   // Explicit saves travel as private session history, with no live capability or delivery address.
+  ended_form_reminders: 'id participant_id version requested_at expires_at withdrawn_at attempted_at delivery delivery_reason manager_scope ended_at reason',
   resume_reminders: 'id workspace_id flow_id revision_id participant_id kind save_id response_id attempt contact_version expires_at requested_at withdrawn_at version delivery reason sponsor_id operation due_at attempted_at token_hash retry_at manager_scope first_operation',
   respondent_saves: 'privacy_email_hash response_context_json session_id revision_id token_hash command_key delivery_id delivery_email delivery_state current_step_id answers_json participant_id response_id completion_step_id expires_at created_at updated_at',
   // Operator workflow and internal notes are private product history; response erasure cascades all sidecars.
@@ -133,6 +134,7 @@ const retained = {
   flow_branch_rules: 'id revision_id source_step_stable_id predicate_kind expected_value_json condition_json destination_step_stable_id position created_at updated_at',
   // Upgrade-time public preview defaults travel with their immutable revision.
   revision_link_previews: 'revision_id preview_json',
+  flow_admissions: 'revision_id sequence changed_at reason',
   flow_revisions: 'form_settings_json id flow_id number state title published_at created_at updated_at is_current admission_closed_at admission_close_reason deadline_at deadline_time_zone target_completed_responses policy_snapshot_json invitation_reserved_count',
   flow_steps: 'id revision_id position kind question_type prompt helper_text required created_at updated_at stable_id next_step_stable_id question_settings_json',
   flows: 'id workspace_id slug title status draft_version last_activity_at created_at updated_at follow_up_metric follow_up_threshold follow_up_hours follow_up_assignee',
@@ -255,6 +257,7 @@ const nul = { type: 'null' };
 const captured = { local_mail_outbox: ['message_json'], rer_mail_development_outbox: ['message'], rer_ai_development_outbox: ['record'] };
 export const exclusions = {
   // Preserve delivery facts, never the link to a live agent admission.
+  ended_form_reminders: { manager_scope: nul },
   resume_reminders: { token_hash: nul, retry_at: nul, operation: nul, sponsor_id: nul, manager_scope: nul, first_operation: nul },
   submission_workflows: { reply_operation: nul },
   chat_form_links: {armed:{type:'integer',value:'0'}},

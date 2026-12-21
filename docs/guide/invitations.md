@@ -49,7 +49,7 @@ Reminders and Daily response digests respect your sending hours. In **Settings**
 
 ## Request one private reminder
 
-If you opened an email invitation and want help finishing, you can ask for one email from the team’s authorized agent. The team can see that you asked, the kind of request and its status. The agent receives no answers or private return link from this request.
+If you opened an email invitation and want help finishing, you can ask for one email from the team’s authorized agent. The team can see that you asked, the kind of request and its status. The agent receives no answers or private return link from this request. An authorized agent can check a request by its invitation reference. If the form closes or you replace the save, the team can still see when and why that reminder ended. Erasing the contact removes that history.
 
 - **While answering**, choose **Save and finish later** and use the same mailbox that received the invitation. After saving, choose **Request one email reminder**. Saving by itself emails only the private save link. Keep that link safe. Anyone with it can continue.
 - **At payment**, select **Request one email reminder if I leave checkout unfinished** before continuing to Stripe. This starts unchecked. The request applies only to that pending checkout. A reminder opens a page where you can return to the original order on Stripe. Check its terms before paying. Opening the reminder makes no charge.

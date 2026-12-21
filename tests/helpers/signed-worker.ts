@@ -3,11 +3,11 @@ import { expect } from 'vitest'
 import { emittedWorker } from './emitted-worker.mjs'
 import { createProtocol } from '../../src/base/agent-door/conformance/protocol.mjs'
 import { autonomousPolicy, seconds, signJws } from '../../src/base/agent-door/conformance/crypto.mjs'
-import surface from '../../agent-surface.json'
+import surface from '../../agent-surface.json' with { type: 'json' }
 
 const origin = 'https://forms.example.test', email = 'owner@example.test'
 
-export async function signedWorker(outbound: (request: Request) => Promise<Response>, provider = 'rer') {
+export async function signedWorker(outbound: (request: Request) => Promise<Response>, provider = 'rer', prior?: { directory: string; surface: typeof surface }) {
   const pair = await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
   const kid = randomUUID(), installationId = randomUUID(), issuer = 'https://issuer.example.test'
   const { kty, crv, x, y } = await webcrypto.subtle.exportKey('jwk', pair.publicKey)
@@ -20,7 +20,7 @@ export async function signedWorker(outbound: (request: Request) => Promise<Respo
     MAIL_PROVIDER: provider, MAIL_FROM: 'Studio <apps@relay.example.test>', MAIL_RELAY_URL: 'https://mail.example.test/api/managed-mail/send',
     MAIL_API_KEY: randomUUID(), PENCIL_LOCAL_DEVELOPMENT: 'false', SEED_SAMPLE_DATA: 'false',
   }
-  let runtime = await emittedWorker(bindings, outbound)
+  let runtime = await emittedWorker(bindings, outbound, prior?.directory)
   try {
     let serial = 0
     const fetch = (url: string, init: RequestInit) => runtime.dispatchFetch(url, { ...init,
@@ -30,7 +30,7 @@ export async function signedWorker(outbound: (request: Request) => Promise<Respo
       body: JSON.stringify({ token: bindings.SETUP_TOKEN, displayName: 'Synthetic owner' }) })
     expect(boot.status).toBe(303)
     const cookie = boot.headers.get('set-cookie')!.split(';')[0]
-    const door = createProtocol({ origin, fetch, surface, business, consent: randomUUID(), agentId: randomUUID(),
+    const door = createProtocol({ origin, fetch, surface: prior?.surface ?? surface, business, consent: randomUUID(), agentId: randomUUID(),
       signer: { privateKey: pair.privateKey, issuer, installationId, kid }, person: { email, sub, cookie },
       points: [], seq: 0, revision: 0 })
     const api = async (path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST') => {
@@ -58,6 +58,6 @@ export async function signedWorker(outbound: (request: Request) => Promise<Respo
         await link(1)
         await door.adopt(autonomousPolicy(), { revision: door.revision })
       },
-      async restart() { runtime = await runtime.restart() } }
+      async restart(directory?: string) { runtime = await runtime.restart(undefined, directory) } }
   } catch (error) { await runtime.dispose(); throw error }
 }

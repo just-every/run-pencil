@@ -1,7 +1,8 @@
 import { ToolRefusal, type JsonSchema, type JsonSchemaObject, type ToolContext, type ToolDefinition } from '../base/agent-door/index.ts'
 import type { PencilServices } from '../core/app/services'
 import { followUpClass, reminderTool } from '../core/features/distribution/follow-up-authority'
-import { reminderMessage, type ReminderReview } from '../core/features/distribution/resume-reminders'
+import { reference, scopedJob } from './audience-tools'
+import { reminderMessage, unavailableReasons, type ReminderReview } from '../core/features/distribution/resume-reminders'
 
 type Args = Record<string, unknown>
 const object = (properties: Record<string, JsonSchema>, required = Object.keys(properties)): JsonSchemaObject =>
@@ -18,6 +19,7 @@ const ids = { flowId: id, revisionId: id, requestId: id }
 const item = object({ ...ids, kind, version, requestedAt: date, expiresAt: date, attemptedAt: nullable(date), scheduledFor: nullable(date), retryAt: nullable(date),
   progress: { enum: ['unfinished', 'completed', 'paid', 'withdrawn', 'expired', 'unavailable', 'suppressed'] },
   delivery: { enum: ['requested', 'queued', 'cancelled', 'unknown', 'accepted', 'rejected', 'rate_limited'] },
+  endedAt: nullable(date), unavailableReason: nullable({ enum: unavailableReasons }),
   reason: nullable({ type: 'string' }), dependency: nullable({ type: 'string' }), review: nullable(review) })
 
 export function resumeTools(services: PencilServices, operator: (ctx: ToolContext) => Promise<{ workspaceId: string; role: string }>,
@@ -33,12 +35,16 @@ export function resumeTools(services: PencilServices, operator: (ctx: ToolContex
   const common = { clauses: ['PART-002', 'DIST-004'], untrusted: true }
   return [
     { ...common, name: 'pencil.flows.resume_requests', title: 'List voluntary reminder requests',
-      description: 'Page explicit requests only. Checkout requests also require the owner and pencil.payments.read. Pass next as after. Only a current review permits send_resume_reminder. Check progress separately from delivery. Accepted means mail service acceptance only. For rate_limited, read again at retryAt before expiry and use only a fresh review and key. Never retry unknown, accepted or rejected mail.',
+      description: 'Page explicit requests only. Optionally provide revisionId and the original scoped invitation reference together. Never infer identity or private saves. Check unavailableReason and endedAt separately from the delivery reason. Checkout requests also require the owner and pencil.payments.read. Pass next as after. Only a current review permits send_resume_reminder. Check progress separately from delivery. Accepted means mail service acceptance only. For rate_limited, read again at retryAt before expiry and use only a fresh review and key. Never retry unknown, accepted or rejected mail.',
       readOnly: true, scope: 'pencil.audience.read', classes: ['standard'], classify: () => [{ class: 'standard', facts: { measure: 1 } }],
-      inputSchema: object({ flowId: id, after: id }, ['flowId']), outputSchema: object({ items: { type: 'array', items: item }, next: nullable(id) }),
+      inputSchema: object({ flowId: id, after: id, revisionId: id, reference }, ['flowId']), outputSchema: object({ items: { type: 'array', items: item }, next: nullable(id) }),
       target: async args => ({ kind: 'flow', id: String(args.flowId) }),
       run: (args, ctx) => native(async () => {
-        return { result: await reminders.list(await scope(args, ctx), args.after as string | undefined) }
+        if (Boolean(args.reference) !== Boolean(args.revisionId)) throw new ToolRefusal('invalid_arguments')
+        const current = await scope(args, ctx)
+        const selection = args.reference ? { sponsor: ctx.person.id,
+          job: await scopedJob(services, ctx, current.workspaceId, current.flowId, current.revisionId, String(args.reference)) } : undefined
+        return { result: await reminders.list(current, args.after as string | undefined, selection) }
       }) },
     { ...common, name: reminderTool, title: 'Queue one requested reminder',
       description: 'Copy the IDs and review from resume_requests. Checkout also requires the owner and pencil.payments.read. Company external policy applies. The timer rechecks permission and sends only during sending hours. Read resume_requests again for the outcome.',

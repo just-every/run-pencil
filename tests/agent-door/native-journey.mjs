@@ -69,6 +69,11 @@ export async function afterStep(context) {
     ensure(isDeepStrictEqual(result.flow, draft.flow) && isDeepStrictEqual(result.steps, draft.steps), 'The tool read differs from the native builder.')
     return
   }
+  if (verb === 'history') {
+    ensure(result.publication?.revisionId === draft.flow.currentPublishedRevisionId && result.admission.state === 'open'
+      && result.changes[0]?.reason === 'published', 'Publication and admission must match the open form.')
+    return
+  }
   if (verb === 'payment_outcomes') {
     const ledger = await personJson(context, `/api/app/flows/${flowId}/ledger?revisionId=${args.revisionId}`)
     ensure(result.flowId === flowId && result.revisionId === args.revisionId && result.offers.length === 0
