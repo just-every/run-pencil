@@ -1,4 +1,5 @@
 import { pencilTrust } from '../../agent-door/trust'
+import { ResumeReminders } from '../features/distribution/resume-reminders'
 import { FollowUpEmail } from '../features/distribution/follow-up-email'
 import { AnswerAlerts } from '../features/notifications/answer-alerts'
 import { ChatIntegrations } from '../features/chat-integrations'
@@ -118,6 +119,9 @@ export function createPencilServices(platform: PencilPlatform) {
       preferences: new NotificationRepository(platform.databaseBinding, notificationSenderError(from,mailProvider) ?? senderFailure, mailProvider === 'local-development', platform.configuration.isHostedDemo),
       dispatcher: new NotificationDispatcher(platform.databaseBinding,sender,platform.configuration.appOrigin,from,workspaceId => readNotificationBrand(platform.databaseBinding,workspaceId),senderFailure,mailProvider),
     },
+    resumeReminders: new ResumeReminders(platform.databaseBinding, platform.configuration.sessionSecret,
+      !senderFailure && mailReachesRespondents(platform.configuration.mail) && mailProvider !== 'local-development' && !platform.configuration.isHostedDemo,
+      sender, from, platform.configuration.appOrigin, () => pencilTrust(platform)),
     followUpEmail: new FollowUpEmail(platform.databaseBinding, sender, from, platform.configuration.appOrigin,
       senderFailure || !mailReachesRespondents(platform.configuration.mail) || mailProvider === 'local-development' || platform.configuration.isHostedDemo
         ? 'respondent_email_unavailable' : null, () => pencilTrust(platform)),

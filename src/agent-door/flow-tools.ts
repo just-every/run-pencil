@@ -4,6 +4,7 @@ import type { TestPage } from '../core/features/reporting/repository'
 import { contextRead, readContext } from './response-context'
 import type { ContextQuery } from '../core/features/reporting/response-context'
 import { queueTools } from './queue-tools'
+import { resumeTools } from './resume-tools'
 import { followUpTools } from './follow-up-tools'
 import { audienceRead, inviteWrite, readAudience, inviteContact } from './audience-tools'
 import { ToolRefusal, type ClassId } from '../base/agent-door/index.ts'
@@ -245,6 +246,7 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
       run: (args, _flows, person, ctx) => readContext(services, person.workspaceId, args as ContextQuery, ctx) }),
     make({ ...audienceRead, run: (args, _flows, person) => readAudience(services, person.workspaceId, person.id, args) }),
     ...queueTools(ctx => operator(resolve, ctx.person.id), native),
+    ...resumeTools(services, ctx => operator(resolve, ctx.person.id), native),
     ...followUpTools(services, ctx => operator(resolve, ctx.person.id), native),
     make({ ...inviteWrite, revision: 'published', classes: ['external'],
       classification: async () => [{ class: 'external', facts: { measure: 1, counterparty: 'known' } }],

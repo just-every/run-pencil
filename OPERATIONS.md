@@ -34,6 +34,25 @@ To check [cancellation follow-up](docs/guide/agents.md#find-requests-for-help-in
 
 To withdraw this capability, pause agents, stop the minute timer and settle pending and queued work as in the [agent rollback procedure](docs/guide/agents.md#follow-up-on-one-request-for-help). Revoke the sensitive grant and its Business consent. Keep the same stores, migrations, settings, erasures, opt-outs, workflow rows and audit. Restore v0.7.25 with commit `5d2e1a4` to render feedback without a score. Regenerate the edition source lock on the rollback branch before building. Older code assumes every deadline has a score. Inspect closed and open work before resuming. Never replay an attempted message.
 
+## Withdraw requested reminders
+
+Candidate checked at 2026-12-21T00:35:06Z. Run `pnpm run build` and `pnpm test resume-reminders.emitted` to exercise the [voluntary reminder](docs/guide/agents.md#help-someone-finish-a-form-or-checkout) with signed synthetic policy and intercepted mail and Stripe requests.
+
+For same-store undo, pause agents in `/agents`, stop the minute timer, reject outstanding proposals, revoke the associated Business consent, stop new requests and drain running attempts. Back up the installation. In the same database, revoke remaining reminder links and cancel unattempted requests. Keep attempted outcomes for reconciliation.
+
+```sql
+UPDATE resume_reminders
+SET withdrawn_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'), token_hash=NULL,
+    version=version+1, reason='rollback',
+    delivery=CASE WHEN attempted_at IS NULL THEN 'cancelled' ELSE delivery END
+WHERE withdrawn_at IS NULL AND (delivery IN ('requested','queued') OR token_hash IS NOT NULL);
+SELECT count(*) FROM resume_reminders WHERE delivery IN ('requested','queued') OR token_hash IS NOT NULL;
+```
+
+Verify zero before restoring the application at `e3a5d05f129fd69d197961b84dc6093b5471529b` over the same stores. Keep migration 0085, archive column classification, opt-outs, saves, order history and audits. Use the migration-aware archive tools for subsequent backups. Resume unrelated timers only after checking their queues. Never restore old sends or reinstate replaced invitation reminders. Email already attempted cannot be recalled. Reconcile unknowns without resending. Private save links and existing Stripe sessions keep their own lifetimes.
+
+## Verify feedback follow-up
+
 For a focused [agent email follow-up](docs/guide/agents.md#follow-up-on-one-request-for-help) check, run `pnpm run build` and then `pnpm test follow-up.emitted`. The test loads that build with a disposable database and intercepts mail at the network boundary. It configures the score rule through MCP, recovers an unassigned request, checks signed policy refresh while approval is pending, and compares the confirmed rate with Results. It exercises autonomous dispatch, review, approval, denial, recipient limits, policy changes, opt-out and consent edits, and restarts the Worker with the same storage. A missing receipt must stay unknown across restart. Only the assigned person can record confirmed contact. Check the minute timer and the respondent mail setting if authorized work stays queued. An owner-only relay cannot deliver these messages.
 
 Run **`pnpm run verify:release` before every release** for unchanged capacity, maximum-isolate memory, browser maximum heap and load workloads/assertions/thresholds. They are absent from CI and default verify. The maintained Base producer at 6b19df1343fe21e38262790185492f46f7eca36b or a descendant runs default verify and declared `verify:release`; either failure blocks release.

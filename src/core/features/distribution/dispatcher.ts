@@ -2,6 +2,13 @@ import type { SmsService } from '../sms'
 import type { MailSender } from '../../../base/operator-auth/index.mjs'
 import type { MailDeliveries } from './deliveries'
 
+export function mailIdentity(configured: string, name?: string | null) {
+  const label = name?.replace(/[<>"\\\u0000-\u001f\u007f\u2028\u2029]/g, ' ').trim()
+  const address = configured.match(/<([^<>]+)>$/)?.[1] ?? configured
+  const from = label ? `${label} <${address}>` : configured
+  return { from, label }
+}
+
 /** A claimed attempt is durable before egress. An interrupted claim becomes
  * unknown, never an automatic resend: SendGrid offers no lookup by our key. */
 export class DistributionDispatcher {
@@ -33,9 +40,7 @@ export class DistributionDispatcher {
       }
       let outcome: Parameters<MailDeliveries['record']>[2]
       try {
-        const label = message.senderLabel?.replace(/[<>"\\\u0000-\u001f\u007f\u2028\u2029]/g, ' ').trim()
-        const address = this.from.match(/<([^<>]+)>$/)?.[1] ?? this.from
-        const from = label ? `${label} <${address}>` : this.from
+        const { from } = mailIdentity(this.from, message.senderLabel)
         const result = await this.sender.send({ deliveryId: message.idempotencyKey, from, to: [message.to], subject: message.subject, text: message.text, html: message.html, ...('attachments' in message ? { attachments: message.attachments } : {}), headers: message.headers })
         outcome = result.status === 'accepted' || result.status === 'development'
           ? { kind: 'sent', providerId: result.providerMessageId }

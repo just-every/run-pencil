@@ -20,6 +20,7 @@ export const loadPublicConfig = createServerFn({ method: 'GET' }).handler(async 
   // Analysis sends only selected written answers, and only while the provider is on (analysis/evidence.ts).
   config.answersMayReachAi = platform.ai.state === 'on'
   const { mailReachesRespondents } = await import('../platform/mail')
+  config.resumeReminders = services.resumeReminders.available
   config.resumeByEmail = mailReachesRespondents(platform.configuration.mail)
   if (new URL(request.url).pathname.startsWith('/embed/')) {
     let host: string | undefined

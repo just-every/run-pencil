@@ -1,3 +1,4 @@
+export { hashResumeValue, resumeBearer } from './credentials'
 export { ResumeService } from './service'
 export { ResumeRepository } from './repository'
 export { registerResumeRoutes } from './routes'

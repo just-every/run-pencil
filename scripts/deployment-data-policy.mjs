@@ -70,6 +70,7 @@ const retained = {
   traffic_tracking: 'id started_at',
   team_templates: 'id workspace_id name structure_json created_by created_at retired_at',
   // Explicit saves travel as private session history, with no live capability or delivery address.
+  resume_reminders: 'id workspace_id flow_id revision_id participant_id kind save_id response_id attempt contact_version expires_at requested_at withdrawn_at version delivery reason sponsor_id operation due_at attempted_at token_hash',
   respondent_saves: 'privacy_email_hash response_context_json session_id revision_id token_hash command_key delivery_id delivery_email delivery_state current_step_id answers_json participant_id response_id completion_step_id expires_at created_at updated_at',
   // Operator workflow and internal notes are private product history; response erasure cascades all sidecars.
   submission_statuses: 'id flow_id name created_at',
@@ -252,6 +253,7 @@ const nul = { type: 'null' };
 const captured = { local_mail_outbox: ['message_json'], rer_mail_development_outbox: ['message'], rer_ai_development_outbox: ['record'] };
 export const exclusions = {
   // Preserve delivery facts, never the link to a live agent admission.
+  resume_reminders: { token_hash: nul, operation: nul, sponsor_id: nul },
   submission_workflows: { reply_operation: nul },
   chat_form_links: {armed:{type:'integer',value:'0'}},
   answer_alert_deliveries: { armed: {type:'integer',value:'0'} },

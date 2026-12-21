@@ -4,6 +4,7 @@ export interface PublicSeedConfig {
   answersMayReachAi?: boolean
   /** False when this installation cannot email a respondent, so Save and finish later (PART-002) is not offered. */
   resumeByEmail?: boolean
+  resumeReminders?: boolean
   readonly organizationName: string
   readonly productName: string
   readonly publicFlowLogoUrl?: string

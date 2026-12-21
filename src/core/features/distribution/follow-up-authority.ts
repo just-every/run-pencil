@@ -8,9 +8,10 @@ import { decide } from '../../../base/agent-door/policy/decide'
 import { canonical, document_sha256, validateDocument } from '../../../base/agent-door/policy/document'
 import type { NativeAgentAttribution } from '../audit'
 import { activeSender } from './eligibility'
-import type { ReplyScope, Review } from './follow-up-email'
 
-const tool = 'pencil.flows.send_follow_up'
+const followUp = 'pencil.flows.send_follow_up'
+export const reminderTool = 'pencil.flows.send_resume_reminder'
+type MailTool = typeof followUp | typeof reminderTool
 export const followUpClass = { class: 'external', facts: { measure: 1, counterparty: 'known' } } as const
 export type RequestActor = NativeAgentAttribution & {
   operationId: string; idempotencyKey: string | null; consent?: string; clientId?: string
@@ -19,12 +20,12 @@ type Records = { envelope: string; row: string; evidence: string; digest: string
 
 // Reproduce the door's decision with its pre-reservation usage. Recounting
 // today's usage here would charge the last allowed recipient twice.
-function admitted(row: AuditRow, evidence: Evidence) {
+function admitted(row: AuditRow, evidence: Evidence, tool: MailTool) {
   const document = validateDocument(evidence.document)
   const classes = [followUpClass]
   if (!row.agent?.id || !row.sponsor?.id || !row.consent?.trim() || !row.client_id?.trim() || !row.idempotency_key || !row.revision ||
     row.tombstone || row.replay_of || row.operation_id !== row.id || row.tool !== tool ||
-    !row.resource || typeof row.resource === 'string' || row.resource.kind !== 'response' ||
+    !row.resource || typeof row.resource === 'string' || row.resource.kind !== (tool === followUp ? 'response' : 'resume-request') ||
     !Array.isArray(row.scopes) || !row.scopes.includes('pencil.audience.write') ||
     canonical(row.company_policy ?? null) !== canonical(evidence.company_policy ?? null) ||
     canonical(row.classes) !== canonical(classes) || canonical(evidence.classes) !== canonical(classes)) return null
@@ -42,7 +43,7 @@ function admitted(row: AuditRow, evidence: Evidence) {
   return decision
 }
 
-export async function followUpAuthority(db: D1Database, trust: () => Trust | null, operation: string | null, actor?: RequestActor) {
+export async function followUpAuthority(db: D1Database, trust: () => Trust | null, operation: string | null, actor?: RequestActor, tool: MailTool = followUp) {
   if (!operation) return null
   const records = await db.prepare(`SELECT s.envelope,op.row,op.evidence,claim.digest,claim.outcome,ap.saved,ap.approvals AS marks
     FROM agent_door_audit op JOIN agent_door_state s ON s.id=1
@@ -61,14 +62,14 @@ export async function followUpAuthority(db: D1Database, trust: () => Trust | nul
     if (!revision || revision.business !== envelope.business || revision.revision !== envelope.revision ||
       revision.document_sha256 !== await document_sha256(envelope.document) ||
       canonical(envelope.document) !== canonical(JSON.parse(records.evidence).document)) return null
-    return authority(operation, records, actor)
+    return authority(operation, records, tool, actor)
   } catch { return null } // Incomplete or malformed retained evidence grants nothing.
 }
 
-function authority(operation: string, records: Records, actor?: RequestActor) {
+function authority(operation: string, records: Records, tool: MailTool, actor?: RequestActor) {
   const row: AuditRow = JSON.parse(records.row)
   const evidence: Evidence = JSON.parse(records.evidence)
-  const decision = admitted(row, evidence)
+  const decision = admitted(row, evidence, tool)
   if (!decision || row.id !== operation) return null
   const held = decision.result === 'approval'
   const state = actor ? (held ? 'pending' : 'running') : 'done'
@@ -95,7 +96,7 @@ function authority(operation: string, records: Records, actor?: RequestActor) {
   // A held call stays pending in the first audit. Its separate execution
   // owns the reservation. The review feed is written after the native write.
   const call: CallResult | null = records.outcome ? JSON.parse(records.outcome) : null
-  const result = call?.result as { delivery: string; responseId: string; version: number } | undefined
+  const result = call?.result as { delivery: string; responseId?: string; requestId?: string; version: number } | undefined
   if (!actor) {
     if (call?.outcome !== 'done' || call.decision?.id !== operation || call.decision.disposition !== row.decision ||
       call.decision.revision !== row.revision || result?.delivery !== 'queued' ||
@@ -115,13 +116,15 @@ function authority(operation: string, records: Records, actor?: RequestActor) {
   }
 
   let proposal: SavedApproval | undefined
+  let approvers: { id: string }[] = []
   if (held) {
     const approvalId = row.approval?.id
     if (!approvalId || !records.saved || !records.marks || call?.approval?.id !== approvalId) return null
     proposal = JSON.parse(records.saved) as SavedApproval
     const marks: ApprovalMark[] = JSON.parse(records.marks)
+    approvers = [...new Set(marks.map(mark => mark.person))].map(id => ({ id }))
     const approvedBy = actor ? actor.approvers.map(person => person.id) : call.receipt?.approved_by
-    if (canonical([...new Set(marks.map(mark => mark.person))]) !== canonical(approvedBy) ||
+    if (canonical(approvers.map(person => person.id)) !== canonical(approvedBy) ||
       proposal.expires_at !== call.approval.expires_at || proposal.principal.person.id !== row.sponsor.id ||
       proposal.principal.agent.id !== row.agent.id || proposal.decision_id !== operation || proposal.tool !== tool || proposal.digest !== records.digest ||
       proposal.revision !== row.revision || proposal.principal.consent !== row.consent ||
@@ -160,11 +163,18 @@ function authority(operation: string, records: Records, actor?: RequestActor) {
 
   return {
     sql: '(' + checks.join(' AND ') + ')', values,
+    senderLabel: row.label,
+    attribution: { agent: row.agent, for: row.sponsor, approvers },
     // The door hashes declared arguments, including an optional revision guard.
-    async matches({ flowId, revisionId, responseId }: Pick<ReplyScope, 'flowId' | 'revisionId' | 'responseId'>, review: Review) {
-      const args = { flowId, revisionId, responseId, review }
+    async matches<T extends { version: number }>(scope: { flowId: string; revisionId: string } & ({ responseId: string } | { requestId: string }), review: T) {
+      const { flowId, revisionId } = scope
+      if (tool === reminderTool && 'kind' in review && review.kind === 'checkout'
+        && (row.role !== 'owner' || !row.scopes.includes('pencil.payments.read'))) return false
+      const key = tool === followUp ? 'responseId' : 'requestId'
+      const id = 'responseId' in scope ? scope.responseId : scope.requestId
+      const args = { flowId, revisionId, [key]: id, review }
       if (proposal && canonical(proposal.args) !== canonical(args)) return false
-      if (!actor && (result?.responseId !== responseId || result.version !== review.version + 1)) return false
+      if (!actor && (result?.[key] !== id || result.version !== review.version + 1)) return false
       const hash = (guard: object) => digest({ name: tool, arguments: { ...args, idempotency_key: row.idempotency_key, ...guard }, client_id: row.client_id })
       return records.digest === await hash({ expected_revision: review.version }) || records.digest === await hash({})
     },

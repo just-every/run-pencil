@@ -89,6 +89,16 @@ export async function afterStep(context) {
       'Selected answers differ from the native response.')
     return
   }
+  if (verb === 'resume_requests') {
+    ensure(result.items.length === 1 && result.items[0].kind === 'form' && result.items[0].review &&
+      !/@|sessionId|answers|[a-f0-9]{64}/i.test(JSON.stringify(result)), 'Expected one private reminder proposal without respondent data.')
+    return
+  }
+  if (verb === 'send_resume_reminder') {
+    const status = output(await context.tool('pencil.flows.resume_requests', { flowId })).items[0]
+    ensure(result.requestId === args.requestId && result.delivery === 'queued' && status.review === null &&
+      status.version === result.version, 'The reminder must queue once and consume its proposal.')
+  }
   if (verb === 'follow_up_queue') {
     ensure(result.items.length === 1 && result.items[0].assigneeId === null, 'Unassigned follow-up missing from the queue.')
     return

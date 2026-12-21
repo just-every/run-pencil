@@ -5,6 +5,7 @@ import { restoreCheckpoint } from '../../platform/restore/checkpoint'
 import { analysisErasureStatements } from '../analysis'
 /** Pencil's one cascade declaration; SQL below and existing response triggers apply it atomically. */
 export const contactErasureCascade = [
+  { target:'resume_reminders.*', action:'delete', reason:'Revoking the invitation removes its voluntary requests and reminder links.' },
   { target:'distribution_contacts.* (including fields_json)', action:'delete', reason:'Remove the contact and every custom field.' },
   { target:'contact_consent_events.*', action:'delete', reason:'Remove contact-linked consent history and source text.' },
   { target:'invitation_candidates.contact_id,email_snapshot,name_snapshot,outcome', action:'anonymise', reason:'Remove staged identity; pending selections become terminal so replay cannot recreate credentials.' },

@@ -238,6 +238,9 @@ test('[DATA-001,BASE-DATA-001,IMPORT-004,BASE-OPS-003,LEDG-006,PAY-001] whole-da
           insert('responses', {notification_eligible:0,response_context_json:responseContext, id: 'response', workspace_id: 'w', flow_id: 'f', revision_id: 'r', session_id: 'removed-session', session_token_hash: 'synthetic-hash', idempotency_key: 'synthetic-response-key', state: 'quarantined', quarantine_reason: 'minimum-fill-time', completed_at: stamp, created_at: stamp, updated_at: stamp, source: 'invitation', started_at: stamp, participant_id: 'p' })
           const savedAnswers = JSON.stringify([{stepId:'stable-question',value:'A private saved answer'}])
           insert('respondent_saves', {response_context_json:responseContext,session_id:'saved-session',revision_id:'r',token_hash:'synthetic-resume-hash',command_key:'save-command',delivery_id:'resume:saved-session:save-command',delivery_email:'resume-only@example.test',delivery_state:'sending',current_step_id:'stable-question',answers_json:savedAnswers,expires_at:'2026-11-06T00:00:00.000Z',created_at:stamp,updated_at:stamp})
+          insert('resume_reminders', { id:'request', workspace_id:'w', flow_id:'f', revision_id:'r', participant_id:'p',
+            kind:'form', save_id:'saved-session', contact_version:stamp, expires_at:stamp, requested_at:stamp, delivery:'unknown',
+            attempted_at:stamp, token_hash:'synthetic-reminder-hash', operation:'synthetic-admission', sponsor_id:'synthetic-sponsor' })
           insert('form_retention',{flow_id:'f',days:30,legal_hold:1,version:1,change_id:'retention-change',created_at:stamp,updated_at:stamp})
           for(const [kind,item_id] of [['response','response'],['save','saved-session']])insert('retention_notices',{flow_id:'f',kind,item_id,policy_version:1,notified_at:stamp,delete_after:'2026-11-06T00:00:00.000Z'})
           const value = JSON.stringify('CAFE\u0301 Straße · Original\n"quoted", =literal 😀\u0000')
@@ -282,6 +285,8 @@ test('[DATA-001,BASE-DATA-001,IMPORT-004,BASE-OPS-003,LEDG-006,PAY-001] whole-da
             assert.equal(restored.prepare("SELECT response_id FROM response_search_values WHERE instr(value,?)>0").get('café strasse').response_id,'response')
             assert.deepEqual({ ...restored.prepare('SELECT r.state, r.participant_id, p.contact_id, d.status FROM responses r JOIN invitation_participants p ON p.id=r.participant_id JOIN mail_deliveries d ON d.participant_id=p.id').get() }, { state: 'quarantined', participant_id: 'p', contact_id: 'c', status: 'unknown' })
             assert.deepEqual({...restored.prepare('SELECT token_hash,delivery_email,answers_json FROM respondent_saves').get()},{token_hash:null,delivery_email:null,answers_json:savedAnswers})
+            assert.deepEqual({...restored.prepare('SELECT delivery,attempted_at,token_hash,operation,sponsor_id FROM resume_reminders').get()},
+              {delivery:'unknown',attempted_at:stamp,token_hash:null,operation:null,sponsor_id:null})
             assert.equal(restored.prepare("SELECT count(*) n FROM audit_entries WHERE kind='response.resume-requested'").get().n,1)
             assert.equal(restored.prepare('SELECT count(*) n FROM rer_mail_development_outbox').get().n,0)
             assert.deepEqual({...restored.prepare('SELECT kind,question_settings_json FROM flow_steps WHERE id=?').get('payment-row')},{kind:'payment',question_settings_json:pricing})

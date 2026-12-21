@@ -46,6 +46,7 @@ export type PublicFlow = {
 }
 
 export type SavedResponseState =
+  | { state: 'checkout'; checkoutUrl: string }
   | { state: 'open'; loadTime: string; flow: PublicFlow; sessionId: string; sessionToken: string; revisionId: string; answers: Array<{ stepId: string; value: unknown }>; currentStepId: string; invitationToken?: string; idempotencyKey?: string }
   | { state: 'completed'; flow: PublicFlow; completionStepId: string }
   | { state: 'unavailable'; startAgain: string; message: string }
@@ -182,6 +183,8 @@ export const api = {
   advanceSession: (slug: string, input: { sessionId: string; sessionToken: string; stepId: string }) => request<void>(`/api/public/flows/${encodeURIComponent(slug)}/sessions/advance`, { method: 'POST', body: JSON.stringify(input) }),
   saveResponse: (slug: string, input: import('../features/flows/identity-link').IdentityInput & { sessionId: string; sessionToken: string; commandKey: string; email: string; currentStepId: string; answers: Array<{ stepId: string; value: unknown }>; invitationToken?: string; hidden?:Record<string,unknown> }) =>
     request<{ state: 'saved'; expiresAt: string }>(`/api/public/flows/${encodeURIComponent(slug)}/sessions/save`, { method: 'POST', body: JSON.stringify(input) }),
+  resumeReminder: (slug: string, input: import('../features/distribution/resume-requests').OptIn | { kind: 'withdraw'; invitationToken: string }) =>
+    request<{ requested?: boolean; cancelled?: boolean }>(`/api/public/flows/${encodeURIComponent(slug)}/resume/reminder`, { method: 'POST', body: JSON.stringify(input) }),
   resumeResponse: (slug: string, token: string) => request<SavedResponseState>(`/api/public/flows/${encodeURIComponent(slug)}/resume`, { method: 'POST', body: JSON.stringify({ token }) }),
   submitResponse: (slug: string, input: import('../features/flows/identity-link').IdentityInput & { sessionId: string; sessionToken: string; loadTime: string; prefillProof?:string; idempotencyKey: string; answers: Array<{ stepId: string; value: unknown }>; honeypot?: string; invitationToken?: string; hidden?:Record<string,unknown> }) =>
     request<{ responseId: string; idempotent: boolean; completionStepId: string | null; redirectUrl?: string | null; disposition: 'released' | 'quarantined'; payment?: { state: PaymentState; checkoutUrl?: string; checkoutSessionId?: string } }>(`/api/public/flows/${encodeURIComponent(slug)}/responses`, { method: 'POST', body: JSON.stringify(input) }),

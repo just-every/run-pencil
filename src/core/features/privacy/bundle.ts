@@ -18,11 +18,15 @@ export async function privacyBundle(db: D1Database, selected: PrivacySelection, 
   }
   const contactIds = JSON.stringify(selected.contacts.map(row => row.id))
   const consent = (await db.prepare('SELECT contact_id AS contactId,consent,source,created_at AS createdAt FROM contact_consent_events WHERE contact_id IN(SELECT value FROM json_each(?)) ORDER BY created_at,id').bind(contactIds).all()).results
+  const reminders = (await db.prepare(`SELECT participant_id AS participantId,kind,requested_at AS requestedAt,
+    withdrawn_at AS withdrawnAt,expires_at AS expiresAt,delivery,attempted_at AS attemptedAt
+    FROM resume_reminders WHERE participant_id IN(SELECT value FROM json_each(?)) ORDER BY requested_at`)
+    .bind(JSON.stringify(selected.participants.map(row => row.id))).all()).results
   const smsConsent = (await db.prepare('SELECT contact_id AS contactId,mobile,given,wording,source,created_at AS createdAt FROM sms_consent_events WHERE contact_id IN(SELECT value FROM json_each(?)) ORDER BY created_at,id').bind(contactIds).all()).results
   return {
     format: 'pencil-privacy-request.v1', generatedAt: new Date().toISOString(), identifier: selected.identifier,
     forms: selected.forms, contacts: selected.contacts.map(({ fieldsJson, ...row }) => ({ ...row, fields: JSON.parse(fieldsJson) })), consent, smsConsent,
-    invitations: selected.participants, responses,
+    invitations: selected.participants, reminders, responses,
     partials: selected.partials.map(({ answersJson, contextJson, ...row }) => ({ ...row, answers: JSON.parse(answersJson), context: JSON.parse(contextJson ?? '{}') })),
     paymentReferences: selected.payments, integrations,
     // These data classes have no collection door yet; this is no claim that a provider removed data.

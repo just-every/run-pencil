@@ -286,7 +286,9 @@
         "operator email and magic-link sign-in token",
         "participant email and display name",
         "business and flow name",
+        "agent and sponsor display names on requested reminders",
         "opaque invitation or opt-out link",
+        "private resume link for a requested save or separately requested form or checkout reminder",
         "invitation, reminder, notification, or digest copy"
       ],
       "adapters": [

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-// Only the disposable verifier's own mailbox is captured. Start both
+// Only the disposable verifier's own mailbox is captured. Start the
 // sessions before waiting for the public form's minimum reading time.
 export async function followUpFixture({ request, origin, cookie, email, mail }) {
   async function api(path, data) {
@@ -15,7 +15,7 @@ export async function followUpFixture({ request, origin, cookie, email, mail }) 
   const contacts = '/api/app/distribution/contacts'
   const existing = (await api(contacts + '?q=' + encodeURIComponent(email))).find(item => item.email === email)
   const contact = existing ?? await api(contacts, { name: 'Synthetic respondent', email })
-  async function start() {
+  async function start(reminder = false) {
     const { path, flowId, slug, steps } = await scoreForm(api)
     const { operators } = await api(path + '/submissions/options')
     await api(path + '/submissions/follow-up-rule', { rule: { metric: 'nps', threshold: 6, assigneeId: operators[0].id, deadlineHours: 24 } })
@@ -24,6 +24,13 @@ export async function followUpFixture({ request, origin, cookie, email, mail }) 
     if (!invitationToken) throw new Error('Missing invitation at the test edge.')
     const base = '/api/public/flows/' + slug
     const session = await api(base + '/sessions', { source: 'direct', deviceClass: 'desktop', invitationToken })
+    if (reminder) {
+      const commandKey = randomUUID()
+      const identity = { invitationToken, sessionId: session.sessionId, sessionToken: session.sessionToken, commandKey }
+      await api(base + '/sessions/save', { ...identity, email, currentStepId: steps[1].id, answers: [{ stepId: steps[0].id, value: 5 }] })
+      await api(base + '/resume/reminder', { ...identity, kind: 'form' })
+      return { flowId }
+    }
     return async consent => {
       const { responseId, disposition } = await api(base + '/responses', { ...session, invitationToken, idempotencyKey: randomUUID(),
         answers: [2, consent].map((value, i) => ({ stepId: steps[i].id, value })) })
@@ -31,13 +38,13 @@ export async function followUpFixture({ request, origin, cookie, email, mail }) 
       return { flowId, revisionId: session.revisionId, responseId, scoreId: steps[0].id, consentId: steps[1].id }
     }
   }
-  const send = await start(), close = await start()
+  const send = await start(), close = await start(), reminder = await start(true)
   await new Promise(resolve => setTimeout(resolve, 5100))
   const reply = await send(true)
   const inbox = '/api/app/flows/' + reply.flowId + '/submissions'
   const { submission } = await api(inbox + '/' + reply.responseId)
   await api(inbox + '/bulk', { responses: [{ id: reply.responseId, version: submission.version }], changes: { assigneeId: null } })
-  return { reply, noContact: await close(false) }
+  return { reminder, reply, noContact: await close(false) }
 }
 
 export async function scoreForm(api, { editable = false } = {}) {

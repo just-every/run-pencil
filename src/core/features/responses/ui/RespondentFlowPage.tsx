@@ -94,6 +94,10 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   // A payment's cancel return keeps the response's RESP-012 key, so the next attempt replaces the cancelled one.
   const idempotencyKey = useRef(resume?.idempotencyKey ?? crypto.randomUUID())
   const [leaving, setLeaving] = useState(false)
+  const [checkoutReminder, setCheckoutReminder] = useState(false)
+  const [reminderNotice, setReminderNotice] = useState('')
+  const [cancelling, setCancelling] = useState(false)
+  const canRequest = config.resumeReminders && invitationToken && !editToken && !embedded && !onKioskComplete
   const [checkoutFallback, setCheckoutFallback] = useState<string>()
   const saveAttempt = useRef<{ fingerprint: string; commandKey: string } | undefined>(undefined)
 
@@ -177,6 +181,16 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
     const receipt:Awaited<ReturnType<typeof api.submitResponse>> = editToken ? await (async()=>{const response=await fetch(`/api/public/flows/${encodeURIComponent(slug)}/edit`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:editToken,answers:attempt.input.answers})});const body=await response.json() as Awaited<ReturnType<typeof api.submitResponse>> & {message?:string};if(!response.ok)throw new Error(body.message??'The edit could not be saved.');return body})() : await api.submitResponse(slug, attempt.input)
     // PAY-001: the response is committed with payment pending; the respondent pays on Stripe's hosted Checkout page.
     if (receipt.payment?.checkoutUrl) {
+      if (checkoutReminder && canRequest && invitationToken && receipt.payment.checkoutSessionId) {
+        const { sessionId, sessionToken } = attempt.input
+        try {
+          await api.resumeReminder(slug, { kind: 'checkout', invitationToken, sessionId, sessionToken,
+            checkoutSessionId: receipt.payment.checkoutSessionId })
+        } catch {
+          setCheckoutFallback(receipt.payment.checkoutUrl)
+          return
+        }
+      }
       if (embedded) {
         const outcome = requestCheckout(receipt.payment)
         if (outcome === 'invalid') throw new Error('Stripe Checkout details could not be verified. Your saved answers remain pending payment.')
@@ -283,7 +297,17 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
       const input = { ...credentials, hidden, identityLink:initialFlow.identityLink,removeIdentity, email, currentStepId: current.id, answers: questionSteps.flatMap(step => filled(answers[step.id]) ? [{ stepId: step.id, value: answers[step.id] }] : []), ...(invitationToken ? { invitationToken } : {}) }
       const fingerprint = JSON.stringify(input)
       if (saveAttempt.current?.fingerprint !== fingerprint) saveAttempt.current = { fingerprint, commandKey: crypto.randomUUID() }
-      return await api.saveResponse(slug, { ...input, commandKey: saveAttempt.current.commandKey })
+      const commandKey = saveAttempt.current.commandKey
+      const saved = await api.saveResponse(slug, { ...input, commandKey })
+      setReminderNotice('')
+      const { sessionId, sessionToken } = credentials
+      return { ...saved, requestReminder: canRequest && invitationToken ? async () => {
+        setSubmitting(true)
+        try {
+          await api.resumeReminder(slug, { kind: 'form', invitationToken, sessionId, sessionToken, commandKey })
+          setReminderNotice('One email reminder requested. You can still finish now.')
+        } finally { setSubmitting(false) }
+      } : undefined }
     } finally { navigating.current = false; setSubmitting(false) }
   }
 
@@ -327,14 +351,34 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
         {isPayment && payment?.notice ? <p className="status-note" role="status">{payment.notice}</p> : null}
         {!reviewing && isPayment && quote ? <><PaymentSummary quote={quote} /><p className="payment-note">You pay on Stripe’s secure checkout page. Stripe receives the items and amounts above; {config.publicFlowBusinessName} and this form never receive your card or bank details.</p></> : null}
         {!reviewing && isPayment && payment?.notice ? <ReviewAnswers flow={flow} steps={questionSteps} answers={answers} disabled={!hydrated || submitting || leaving} onEdit={id=>backTo(screens.findIndex(entry=>entry.steps.some(step=>step.id===id)))} /> : null}
+        {isPayment && canRequest && !reviewing ? <label className="privacy-card">
+          <input type="checkbox" checked={checkoutReminder} disabled={submitting || !!pendingFinal || cancelling}
+            onChange={event => setCheckoutReminder(event.target.checked)} />
+          <span>Request one email reminder if I leave checkout unfinished. <br />
+            The team’s agent can email a private link to this same Stripe checkout to my invitation address.
+            The team sees the request and its status. This replaces any scheduled invitation reminder.
+            Reopen the invitation to cancel.</span>
+        </label> : null}
         {isCompletion && payment ? <RespondentPaymentNotice state={payment.state} /> : null}
         <label className="respondent-honeypot" aria-hidden="true">Company website<input autoComplete="off" name="company-website" onChange={(event) => setHoneypot(event.target.value)} tabIndex={-1} value={honeypot} /></label>
-        {checkoutFallback ? <p className="status-note">The embedding host could not open checkout. <a className="primary-button focus-ring" href={checkoutFallback} target="_top" onClick={()=>setLeaving(true)}>Continue to Stripe Checkout</a> opens this payment in the same tab.</p> : null}
+        {checkoutFallback ? <p className="status-note">{embedded ? 'The embedding host could not open checkout.' : 'Your reminder could not be confirmed. You can still pay.'} <a className="primary-button focus-ring" href={checkoutFallback} target="_top" onClick={()=>setLeaving(true)}>Continue to Stripe Checkout</a> opens this payment in the same tab.</p> : null}
         {pendingFinal && !submitting && !checkoutFallback ? <p className="status-note">Retry to confirm the answers already submitted.</p> : null}
         {error ? <p className="status-note" data-tone="error" role="alert">{error}</p> : null}
         {!isCompletion && nextCandidate?.kind === 'completion' && flow.formSettings?.marketing?.purpose === 'email_marketing' ? <p className="respondent-marketing" data-testid="marketing-opt-in">{flow.formSettings.marketing.wording}</p> : null}
         {!isCompletion ? <footer className="respondent-actions">{index > 0 || reviewing ? <button className="secondary-button focus-ring" disabled={!hydrated || submitting || !!pendingFinal || needsAdmission} onClick={() => backTo(reviewing ? index : Math.max(0, index - 1))} type="button"><ArrowLeft aria-hidden="true" size={17} /> Back</button> : null}<button className="primary-button focus-ring" disabled={!hydrated || submitting || leaving || !!checkoutFallback || (isPayment && !reviewing && charge === undefined)} onClick={needsAdmission && !pendingFinal ? restart : next} type="button">{leaving ? 'Opening Stripe Checkout…' : submitting ? (needsAdmission ? 'Starting again…' : pendingFinal || nextCandidate?.kind === 'completion' ? 'Submitting…' : 'Continuing…') : primaryLabel} <ArrowRight aria-hidden="true" size={17} /></button></footer> : null}
-        {config.resumeByEmail !== false && !editToken && !isCompletion && !isPayment && !onKioskComplete && !(invitationToken && flow.formSettings?.prefill?.length) ? <SaveResponse disabled={!hydrated || submitting || !!pendingFinal || needsAdmission} onSave={saveForLater} /> : null}
+        {config.resumeByEmail !== false && !editToken && !isCompletion && !isPayment && !onKioskComplete && !(invitationToken && flow.formSettings?.prefill?.length) ? <SaveResponse canRequest={!!canRequest} disabled={!hydrated || submitting || cancelling || !!pendingFinal || needsAdmission} onSave={saveForLater} /> : null}
+        {invitationToken && !isCompletion && !editToken ? <div className="respondent-save respondent-reminder-controls">
+          {reminderNotice ? <p role="status">{reminderNotice}</p> : null}
+          <button type="button" className="quiet-button focus-ring" disabled={!hydrated || cancelling || submitting} onClick={async () => {
+            setCancelling(true)
+            try {
+              await api.resumeReminder(slug, { kind: 'withdraw', invitationToken })
+              setCheckoutReminder(false)
+              setReminderNotice('Any requested reminder has been cancelled. This does not recall sent email or change your progress.')
+            } catch { setReminderNotice('Cancellation could not be confirmed. Please try again.') }
+            finally { setCancelling(false) }
+          }}>Cancel requested reminder</button>
+        </div> : null}
       </article>
       {landing && config.showPoweredByCredit ? <footer className="respondent-landing-credit">Powered by {config.productName} · <a href="https://runeditrun.com">runeditrun.com</a></footer> : null}
     </main>

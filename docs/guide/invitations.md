@@ -45,7 +45,17 @@ Pencil sends one reminder, by default **2 days** after the invitation. A reminde
 
 Set **Reminder delay (hours)** in Settings, from 0 to 8,760 hours. The source policy supplies the initial default. A launch keeps the schedule that was in force when you queued it.
 
-Reminders and Daily response digests respect your sending hours. In **Settings**, under **Time and embeds**, set your **Time zone** and the daily window with **Send from** and **Send until**. Until you change them, the window is 09:00 to 17:00 and the time zone is UTC. A reminder that falls due outside the window waits until it opens. It is never dropped. Sign-in links and invitations you queue ignore the window.
+Reminders and Daily response digests respect your sending hours. In **Settings**, under **Time and embeds**, set your **Time zone** and the daily window with **Send from** and **Send until**. Until you change them, the window is 09:00 to 17:00 and the time zone is UTC. A scheduled invitation reminder that falls due outside the window waits until it opens and eligibility is checked again. Sign-in links and invitations you queue ignore the window.
+
+## Request one private reminder
+
+If you opened an email invitation and want help finishing, you can ask for one email from the team’s authorized agent. The team can see that you asked, the kind of request and its status. The agent receives no answers or private return link from this request.
+
+- **While answering**, choose **Save and finish later** and use the same mailbox that received the invitation. After saving, choose **Request one email reminder**. Saving by itself emails only the private save link. Keep that link safe. Anyone with it can continue.
+- **At payment**, select **Request one email reminder if I leave checkout unfinished** before continuing to Stripe. This starts unchecked. The request applies only to that pending checkout. A reminder opens a page where you can return to the original order on Stripe. Check its terms before paying. Opening the reminder makes no charge.
+- **To withdraw**, choose **Cancel requested reminder** on the form or reopen your original invitation and choose it there. This keeps your saved answers and any existing order. Mail already handed off cannot be recalled. To stop future invitations too, use the opt-out link in the email.
+
+This choice replaces any pending automatic invitation reminder. Cancelling does not reinstate it. Email delivery depends on [company authorization](agents.md#help-someone-finish-a-form-or-checkout), sending hours and continued eligibility before the original link expires. A completed response, settled or replaced checkout, new publication, closure, changed mailbox or opt-out prevents further use. Anonymous links, SMS, kiosks, private saves to another address and installations without respondent email cannot request these reminders.
 
 ## Opt-outs and consent
 

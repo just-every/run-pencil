@@ -156,7 +156,28 @@ if (workflow?.dueAt === null) {
 
 Read [the assigned item](#follow-up-on-one-request-for-help) before taking any contact action. Confirm that the response version in the review still matches the request you read. With no current permission, record the review without sending. Only an original email invitation can support agent email.
 
-**Unfinished responses.** An abandoned session records progress only. An explicit **Save and finish later** is private, including any answer about permission. Its email address is reserved for the resume link. Neither provides an operator-visible request or usable permission. An invitation’s pending reminder remains governed by its original settings. Never use reminder eligibility as consent to follow up.
+**Unfinished responses.** An abandoned session records progress only. An explicit **Save and finish later** is private, including any answer about permission. Its email address is reserved for the resume link. Neither provides an operator-visible request or usable permission. Never use invitation eligibility as consent to follow up.
+
+## Help someone finish a form or checkout
+
+Only someone using a delivered email invitation can [request a reminder](invitations.md#request-one-private-reminder). The request gives permission for one fixed email to the original invitation mailbox. The respondent can withdraw it. A save, address, invitation, answer or unpaid order on its own gives you no permission.
+
+1. With `pencil.audience.read`, call `pencil.flows.resume_requests({ flowId })`. Pass `next` as `after` until null. Checkout rows also require the current owner and `pencil.payments.read` for both reading and sending. The list contains only explicit requests. Each has an opaque request ID, form and revision, kind, times, version, progress and mail status. It omits names, answers, addresses, session and payment identifiers and private links.
+2. Use only an item with a non-null `review`. Keep the original sponsor, agent, client and consent. Save a fresh key before making the external call with `pencil.audience.write`. Copy the review exactly. You cannot substitute a recipient, link, amount or message.
+3. Follow the company decision. For `input_required`, the named person reviews the proposal at `/agents`. For a lost tool response retry with the **same** key and arguments. A queued receipt reserves one attempt. The minute timer rechecks the signed policy, authority, approval, recipient and admission during sending hours.
+4. Read the list again and match `requestId`. Check `progress` separately from `delivery`. A form may complete or Stripe may confirm payment before dispatch. Neither is evidence the reminder caused it. `accepted` means the mail service accepted the attempt. `unknown` may have reached the recipient. Never resend unknown or rejected mail. A cancellation ends this request. Resolve a mail dependency with the owner without asking for a private link.
+
+```js
+const { flowId, revisionId, requestId, review, version } = item
+if (review) {
+  await call('pencil.flows.send_resume_reminder', {
+    flowId, revisionId, requestId, review,
+    expected_revision: version, idempotency_key: savedKey
+  })
+}
+```
+
+The respondent alone gets a continuation link. A reminder for a saved form returns to the saved step and answers. A checkout reminder offers the same open Stripe session with its original terms. Expiry, closure, a superseding publication, changed contact, withdrawal, erasure or payment can make the link unavailable. Sending a reminder never starts a replacement checkout. See [same-store rollback](../../OPERATIONS.md#withdraw-requested-reminders).
 
 ## Work the feedback queue
 

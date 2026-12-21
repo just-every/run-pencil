@@ -85,7 +85,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | DIST-001 | Public link | published | done | `tests/e2e/public-flow.spec.ts`; `tests/e2e/review-corrections.spec.ts` |
 | DIST-002 | Embed | published | partial | `tests/e2e/public-flow.spec.ts`; `tests/e2e/script-embed.spec.ts`; `tests/e2e/calculations.spec.ts`; `tests/e2e/closed-flow.spec.ts` |
 | DIST-003 | Invitations | published | done | `tests/runtime/distribution.worker.test.ts` |
-| DIST-004 | Reminders | published | done | `tests/runtime/distribution.worker.test.ts` |
+| DIST-004 | Reminders | published | done | `tests/resume-reminders.emitted.test.ts`; `tests/runtime/distribution.worker.test.ts` |
 | DIST-005 | Opt-out | published | done | `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/distribution.worker.test.ts` |
 | DIST-006 | Mail retry | published | done | `tests/runtime/distribution.worker.test.ts`; `tests/runtime/feedback-digest.worker.test.ts`; `tests/runtime/notifications.worker.test.ts` |
 | DIST-007 | Adapter isolation | published | done | `tests/runtime/base-auth.worker.test.ts` |
@@ -107,7 +107,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | RESP-002 | Truthful progress | published | done | `tests/e2e/question-progress.spec.ts` |
 | RESP-003 | Answers | published | done | `tests/e2e/new-question-types.spec.ts`; `tests/e2e/question-accessibility-foundation.spec.ts`; `tests/e2e/question-progress.spec.ts` |
 | RESP-004 | Back navigation | published | done | `tests/e2e/journey.spec.ts`; `tests/e2e/question-progress.spec.ts`; `tests/runtime/journey.worker.test.ts` |
-| RESP-005 | Privacy disclosure | published | done | `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/analysis-safety.worker.test.ts`; `tests/cancellation.emitted.test.ts` |
+| RESP-005 | Privacy disclosure | published | done | `src/core/features/responses/ui/RespondentPrivacyNote.tsx`; `src/core/features/responses/ui/SaveResponse.tsx`; `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/analysis-safety.worker.test.ts`; `tests/cancellation.emitted.test.ts` |
 | RESP-006 | Anonymous means anonymous | published | done | `tests/runtime/distribution.worker.test.ts`; `tests/runtime/foundation.worker.test.ts` |
 | RESP-007 | Final submission | published | done | `tests/e2e/journey.spec.ts`; `tests/runtime/distribution.worker.test.ts` |
 | RESP-008 | Admission per invitation | published | done | `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/distribution.worker.test.ts` |
@@ -125,7 +125,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | RESP-020 | Respondent confirmation email | target | partial | `tests/runtime/respondent-confirmations.worker.test.ts`; `tests/runtime/notification-restore.worker.test.ts`; `tests/e2e/distribution-foundation.spec.ts`; `scripts/deployment-data.check.mjs` |
 | RESP-021 | Edit after submission | target | done | `tests/runtime/response-webhooks.worker.test.ts`; `tests/runtime/respondent-confirmations.worker.test.ts`; `tests/e2e/save-resume.spec.ts`; `scripts/deployment-data.check.mjs`; `src/core/features/responses/edits.ts`; `migrations/core/0067_response_edits.sql` |
 | PART-001 | Consented partial-response capture | target | missing |  |
-| PART-002 | Save and resume | target | done | `src/core/features/resuming/`; `src/core/features/responses/ui/SaveResponse.tsx`; `src/core/features/responses/ui/ResumeFlowPage.tsx`; `migrations/core/0043_saved_responses.sql`; `tests/runtime/resuming.worker.test.ts`; `tests/e2e/save-resume.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs` |
+| PART-002 | Save and resume | target | done | `tests/resume-reminders.emitted.test.ts`; `migrations/core/0085_resume_reminders.sql`; `src/core/features/distribution/resume-reminders.ts`; `src/agent-door/resume-tools.ts`; `src/core/features/resuming/`; `src/core/features/responses/ui/SaveResponse.tsx`; `src/core/features/responses/ui/ResumeFlowPage.tsx`; `migrations/core/0043_saved_responses.sql`; `tests/runtime/resuming.worker.test.ts`; `tests/e2e/save-resume.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs` |
 | RESP-022 | Response-quality flags | target | partial | `src/core/features/responses/service.ts`; `tests/runtime/journey.worker.test.ts` |
 | RESP-023 | Identified public links | target | partial | `src/core/shared/hiddenFields.ts`; `tests/runtime/hidden-fields.worker.test.ts`; `tests/e2e/hidden-fields.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs` |
 | RESP-024 | Review before submit | target | done | `src/core/shared/flowPolicies.ts`; `src/core/features/responses/ui/RespondentFlowPage.tsx`; `src/core/features/responses/ui/ReviewAnswers.tsx`; `tests/e2e/date-format.spec.ts`; `tests/e2e/review-journey.ts` |
@@ -202,7 +202,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | IMPORT-007 | Typeform and Google Forms by connection | target | partial | `src/core/features/importing/typeform-definition.ts`; `tests/runtime/typeform-definition.worker.test.ts`; `tests/e2e/google-forms-import.spec.ts`; `tests/e2e/form-import.spec.ts` |
 | IMPORT-008 | Up-and-comer and Microsoft exports | target | missing |  |
 | IMPORT-009 | Migration checklist | target | missing |  |
-| PAY-001 | Stripe payments on a form | target | partial | `src/core/features/payments/`; `src/core/features/responses/payment-responses.ts`; `src/core/features/flows/payment-proof.ts`; `src/core/shared/payments.ts`; `migrations/core/0055_payments.sql`; `tests/runtime/calculations.worker.test.ts`; `tests/runtime/archive-stream.worker.test.ts`; `tests/e2e/calculations.spec.ts`; `tests/fixed-offer.emitted.test.ts`; `src/core/features/reporting/paymentOutcomes.ts` |
+| PAY-001 | Stripe payments on a form | target | partial | `tests/resume-reminders.emitted.test.ts`; `src/core/features/payments/`; `src/core/features/responses/payment-responses.ts`; `src/core/features/flows/payment-proof.ts`; `src/core/shared/payments.ts`; `migrations/core/0055_payments.sql`; `tests/runtime/calculations.worker.test.ts`; `tests/runtime/archive-stream.worker.test.ts`; `tests/e2e/calculations.spec.ts`; `tests/fixed-offer.emitted.test.ts`; `src/core/features/reporting/paymentOutcomes.ts` |
 | PAY-002 | Sales tax, coupons and receipts | target | partial | `tests/runtime/calculations.worker.test.ts`; `tests/e2e/calculations.spec.ts` |
 | PAY-003 | Subscriptions and donations | target | partial | `tests/runtime/calculations.worker.test.ts`; `tests/e2e/calculations.spec.ts`; `tests/fixed-offer.emitted.test.ts` |
 | PAY-004 | ACH and other US payment methods | target | partial | `tests/runtime/calculations.worker.test.ts`; `tests/e2e/calculations.spec.ts` |

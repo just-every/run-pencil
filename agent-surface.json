@@ -139,6 +139,30 @@
       ]
     },
     {
+      "name": "pencil.flows.resume_requests",
+      "scope": "pencil.audience.read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "PART-002",
+        "DIST-004"
+      ]
+    },
+    {
+      "name": "pencil.flows.send_resume_reminder",
+      "scope": "pencil.audience.write",
+      "readOnly": false,
+      "classes": [
+        "external"
+      ],
+      "clauses": [
+        "PART-002",
+        "DIST-004"
+      ]
+    },
+    {
       "name": "pencil.flows.follow_up",
       "scope": "pencil.audience.read",
       "readOnly": true,
@@ -1151,6 +1175,73 @@
         "id": {
           "$fixture": "reply",
           "pointer": "/flowId"
+        }
+      }
+    },
+    {
+      "id": "resume-requests",
+      "tool": "pencil.flows.resume_requests",
+      "args": {
+        "flowId": {
+          "$fixture": "reminder",
+          "pointer": "/flowId"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "flow",
+        "id": {
+          "$fixture": "reminder",
+          "pointer": "/flowId"
+        }
+      }
+    },
+    {
+      "id": "send-reminder",
+      "tool": "pencil.flows.send_resume_reminder",
+      "args": {
+        "flowId": {
+          "$fixture": "reminder",
+          "pointer": "/flowId"
+        },
+        "revisionId": {
+          "$from": "resume-requests",
+          "pointer": "/items/0/revisionId"
+        },
+        "requestId": {
+          "$from": "resume-requests",
+          "pointer": "/items/0/requestId"
+        },
+        "review": {
+          "$from": "resume-requests",
+          "pointer": "/items/0/review"
+        },
+        "expected_revision": {
+          "$from": "resume-requests",
+          "pointer": "/items/0/version"
+        }
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "measure": 1,
+            "counterparty": "known"
+          }
+        }
+      ],
+      "target": {
+        "kind": "resume-request",
+        "id": {
+          "$from": "resume-requests",
+          "pointer": "/items/0/requestId"
         }
       }
     },

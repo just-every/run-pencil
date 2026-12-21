@@ -26,9 +26,29 @@ export function registerResumeRoutes(app: Hono<WorkerEnvironment>, services: Req
     try { return c.json(await services(c).resuming.save({slug:c.req.param('slug'),...c.req.valid('json'),clientAddress:c.req.header('CF-Connecting-IP')})) }
     catch(error){return failure(c,error)}
   })
+  const invitationToken = z.string().regex(/^[a-f0-9]{64}$/)
+  const session = { invitationToken, sessionId: resourceId, sessionToken: z.string().min(32).max(200) }
+  const reminder = z.discriminatedUnion('kind', [
+    z.strictObject({ ...session, kind: z.literal('form'), commandKey: save.shape.commandKey }),
+    z.strictObject({ ...session, kind: z.literal('checkout'), checkoutSessionId: z.string().regex(/^[A-Za-z0-9_-]{1,255}$/) }),
+    z.strictObject({ invitationToken, kind: z.literal('withdraw') }),
+  ])
+  app.post('/api/public/flows/:slug/resume/reminder', validateInput('param', slug), validateInput('json', reminder), async c => {
+    c.header('Cache-Control', 'no-store')
+    try {
+      const input = c.req.valid('json'), name = c.req.param('slug')
+      const { responses, resumeReminders } = services(c)
+      await responses.enforcePublicRequestRateLimit({ clientAddress: c.req.header('CF-Connecting-IP'), scope: 'submission' })
+      return c.json(input.kind === 'withdraw' ? await resumeReminders.withdraw(name, input.invitationToken)
+        : await resumeReminders.optIn(name, input))
+    } catch (error) { return failure(c, error) }
+  })
   app.post('/api/public/flows/:slug/resume',validateInput('param',slug),validateInput('json',z.object({token:z.string().regex(/^[a-f0-9]{64}$/)})),async c=>{
     try{
-      const value=await services(c).resuming.resolve(c.req.param('slug'),c.req.valid('json').token)
+      const token = c.req.valid('json').token, name = c.req.param('slug')
+      const reminder = await services(c).resumeReminders.redeem(name, token)
+      if (reminder?.checkoutUrl) return c.json({ state: 'checkout', checkoutUrl: reminder.checkoutUrl })
+      const value = await services(c).resuming.resolve(name, reminder?.original ?? token)
       if(value.state==='open') {
         const timing=await services(c).traffic.resumedView(value.sessionId,value.flow.flow.id,value.revisionId)
         return c.json({...value,...timing})
