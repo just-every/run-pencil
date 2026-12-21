@@ -25,7 +25,7 @@ export const contactErasureCascade = [
   { target:'mail_delivery_attempts.reason,provider_id', action:'anonymise', reason:'Remove external references; retain append-only attempt kinds, times and ordinals.' },
   { target:'audit_entries.subject_id,details_json', action:'anonymise', reason:'Anonymise contact/response references; append completion counts only.' },
   { target:'revision_metric_counters.completions,total_completion_milliseconds,updated_at', action:'anonymise', reason:'Subtract erased released responses from aggregate counters.' },
-  { target:'reporting_generations.generation,reporting_changes.*', action:'retained', reason:'Existing response triggers invalidate cached reports using non-identifying generations.' },
+  { target:'reporting_generations.generation,reporting_changes.*', action:'retained', reason:'Report invalidation retains the workspace, form or context revision, eligibility time and generation, without answers, response IDs or payment details.' },
   { target:'form_import_native_clock.revision,form_import_native_epochs.*', action:'retained', reason:'Existing native custody triggers advance aggregate clock and remove any erased response epoch.' },
   { target:'distribution_segments.*', action:'retained', reason:'Rules are operator configuration; SQL matching excludes the removed contact without membership records.' },
   { target:'invitation_launches.*,flow_revisions.invitation_reserved_count', action:'retained', reason:'Policy participant IDs are opaque; evaluated policy, command identity and historical capacity contain no contact values.' },

@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.7.32 — 2026-12-21
+
+Ordinary form read can expose released text with personal details across payment states, including unpaid and refunded responses, marked tests and imports. Sensitive response read groups selected answers only for unmarked native responses with no payment record or a current paid status, including provider test mode. Both refund states exclude the response. Owner payment aggregates are separate. Never infer who paid or treat an answer as permission to contact.
+
+If eligibility changes during response_context paging, discard all pages and restart without after under current authority. Old context positions also require restart. Recheck a selected response before acting. Results counts can refresh while text pages keep their cutoff.
+
+Pause agents, writers and timers, drain calls and back up. Apply 0090_response_context.sql after 0089 before switching Workers. Refresh tool discovery, review both read grants and start fresh. For undo, pause and drain again. Restore v0.7.31 on the same stores with sensitive response access paused. Retain 0090, the migration ledger, current archive tools, erasures and exclusions. Never rewind data or replay checkout or mail.
+
 ## 0.7.31 — 2026-12-21
 
 Buyers can review their answers and leave before submitting. Notes do not pause checkout. Returning from Stripe or opening a checkout reminder leaves the order unchanged. Only the buyer can choose End this checkout with a current private link. This asks Stripe to close one unpaid session. It keeps submitted answers and cannot reverse a payment or withdraw a reminder.

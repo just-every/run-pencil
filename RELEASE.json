@@ -1,30 +1,36 @@
 {
-  "version": "0.7.31",
-  "previousVersion": "0.7.30",
+  "version": "0.7.32",
+  "previousVersion": "0.7.31",
   "date": "2026-12-21",
   "contractChanges": {
-    "PAY-001": {
+    "RESP-005": {
       "change": "changed",
-      "summary": "Review answers before paying and explicitly end one unpaid checkout.",
-      "was": "Returning from cancellation could end an attempt. Submitting again could replace it.",
-      "now": "Only an explicit buyer request can ask Stripe to expire that session. A distinct replacement requires a verified unpaid end. Uncertain attempts stay with the original response."
+      "summary": "Explain both forms of agent access before answering.",
+      "was": "The disclosure described selected answers together.",
+      "now": "Respondents can also see that ordinary access includes released text before payment and after refunds."
     },
-    "PART-002": {
+    "LEDG-001": {
       "change": "changed",
-      "summary": "Check the original checkout before continuing from a requested reminder.",
-      "was": "An eligible checkout reminder continued to Stripe.",
-      "now": "Opening a reminder shows the buyer choices. The link can continue or request an end to that checkout without returning answers. Withdrawal remains separate."
+      "summary": "Restart sensitive paging on changes to payment eligibility.",
+      "was": "Pages could combine different eligible populations.",
+      "now": "If eligibility changes during response_context paging, discard all pages and restart without after under current authority. Old context positions also require restart. Recheck a selected response before acting. Results counts can refresh while text pages keep their cutoff."
+    },
+    "RSLT-001": {
+      "change": "changed",
+      "summary": "Explain the population behind Results.",
+      "was": "The live count could be mistaken for provider live mode.",
+      "now": "Native counts exclude imports and marked tests but can include provider test mode. Released text spans payment states."
     }
   },
   "proseChanges": [],
   "extensionPointChanges": [],
   "migrations": [
     {
-      "id": "0089_checkout_attempts.sql",
-      "buyerSteps": "Pause agents, writers and timers, drain calls and back up. Apply 0089_checkout_attempts.sql after 0088."
+      "id": "0090_response_context.sql",
+      "buyerSteps": "Pause agents, writers and timers, drain calls and back up. Apply 0090_response_context.sql after 0089 before switching Workers."
     }
   ],
-  "breaking": true,
-  "publicReleaseNotes": "Buyers can review their answers and leave before submitting. Notes do not pause checkout. Returning from Stripe or opening a checkout reminder leaves the order unchanged. Only the buyer can choose End this checkout with a current private link. This asks Stripe to close one unpaid session. It keeps submitted answers and cannot reverse a payment or withdraw a reminder. Wait for a verified unpaid end before deliberately replacing a supported one-time checkout. If the outcome is uncertain, do not pay again. Separate anonymous starts can open separate orders. Agents gain no payment or reminder authority.",
-  "agentUpdateInstructions": "Pause agents, writers and timers, drain calls and back up. Apply 0089_checkout_attempts.sql after 0088. Update custom return and reminder clients with the Worker. A return no longer cancels automatically. Check older attempts and conflicting events in Payments. To undo, follow OPERATIONS.md and restore v0.7.30 on the same stores with payment writes, returns and checkout handoffs stopped. Keep 0089, current archive tools, erasures and exclusions. Never rewind data or replay mail."
+  "breaking": false,
+  "publicReleaseNotes": "Ordinary form read can expose released text with personal details across payment states, including unpaid and refunded responses, marked tests and imports. Sensitive response read groups selected answers only for unmarked native responses with no payment record or a current paid status, including provider test mode. Both refund states exclude the response. Owner payment aggregates are separate. Never infer who paid or treat an answer as permission to contact. If eligibility changes during response_context paging, discard all pages and restart without after under current authority. Old context positions also require restart. Recheck a selected response before acting. Results counts can refresh while text pages keep their cutoff.",
+  "agentUpdateInstructions": "Pause agents, writers and timers, drain calls and back up. Apply 0090_response_context.sql after 0089 before switching Workers. Refresh tool discovery, review both read grants and start fresh. For undo, pause and drain again. Restore v0.7.31 on the same stores with sensitive response access paused. Retain 0090, the migration ledger, current archive tools, erasures and exclusions. Never rewind data or replay checkout or mail."
 }

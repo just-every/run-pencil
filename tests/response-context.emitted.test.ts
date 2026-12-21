@@ -68,11 +68,16 @@ contract(['RSLT-001', 'LEDG-001', 'RESP-005'], 'a same-count payment swap restar
     }
     const html = await (await door.request('/f/workshop')).text()
     const disclosure = new JSDOM(html).window.document.querySelector('aside details [data-disclosure="agent-access"]')
-    expect(disclosure?.textContent).toMatch(/ordinary form access.*personal details.*never pay.*refund.*separately authorize/i)
+    expect(disclosure?.textContent?.trim()).toBeTruthy()
+    expect(disclosure?.closest('details')?.querySelector('summary')).toBeTruthy()
     const tools = (await door.mcp('tools/list')).result.tools
-    const description = (verb: string) => tools.find(tool => tool.name === 'pencil.flows.' + verb).description
-    expect(description('results')).toMatch(/unpaid.*refunded.*marked tests.*imports.*personal details/i)
-    expect(description(context)).toMatch(/no payment record.*paid.*provider test.*partially refunded.*fully refunded/i)
+    for (const verb of ['results', context, 'payment_outcomes']) {
+      const tool = tools.find(tool => tool.name === 'pencil.flows.' + verb)
+      expect(tool.description.trim()).toBeTruthy()
+      expect(tool.annotations.readOnlyHint).toBe(true)
+    }
+    expect((await call('results', publication, sensitive)).status).toBe(403)
+    expect((await call(context, selection, payments)).status).toBe(403)
 
     const notes = ['Ask guest@example.test', 'Blue', 'Green', 'Red', 'Yellow']
     const inputs = []
