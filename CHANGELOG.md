@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.7.33 — 2026-12-21
+
+Buyers can share a private payment support code from a verified return or original receipt. A current owner or a signed manager with the separate sensitive pencil.orders.read grant can check that exact attempt. The code grants no access. Never request links, infer identity or treat a status as permission to contact or collect.
+
+Use pencil.flows.payment_attempt with the exact code. Distinguish test mode, quotes, captures and refunds. Each replacement has its own code. An old event without a clear match can leave an earlier cancellation unresolved even after replacement. Keep conflicts and uncertainty on hold for owner reconciliation. Do not ask for another payment or replay events. Results and aggregate payment grants are unchanged.
+
+Pause agents, timers and writers, drain requests and back up. Apply 0091_payment_support.sql after 0090 before switching Workers. Refresh discovery and review delegation before enabling the new grant. For undo, pause and drain again, revoke the grant and consent, reject pending requests and restore only v0.7.32 on the same stores. Keep 0091, its triggers, current archive tools, outstanding claims, erasures and payment evidence. Keep agents and payment paths stopped until the updated Worker returns.
+
 ## 0.7.32 — 2026-12-21
 
 Ordinary form read can expose released text with personal details across payment states, including unpaid and refunded responses, marked tests and imports. Sensitive response read groups selected answers only for unmarked native responses with no payment record or a current paid status, including provider test mode. Both refund states exclude the response. Owner payment aggregates are separate. Never infer who paid or treat an answer as permission to contact.

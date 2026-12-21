@@ -30,7 +30,7 @@ export function PaymentSupportPage() {
       <p>Use only the payment support code the buyer shared. Never ask for a private link or payment details.</p>
     </header>
     <form className="payments-tools" onSubmit={event => { event.preventDefault(); void check() }}>
-      <label>Payment support code
+      <label className="payment-support-code">Payment support code
         <input className="text-input" autoComplete="off" spellCheck={false} required pattern={supportCodePattern.source}
           disabled={busy} value={code} onChange={event => {
             setCode(event.target.value.trim().toUpperCase())
@@ -40,7 +40,7 @@ export function PaymentSupportPage() {
       </label>
       <button className="primary-button focus-ring" disabled={busy}>{busy ? 'Checking…' : 'Check attempt'}</button>
     </form>
-    <section role="status" className="payment-record">
+    <section role="status" className="payment-record payment-support-result">
       {error && <p>{error}</p>}
       {result && ('state' in result ? <>
         <h2>{result.evidence === 'recorded' ? 'Recorded outcome' : result.evidence === 'conflicting' ? 'Conflicting evidence' : 'Unresolved payment'}</h2>

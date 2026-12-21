@@ -5,7 +5,8 @@ import { useRespondentFocus } from '../../../shared/ui/useRespondentFocus'
 import { BrandIdentity, brandStyle } from '../../brand'
 
 export function SupportCode({ code }: { code?: string }) {
-  return code ? <p className="status-note">Payment support code <strong style={{ overflowWrap: 'anywhere' }}>{code}</strong>.
+  return code ? <p className="status-note">Payment support code
+    <strong style={{ display: 'block', overflowWrap: 'anywhere', userSelect: 'all' }}>{code}</strong>
     {' '}Save this code for this checkout. Share only the code with the business, never your private link.</p> : null
 }
 
@@ -33,7 +34,8 @@ export function CheckoutStatus({ config, slug, token, kind, canEnd, supportCode,
         : 'This checkout could not be ended. Payment activity was recorded. Do not pay again. Check with the business.')
       refresh?.()
     } catch {
-      setMessage('We could not confirm the outcome. Do not pay again. Check with the business or retry ending this checkout.')
+      setDone(true)
+      setMessage('We could not confirm the outcome. Do not pay again. Check with the business.')
     } finally { setBusy(false) }
   }
   return <main className="pencil-canvas respondent-shell brand-surface" style={brandStyle(config)}>

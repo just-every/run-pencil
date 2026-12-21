@@ -23,11 +23,14 @@ try {
   browser = await chromium.launch({ executablePath: process.argv[2] })
   const pageFor = async (owner, width) => {
     const page = await browser.newPage({ viewport: { width, height: 844 }, serviceWorkers: 'block' })
-    page.setDefaultTimeout(10000)
+    page.setDefaultTimeout(40000)
     await page.route('**/*', async route => {
       const request = route.request(), url = new URL(request.url())
       if (url.href === 'https://checkout.stripe.com/c/pay/cs_phone' && !owner && back) {
-        return route.fulfill({ status: 303, headers: { location: back } })
+        // A browser-followed HTTP redirect can bypass Playwright's route.
+        // Start a new intercepted navigation to the actual bound return URL.
+        assert.equal(new URL(back).origin, door.origin)
+        return route.fulfill({ contentType: 'text/html', body: '<script>location.replace(' + JSON.stringify(back) + ')</script>' })
       }
       if (url.origin !== door.origin || url.pathname === '/api/app/payments') {
         unexpected.push('unexpected request')

@@ -27,6 +27,6 @@ export function PaymentReturnPage({ config, slug, token, outcome }: { config: Pu
   if (view?.state === 'completed') return <RespondentFlowPage config={config} slug={slug} initialFlow={{ ...view.flow, completedStepId: view.completionStepId }} restoredAnswers={view.answers} payment={{ ...view.payment, supportCode: view.supportCode }} />
   return <main className="pencil-canvas respondent-shell brand-surface" style={brandStyle(config)}><article className="respondent-card respondent-note-sheet"><BrandIdentity config={config} />
     <h1 className="display" id="payment-return-title" tabIndex={-1}>{outcome === 'success' ? 'Returning from Stripe' : 'Checking your checkout'}</h1>
-    {error ? <><p className="status-note" data-tone="error" role="alert">{error}</p><button className="primary-button focus-ring" type="button" onClick={() => setAttempt(value => value + 1)}>Try again</button></> : <p role="status">Loading your response…</p>}
+    {error ? <><p className="status-note" data-tone="error" role="alert">{error}</p><button className="primary-button focus-ring" type="button" onClick={() => setAttempt(value => value + 1)}>Check payment status</button></> : <p role="status">Loading your response…</p>}
   </article></main>
 }

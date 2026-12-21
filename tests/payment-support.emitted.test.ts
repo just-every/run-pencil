@@ -113,6 +113,13 @@ contract(['PAY-001', 'PAY-005'], 'a buyer can share just one attempt with a curr
     expect(await settle(5)).toBe('applied')
     expect((await visit(4)).supportCode).toBe(current)
     expect(await read(original)).toMatchObject({ state: 'cancelled', replaced: true, capturedCents: null })
+    // Old receipts identify only the response. A paid successor cannot clear
+    // an ambiguous event or lend its capture to the original attempt.
+    await db.prepare(`INSERT INTO payment_events(id,type,response_id,outcome,created_at,received_at)
+      VALUES('earlier','checkout.session.completed',?,'unchanged',?,?)`)
+      .bind(receipt.responseId, new Date().toISOString(), new Date().toISOString()).run()
+    expect(await read(original)).toMatchObject({ evidence: 'unresolved', possibleLateSettlement: true,
+      endedUnpaid: false, replaced: true, capturedCents: null })
     expect(await settle(1)).toBe('ignored')
     expect(await read(original)).toMatchObject({ evidence: 'conflicting', endedUnpaid: false, capturedCents: null })
     const paid = { ...found, state: 'paid', evidence: 'recorded', capturedCents: 1800, refundedCents: 0,
@@ -189,17 +196,28 @@ contract(['PAY-001', 'PAY-005'], 'a buyer can share just one attempt with a curr
     expect((await door.decideApproval(pending)).body.approval.state).toBe('executed')
     const renewed = () => call(lost, { ...managed, consent: randomUUID() }, { requestState: pending.result.requestState })
     expect((await renewed()).result.structuredContent).toMatchObject({ evidence: 'unresolved' })
+    await worker.link(2, true)
+    expect((await renewed()).result?.structuredContent).toBeUndefined()
+    expect((await call(lost, managed)).result?.structuredContent).toBeUndefined()
+    expect((await api('/api/app/payments/support', { supportCode: lost })).evidence).toBe('unresolved')
+    await worker.repair()
+    expect((await renewed()).result?.structuredContent).toBeUndefined()
+    await door.adopt(heldPolicy())
+    const fresh = await call(lost, managed)
+    expect((await door.decideApproval(fresh)).body.approval.state).toBe('executed')
+    const resumeFresh = () => call(lost, managed, { requestState: fresh.result.requestState })
+    expect((await resumeFresh()).result.structuredContent).toMatchObject({ evidence: 'unresolved' })
     // An active local member with the same email is no longer the native owner.
     await db.prepare(`INSERT INTO oa_operators(id,email,display_name,role,status,created_at)
       VALUES('other-owner','other@example.test','Other','owner','active',0)`).run()
     await db.prepare("UPDATE oa_operators SET role='member' WHERE email=?").bind(worker.email).run()
-    expect((await renewed()).status).toBe(401)
+    expect((await resumeFresh()).status).toBe(401)
     const denied = await door.personRequest('/api/app/payments/support', { method: 'POST', body: JSON.stringify({ supportCode: lost }) })
     // The native role-version trigger invalidates the existing session.
     expect(denied.status).toBe(401)
     expect(await denied.text()).not.toMatch(/pending|1900|supportCode/)
     await db.prepare("UPDATE oa_operators SET role='owner' WHERE email=?").bind(worker.email).run()
-    expect((await renewed()).result?.structuredContent).toBeUndefined()
+    expect((await resumeFresh()).result?.structuredContent).toBeUndefined()
     expect(outbound).toEqual([...Array(4).fill('/v1/checkout/sessions'), '/v1/checkout/sessions/cs_support_1/expire', '/v1/checkout/sessions'])
   } finally { await worker.runtime.dispose() }
 }, 120_000)

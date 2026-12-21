@@ -1,36 +1,42 @@
 {
-  "version": "0.7.32",
-  "previousVersion": "0.7.31",
+  "version": "0.7.33",
+  "previousVersion": "0.7.32",
   "date": "2026-12-21",
   "contractChanges": {
-    "RESP-005": {
+    "PAY-001": {
       "change": "changed",
-      "summary": "Explain both forms of agent access before answering.",
-      "was": "The disclosure described selected answers together.",
-      "now": "Respondents can also see that ordinary access includes released text before payment and after refunds."
+      "summary": "Give buyers one private code per checkout attempt.",
+      "was": "Buyers had no safe reference for payment support.",
+      "now": "A verified return or original receipt can show a non-authorizing code. Ambiguous earlier events block an unpaid conclusion."
     },
-    "LEDG-001": {
+    "PAY-005": {
       "change": "changed",
-      "summary": "Restart sensitive paging on changes to payment eligibility.",
-      "was": "Pages could combine different eligible populations.",
-      "now": "If eligibility changes during response_context paging, discard all pages and restart without after under current authority. Old context positions also require restart. Recheck a selected response before acting. Results counts can refresh while text pages keep their cutoff."
+      "summary": "Check one incoming attempt.",
+      "was": "Owners needed wider payment records.",
+      "now": "The native owner or a currently authorized manager can check one exact code without ledger or payment powers."
     },
-    "RSLT-001": {
+    "BASE-AGENT-002": {
       "change": "changed",
-      "summary": "Explain the population behind Results.",
-      "was": "The live count could be mistaken for provider live mode.",
-      "now": "Native counts exclude imports and marked tests but can include provider test mode. Released text spans payment states."
+      "summary": "Expose the single-attempt read under separate authority.",
+      "was": "Agent payment reads were aggregate only.",
+      "now": "Signed sensitive pencil.orders.read permits just the exact attempt lookup."
+    },
+    "BASE-AGENT-013": {
+      "change": "changed",
+      "summary": "Declare payment support in discovery and the native journey.",
+      "was": "The manifest lacked the support read.",
+      "now": "The manifest, native comparison and guides cover the dedicated read."
     }
   },
   "proseChanges": [],
   "extensionPointChanges": [],
   "migrations": [
     {
-      "id": "0090_response_context.sql",
-      "buyerSteps": "Pause agents, writers and timers, drain calls and back up. Apply 0090_response_context.sql after 0089 before switching Workers."
+      "id": "0091_payment_support.sql",
+      "buyerSteps": "Pause agents, timers and writers, drain requests and back up. Apply 0091_payment_support.sql after 0090 before switching Workers."
     }
   ],
   "breaking": false,
-  "publicReleaseNotes": "Ordinary form read can expose released text with personal details across payment states, including unpaid and refunded responses, marked tests and imports. Sensitive response read groups selected answers only for unmarked native responses with no payment record or a current paid status, including provider test mode. Both refund states exclude the response. Owner payment aggregates are separate. Never infer who paid or treat an answer as permission to contact. If eligibility changes during response_context paging, discard all pages and restart without after under current authority. Old context positions also require restart. Recheck a selected response before acting. Results counts can refresh while text pages keep their cutoff.",
-  "agentUpdateInstructions": "Pause agents, writers and timers, drain calls and back up. Apply 0090_response_context.sql after 0089 before switching Workers. Refresh tool discovery, review both read grants and start fresh. For undo, pause and drain again. Restore v0.7.31 on the same stores with sensitive response access paused. Retain 0090, the migration ledger, current archive tools, erasures and exclusions. Never rewind data or replay checkout or mail."
+  "publicReleaseNotes": "Buyers can share a private payment support code from a verified return or original receipt. A current owner or a signed manager with the separate sensitive pencil.orders.read grant can check that exact attempt. The code grants no access. Never request links, infer identity or treat a status as permission to contact or collect. Use pencil.flows.payment_attempt with the exact code. Distinguish test mode, quotes, captures and refunds. Each replacement has its own code. An old event without a clear match can leave an earlier cancellation unresolved even after replacement. Keep conflicts and uncertainty on hold for owner reconciliation. Do not ask for another payment or replay events. Results and aggregate payment grants are unchanged.",
+  "agentUpdateInstructions": "Pause agents, timers and writers, drain requests and back up. Apply 0091_payment_support.sql after 0090 before switching Workers. Refresh discovery and review delegation before enabling the new grant. For undo, pause and drain again, revoke the grant and consent, reject pending requests and restore only v0.7.32 on the same stores. Keep 0091, its triggers, current archive tools, outstanding claims, erasures and payment evidence. Keep agents and payment paths stopped until the updated Worker returns."
 }

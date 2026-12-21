@@ -37,3 +37,9 @@
 .payment-record .ledger-answer { display: grid; grid-template-columns: minmax(110px, 0.4fr) minmax(0, 1fr); gap: 12px; padding: 0; margin: 0; font-size: 15px; line-height: 1.5; }
 .payment-record .ledger-answer dt, .payment-record .ledger-answer dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .payment-record .payment-state { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+
+.payments-tools .payment-support-code { width: min(100%, 28rem); min-width: 0; }
+.payment-support-code input.text-input { width: 100%; min-width: 0; font: 13px ui-monospace, monospace; }
+.payment-support-result { max-width: 36rem; }
+.payment-support-result h2 { font-size: 20px; font-weight: 600; }
+.payment-support-result p { margin: 6px 0; }

@@ -26,7 +26,7 @@ export function PaymentsPage() {
     <section aria-label="Payment ledger" className="payments-list">{rows.map(row=><article className="payments-row" key={row.responseId}>
       <div><strong>{paymentStateLabels[row.state]}</strong><p>{row.provider} · <code>{row.id??'Checkout unconfirmed'}</code></p>
         {!row.id || row.endUnconfirmed ? <p>Check Stripe for response <code>{row.responseId}</code>, attempt {row.attempt}. {row.endUnconfirmed ? 'Ending this checkout is unconfirmed.' : ''}</p> : null}
-        {row.conflict ? <p role="alert">Check conflicting Stripe evidence before taking payment. Reference <code>{row.conflict}</code></p> : null}<p>{paymentMethodLabel(row.methodType)}{row.methodLast4?` · ending ${row.methodLast4}`:''}</p>{row.subscriptionStatus?<p>Subscription: {row.subscriptionStatus}</p>:null}</div>
+        {row.conflict ? <p role="alert">Conflicting Stripe evidence. Keep collection on hold and reconcile this attempt. Reference <code>{row.conflict}</code></p> : null}<p>{paymentMethodLabel(row.methodType)}{row.methodLast4?` · ending ${row.methodLast4}`:''}</p>{row.subscriptionStatus?<p>Subscription: {row.subscriptionStatus}</p>:null}</div>
       <div><p>{row.total===null?'Quoted':'Charged'} {formatUsd(row.total??row.amount)}</p><p>Refunded {formatUsd(row.refundedAmount)}</p>{['paid','partially_refunded'].includes(row.state)?<button className="quiet-button focus-ring" onClick={()=>{setSelected(row);setConfirmed(false)}}>Refund payment</button>:null}</div>
     </article>)}</section>
     {selected?<form className="payment-pricing" aria-label="Confirm refund" onSubmit={event=>{event.preventDefault();void act(async()=>{

@@ -36,7 +36,7 @@ export function paymentAttemptQuery(db: D1Database, workspaceId: string, operato
       a.session_id IS NOT NULL AND a.session_id=p.checkout_session_id AND a.livemode=p.livemode AS bound,
       a.replaced_at IS NOT NULL AS replaced,
       p.state, p.total, p.refunded_amount AS refunded, p.discount, p.tax,
-      p.state IN ('cancelled','expired') AND ${unresolvedEvent('a.response_id')} AS uncertain
+      coalesce(p.state,a.end_state) IN ('cancelled','expired') AND ${unresolvedEvent('a.response_id')} AS uncertain
     FROM admission JOIN operators o ON o.id=? AND o.workspace_id=?
     JOIN operator_auth_links l ON l.operator_id=o.id
     JOIN oa_operators n ON n.id=l.auth_id AND n.status='active' AND n.role='owner'

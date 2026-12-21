@@ -71,7 +71,7 @@ export class ResumeService {
   }
 
   async resolve(slug: string, token: string) {
-    const unavailable=()=>({state:'unavailable' as const,startAgain:`/f/${encodeURIComponent(slug)}`,message:'This saved response has expired or is no longer available. Start again to answer the current form.'})
+    const unavailable=()=>({state:'unavailable' as const,startAgain:`/f/${encodeURIComponent(slug)}`,message:'This saved response has expired or is no longer available. If you started checkout, do not pay again. Check with the business.'})
     let row=await this.repository.byHash(await hashResumeValue(token))
     if (!row || row.expires_at<=new Date().toISOString()) return unavailable()
     const revision=await this.flows.findRevisionById(row.revision_id)

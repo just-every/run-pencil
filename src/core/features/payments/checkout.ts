@@ -6,7 +6,7 @@ import type { CheckoutSession } from './stripe'
 export class CheckoutUnconfirmed extends PencilError {
   constructor(readonly supportCode?: string) {
     super('CHECKOUT_UNCONFIRMED',
-      'We could not confirm this checkout. Do not pay again. Check this same order or contact the business before making another payment.')
+      'We could not confirm this checkout. Do not pay again. Check this same order or contact the business.')
   }
 }
 export const uncertainCheckout = (code?: string | null) => new CheckoutUnconfirmed(code ?? undefined)
