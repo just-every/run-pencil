@@ -825,7 +825,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "318095db8819ef4ce07eb215f5324e98c2d276e7ab32b6ea320e16cab63ecb3a",
+      "sha256": "5fac1befefed81d7cf157135fd2bbb8f186648f1e7a1997f275a0fb7f90977be",
       "executable": false
     },
     "agent-surface.json": {
@@ -853,7 +853,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "7c6fcd0ee7650d7d89732125da0c2f4b219a00909991178147c2164c8a74965d",
+      "sha256": "1c6bebddba9fd33a3f4addcd0460c3de7a2e5d000efd1aaccf0fc4cbaae61cda",
       "executable": false
     },
     "CLAIMS.md": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "42964a79b34ccb24508a328dbf2523f37bf82e777e712dfb722f8487c477b952",
+      "sha256": "cf1883e487ff4045475ee025f0355b3c586a786d235e912e431794e48d712ec9",
       "executable": false
     },
     "DEMO.md": {
@@ -1033,7 +1033,7 @@
       "executable": false
     },
     "docs/guide/agents.md": {
-      "sha256": "c574924939bea7cb187c62997e08807d613ab72c2a16b24923170d8b077bbd5b",
+      "sha256": "61859977ed64f0d1e194462604202cb23d2958ae5b4abf12c7cafec8415fd1ba",
       "executable": false
     },
     "docs/guide/analysis.md": {
@@ -1049,7 +1049,7 @@
       "executable": false
     },
     "docs/guide/build-a-form.md": {
-      "sha256": "14009ba4602cfa7338d4c8f3b25ad6c0453c040a60a590ea813f8d4326136272",
+      "sha256": "b9457b2721c02564d0bcb4cbd953cc54c38039a7b1235765aebdd5690c339b7c",
       "executable": false
     },
     "docs/guide/getting-started.md": {
@@ -1065,7 +1065,7 @@
       "executable": false
     },
     "docs/guide/invitations.md": {
-      "sha256": "0a8ca9321c9bdcb014c9c8c1fef7e6dcae94fe9e92091bb71ea4f53e19b052cf",
+      "sha256": "0b36e0311258c30709ad78cddd31a75c0ef8dc8cffd6ad3ca91d4a85f1b2ee37",
       "executable": false
     },
     "docs/guide/moving-in.md": {
@@ -1077,7 +1077,7 @@
       "executable": false
     },
     "docs/guide/privacy.md": {
-      "sha256": "26760e60ae44b86e80989e93a878c8ca0213850e712d1cbc96988eceda7eb07a",
+      "sha256": "bcd215f72727dfdab91bcf6fe0c98d37cc90cebe630f2759003a83f369cd46c0",
       "executable": false
     },
     "docs/guide/publish-and-share.md": {
@@ -1513,11 +1513,11 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "47a5e00a070133e8959ce9cbd96aab0766bc7f093262d518243fd4fcc18c0283",
+      "sha256": "cfdae3d2e1eb097b3075aeea3f8f12e93c50af7f95b1a2fe67422307eb75abcc",
       "executable": false
     },
     "package.json": {
-      "sha256": "2173eae93c99ea2f44a6c0f388528d5290324dff121b57e2e2036d1ebccd8861",
+      "sha256": "9c001be10abcb192f94d380a494b324c333ea94ddeb6c54c69f56180b96c7c08",
       "executable": false
     },
     "playwright.admission.config.ts": {
@@ -1577,7 +1577,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "c3769911d16d7d7beb7e8e67eb4e536a9279ff0cd0e9643c048bc45e06aa0a1d",
+      "sha256": "fa9e52911c4c2be3f55ce9fa0adc34456f81d888b8b897539fa671dd1a51ae0f",
       "executable": false
     },
     "rer-project.json": {
@@ -2641,7 +2641,7 @@
       "executable": false
     },
     "scripts/release-upgrade-inputs.mjs": {
-      "sha256": "cb1e44da9e9eee2f681be6fb60c0e9c6246ac4089313006fc74653b8d8f96a41",
+      "sha256": "fca9f10842b954e9a291efae94b72156e0bb8ba00fd28421f585bc75767cbf6d",
       "executable": false
     },
     "scripts/run-browser-checks.mjs": {
@@ -2729,7 +2729,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "147a8404a6d1cca91757338374cc520dd4c31167a357159b4c9051c45f6fbf8e",
+      "sha256": "e9d8e94cb48c82225b6f2afd2b7269f82894d7d37ebb92c0363eed5fb7ab4067",
       "executable": false
     },
     "src/agent-door/audience-tools.ts": {
@@ -7153,7 +7153,7 @@
       "executable": false
     },
     "src/core/features/payments/service.ts": {
-      "sha256": "aedd892656dc38acc107b943c6e2d200ff3cd0a7d7a91841454cac8833e734b0",
+      "sha256": "ac826c0d262b75e9b3373f2a36d1ae4412c724856c328862b96af16419a09cb2",
       "executable": false
     },
     "src/core/features/payments/stripe.ts": {

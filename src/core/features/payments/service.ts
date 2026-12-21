@@ -29,7 +29,13 @@ export class PaymentService {
   async ledger(workspaceId: string, state?: string) {
     const rows=await this.repository.ledger(workspaceId,state)
     if(rows.length>1000)throw new ValidationError('This payment view exceeds 1,000 rows. Export responses or narrow the status.')
-    return rows.map(row=>({responseId:row.responseId,provider:'stripe',id:row.paymentIntentId??row.checkoutSessionId,state:row.state,amount:row.amount,total:row.total,refundedAmount:row.refundedAmount,methodType:row.methodType,methodLast4:row.methodLast4,subscriptionStatus:row.subscriptionStatus,at:row.stateChangedAt,attempt:row.attempt,conflict:row.conflict,endUnconfirmed:!!row.endingAt && !row.endedAt && !settled(row)}))
+    return rows.map(row => ({
+      responseId: row.responseId, provider: 'stripe', id: row.paymentIntentId ?? row.checkoutSessionId,
+      state: row.state, amount: row.amount, total: row.total, refundedAmount: row.refundedAmount,
+      methodType: row.methodType, methodLast4: row.methodLast4, subscriptionStatus: row.subscriptionStatus,
+      at: row.stateChangedAt, attempt: row.attempt, conflict: row.conflict,
+      endUnconfirmed: !settled(row) && !ended(row) && (!!row.endingAt || row.state === 'cancelled' || row.state === 'expired'),
+    }))
   }
 
   async refund(workspaceId:string,responseId:string,amount:number) {
@@ -232,7 +238,14 @@ export class PaymentService {
         }
       } else if (reference && object.client_reference_id === reference.responseId) {
         payment = await this.repository.match(reference)
-        if (!payment?.operationHash || Boolean(payment.livemode) !== event.livemode) return { status: 200, outcome: 'ignored' }
+        if (!payment || Boolean(payment.livemode) !== event.livemode) return { status: 200, outcome: 'ignored' }
+        // Before 0089 or after an archive restore we cannot prove an unknown
+        // session belongs to the original create. Keep the signed reference
+        // for reconciliation without crediting or reopening the order.
+        if (!payment.operationHash) {
+          if (settlement) await this.repository.checkout.conflict(payment.responseId, payment.attempt, sessionId, event.id)
+          return { status: 200, outcome: 'ignored' }
+        }
         // Signed settlement can arrive first. Metadata alone must never prove
         // the unpaid end of a create whose actual session is still unknown.
         if (!payment.checkoutSessionId && !settlement) return { status: 400, outcome: 'session-unconfirmed' }

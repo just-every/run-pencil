@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.7.31 — 2026-12-21
+
+Buyers can review their answers and leave before submitting. Notes do not pause checkout. Returning from Stripe or opening a checkout reminder leaves the order unchanged. Only the buyer can choose End this checkout with a current private link. This asks Stripe to close one unpaid session. It keeps submitted answers and cannot reverse a payment or withdraw a reminder.
+
+Wait for a verified unpaid end before deliberately replacing a supported one-time checkout. If the outcome is uncertain, do not pay again. Separate anonymous starts can open separate orders. Agents gain no payment or reminder authority.
+
+Pause agents, writers and timers, drain calls and back up. Apply 0089_checkout_attempts.sql after 0088. Update custom return and reminder clients with the Worker. A return no longer cancels automatically. Check older attempts and conflicting events in Payments. To undo, follow OPERATIONS.md and restore v0.7.30 on the same stores with payment writes, returns and checkout handoffs stopped. Keep 0089, current archive tools, erasures and exclusions. Never rewind data or replay mail.
+
 ## 0.7.30 — 2026-12-21
 
 With pencil.flows.read, use pencil.flows.history to check the offer and form admission when someone asked. A deadline can close admission while the stored status still says open. Earlier gaps stay unknown. A published subtotal cannot establish individual access, submission or payment.

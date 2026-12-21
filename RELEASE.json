@@ -1,54 +1,30 @@
 {
-  "version": "0.7.30",
-  "previousVersion": "0.7.29",
+  "version": "0.7.31",
+  "previousVersion": "0.7.30",
   "date": "2026-12-21",
   "contractChanges": {
-    "FLOW-001": {
-      "change": "changed",
-      "summary": "Select the publication in effect at a past instant.",
-      "was": "Agents read the current publication from the draft.",
-      "now": "History lists native publications with their publication and supersession times."
-    },
-    "FLOW-010": {
-      "change": "changed",
-      "summary": "Distinguish publication from admission.",
-      "was": "A close and reopen could leave the same revision and stored state.",
-      "now": "Admission changes are dated independently. Deadlines take effect before a delayed status update. Earlier gaps stay unknown."
-    },
-    "FLOW-018": {
-      "change": "changed",
-      "summary": "List native publications independently of results.",
-      "was": "Counts could not establish whether a form was open.",
-      "now": "The form read grant can check admission without relying on response counts for historical evidence."
-    },
     "PAY-001": {
       "change": "changed",
-      "summary": "Report published offer terms by payment step.",
-      "was": "Agents inspected the published settings in Results.",
-      "now": "History includes the USD subtotal before discounts and tax for fixed offers. Variable amounts are null. A price proves no payment."
-    },
-    "DIST-004": {
-      "change": "changed",
-      "summary": "Match explicit requests by invitation reference.",
-      "was": "Agents could list requests without matching one invitation job.",
-      "now": "The original delegation can select requests by form, revision and reference. No reference grants permission."
+      "summary": "Review answers before paying and explicitly end one unpaid checkout.",
+      "was": "Returning from cancellation could end an attempt. Submitting again could replace it.",
+      "now": "Only an explicit buyer request can ask Stripe to expire that session. A distinct replacement requires a verified unpaid end. Uncertain attempts stay with the original response."
     },
     "PART-002": {
       "change": "changed",
-      "summary": "Explain ended form reminders.",
-      "was": "Removing a private save could remove the request history.",
-      "now": "Closure or save replacement can retain the time and reason without answers, addresses or links. Contact erasure removes this history."
+      "summary": "Check the original checkout before continuing from a requested reminder.",
+      "was": "An eligible checkout reminder continued to Stripe.",
+      "now": "Opening a reminder shows the buyer choices. The link can continue or request an end to that checkout without returning answers. Withdrawal remains separate."
     }
   },
   "proseChanges": [],
   "extensionPointChanges": [],
   "migrations": [
     {
-      "id": "0088_flow_admissions.sql",
-      "buyerSteps": "Pause agents, writers and timers, drain calls and back up. Apply 0088_flow_admissions.sql after 0087. Check exclusions separately for addresses erased before 0086."
+      "id": "0089_checkout_attempts.sql",
+      "buyerSteps": "Pause agents, writers and timers, drain calls and back up. Apply 0089_checkout_attempts.sql after 0088."
     }
   ],
-  "breaking": false,
-  "publicReleaseNotes": "With pencil.flows.read, use pencil.flows.history to check the offer and form admission when someone asked. A deadline can close admission while the stored status still says open. Earlier gaps stay unknown. A published subtotal cannot establish individual access, submission or payment. With pencil.audience.read and the original delegation, pass the form, revision and invitation reference to pencil.flows.resume_requests. Check why a requested reminder ended without seeing private answers or links. Checkout still requires the owner and pencil.payments.read. Business Stop alone cannot establish detachment or withdrawal. Verify pairing, policy, grants, consent, job, decisions and delivery before Resume.",
-  "agentUpdateInstructions": "Pause agents, writers and timers, drain calls and back up. Apply 0088_flow_admissions.sql after 0087. Check exclusions separately for addresses erased before 0086. To return to v0.7.29 follow OPERATIONS.md on the same stores. Keep 0088 and its triggers, current archive tools, erasures, exclusions and attempt history. Never rewind the data or replay mail."
+  "breaking": true,
+  "publicReleaseNotes": "Buyers can review their answers and leave before submitting. Notes do not pause checkout. Returning from Stripe or opening a checkout reminder leaves the order unchanged. Only the buyer can choose End this checkout with a current private link. This asks Stripe to close one unpaid session. It keeps submitted answers and cannot reverse a payment or withdraw a reminder. Wait for a verified unpaid end before deliberately replacing a supported one-time checkout. If the outcome is uncertain, do not pay again. Separate anonymous starts can open separate orders. Agents gain no payment or reminder authority.",
+  "agentUpdateInstructions": "Pause agents, writers and timers, drain calls and back up. Apply 0089_checkout_attempts.sql after 0088. Update custom return and reminder clients with the Worker. A return no longer cancels automatically. Check older attempts and conflicting events in Payments. To undo, follow OPERATIONS.md and restore v0.7.30 on the same stores with payment writes, returns and checkout handoffs stopped. Keep 0089, current archive tools, erasures and exclusions. Never rewind data or replay mail."
 }
