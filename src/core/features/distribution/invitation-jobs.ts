@@ -61,16 +61,30 @@ const pairing = `SELECT g.generation, json_extract(b.document,'$.business') AS c
     AND json_extract(b.document,'$.aud')=json_extract(s.envelope,'$.aud')
   LEFT JOIN bs_team member ON member.operator_id=o.id AND member.state IN ('active','invited')`
 
-export async function jobScope(db: D1Database, trust: Trust | null, workspaceId: string, sponsor: string, actor: Delegation,
-  flowId: string, revisionId: string, reference: string): Promise<JobScope | null> {
+async function delegationBinding(db: D1Database, trust: Trust | null, workspaceId: string, sponsor: string, actor: Delegation) {
   if (!trust || !actor.clientId || !actor.consent) return null
   const binding = await db.prepare(`${pairing} WHERE o.id=? AND o.workspace_id=? AND json_extract(s.envelope,'$.sub')=?
     AND json_extract(s.envelope,'$.iss')=? AND json_extract(s.envelope,'$.aud')=?`)
     .bind(sponsor, workspaceId, trust.installationId, trust.issuer, trust.appOrigin).first<Binding>()
   if (!binding?.subject) return null
-  const job = await digest(['invitation', workspaceId, binding, sponsor, actor.agent.id,
-    actor.agent.specialist ?? null, actor.clientId, actor.clientId === 'rer-business' ? null : actor.consent,
-    flowId, revisionId, reference])
+  const identity = [workspaceId, binding, sponsor, actor.agent.id,
+    actor.agent.specialist ?? null, actor.clientId, actor.clientId === 'rer-business' ? null : actor.consent]
+  return { binding, identity }
+}
+
+export async function reminderScope(db: D1Database, trust: Trust | null, workspaceId: string, sponsor: string, actor: Delegation) {
+  const current = await delegationBinding(db, trust, workspaceId, sponsor, actor)
+  if (!current) return null
+  return { digest: await digest(['resume-reminders', ...current.identity]), sql: stillPaired,
+    values: bindingValues(sponsor, workspaceId, current.binding) }
+}
+
+export async function jobScope(db: D1Database, trust: Trust | null, workspaceId: string, sponsor: string, actor: Delegation,
+  flowId: string, revisionId: string, reference: string): Promise<JobScope | null> {
+  const current = await delegationBinding(db, trust, workspaceId, sponsor, actor)
+  if (!current) return null
+  const { binding, identity } = current
+  const job = await digest(['invitation', ...identity, flowId, revisionId, reference])
   return { ...binding, job }
 }
 

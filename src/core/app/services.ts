@@ -30,6 +30,7 @@ import { BrandRepository } from '../features/brand/repository'
 import { BrandService } from '../features/brand/service'
 import { DistributionDispatcher } from '../features/distribution/dispatcher'
 import { baseMailSender } from '../platform/mail/base.server'
+import { reminderSender } from '../platform/mail/production.server'
 import { mailReachesRespondents } from '../platform/mail'
 import { mountServerExtensions } from './mountExtensions.server'
 import { DistributionSegments } from '../features/distribution/segments'
@@ -121,7 +122,7 @@ export function createPencilServices(platform: PencilPlatform) {
     },
     resumeReminders: new ResumeReminders(platform.databaseBinding, platform.configuration.sessionSecret,
       !senderFailure && mailReachesRespondents(platform.configuration.mail) && mailProvider !== 'local-development' && !platform.configuration.isHostedDemo,
-      sender, from, platform.configuration.appOrigin, () => pencilTrust(platform)),
+      reminderSender(platform.configuration.mail), from, platform.configuration.appOrigin, () => pencilTrust(platform)),
     followUpEmail: new FollowUpEmail(platform.databaseBinding, sender, from, platform.configuration.appOrigin,
       senderFailure || !mailReachesRespondents(platform.configuration.mail) || mailProvider === 'local-development' || platform.configuration.isHostedDemo
         ? 'respondent_email_unavailable' : null, () => pencilTrust(platform)),

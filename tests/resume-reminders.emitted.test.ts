@@ -13,6 +13,7 @@ const flowName = (verb: string) => 'pencil.flows.' + verb
 contract(['PART-002', 'DIST-004', 'PAY-001'], 'requested reminders recover an invited save and the original unpaid checkout through the signed door', async () => {
   const messages: Array<{ to: string; text: string; subject: string }> = []
   const checkouts: URLSearchParams[] = []
+  const refusedCheckouts = new Map<string, string>()
   const outbound = async (request: Request) => {
     if (request.url === 'https://api.stripe.com/v1/checkout/sessions' && request.method === 'POST') {
       checkouts.push(new URLSearchParams(await request.text()))
@@ -21,6 +22,11 @@ contract(['PART-002', 'DIST-004', 'PAY-001'], 'requested reminders recover an in
     }
     if (request.url !== relay) throw new Error('Unexpected network destination')
     const message = await request.json()
+    if (message.subject === 'Your requested reminder' && ['buyer@example.test', 'paid-first@example.test'].includes(message.to)
+      && !refusedCheckouts.has(message.to)) {
+      refusedCheckouts.set(message.to, message.text)
+      return new Response(null, { status: 429, headers: { 'Retry-After': '0' } })
+    }
     messages.push(message)
     if (message.to === 'lost@example.test' && message.subject === 'Your requested reminder') throw new Error('Lost reply')
     return new Response(null, { status: 202 })
@@ -159,6 +165,13 @@ contract(['PART-002', 'DIST-004', 'PAY-001'], 'requested reminders recover an in
     await complete(completed.credentials, completed.loadTime)
     await Promise.all([tick(), tick()])
     expect((await list(flowId))[1]).toMatchObject({ delivery: 'cancelled', progress: 'completed' })
+    const [retry] = await list(purchase.id)
+    expect(retry).toMatchObject({ requestId: checkoutArgs.requestId, delivery: 'rate_limited', progress: 'unfinished' })
+    expect((await door.tool(flowName('resume_requests'), { flowId: purchase.id }, { token: reader })).result.structuredContent.items).toEqual([])
+    expect((await door.tool(flowName('send_resume_reminder'), proposal(retry), { token: writer })).result.isError).toBe(true)
+    expect((await send(proposal(retry))).result.structuredContent.delivery).toBe('queued')
+    await tick()
+    expect(reminders().find(item => item.to === 'buyer@example.test')?.text === refusedCheckouts.get('buyer@example.test')).toBe(true)
     expect((await resume(buyer.base, 'buyer')).checkoutUrl === receipt.payment.checkoutUrl).toBe(true)
     expect((await resume(base, 'buyer')).state).toBe('unavailable')
     const settle = async (id: string) => {
@@ -187,6 +200,10 @@ contract(['PART-002', 'DIST-004', 'PAY-001'], 'requested reminders recover an in
       idempotencyKey: randomUUID(), answers: [{ stepId: order.steps[0].id, value: true }] })
     await api(paidFirst.base + '/resume/reminder', { ...paidFirst.credentials, kind: 'checkout', checkoutSessionId: second.payment.checkoutSessionId })
     expect((await send(proposal((await list(purchase.id))[1]))).result.structuredContent.delivery).toBe('queued')
+    await tick()
+    const beforePayment = (await list(purchase.id))[1]
+    expect(beforePayment.delivery).toBe('rate_limited')
+    expect((await send(proposal(beforePayment))).result.structuredContent.delivery).toBe('queued')
     await settle(second.payment.checkoutSessionId)
     await tick()
     expect((await list(purchase.id))[1]).toMatchObject({ delivery: 'cancelled', progress: 'paid', review: null })
@@ -263,6 +280,7 @@ contract(['PART-002', 'DIST-004', 'PAY-001'], 'requested reminders recover an in
     await worker.restart()
     await tick()
     expect(reminders().length).toBe(sent + 1)
+    expect(refusedCheckouts.size).toBe(2)
     expect(checkouts.length).toBe(2)
     expect(door.points.every(point => point.ok)).toBe(true)
   } finally { await worker.runtime.dispose() }

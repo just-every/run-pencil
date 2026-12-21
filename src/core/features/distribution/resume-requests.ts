@@ -10,7 +10,7 @@ export type OptIn = { invitationToken: string; sessionId: string; sessionToken: 
 )
 
 export class ResumeRequests {
-  constructor(protected readonly db: D1Database, private readonly secret: string, readonly available: boolean) {}
+  constructor(protected readonly db: D1Database, protected readonly secret: string, readonly available: boolean) {}
 
   async optIn(slug: string, input: OptIn) {
     const denied = new ValidationError('Reminder unavailable. Use the original email invitation and save to that same mailbox. Your progress is unchanged.')
@@ -58,7 +58,7 @@ export class ResumeRequests {
 
   async withdraw(slug: string, invitationToken: string) {
     await this.db.prepare(`UPDATE resume_reminders SET withdrawn_at=?,token_hash=NULL,version=version+1,reason='withdrawn',
-      delivery=CASE WHEN attempted_at IS NULL THEN 'cancelled' ELSE delivery END
+      delivery=CASE WHEN delivery IN ('requested','queued') THEN 'cancelled' ELSE delivery END
       WHERE withdrawn_at IS NULL AND participant_id=(SELECT id FROM invitation_participants WHERE token=?)
         AND flow_id=(SELECT id FROM flows WHERE slug=?)`).bind(new Date().toISOString(), invitationToken, slug).run()
     return { cancelled: true }

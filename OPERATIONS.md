@@ -55,6 +55,25 @@ SELECT count(*) FROM mail_deliveries d JOIN invitation_participants p ON p.id=d.
 
 Restore application commit `6c48781391cf853b429f3e1d9847978f6dd7bb26` on the same stores. Retain migration 0086, migration-aware archive tooling, contacts, exclusions, opt-outs, erasures, responses, attempts and audit. The older app cannot maintain the new exclusion list. Keep address changes, contact removal and privacy erasure off the old Worker. Use the updated Worker with agents and timers paused to handle those requests on the same stores. If old code processed removals, reconcile them independently before allowing enrollment. Do not roll the database back to a snapshot. For disaster recovery, use a fresh export with writers stopped and supply the latest same-installation archive as `--journal`. An archive keeps the fingerprints but omits the pairing generation, invitation tokens and live authorizations. Restoring an older export alone can lose later exclusions. Sent invitations keep their native lifetimes. Never resend an unknown attempt. Review other queues before restarting timers.
 
+## Withdraw reminder recovery
+
+Apply `0087_reminder_recovery.sql` after 0086 with writers stopped. It adds nullable timing and manager fields and guards for revocation and withdrawal. It leaves earlier rejections terminal and queues nothing. Use `pnpm run build` then `pnpm test reminder-recovery.emitted resume-reminders.emitted invitation-jobs.emitted --maxWorkers=1` for the signed local journeys. See the [manager procedure](docs/guide/agents.md#help-someone-finish-a-form-or-checkout).
+
+Pencil records a confirmed rate limit as a rejected attempt with reason `rate_limited` for compatibility with 0085. The door reports `rate_limited` and the earliest possible `retryAt`. HTTP Retry-After accepts delay seconds or a GMT date. Without a header Pencil waits one minute. An invalid or overflowing value disables recovery. A deadline at or after expiry leaves no recovery window. No backoff extends consent. A lost acknowledgement or interrupted claim remains unknown even if mail never left the Worker.
+
+For same-store rollback to `91211393b0e2279a489f394bd64399be58956334`, pause agents, stop the minute timer and new requests, reject pending reminder approvals, revoke their grants and drain running calls. Stop other writers and back up. With the same database, close outstanding requests before the older Worker can claim a queued retry.
+
+```sql
+UPDATE resume_reminders
+SET delivery=CASE WHEN delivery='rejected' THEN delivery ELSE 'cancelled' END,
+    reason='rollback', retry_at=NULL, due_at=NULL, token_hash=NULL, version=version+1
+WHERE delivery IN ('requested','queued') OR (delivery='rejected' AND reason='rate_limited');
+SELECT count(*) FROM resume_reminders
+WHERE delivery IN ('requested','queued') OR retry_at IS NOT NULL;
+```
+
+Verify zero. Restore only the previous application over the same stores. Retain 0087 and the newer archive tools, original saves and orders, exclusions, opt-outs, erasures, decisions, audit and attempt history. Keep accepted and unknown outcomes intact. Never rewind a snapshot, retry an unknown, reinstate a replaced invitation reminder or replay a send. Review unrelated queues before resuming timers. A later upgrade cannot reopen the closed requests.
+
 ## Withdraw requested reminders
 
 When upgrading from v0.7.26, apply `0085_resume_reminders.sql` before starting the Worker. It leaves existing saves and payments alone. Check the invitation mailbox, sending window, sponsorship and external policy before enabling dispatch. Run `pnpm run build` and `pnpm test resume-reminders.emitted` to exercise the [voluntary reminder](docs/guide/agents.md#help-someone-finish-a-form-or-checkout) with signed synthetic policy and intercepted mail and Stripe requests.

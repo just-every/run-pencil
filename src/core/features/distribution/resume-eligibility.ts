@@ -1,5 +1,5 @@
 import { invitationCollectorAdmissionSql } from '../collectors'
-import { senderActive } from './eligibility'
+import { currentRecipient, senderActive } from './eligibility'
 import { admittedResponseSql } from '../payments/admission'
 
 // The same live test governs opt-in, discovery, authorization, the atomic
@@ -30,7 +30,7 @@ export const progress = `CASE
     OR (v.target_completed_responses IS NOT NULL AND
       (SELECT count(*) FROM responses admitted WHERE admitted.revision_id=v.id AND ${admittedResponseSql('admitted')})>=v.target_completed_responses)
     THEN 'unavailable'
-  WHEN NOT ${senderActive} THEN 'suppressed'
+  WHEN NOT ${senderActive} OR ${currentRecipient('v')} IS NOT 1 THEN 'suppressed'
   WHEN c.id IS NULL OR c.opted_out_at IS NOT NULL OR c.updated_at!=r.contact_version
     OR p.delivery_status!='sent' OR p.opt_out_token IS NULL OR p.token IS NULL OR p.email_snapshot IS NULL
     OR c.email!=p.email_snapshot COLLATE NOCASE OR coalesce(json_extract(l.policy_json,'$.channel'),'email')!='email'
@@ -38,7 +38,7 @@ export const progress = `CASE
     OR EXISTS(SELECT 1 FROM mail_deliveries WHERE participant_id=p.id AND kind='reminder' AND status NOT IN ('pending','cancelled'))
     THEN 'suppressed'
   WHEN r.kind='form' AND res.id IS NULL AND sv.delivery_state='sent' AND sv.token_hash IS NOT NULL
-    AND sv.expires_at>${now} AND ss.expires_at>${now} AND ss.source='invitation' AND ss.completed_at IS NULL
+    AND sv.expires_at=r.expires_at AND sv.expires_at>${now} AND ss.expires_at>${now} AND ss.source='invitation' AND ss.completed_at IS NULL
     THEN 'unfinished'
   WHEN r.kind='checkout' AND res.id=r.response_id AND res.revision_id=v.id AND res.workspace_id=r.workspace_id
     AND res.state='released' AND res.is_test=0 AND res.source='invitation' AND res.notification_eligible=1

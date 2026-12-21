@@ -11,11 +11,13 @@ const id = { type: 'string', pattern: '^[0-9A-HJKMNP-TV-Z]{26}$' }
 const date = { type: 'string', format: 'date-time' }
 const version = { type: 'integer', minimum: 1 }
 const kind = { enum: ['checkout', 'form'] }
-const review = object({ version, kind, expiresAt: date, subject: { const: reminderMessage.subject }, body: { const: reminderMessage.body } })
+const review = object({ version, kind, expiresAt: date, retryAt: date,
+  subject: { const: reminderMessage.subject }, body: { const: reminderMessage.body } },
+  ['version', 'kind', 'expiresAt', 'subject', 'body'])
 const ids = { flowId: id, revisionId: id, requestId: id }
-const item = object({ ...ids, kind, version, requestedAt: date, expiresAt: date, attemptedAt: nullable(date), scheduledFor: nullable(date),
+const item = object({ ...ids, kind, version, requestedAt: date, expiresAt: date, attemptedAt: nullable(date), scheduledFor: nullable(date), retryAt: nullable(date),
   progress: { enum: ['unfinished', 'completed', 'paid', 'withdrawn', 'expired', 'unavailable', 'suppressed'] },
-  delivery: { enum: ['requested', 'queued', 'cancelled', 'unknown', 'accepted', 'rejected'] },
+  delivery: { enum: ['requested', 'queued', 'cancelled', 'unknown', 'accepted', 'rejected', 'rate_limited'] },
   reason: nullable({ type: 'string' }), dependency: nullable({ type: 'string' }), review: nullable(review) })
 
 export function resumeTools(services: PencilServices, operator: (ctx: ToolContext) => Promise<{ workspaceId: string; role: string }>,
@@ -23,20 +25,20 @@ export function resumeTools(services: PencilServices, operator: (ctx: ToolContex
   const reminders = services.resumeReminders
   const scope = async (args: Args, ctx: ToolContext) => {
     const person = await operator(ctx)
-    return { workspaceId: person.workspaceId, includeCheckout: person.role === 'owner' && ctx.scopes.includes('pencil.payments.read'),
+    return { workspaceId: person.workspaceId, manager: await reminders.manager(person.workspaceId, ctx.person.id, ctx),
+      includeCheckout: person.role === 'owner' && ctx.scopes.includes('pencil.payments.read'),
       flowId: String(args.flowId), revisionId: String(args.revisionId), requestId: String(args.requestId) }
   }
   const read = (args: Args, ctx: ToolContext) => native(async () => reminders.read(await scope(args, ctx)))
   const common = { clauses: ['PART-002', 'DIST-004'], untrusted: true }
   return [
     { ...common, name: 'pencil.flows.resume_requests', title: 'List voluntary reminder requests',
-      description: 'Page explicit requests only. Checkout requests also require the owner and pencil.payments.read. Pass next as after. Only a current review permits send_resume_reminder. Check progress separately from delivery. Accepted means mail service acceptance only. Never retry unknown mail.',
+      description: 'Page explicit requests only. Checkout requests also require the owner and pencil.payments.read. Pass next as after. Only a current review permits send_resume_reminder. Check progress separately from delivery. Accepted means mail service acceptance only. For rate_limited, read again at retryAt before expiry and use only a fresh review and key. Never retry unknown, accepted or rejected mail.',
       readOnly: true, scope: 'pencil.audience.read', classes: ['standard'], classify: () => [{ class: 'standard', facts: { measure: 1 } }],
       inputSchema: object({ flowId: id, after: id }, ['flowId']), outputSchema: object({ items: { type: 'array', items: item }, next: nullable(id) }),
       target: async args => ({ kind: 'flow', id: String(args.flowId) }),
       run: (args, ctx) => native(async () => {
-        const { workspaceId, flowId, includeCheckout } = await scope(args, ctx)
-        return { result: await reminders.list(workspaceId, flowId, includeCheckout, args.after as string | undefined) }
+        return { result: await reminders.list(await scope(args, ctx), args.after as string | undefined) }
       }) },
     { ...common, name: reminderTool, title: 'Queue one requested reminder',
       description: 'Copy the IDs and review from resume_requests. Checkout also requires the owner and pencil.payments.read. Company external policy applies. The timer rechecks permission and sends only during sending hours. Read resume_requests again for the outcome.',
@@ -46,7 +48,9 @@ export function resumeTools(services: PencilServices, operator: (ctx: ToolContex
       revision: async (args, ctx) => (await read(args, ctx)).version,
       classify: async (args, ctx, completed) => {
         const current = await read(args, ctx)
-        if (!completed && (!current.review || Object.entries(current.review).some(([key, value]) => (args.review as Args)[key] !== value))) {
+        const review = args.review as ReminderReview
+        if (!completed && (!current.review || current.review.retryAt !== review.retryAt ||
+          Object.entries(current.review).some(([key, value]) => (args.review as Args)[key] !== value))) {
           throw new ToolRefusal('reminder_ineligible', 'Refresh the requested reminders.')
         }
         return [followUpClass]
@@ -55,6 +59,7 @@ export function resumeTools(services: PencilServices, operator: (ctx: ToolContex
         const proposal = args.review as ReminderReview
         return { target: { id: String(args.requestId), name: 'Requested ' + proposal.kind + ' reminder' },
           items: [`Revision ${args.revisionId}. One email to the original invitation mailbox before ${proposal.expiresAt}.`,
+            ...(proposal.retryAt ? ['The mail service temporarily refused this reminder. Retry the same link from ' + proposal.retryAt + '.'] : []),
             proposal.subject, proposal.body, 'Pencil adds the agent and sponsor names, private continuation and opt-out links.'] }
       },
       run: (args, ctx) => native(async () => ({ result: await reminders.queue(await scope(args, ctx), args.review as ReminderReview, {
