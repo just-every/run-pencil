@@ -14,6 +14,8 @@ import { validatePathAnswers, type AnswerInput } from './path'
 import { completionReceipt } from './receipt'
 import type { ResponseRepository } from './repository'
 
+const support = (payment: PaymentRow) => payment.supportCode ? { supportCode: payment.supportCode } : {}
+
 type ResponseRow = NonNullable<Awaited<ReturnType<ResponseRepository['findResponseBySession']>>>
 export type PaymentSubmission = { slug: string; idempotencyKey: string; replaceCheckout?: string; answers: AnswerInput[]; hidden?: Record<string, unknown> }
 type Rebind = { sessionId: string; sessionTokenHash: string; invitationToken: string }
@@ -33,7 +35,8 @@ export class PaymentResponses {
 
   async checkoutReceipt(response: { id: string; state: 'released' | 'quarantined' }, slug: string, idempotent: boolean, attempt: number) {
     const payment = await this.payments.forResponse(response.id)
-    if (!payment || payment.attempt !== attempt || payment.conflict) throw uncertainCheckout()
+    if (!payment || payment.attempt !== attempt) throw uncertainCheckout()
+    if (payment.conflict) throw uncertainCheckout(payment.supportCode)
     const receipt = await this.payments.checkout(payment, slug)
     if (!receipt.checkoutUrl) {
       const retained = await this.responses.findResponse(response.id)
@@ -41,9 +44,9 @@ export class PaymentResponses {
       const completion = await completionReceipt(this.flows, this.responses, retained)
       const latest = await this.payments.forResponse(response.id)
       if (!latest || latest.attempt !== attempt || !settled(latest) || latest.conflict) throw uncertainCheckout()
-      return { ...completion, redirectUrl: latest.state === 'paid' ? completion.redirectUrl : null, payment: { state: latest.state } }
+      return { ...completion, ...support(latest), redirectUrl: latest.state === 'paid' ? completion.redirectUrl : null, payment: { state: latest.state } }
     }
-    return { responseId: response.id, idempotent, disposition: response.state, completionStepId: null, redirectUrl: null, payment: receipt }
+    return { responseId: response.id, idempotent, disposition: response.state, completionStepId: null, redirectUrl: null, ...support(payment), payment: receipt }
   }
 
   // Another invitation session cannot take over an open or unresolved attempt.
@@ -54,13 +57,14 @@ export class PaymentResponses {
       if (rebind || input.replaceCheckout) throw uncertainCheckout()
       return completionReceipt(this.flows, this.responses, response)
     }
-    const replay = (input.replaceCheckout ?? null) === payment.previousSession
+    const replay = payment.attempt === 1 ? !input.replaceCheckout : !!payment.previousSession && input.replaceCheckout === payment.previousSession
     if (!ended(payment)) {
       if (rebind || (!replay && !(settled(payment) && input.replaceCheckout === payment.checkoutSessionId))) throw uncertainCheckout()
       return this.checkoutReceipt(response, input.slug, true, payment.attempt)
     }
     if (!input.replaceCheckout || replay) return {
       responseId: response.id, idempotent: true, disposition: response.state, completionStepId: null, redirectUrl: null,
+      ...(!rebind && replay ? support(payment) : {}),
       payment: { state: payment.state, endedCheckout: payment.checkoutSessionId },
     }
     if (input.replaceCheckout !== payment.checkoutSessionId) throw uncertainCheckout()
@@ -97,10 +101,10 @@ export class PaymentResponses {
     return { responseId: response.id, idempotent: false, disposition: response.state, completionStepId: path.completionStepId, redirectUrl: response.state === 'released' ? redirectUrl : null }
   }
 
-  async returnPayment(slug: string, token: string) {
+  async returnPayment(slug: string, token: string, statusOnly = false) {
     const payment = await this.payments.byReturnToken(await this.payments.returnTokenHash(token))
     if (!payment || payment.slug !== slug) throw new NotFoundError('This payment link is unavailable. Do not pay again. Check with the business.')
-    if (payment.conflict) throw uncertainCheckout()
+    if (payment.conflict && !statusOnly) throw uncertainCheckout()
     return payment
   }
 
@@ -108,9 +112,9 @@ export class PaymentResponses {
   // decides what the buyer sees. Neither landing can initiate a provider call.
   async returnFromCheckout(input: { slug: string; token: string; outcome: 'success' | 'cancel' }) {
     const read = () => this.returnPayment(input.slug, input.token)
-    const payment = await read()
-    if (!settled(payment) && !ended(payment)) {
-      return { state: 'unconfirmed' as const, canEnd: canEnd(payment) }
+    const payment = await this.returnPayment(input.slug, input.token, true)
+    if (payment.conflict || (!settled(payment) && !ended(payment))) {
+      return { state: 'unconfirmed' as const, canEnd: canEnd(payment), ...support(payment) }
     }
     const response = await this.responses.findResponse(payment.responseId)
     if (!response) throw uncertainCheckout()
@@ -129,7 +133,7 @@ export class PaymentResponses {
         hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sessionToken))))
       const latest = await read()
       if (rotated && ended(latest)) {
-        return { state: 'open' as const, payment: { state: latest.state }, replaceCheckout: latest.checkoutSessionId,
+        return { state: 'open' as const, ...support(latest), payment: { state: latest.state }, replaceCheckout: latest.checkoutSessionId,
           flow: flowView, sessionId: response.sessionId, sessionToken, revisionId: revision.id, answers: values,
           currentStepId: payment.stepId, idempotencyKey: response.idempotencyKey, loadTime }
       }
@@ -138,7 +142,7 @@ export class PaymentResponses {
     const receipt = await completionReceipt(this.flows, this.responses, response)
     const latest = await read()
     if (!settled(latest)) throw uncertainCheckout()
-    return { state: 'completed' as const, payment: { state: latest.state }, flow: flowView, answers: values,
+    return { state: 'completed' as const, ...support(latest), payment: { state: latest.state }, flow: flowView, answers: values,
       completionStepId: receipt.completionStepId, redirectUrl: latest.state === 'paid' ? receipt.redirectUrl : null }
   }
 }

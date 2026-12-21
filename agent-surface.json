@@ -76,6 +76,18 @@
       ]
     },
     {
+      "name": "pencil.flows.payment_attempt",
+      "scope": "pencil.orders.read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PAY-001",
+        "PAY-005"
+      ]
+    },
+    {
       "name": "pencil.flows.response_context",
       "scope": "pencil.responses.read",
       "readOnly": true,
@@ -1101,6 +1113,22 @@
           "pointer": "/id"
         }
       }
+    },
+    {
+      "id": "payment-attempt",
+      "tool": "pencil.flows.payment_attempt",
+      "args": {
+        "supportCode": "PC-00000000000000000000000000000000"
+      },
+      "expect": [
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "payment_attempt"
+          }
+        }
+      ]
     },
     {
       "id": "audience",

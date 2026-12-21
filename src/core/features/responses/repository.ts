@@ -13,7 +13,7 @@ import type { D1Sql } from '../../../base/import-kit/src/d1/types'
 import type { PencilDatabase } from '../../platform/db/repository'
 import { flowRevisions, flows, respondentSessions, responseAnswers, responses, revisionMetricCounters } from '../../platform/db/schema'
 import { admittedResponseSql, unpaidResponseSql } from '../payments/admission'
-import { checkoutAttempt, noConflict, paymentInsertStatement, type PaymentAttempt } from '../payments'
+import { checkoutAttempt, noConflict, unresolvedEvent, paymentInsertStatement, type PaymentAttempt } from '../payments'
 
 type SessionInsert = typeof respondentSessions.$inferInsert
 export type ResponseErasureInput = { workspaceId: string; responseId: string; operatorId: string; sessionId?: string }
@@ -205,7 +205,7 @@ export class ResponseRepository {
     return !!await this.binding.prepare(`UPDATE responses SET session_token_hash=? WHERE id=?
       AND EXISTS (SELECT 1 FROM response_payments p JOIN checkout_attempts a ON a.response_id=p.response_id AND a.attempt=p.attempt
         WHERE p.response_id=responses.id AND p.attempt=? AND p.state IN ('cancelled','expired') AND a.ended_at IS NOT NULL
-        AND ${noConflict('p.response_id')}) RETURNING id`).bind(sessionTokenHash, responseId, attempt).first()
+        AND ${noConflict('p.response_id')} AND NOT ${unresolvedEvent('p.response_id')}) RETURNING id`).bind(sessionTokenHash, responseId, attempt).first()
   }
 
   /** PAY-001: a cancelled or expired attempt is replaced under RESP-012's key, so one session (or invitation) keeps one
@@ -228,7 +228,7 @@ export class ResponseRepository {
       this.binding.prepare(`INSERT INTO audit_entries (id, workspace_id, kind, actor_operator_id, subject_type, subject_id, details_json, created_at)
         SELECT ?, r.workspace_id, 'response.payment-replaced', NULL, 'response', r.id, json_object('attempt', ?), ?
         FROM responses r JOIN flow_revisions v ON v.id = r.revision_id JOIN flows f ON f.id = r.flow_id
-        WHERE r.id = ? AND r.session_token_hash=? AND ${noConflict('r.id')}
+        WHERE r.id = ? AND r.session_token_hash=? AND ${noConflict('r.id')} AND NOT ${unresolvedEvent('r.id')}
           AND EXISTS (SELECT 1 FROM response_payments p JOIN checkout_attempts a ON a.response_id=p.response_id AND a.attempt=p.attempt
             WHERE p.response_id=r.id AND p.attempt=? AND p.checkout_session_id=? AND a.session_id=p.checkout_session_id
             AND p.state IN ('cancelled','expired') AND a.ended_at IS NOT NULL AND p.payment_intent_id IS NULL)
@@ -246,6 +246,8 @@ export class ResponseRepository {
           .bind(input.payment.stepId, input.payment.completionStepId, input.payment.livemode ? 1 : 0, input.payment.attempt, input.payment.amount, JSON.stringify(input.payment.lines), JSON.stringify(input.payment.checkout ?? {}), input.payment.returnTokenHash, input.now, input.now, id, auditId)
         : this.binding.prepare(`DELETE FROM response_payments WHERE response_id = ? AND ${replaced}`).bind(id, auditId),
       ...(input.payment ? [checkoutAttempt(this.binding, id, input.payment.attempt, input.now)] : []),
+      this.binding.prepare(`UPDATE checkout_attempts SET replaced_at=? WHERE response_id=? AND attempt=? AND ${replaced}`)
+        .bind(input.now, id, input.attempt, auditId),
       this.binding.prepare(`UPDATE responses SET response_context_json = ?, completed_at = ?, updated_at = ?${input.rebind ? ', session_id = ?, session_token_hash = ?, idempotency_key = ?' : ''} WHERE id = ? AND ${replaced}`)
         .bind(input.contextJson, input.now, input.now, ...(input.rebind ? [input.rebind.sessionId, input.rebind.sessionTokenHash, input.rebind.idempotencyKey] : []), id, auditId),
       this.binding.prepare(`DELETE FROM response_answers WHERE response_id = ? AND ${replaced}`).bind(id, auditId),

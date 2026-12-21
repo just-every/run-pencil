@@ -13,6 +13,7 @@ export type PaymentState = 'pending' | 'paid' | 'failed' | 'expired' | 'cancelle
 export type LedgerPayment = { responseId?: string; refundedAmount?: number; methodType?: string | null; methodLast4?: string | null; subscriptionStatus?: string | null; mode?: string | null; state: PaymentState; amount: number; providerAmount: number | null; discount?: number | null; tax?: number | null; total?: number | null; checkoutSessionId: string | null; paymentIntentId: string | null; stateChangedAt: string; attempt: number }
 
 /** Stripe's US-dollar charge floor is $0.50 and its ceiling $999,999.99. */
+export const supportCodePattern = /^PC-[0-9A-F]{32}$/
 export const paymentLimits = { minimum: 50, maximum: 99_999_999, products: 20, options: 20, quantity: 999, nameCharacters: 250 } as const
 export const paymentStateLabels: Record<PaymentState, string> = { pending: 'Payment pending', paid: 'Paid', failed: 'Payment failed', expired: 'Checkout expired', cancelled: 'Checkout cancelled', processing: 'Payment processing', partially_refunded: 'Partially refunded', refunded: 'Refunded' }
 

@@ -1,10 +1,13 @@
-import { CheckoutRepository } from './checkout-repository'
+import type { D1Sql } from '../../../base/import-kit/src/d1/types'
+import { readPaymentAttempt } from './support'
+import { CheckoutRepository, unresolvedEvent } from './checkout-repository'
 import { RefundRepository } from './refund-repository'
 import { openScoreFollowUp } from '../submissions'
 import type { CheckoutOptions, PaymentLine, PaymentState } from '../../shared/payments'
 import { admittedResponseSql } from './admission/index'
 
 export type PaymentRow = {
+  supportCode: string | null; unresolved: number
   boundSession: string | null; previousSession: string | null; endingAt: string | null; endedAt: string | null; operationHash: string | null
   returnTokenHash: string | null; conflict: string | null
   refundedAmount: number; refundRequested: number; methodType: string | null; methodLast4: string | null; subscriptionId: string | null; subscriptionStatus: string | null; subscriptionEventAt: number; responseId: string; stepId: string; completionStepId: string; livemode: number; state: PaymentState; attempt: number; amount: number; linesJson: string; checkoutSettingsJson: string; discount: number | null; tax: number | null; total: number | null; checkoutSessionId: string | null; checkoutUrl: string | null; checkoutExpiresAt: string | null; paymentIntentId: string | null; providerAmount: number | null; stateChangedAt: string }
@@ -12,6 +15,8 @@ export type PaymentAttempt = { stepId: string; completionStepId: string; livemod
 const table = `response_payments p LEFT JOIN checkout_attempts a ON a.response_id=p.response_id AND a.attempt=p.attempt`
 const columns = `(SELECT session_id FROM checkout_attempts previous
     WHERE previous.response_id=p.response_id AND previous.attempt=p.attempt-1 AND previous.ended_at IS NOT NULL) AS previousSession,
+  CASE WHEN a.livemode=p.livemode AND a.session_id IS p.checkout_session_id THEN a.support_code END AS supportCode,
+  p.state IN ('expired','cancelled') AND ${unresolvedEvent('p.response_id')} AS unresolved,
   a.session_id AS boundSession, a.ending_at AS endingAt, a.ended_at AS endedAt, a.operation_hash AS operationHash,
   p.return_token_hash AS returnTokenHash, (SELECT COALESCE(conflict_event_id,conflict_session_id) FROM checkout_attempts
     WHERE response_id=p.response_id AND conflict_session_id IS NOT NULL ORDER BY attempt LIMIT 1) AS conflict,
@@ -32,6 +37,10 @@ export class PaymentRepository {
   constructor(private readonly db: D1Database) {
     this.refunds = new RefundRepository(db)
     this.checkout = new CheckoutRepository(db)
+  }
+
+  support(workspaceId: string, operatorId: string, code: string, delegation?: D1Sql) {
+    return readPaymentAttempt(this.db, workspaceId, operatorId, code, delegation)
   }
 
   forResponse(responseId: string) {
@@ -82,10 +91,24 @@ export class PaymentRepository {
     const match = [payment.responseId, payment.attempt, ...transition.from, sessionId ?? null, sessionId ?? null]
     const applied = `EXISTS (SELECT 1 FROM payment_events WHERE id = ? AND outcome = 'applied' AND received_at = ?)`
     const paid = `EXISTS (SELECT 1 FROM response_payments WHERE response_id = ? AND state = 'paid') AND ${applied}`
+    // An old Worker could consume a valid late capture as unchanged. Only a
+    // newly verified delivery of that very event can promote it, once, while
+    // this exact cancelled session still owns the current payment.
+    const late = transition.to === 'paid' && sessionId && payment.state === 'cancelled'
+      && payment.boundSession === sessionId && payment.checkoutSessionId === sessionId
+    const replay = late ? `ON CONFLICT(id) DO UPDATE SET outcome='applied',received_at=excluded.received_at
+        WHERE payment_events.outcome='unchanged' AND excluded.outcome='applied'
+          AND payment_events.response_id=excluded.response_id AND payment_events.type=excluded.type
+          AND payment_events.created_at=excluded.created_at AND EXISTS (
+            SELECT 1 FROM response_payments p JOIN checkout_attempts a
+              ON a.response_id=p.response_id AND a.attempt=p.attempt
+            WHERE p.response_id=excluded.response_id AND p.state='cancelled'
+              AND p.checkout_session_id=a.session_id AND a.session_id=? AND a.livemode=p.livemode)`
+      : 'ON CONFLICT(id) DO NOTHING'
     const results = await this.db.batch([
       this.db.prepare(`INSERT INTO payment_events (id, type, response_id, outcome, created_at, received_at)
         SELECT ?, ?, ?, CASE WHEN EXISTS (SELECT 1 FROM response_payments WHERE ${applies}) THEN 'applied' ELSE 'unchanged' END, ?, ?
-        WHERE NOT EXISTS (SELECT 1 FROM payment_events WHERE id = ?) RETURNING outcome`).bind(event.id, event.type, payment.responseId, ...match, created, now, event.id),
+        WHERE true ${replay} RETURNING outcome`).bind(event.id, event.type, payment.responseId, ...match, created, now, ...(late ? [sessionId] : [])),
       this.db.prepare(`UPDATE response_payments SET state = ?, checkout_session_id=COALESCE(checkout_session_id,?), payment_intent_id = COALESCE(?, payment_intent_id), provider_amount = COALESCE(?, provider_amount), discount = COALESCE(?, discount), tax = COALESCE(?, tax), total = COALESCE(?, total), state_changed_at = ?, updated_at = ?
         WHERE changes()=1 AND ${applies} AND ${applied}`).bind(transition.to, sessionId ?? null, transition.paymentIntentId ?? null, transition.providerAmount ?? null, transition.discount ?? null, transition.tax ?? null, transition.total ?? null, now, now, ...match, event.id, now),
       ...(transition.to === 'expired' ? [

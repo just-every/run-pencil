@@ -189,7 +189,7 @@ const retained = {
   // PAY-001 payment state and Stripe IDs travel with their response. No card or bank detail exists to travel;
   // the Stripe key and signing secret stay sealed in integration_connections, whose rows never travel.
   response_payments: 'response_id step_id completion_step_id provider livemode state attempt amount currency lines_json checkout_settings_json discount tax total refunded_amount refund_requested other_refunded method_type method_last4 subscription_id subscription_status subscription_event_at checkout_session_id checkout_url checkout_expires_at payment_intent_id provider_amount return_token_hash state_changed_at created_at updated_at',
-  checkout_attempts: 'response_id attempt livemode session_id started_at operation_hash claim_until ending_at ended_at conflict_session_id conflict_event_id',
+  checkout_attempts: 'response_id attempt livemode session_id started_at operation_hash claim_until ending_at ended_at conflict_session_id conflict_event_id support_code quoted_amount offer_mode end_state replaced_at',
   payment_refund_attempts: 'id response_id amount stripe_id status created_at sent_at',
   payment_other_refunds: 'stripe_id response_id amount status',
   payment_movements: 'id response_id amount occurred_at',

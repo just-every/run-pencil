@@ -38,6 +38,8 @@ Custom share images travel in the archive with their immutable keys, bytes, MIME
 
 This is a restore test, not an active hosted replacement and not a local `rer dev` installation. The restored SQLite file intentionally retains the original controller. Do not substitute ledgers to make `rer dev` accept it. An optional `--journal exports/later.rer` refuses a backup predating a later erasure.
 
+For a payment support upgrade, [apply 0091 and rehearse same-store undo](../OPERATIONS.md#upgrade-or-withdraw-single-attempt-payment-support) before reopening checkout. Whole-data archives retain the private mapping between a support code and its checkout attempt.
+
 ## Large-workspace export
 
 Browser export uses a conservative 8 MiB JSON size budget and a row-count guard. The archive is never truncated. Oversized workspaces require the streaming maintainer CLI. Set `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_DATABASE_ID` (the actual D1 ID in the private deployment receipt), and `CLOUDFLARE_API_TOKEN` in the private environment. Use the source version that matches the live database. Stop routes, schedules and all other writers while preserving D1, wait for in-flight work, then run:

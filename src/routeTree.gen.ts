@@ -19,6 +19,7 @@ import { Route as AppAudienceRouteImport } from './routes/app.audience'
 import { Route as AppAuditRouteImport } from './routes/app.audit'
 import { Route as AppBackupRouteImport } from './routes/app.backup'
 import { Route as AppImportRouteImport } from './routes/app.import'
+import { Route as AppPaymentSupportRouteImport } from './routes/app.payment-support'
 import { Route as AppPaymentsRouteImport } from './routes/app.payments'
 import { Route as AppSettingsRouteImport } from './routes/app.settings'
 import { Route as DocsIndexRouteImport } from './routes/docs.index'
@@ -89,6 +90,11 @@ const AppBackupRoute = AppBackupRouteImport.update({
 const AppImportRoute = AppImportRouteImport.update({
   id: '/import',
   path: '/import',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPaymentSupportRoute = AppPaymentSupportRouteImport.update({
+  id: '/payment-support',
+  path: '/payment-support',
   getParentRoute: () => AppRoute,
 } as any)
 const AppPaymentsRoute = AppPaymentsRouteImport.update({
@@ -207,6 +213,7 @@ export interface FileRoutesByFullPath {
   '/app/audit': typeof AppAuditRoute
   '/app/backup': typeof AppBackupRoute
   '/app/import': typeof AppImportRoute
+  '/app/payment-support': typeof AppPaymentSupportRoute
   '/app/payments': typeof AppPaymentsRoute
   '/app/settings': typeof AppSettingsRoute
   '/docs/$': typeof DocsSplatRoute
@@ -239,6 +246,7 @@ export interface FileRoutesByTo {
   '/app/audit': typeof AppAuditRoute
   '/app/backup': typeof AppBackupRoute
   '/app/import': typeof AppImportRoute
+  '/app/payment-support': typeof AppPaymentSupportRoute
   '/app/payments': typeof AppPaymentsRoute
   '/app/settings': typeof AppSettingsRoute
   '/docs/$': typeof DocsSplatRoute
@@ -273,6 +281,7 @@ export interface FileRoutesById {
   '/app/audit': typeof AppAuditRoute
   '/app/backup': typeof AppBackupRoute
   '/app/import': typeof AppImportRoute
+  '/app/payment-support': typeof AppPaymentSupportRoute
   '/app/payments': typeof AppPaymentsRoute
   '/app/settings': typeof AppSettingsRoute
   '/docs/$': typeof DocsSplatRoute
@@ -308,6 +317,7 @@ export interface FileRouteTypes {
     | '/app/audit'
     | '/app/backup'
     | '/app/import'
+    | '/app/payment-support'
     | '/app/payments'
     | '/app/settings'
     | '/docs/$'
@@ -340,6 +350,7 @@ export interface FileRouteTypes {
     | '/app/audit'
     | '/app/backup'
     | '/app/import'
+    | '/app/payment-support'
     | '/app/payments'
     | '/app/settings'
     | '/docs/$'
@@ -373,6 +384,7 @@ export interface FileRouteTypes {
     | '/app/audit'
     | '/app/backup'
     | '/app/import'
+    | '/app/payment-support'
     | '/app/payments'
     | '/app/settings'
     | '/docs/$'
@@ -483,6 +495,13 @@ declare module '@tanstack/react-router' {
       path: '/import'
       fullPath: '/app/import'
       preLoaderRoute: typeof AppImportRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/payment-support': {
+      id: '/app/payment-support'
+      path: '/payment-support'
+      fullPath: '/app/payment-support'
+      preLoaderRoute: typeof AppPaymentSupportRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/payments': {
@@ -640,6 +659,7 @@ interface AppRouteChildren {
   AppAuditRoute: typeof AppAuditRoute
   AppBackupRoute: typeof AppBackupRoute
   AppImportRoute: typeof AppImportRoute
+  AppPaymentSupportRoute: typeof AppPaymentSupportRoute
   AppPaymentsRoute: typeof AppPaymentsRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
@@ -661,6 +681,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAuditRoute: AppAuditRoute,
   AppBackupRoute: AppBackupRoute,
   AppImportRoute: AppImportRoute,
+  AppPaymentSupportRoute: AppPaymentSupportRoute,
   AppPaymentsRoute: AppPaymentsRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,

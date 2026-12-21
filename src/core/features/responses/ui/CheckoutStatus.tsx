@@ -4,9 +4,14 @@ import type { PublicSeedConfig } from '../../../shared/config'
 import { useRespondentFocus } from '../../../shared/ui/useRespondentFocus'
 import { BrandIdentity, brandStyle } from '../../brand'
 
-export function CheckoutStatus({ config, slug, token, kind, canEnd, checkoutUrl, refresh }: {
+export function SupportCode({ code }: { code?: string }) {
+  return code ? <p className="status-note">Payment support code <strong style={{ overflowWrap: 'anywhere' }}>{code}</strong>.
+    {' '}Save this code for this checkout. Share only the code with the business, never your private link.</p> : null
+}
+
+export function CheckoutStatus({ config, slug, token, kind, canEnd, supportCode, checkoutUrl, refresh }: {
   config: PublicSeedConfig; slug: string; token: string; kind: 'return' | 'reminder'
-  canEnd: boolean; checkoutUrl?: string; refresh?: () => void
+  canEnd: boolean; supportCode?: string; checkoutUrl?: string; refresh?: () => void
 }) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -38,6 +43,7 @@ export function CheckoutStatus({ config, slug, token, kind, canEnd, checkoutUrl,
       {message ? <p role="status">{message}</p> : checkoutUrl ?
         <p>Your answers are saved. Check the original order and total on Stripe before paying. If you already tried to pay, check with the business first.</p> :
         <p role="status">Payment is unconfirmed. Do not pay again. Check with the business if you tried to pay.</p>}
+      <SupportCode code={supportCode} />
       {!done && canEnd ? <p>Ending this checkout closes only this unpaid Stripe session. Your submitted answers stay saved. This cannot reverse a payment, cancel a subscription or withdraw a reminder.</p> : null}
       <div className="respondent-actions">
         {!done && canEnd ? <button className="secondary-button focus-ring" disabled={busy} onClick={() => void act(true)}>End this checkout</button> : null}

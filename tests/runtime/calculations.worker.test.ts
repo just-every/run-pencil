@@ -255,7 +255,7 @@ contract(['LOGIC-003', 'PAY-001', 'NOTIFY-003', 'DIST-017', 'GOV-003'], 'exclude
   // RESP-009 on a payment form: a target of three counts only paid responses.
   await accepted(await p.call(`${p.base}/publish`, { expectedVersion: (await p.read()).flow.draftVersion, targetCompletedResponses: 3 }), 201)
   await env.DB.prepare("INSERT INTO notification_preferences(flow_id,operator_id,mode,updated_at) VALUES(?,?,'immediately',?) ON CONFLICT(flow_id,operator_id) DO UPDATE SET mode='immediately'").bind(flowId, p.operatorId, new Date().toISOString()).run()
-  type Paying = Receipt & { completionStepId: string | null; payment?: { state: string; checkoutUrl?: string } }
+  type Paying = Receipt & { supportCode: string; completionStepId: string | null; payment?: { state: string; checkoutUrl?: string } }
   const orderInput = async (quantity: number, discount: boolean, session?: Session, extra: Record<string, unknown> = {}) => {
     const { sessionId, sessionToken, revisionId } = session ?? await p.start()
     return { sessionId, sessionToken, loadTime: await issueLoadTime(env.SESSION_SECRET, revisionId, Date.now() - 5000), idempotencyKey: crypto.randomUUID(), answers: [{ stepId: p.quantity.id, value: quantity }, { stepId: p.discount.id, value: discount }], ...extra }
@@ -302,9 +302,10 @@ contract(['LOGIC-003', 'PAY-001', 'NOTIFY-003', 'DIST-017', 'GOV-003'], 'exclude
 
   // Back just shows status. Explicit End retains the answers for deliberate replacement.
   const firstAttempt = checkoutId(cancelled.receipt), cancelLink = new URL((await stripe.state()).sessions[firstAttempt].cancel_url)
+  expect(cancelled.receipt.supportCode).toMatch(/^PC-[A-F0-9]{32}$/)
   expect(cancelLink.pathname).toBe(`/f/${p.slug}`)
   const backToken = cancelLink.searchParams.get('payment-key')
-  expect(await accepted(await p.call(`/api/public/flows/${p.slug}/payments/return`, { token: backToken, outcome: 'cancel' }, { auth: false }))).toEqual({ state: 'unconfirmed', canEnd: true })
+  expect(await accepted(await p.call(`/api/public/flows/${p.slug}/payments/return`, { token: backToken, outcome: 'cancel' }, { auth: false }))).toEqual({ state: 'unconfirmed', canEnd: true, supportCode: cancelled.receipt.supportCode })
   expect((await stripe.state()).sessions[firstAttempt].status).toBe('open')
   expect(await accepted(await p.call(`/api/public/flows/${p.slug}/payments/end`, { kind: 'return', token: backToken }, { auth: false }))).toEqual({ state: 'cancelled' })
   const back = await accepted<PaymentReturnView>(await p.call(`/api/public/flows/${p.slug}/payments/return`, { token: cancelLink.searchParams.get('payment-key'), outcome: cancelLink.searchParams.get('payment-return') }, { auth: false }))

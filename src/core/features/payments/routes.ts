@@ -4,6 +4,7 @@ import type { WorkerEnvironment } from '../../app/environment'
 import { requireConnectionOwner } from '../../app/connection-owner'
 import { requireSameOriginRequest } from '../auth'
 import { NotFoundError, PencilError, RateLimitError } from '../../shared/errors'
+import { supportCodePattern } from '../../shared/payments'
 import { flowSlug, validateInput } from '../../shared/validation'
 
 function failure(context: Context<WorkerEnvironment>, error: unknown) {
@@ -13,6 +14,14 @@ function failure(context: Context<WorkerEnvironment>, error: unknown) {
 
 export function registerPaymentRoutes(app: Hono<WorkerEnvironment>) {
   const states=z.enum(['pending','processing','paid','failed','expired','cancelled','partially_refunded','refunded'])
+  app.post('/api/app/payments/support', validateInput('json', z.strictObject({
+    supportCode: z.string().regex(supportCodePattern),
+  })), async c => {
+    requireSameOriginRequest(c.req.raw)
+    c.header('Cache-Control', 'no-store')
+    const { workspaceId, operatorId } = c.get('operatorSession')
+    return c.json(await c.get('services').payments.support(workspaceId, operatorId, c.req.valid('json').supportCode))
+  })
   app.get('/api/app/payments',validateInput('query',z.object({state:states.optional(),format:z.enum(['json','csv']).optional()})),async c=>{
     const {state,format}=c.req.valid('query')
     const rows=await c.get('services').payments.ledger(c.get('operatorSession').workspaceId,state)

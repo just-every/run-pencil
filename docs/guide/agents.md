@@ -11,6 +11,7 @@ The agent can list and read forms, create and duplicate drafts, edit questions a
 | Ordinary `pencil.flows.read` · `pencil.flows.results` | Per-question counts and released open text, including unpaid, partially refunded and fully refunded responses, marked Pencil tests and committed imports. Email fields are excluded from text pages. **Free text can still contain names, addresses and other personal details.** |
 | Sensitive `pencil.responses.read` · `pencil.flows.response_context` | Selected answers together on one publication. Only released native responses without a test mark qualify, and only with no payment record or a currently paid record. Provider test mode counts as paid if the record says paid. Unpaid responses, both refund states, marked tests and imports stay out. |
 | Current owner with `pencil.payments.read` · `pencil.flows.payment_outcomes` | [Payment aggregates](#check-recorded-payments) by offer, provider mode and state. No individual answers or payer identities. |
+| Current owner with sensitive `pencil.orders.read` · `pencil.flows.payment_attempt` | [One incoming checkout](#check-one-payment-attempt) by exact buyer support code. No payer identity, answers or contact permission. |
 
 Restrict both answer grants to agents you trust with personal information. Withholding sensitive access alone leaves ordinary text available, including submitted short or long text from prefilled questions and Other write-ins. Private saves and quarantined responses stay out. Never join question pages by position, label an answer with payment status or infer a payer from inclusion, absence, text or matching totals. A form can have paths that skip payment.
 
@@ -80,7 +81,7 @@ After execution, get `const { flow } = await read()`. Verify `flow.status` is `o
 
 Call `pencil.flows.results` with `{ flowId, revisionId: flow.currentPublishedRevisionId }`. Match the payment step by `offer.id` in `questions` and parse its `settingsJson` to verify the published `payment`. Check the consent question's counts separately. For a marked test, use `pencil.flows.record_test_response` with that published ID in both `revisionId` and `expected_revision`, `flowId`, a fresh `idempotency_key` and `answers: [{ stepId: terms.id, value: true }]`. Match the receipt in `testResponses`. This saves a test and skips payment.
 
-Publication, answer counts, a test and a return from Checkout cannot prove payment. Only a verified Stripe event can mark an order **Paid**. For one order the owner checks the response's payment record in **Results**. For counts use the [payment report](#check-recorded-payments).
+Publication, answer counts, a test and a return from Checkout cannot prove payment. Only a verified Stripe event can mark an order **Paid**. For one buyer use [the payment support code](#check-one-payment-attempt). For counts use the [payment report](#check-recorded-payments).
 
 To take the offer offline, use an authorized `pencil.flows.close` with `flowId`, a fresh `idempotency_key` and `expected_revision` equal to the latest `flow.draftVersion` followed by `:open`. Check for `closed` after approval. Closing preserves history and does not refund or cancel billing.
 
@@ -130,11 +131,36 @@ Match by published step ID within the selected revision. Each offer shows its mo
 
 The report contains no individual orders, respondent details or provider IDs. It makes no payment or billing changes. Revoke the payment grant and outstanding consent to end access. Pause or Business Stop alone cannot prove revocation. A count, an invitation reference or a matching note cannot identify a payer or confirm cancellation.
 
+## Check one payment attempt
+
+If someone says “I tried to pay you”, keep the original checkout on hold. Ask for **only the payment support code** shown by Pencil on their original submission receipt or verified return. It starts with `PC-`. A buyer who sees an uncertain handoff can share the code shown there. Do not ask for a return, checkout, invitation or reminder link, a payment method, a screenshot or another payment. If the code is missing, keep the case unresolved. Names, answers, dates and matching totals cannot identify the attempt.
+
+1. The manager needs the linked current owner’s dedicated **sensitive** `pencil.orders.read` grant. Form, audience, response and aggregate payment grants do not confer it. Under signed company policy call the tool once with the complete code.
+
+   ```js
+   const outcome = await call("pencil.flows.payment_attempt", { supportCode })
+   ```
+
+2. If approval is required, have the authorized person review the request at `/agents`. Repeat the same arguments with the returned `requestState` and current authority. Keep the same sponsor, agent, specialist, client and consent. Business managers can renew short-lived tokens under the same delegation. After expiry, revocation, a role change, a pairing change or a new policy decision, discard the old approval. A denial says nothing about payment.
+3. A signed-in owner can check the same code at **Payments → Check one checkout by support code** or go directly to `/app/payment-support`. This view reads one attempt even when the ledger exceeds its display limit. It makes no request to Stripe.
+4. Read `evidence` before repeating a state to the buyer. Read again before relying on it. Each new start and replacement has a different code.
+
+| Evidence | How to respond |
+| --- | --- |
+| `recorded` | Report only this attempt’s recorded state. For `paid`, `partially_refunded` or `refunded`, distinguish the original capture from confirmed refunds. A verified unpaid end applies only to that checkout. A replacement has its own outcome. |
+| `unresolved` | Say “We can’t yet confirm collection for that checkout. Please don’t pay again.” Pending, processing, failed or incomplete records cannot establish a charge or a safe retry. If `possibleLateSettlement` is true, an earlier event needs reconciliation even if the last state says cancelled. |
+| `conflicting` | The evidence disagrees. Keep the payment on hold and refer the exact attempt for owner reconciliation. A late settlement can contradict a cancellation. Never credit it to a replacement. |
+| `unavailable` | No visible match. This covers absent, erased and ineligible history. Never search other orders or infer that the buyer owes money. |
+
+Check `environment` first. Only `live` concerns real funds. `test` is simulated. `mode` describes the checkout, not renewal status. All money fields are USD cents. `quotedCents` is the original quote. `capturedCents` is the recorded total after `discountCents` and `taxCents`. `refundedCents` is confirmed separately. Null means unknown, including when a paid record lacks a total. Zero is a known amount. Never substitute the quote. `endedUnpaid` and `replaced` refer only to the submitted code.
+
+A code grants no access. Neither the code nor payment status proves identity, consent or permission to contact anyone. Keep it out of URLs, notes, traces and exports. Handle any outreach under its own authority. This grant provides no payer details, answers, provider references, search or list. It cannot set prices or terms, make commitments, connect providers, move money, refund, cancel or send messages. Leave ledger work and period reconciliation in their existing native tools. Use [payment aggregates](#check-recorded-payments) separately for counts.
+
 ## Help a buyer stop
 
 Before submission, the buyer can review answers and choose **Leave without submitting**. A note or a support request does not pause checkout. After submission, use Stripe’s return link or a current checkout reminder to check that order. Only the buyer should use these links. Never request a private link. Browser Back, closing the page or a missing reminder proves nothing about the hosted session.
 
-**End this checkout** asks Stripe to close one unpaid session. It leaves submitted answers on file. **Cancel requested reminder** withdraws that request and leaves checkout unchanged. Neither action reverses payment. If the buyer tried to pay or the outcome is uncertain, advise against another payment and ask the owner to reconcile the original order. Starting over anonymously can create a second payable order that Pencil cannot link to the first.
+**End this checkout** asks Stripe to close one unpaid session. It leaves submitted answers on file. **Cancel requested reminder** withdraws that request and leaves checkout unchanged. Neither action reverses payment. If the buyer tried to pay or the outcome is uncertain, advise against another payment and [check the buyer’s original payment support code](#check-one-payment-attempt). Starting over anonymously can create a second payable order that Pencil cannot link to the first.
 
 Only a verified unpaid end allows a separate, deliberate replacement of an ordinary one-time checkout. Older records can lack this evidence. See [upgrade and rollback](../../OPERATIONS.md#check-and-withdraw-buyer-checkout-changes).
 

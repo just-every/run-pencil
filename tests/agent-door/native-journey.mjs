@@ -56,6 +56,12 @@ export async function beforeStep(context) {
 }
 export async function afterStep(context) {
   const { step, args, result, phase } = context
+  if (step.id === 'payment-attempt') {
+    const response = await personRequest(context, '/api/app/payments/support', { method: 'POST', body: JSON.stringify(args) })
+    ensure(response.ok && isDeepStrictEqual(await response.json(), result) && result.evidence === 'unavailable',
+      'Unknown checkout must have the same private result through both doors.')
+    return
+  }
   if (step.id === 'list') return
   if (step.id === 'preview') {
     ensure(result.preview === true && result.complete === true, 'The native preview must reach completion.')

@@ -2,7 +2,7 @@ import { isActiveOperator, type Operator } from '../base/operator-auth/index.mjs
 import type { PeopleAdapter, Person } from '../base/agent-door/index.ts'
 import type { PencilServices } from '../core/app/services'
 
-export interface NativeOperator extends Person { workspaceId: string }
+export interface NativeOperator extends Person { workspaceId: string; version: number }
 
 /** Product IDs, authenticated through the existing operator-auth link. Reads never admit people. */
 export function pencilPeople(db: D1Database, services: PencilServices) {
@@ -13,13 +13,14 @@ export function pencilPeople(db: D1Database, services: PencilServices) {
       .first<{ id: string; workspaceId: string; email: string; name: string; role: string; status: string; version: number; createdAt: number }>()
     if (!row) return null
     if (!isActiveOperator({ ...row, displayName: row.name } as Operator)) return null
-    return { id: row.id, workspaceId: row.workspaceId, email: row.email, name: row.name, role: row.role, active: true }
+    return { id: row.id, workspaceId: row.workspaceId, version: row.version, email: row.email, name: row.name, role: row.role, active: true }
   }
   const owner = () => db.prepare(`SELECT p.id FROM operators p
     JOIN operator_auth_links l ON l.operator_id=p.id JOIN oa_operators o ON o.id=l.auth_id
     WHERE p.is_setup_operator=1 AND o.role='owner' ORDER BY p.created_at,p.id LIMIT 1`).first<{ id: string }>()
-  const settings = () => db.prepare('SELECT owner_id FROM bs_settings WHERE singleton=1 AND stopped=0')
-    .first<{ owner_id: string | null }>()
+  const settings = () => db.prepare(`SELECT owner_id, rev, (SELECT json_extract(envelope,'$.seq') FROM agent_door_state WHERE id=1) AS policySeq
+    FROM bs_settings WHERE singleton=1 AND stopped=0`)
+    .first<{ owner_id: string | null; rev: number; policySeq: number | null }>()
   const people: PeopleAdapter = {
     person: nativeOperator,
     async businessStopped() {
@@ -33,7 +34,9 @@ export function pencilPeople(db: D1Database, services: PencilServices) {
       if (!binding?.owner_id) return null
       if (binding.owner_id === sub) {
         const claimed = await owner()
-        return claimed ? nativeOperator(claimed.id) : null
+        const current = claimed && await nativeOperator(claimed.id)
+        // Private held decisions retain these generations for fresh readback.
+        return current && { ...current, pairingRev: binding.rev, policySeq: binding.policySeq }
       }
       const member = await db.prepare("SELECT operator_id FROM bs_team WHERE business_id=? AND state IN ('active','invited')")
         .bind(sub).first<{ operator_id: string | null }>()

@@ -1,3 +1,4 @@
+import { CheckoutUnconfirmed } from '../payments'
 import { testResponseAnswers } from './test-response-input'
 import { downloadResponseVersions } from './version-download'
 import { recordOperatorAudit } from '../audit'
@@ -50,7 +51,8 @@ function failure(context: Context<WorkerEnvironment>, error: unknown) {
   if (error instanceof CollectorClosedError) return context.json({ error: error.code, message: error.message, ...(error.flow ? { closedFlow: error.flow } : {}) }, 409)
   if (error instanceof FlowClosedError) return context.json({ error: error.code, message: error.message, closedFlow: error.flow }, 409)
   if (error instanceof PencilError) {
-    return context.json({ error: error.code, message: error.message, ...(error instanceof ValidationError && error.details ? { details: error.details } : {}) }, error instanceof RateLimitError ? 429 : error.code === 'NOT_FOUND' ? 404 : 400)
+    return context.json({ error: error.code, message: error.message,
+      ...(error instanceof CheckoutUnconfirmed && error.supportCode ? { supportCode: error.supportCode } : {}), ...(error instanceof ValidationError && error.details ? { details: error.details } : {}) }, error instanceof RateLimitError ? 429 : error.code === 'NOT_FOUND' ? 404 : 400)
   }
   throw error
 }
@@ -126,6 +128,7 @@ export function registerResponseRoutes(app: Hono<WorkerEnvironment>, services: R
 
   app.post('/api/public/flows/:slug/responses', zValidator('param', z.object({ slug: flowSlug })), zValidator('json', submitResponseSchema), async (context) => {
     try {
+      context.header('Cache-Control', 'no-store')
       const { amount, payment, ...input } = context.req.valid('json')
       if (amount !== undefined || payment !== undefined) throw new ValidationError('Pencil calculates the payment amount from the published form. A submitted amount is refused.')
       return context.json(await services(context).responses.submitPublicResponse({ slug: context.req.param('slug'), clientAddress: context.req.header('CF-Connecting-IP'), ...input, sessionToken: input.sessionToken ?? '' }), 201)

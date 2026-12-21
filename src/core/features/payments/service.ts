@@ -26,6 +26,10 @@ export class PaymentService {
 
   forResponse(responseId: string) { return this.repository.forResponse(responseId) }
 
+  support(workspaceId: string, operatorId: string, code: string, delegation?: D1Sql) {
+    return this.repository.support(workspaceId, operatorId, code, delegation)
+  }
+
   async ledger(workspaceId: string, state?: string) {
     const rows=await this.repository.ledger(workspaceId,state)
     if(rows.length>1000)throw new ValidationError('This payment view exceeds 1,000 rows. Export responses or narrow the status.')
@@ -139,11 +143,12 @@ export class PaymentService {
   async checkout(payment: PaymentRow, slug: string): Promise<PaymentReceipt> {
     const id = payment.checkoutSessionId ?? (payment.state === 'pending' ? await this.create(payment, slug) : undefined)
     const latest = await this.forResponse(payment.responseId)
-    if (!latest || latest.attempt !== payment.attempt || (id && latest.checkoutSessionId !== id) || latest.conflict) throw uncertainCheckout()
+    if (!latest || latest.attempt !== payment.attempt || (id && latest.checkoutSessionId !== id)) throw uncertainCheckout()
+    if (latest.conflict) throw uncertainCheckout(latest.supportCode)
     if (settled(latest)) return { state: latest.state }
     if (!validSessionId(id) || id !== latest.boundSession || latest.endingAt || latest.endedAt || latest.paymentIntentId
       || !['pending','failed'].includes(latest.state) || !latest.returnTokenHash || !latest.checkoutExpiresAt
-      || !(Date.parse(latest.checkoutExpiresAt) > Date.now()) || !checkoutUrl(latest.checkoutUrl, this.options.apiOrigin)) throw uncertainCheckout()
+      || !(Date.parse(latest.checkoutExpiresAt) > Date.now()) || !checkoutUrl(latest.checkoutUrl, this.options.apiOrigin)) throw uncertainCheckout(latest.supportCode)
     return { state: latest.state, checkoutUrl: latest.checkoutUrl, checkoutSessionId: id }
   }
 

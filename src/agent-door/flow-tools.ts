@@ -1,3 +1,4 @@
+import { attemptScope, paymentAccess } from './payment-attempt'
 import { reportSession } from './report-session'
 import { resultSummary } from '../core/features/reporting/summary'
 import type { TestPage } from '../core/features/reporting/repository'
@@ -13,7 +14,7 @@ import type { PencilServices } from '../core/app/services'
 import { PencilError } from '../core/shared/errors'
 import { questionTypes } from '../core/shared/questionKinds'
 import { flowTemplates } from '../core/features/flows/templates'
-import { paymentLimits, paymentStateLabels, type PaymentSettings } from '../core/shared/payments'
+import { paymentLimits, paymentStateLabels, supportCodePattern, type PaymentSettings } from '../core/shared/payments'
 import { formLimits } from '../core/shared/formLimits'
 import { testResponseAnswers } from '../core/features/responses/test-response-input'
 import { conditionShape } from '../core/shared/conditionValidation'
@@ -63,6 +64,17 @@ const paymentReport = object({
 const questionType: JsonSchema = { enum: [...questionTypes, null] }
 const choice = object({ id, newId: id, value: text(200), label: text(300) }, ['value', 'label'])
 const newChoice = object({ value: text(200, 1), label: text(300, 1) })
+const attemptOutcome = { type: 'object', anyOf: [
+  object({ evidence: { const: 'unavailable' } }),
+  object({
+    evidence: { enum: ['recorded', 'conflicting', 'unresolved'] },
+    state: nullable({ enum: Object.keys(paymentStateLabels) }), environment: { enum: ['test', 'live'] },
+    mode: { enum: [null, 'one_time', 'subscription', 'donation'] }, currency: { const: 'usd' },
+    quotedCents: nullable(count), capturedCents: nullable(count), refundedCents: nullable(count),
+    discountCents: nullable(count), taxCents: nullable(count),
+    possibleLateSettlement: { type: 'boolean' }, endedUnpaid: { type: 'boolean' }, replaced: { type: 'boolean' },
+  }),
+] }
 const chargeLimit = { type: 'integer', minimum: paymentLimits.minimum, maximum: paymentLimits.maximum, description: 'Total in whole USD cents.' }
 const product = object({
   id: { type: 'string', minLength: 1, maxLength: 200, description: 'Distinct item ID within this step.' },
@@ -268,6 +280,16 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
         if (person.role !== 'owner') throw new ToolRefusal('forbidden', 'Payment outcomes require the current installation owner.')
         return services.reporting.paymentOutcomes(person.workspaceId, String(args.flowId), String(args.revisionId))
       } }),
+    make({ verb: 'payment_attempt', title: 'Check one incoming payment by support code', readOnly: true,
+      scope: attemptScope, classes: ['sensitive'], clauses: ['PAY-001', 'PAY-005'],
+      description: 'Current owner delegation with pencil.orders.read. Use only the buyer’s exact payment support code from their own receipt or verified return. Never request links. One attempt only. Test mode is simulated. USD cents, null means unknown. A quote is not a charge. Unavailable proves nothing. For unresolved or conflicting evidence hold for reconciliation. Never ask for another payment or infer identity or permission to contact. No provider call, refund, billing or payment action.',
+      inputSchema: object({ supportCode: { type: 'string', pattern: supportCodePattern.source } }), outputSchema: attemptOutcome,
+      classification: async (_args, ctx) => {
+        if (ctx.person.role !== 'owner' || ctx.door !== 'mcp' || !ctx.consent) throw new ToolRefusal('forbidden')
+        return [{ class: 'sensitive', facts: { measure: 1, kind: 'payment_attempt' } }]
+      },
+      run: (args, _flows, person, ctx) =>
+        services.payments.support(person.workspaceId, person.id, String(args.supportCode), paymentAccess(ctx)) }),
     make({ ...contextRead, classes: ['sensitive'],
       run: (args, _flows, person, ctx) => readContext(services, person.workspaceId, args as ContextQuery, ctx) }),
     make({ ...audienceRead, run: (args, _flows, person, ctx) => audience(services, person.workspaceId, args, ctx) }),

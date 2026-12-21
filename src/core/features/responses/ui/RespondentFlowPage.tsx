@@ -1,3 +1,4 @@
+import { SupportCode } from './CheckoutStatus'
 import { respondentString } from '../../../shared/respondentText'
 import { useCompletionPrivacy } from '../../link-preview'
 import { ReviewAnswers } from './ReviewAnswers'
@@ -44,7 +45,7 @@ function choicesForStep(choices: ChoiceOption[], stepId: string) {
   return choices.filter((choice) => choice.stepId === stepId).sort((left, right) => left.position - right.position)
 }
 
-export function RespondentFlowPage({ config, slug, embedded = false, landing = false, initialFlow, initialEmailAnswer, emailLanding, invitationToken, collectorKey, resume, onKioskComplete, accessToken, verifiedIdentity, restoredAnswers, payment, editToken }: { config: PublicSeedConfig; slug: string; embedded?: boolean; landing?: boolean; initialFlow: PublicFlow; initialEmailAnswer?:{stepId:string;value:number|string}; emailLanding?:boolean; invitationToken?: string; collectorKey?:string; resume?: Extract<SavedResponseState, { state: 'open' }>; onKioskComplete?: () => void; accessToken?:string; verifiedIdentity?:string; restoredAnswers?: Array<{ stepId: string; value: unknown }>; editToken?:string; payment?: { state: PaymentState; notice?: string } }) {
+export function RespondentFlowPage({ config, slug, embedded = false, landing = false, initialFlow, initialEmailAnswer, emailLanding, invitationToken, collectorKey, resume, onKioskComplete, accessToken, verifiedIdentity, restoredAnswers, payment, editToken }: { config: PublicSeedConfig; slug: string; embedded?: boolean; landing?: boolean; initialFlow: PublicFlow; initialEmailAnswer?:{stepId:string;value:number|string}; emailLanding?:boolean; invitationToken?: string; collectorKey?:string; resume?: Extract<SavedResponseState, { state: 'open' }>; onKioskComplete?: () => void; accessToken?:string; verifiedIdentity?:string; restoredAnswers?: Array<{ stepId: string; value: unknown }>; editToken?:string; payment?: { state: PaymentState; supportCode?: string; notice?: string } }) {
   const [closedFlow, setClosedFlow] = useState<ClosedFlow>()
   const [unconfirmedClosedFlow, setUnconfirmedClosedFlow] = useState<ClosedFlow>()
   const [closedRestart, setClosedRestart] = useState(false)
@@ -100,6 +101,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   const [reminderNotice, setReminderNotice] = useState('')
   const [cancelling, setCancelling] = useState(false)
   const canRequest = config.resumeReminders && invitationToken && !editToken && !embedded && !onKioskComplete
+  const [supportCode, setSupportCode] = useState(payment?.supportCode)
   const [checkoutFallback, setCheckoutFallback] = useState<string>()
   const saveAttempt = useRef<{ fingerprint: string; commandKey: string } | undefined>(undefined)
 
@@ -189,6 +191,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
 
   const confirmFinal = async (attempt: PendingFinal) => {
     const receipt:Awaited<ReturnType<typeof api.submitResponse>> = editToken ? await (async()=>{const response=await fetch(`/api/public/flows/${encodeURIComponent(slug)}/edit`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:editToken,answers:attempt.input.answers})});const body=await response.json() as Awaited<ReturnType<typeof api.submitResponse>> & {message?:string};if(!response.ok)throw new Error(body.message??'The edit could not be saved.');return body})() : await api.submitResponse(slug, attempt.input)
+    setSupportCode(receipt.supportCode)
     // PAY-001: the response is committed with payment pending; the respondent pays on Stripe's hosted Checkout page.
     if (receipt.payment?.endedCheckout) {
       setPendingFinal(undefined)
@@ -285,6 +288,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
         }
         const submittedAnswers = questionSteps.flatMap((step) => filled(answers[step.id]) ? [{ stepId: step.id, value: answers[step.id] }] : [])
         const attempt = { input: { ...credentials, replaceCheckout, idempotencyKey: idempotencyKey.current, answers: submittedAnswers, prefillProof:initialFlow.prefillProof, hidden, identityLink:initialFlow.identityLink,removeIdentity, honeypot, loadTime: editToken?'':await view.token(), ...(invitationToken ? { invitationToken } : {}) } }
+        setSupportCode(undefined)
         attemptedFinal = attempt
         setPendingFinal(attempt)
         await confirmFinal(attempt)
@@ -297,6 +301,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
       // A refused first attempt did not commit. A refused retry (for example
       // a rate limit before receipt lookup) cannot resolve the original outcome.
       if (!pendingFinal && reason instanceof ApiError && reason.status >= 400 && reason.status < 500 && reason.code !== 'FLOW_CLOSED' && reason.code !== 'CHECKOUT_UNCONFIRMED') setPendingFinal(undefined)
+      if (reason instanceof ApiError && reason.code === 'CHECKOUT_UNCONFIRMED' && reason.supportCode) setSupportCode(reason.supportCode)
       showFailure(reason, 'The response could not be saved. Retry with the same answers.', { finalAttempt: attemptedFinal })
     } finally {
       navigating.current = false
@@ -378,6 +383,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
         </label> : null}
         {isCompletion && (received || payment) ? <RespondentPaymentNotice state={received ?? payment!.state} /> : null}
         <label className="respondent-honeypot" aria-hidden="true">Company website<input autoComplete="off" name="company-website" onChange={(event) => setHoneypot(event.target.value)} tabIndex={-1} value={honeypot} /></label>
+        {(isPayment || isCompletion) && <SupportCode code={supportCode} />}
         {checkoutFallback ? <p className="status-note">{embedded ? 'The embedding host could not open checkout.' : 'Your reminder could not be confirmed. You can still pay.'} <a className="primary-button focus-ring" href={checkoutFallback} target="_top" onClick={()=>setLeaving(true)}>Continue to Stripe Checkout</a> opens this payment in the same tab.</p> : null}
         {pendingFinal && !submitting && !checkoutFallback ? <p className="status-note">{isPayment ? 'Do not pay again. Check this same checkout to confirm what happened.' : 'Retry to confirm the answers already submitted.'}</p> : null}
         {error ? <p className="status-note" data-tone="error" role="alert">{error}</p> : null}

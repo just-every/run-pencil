@@ -34,6 +34,31 @@ To check [cancellation follow-up](docs/guide/agents.md#find-requests-for-help-in
 
 To withdraw this capability, pause agents, stop the minute timer and settle pending and queued work as in the [agent rollback procedure](docs/guide/agents.md#follow-up-on-one-request-for-help). Revoke the sensitive grant and its Business consent. Keep the same stores, migrations, settings, erasures, opt-outs, workflow rows and audit. Restore v0.7.25 with commit `5d2e1a4` to render feedback without a score. Regenerate the edition source lock on the rollback branch before building. Older code assumes every deadline has a score. Inspect closed and open work before resuming. Never replay an attempted message.
 
+## Upgrade or withdraw single-attempt payment support
+
+Candidate check from `56359664a11644a3d6608320681b6899a03cf630` · 2026-12-21T11:11:46Z
+
+Pause agents, timers, payment routes, form writers and webhook delivery. Drain requests and back up D1, R2, private settings and the migration ledger. Rehearse on an empty restored installation. Apply `0091_payment_support.sql` after 0090 before switching the Worker, client and archive tooling together. It assigns random support codes only to retained current attempts with matching payment evidence. It never reconstructs missing attempts, quotes of earlier replacements or verified ends. Missing history stays unavailable. Preserve the unique lookup index. No grant changes automatically.
+
+Check [one incoming payment](docs/guide/agents.md#check-one-payment-attempt) with the native owner first. Enable `pencil.orders.read` separately under signed sensitive policy only for approved managers. Restrict human approval and review access. These private records may contain the submitted code but retain no payment result. Erasing the response removes the attempt and scrubs its code from decisions. The private whole-data archive retains codes and evidence with their attempts. Keep it protected and honor subsequent erasures before using any restore. Ordinary ledger and privacy exports omit support codes. Keep codes out of request URLs, traces, analytics and logs.
+
+Resume signature-checked delivery before reopening checkout. A prior unchanged Checkout completion or asynchronous success can leave a cancelled order uncertain. Check the exact session and event under separate owner authority. Never manufacture a settlement from a stored event ID, edit a receipt or replay a charge. A freshly verified redelivery can apply a matching late capture once. Keep missing or conflicting evidence on hold, including a late capture for a replaced attempt.
+
+For local evidence keep the starting commit’s built `dist/`, `migrations/core/` and `agent-surface.json` in one directory. Use fictional disposable stores and intercepted network traffic only.
+
+```sh
+pnpm typecheck
+pnpm run build
+pnpm exec vitest run tests/payment-support.emitted.test.ts tests/checkout.emitted.test.ts tests/fixed-offer.emitted.test.ts tests/response-context.emitted.test.ts tests/resume-reminders.emitted.test.ts --maxWorkers=1
+node --experimental-strip-types scripts/payment-support-browser.check.mjs
+node --experimental-strip-types scripts/payment-support-undo.check.mjs /path/to/predecessor
+node --test scripts/deployment-data-custody-replay.check.mjs
+```
+
+The browser check accepts an installed Chromium path as its first argument. The upgrade rehearsal retains one store through application undo and forward return. It seeds an older unchanged event because the starting Worker already handles fresh signed late captures.
+
+For undo, pause and drain again. Revoke the dedicated scope and outstanding consent, discard pending support approvals and keep agents stopped. Restore only the starting application on the same stores. Keep 0091, matching archive tools, payment evidence, erasures and decisions. The predecessor cannot issue codes or fence ambiguous unchanged events. Keep checkout, reminder handoffs, webhook processing and payment writes stopped until the guarded Worker returns. Verify the original code, settlement, duplicate handling, erasure and current authority before restarting. Never rewind data or replay messages or payments.
+
 ## Check and withdraw response context paging
 
 Review [which answers an agent can read](docs/guide/agents.md#which-answers-can-an-agent-read) before enabling either read grant. Ordinary form read already exposes released open text, including personal details. With agents, writers and timers paused, drain calls and back up the stores, migration ledger and private settings. Apply `0090_response_context.sql` after 0089 before switching Workers. It adds views and triggers for the existing reporting generations without changing answers, orders, history or grants. The reporting log can retain workspace, revision, response eligibility time and generation after erasure. It stores no answer, response ID, amount or payment state. Protect the log and backups because times can be correlated. Discard in-progress context selections. Verify approval, scopes and consent before starting fresh.

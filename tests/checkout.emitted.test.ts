@@ -36,12 +36,14 @@ contract(['PAY-001', 'RESP-008', 'RESP-012'], 'one checkout survives overlap, lo
     const { base, path, start, webhookSecret, connect, fixtureKey } = await workshop(worker)
     const post = (suffix: string, data: object) => door.request(base + suffix, { method: 'POST', body: JSON.stringify(data),
       headers: { Origin: 'https://forms.example.test', 'Content-Type': 'application/json' } })
-    const refused = async (suffix: string, data: object) => {
+    const refused = async (suffix: string, data: object, proven = false) => {
       const result = await post(suffix, data)
       expect([400, 404]).toContain(result.status)
       const body = await result.json()
       expect(body.message).toMatch(/do not pay again/i)
-      expect(Object.keys(body).sort()).toEqual(['error', 'message'])
+      expect(Object.keys(body).sort()).toEqual(proven ? ['error', 'message', 'supportCode'] : ['error', 'message'])
+      if (proven) expect(body.supportCode).toMatch(/^PC-[A-F0-9]{32}$/)
+      return body.supportCode
     }
     const event = async (id: string, reference?: URLSearchParams, expired = false) => {
       const created = seconds(), event = 'evt_' + randomUUID()
@@ -68,19 +70,19 @@ contract(['PAY-001', 'RESP-008', 'RESP-012'], 'one checkout survives overlap, lo
     const back = (i: number) => new URL(new URLSearchParams(creates[i].body).get('cancel_url')!).searchParams.get('payment-key')!
     const handle = (i: number) => ({ kind: 'return', token: back(i) })
     await new Promise(resolve => setTimeout(resolve, 5100))
-    const pending = refused('/responses', first)
+    const pending = refused('/responses', first, true)
     await started.promise
     expect(await event('cs_unrelated', new URLSearchParams(creates[0].body), true)).toBe('session-unconfirmed')
     await refused('/responses', second)
     await refused('/responses', { ...first, idempotencyKey: randomUUID() })
-    await refused('/responses', first)
+    await refused('/responses', first, true)
     expect(creates).toHaveLength(1)
     expect(expiries).toEqual([])
     release.resolve()
-    await pending
+    const lostCode = await pending
     await worker.restart()
     await connect('rk_test_' + randomUUID().replaceAll('-', ''))
-    await refused('/responses', first)
+    await refused('/responses', first, true)
     expect(creates).toHaveLength(1)
     await connect(fixtureKey)
     create = async id => Response.json(session(id))
@@ -88,13 +90,14 @@ contract(['PAY-001', 'RESP-008', 'RESP-012'], 'one checkout survives overlap, lo
     expect(creates[0].key && creates[0].key === creates[1].key && creates[0].body === creates[1].body).toBe(true)
     expect(creates[0].body.includes('pause')).toBe(false)
     expect((await api('/api/app/payments')).payments).toHaveLength(1)
+    expect(original.supportCode).toBe(lostCode)
     const current = original.payment.checkoutSessionId
     const { sessionId, sessionToken } = first
     await api(base + '/resume/reminder', { kind: 'checkout', invitationToken: invitation, sessionId, sessionToken, checkoutSessionId: current })
     expect(await api(base + '/resume/reminder', { kind: 'withdraw', invitationToken: invitation })).toEqual({ cancelled: true })
     expect((await submit(first)).payment.checkoutUrl === original.payment.checkoutUrl).toBe(true)
     const visit = () => api(base + '/payments/return', { token: back(0), outcome: 'cancel' })
-    expect(await visit()).toEqual({ state: 'unconfirmed', canEnd: true })
+    expect(await visit()).toEqual({ state: 'unconfirmed', canEnd: true, supportCode: lostCode })
     await refused('/payments/end', { kind: 'return', token: invitation })
     await refused('/payments/end', { kind: 'reminder', token: back(0) })
     expect(expiries).toEqual([])
@@ -103,7 +106,7 @@ contract(['PAY-001', 'RESP-008', 'RESP-012'], 'one checkout survives overlap, lo
       await refused('/payments/end', handle(0))
     }
     await worker.restart()
-    await refused('/responses', first)
+    await refused('/responses', first, true)
     await refused('/responses', { ...second, replaceCheckout: current })
     expect(creates).toHaveLength(2)
     expire = async (id, method) => method === 'POST' ? new Response(null, { status: 400 }) : Response.json(session(id, 'expired'))
@@ -123,7 +126,7 @@ contract(['PAY-001', 'RESP-008', 'RESP-012'], 'one checkout survives overlap, lo
     // The provider answers expiry after the matching signed capture committed.
     expire = async id => {
       await refused('/payments/end', handle(2))
-      await refused('/responses', { ...second, replaceCheckout: current })
+      await refused('/responses', { ...second, replaceCheckout: current }, true)
       await event(id)
       return Response.json(session(id, 'expired'))
     }
@@ -135,6 +138,8 @@ contract(['PAY-001', 'RESP-008', 'RESP-012'], 'one checkout survives overlap, lo
     const bundle = await api('/api/app/privacy/export', { identifier: 'guest@example.test' })
     expect(bundle.checkoutAttempts.map((row: { checkoutSessionId: string }) => row.checkoutSessionId)).toEqual([current, next.payment.checkoutSessionId])
     expect(JSON.stringify(bundle.checkoutAttempts)).not.toMatch(/hash|token|url|claim/i)
+    expect(JSON.stringify(bundle)).not.toContain(original.supportCode)
+    expect(JSON.stringify(bundle)).not.toContain(next.supportCode)
     const separate = await submit(anonymous)
     expect(separate.responseId).not.toBe(next.responseId)
     expect((await submit(anonymous)).payment.checkoutUrl === separate.payment.checkoutUrl).toBe(true)
@@ -144,11 +149,11 @@ contract(['PAY-001', 'RESP-008', 'RESP-012'], 'one checkout survives overlap, lo
     }
     expect((await submit(delayed)).payment).toEqual({ state: 'paid' })
     create = async () => new Response(null, { status: 502 })
-    await refused('/responses', old)
+    await refused('/responses', old, true)
     const db = await worker.runtime.getD1Database('DB')
     await db.prepare("UPDATE checkout_attempts SET started_at='2000-01-01T00:00:00.000Z' WHERE session_id IS NULL").run()
     await worker.restart()
-    await refused('/responses', old)
+    await refused('/responses', old, true)
     expect(creates).toHaveLength(6)
     expect(expiries).toHaveLength(6)
     expect((await api('/api/app/payments')).payments).toHaveLength(4)

@@ -4,11 +4,16 @@ import type { PaymentRow } from './repository'
 // This statement runs inside the response transaction. No row from old code or
 // a restored archive is eligible to initiate a create.
 export function checkoutAttempt(db: D1Database, responseId: string, attempt: number, now: string) {
-  return db.prepare(`INSERT INTO checkout_attempts(response_id,attempt,livemode,started_at)
-    SELECT response_id,attempt,livemode,? FROM response_payments
+  return db.prepare(`INSERT INTO checkout_attempts(response_id,attempt,livemode,started_at,support_code,quoted_amount,offer_mode)
+    SELECT response_id,attempt,livemode,?,?,amount,coalesce(json_extract(checkout_settings_json,'$.mode'),'one_time')
+    FROM response_payments
     WHERE response_id=? AND attempt=? AND state='pending' AND changes()=1`)
-    .bind(now, responseId, attempt)
+    .bind(now, 'PC-' + crypto.randomUUID().replaceAll('-', '').toUpperCase(), responseId, attempt)
 }
+
+export const unresolvedEvent = (id: string) => `EXISTS (SELECT 1 FROM payment_events
+  WHERE response_id=${id} AND outcome='unchanged'
+    AND type IN ('checkout.session.completed','checkout.session.async_payment_succeeded'))`
 
 export const noConflict = (id: string) => `NOT EXISTS (SELECT 1 FROM checkout_attempts disputed
   WHERE disputed.response_id=${id} AND disputed.conflict_session_id IS NOT NULL)`
