@@ -3,7 +3,7 @@ import { admittedResponseSql } from '../payments/admission'
 import { followUpSource } from '../submissions'
 import { permittedReply } from './follow-up-email'
 import { NotFoundError } from '../../shared/errors'
-import { candidateOutcome, revisionOpen, senderActive } from './eligibility'
+import { candidateOutcome, currentRecipient, revisionOpen, senderActive } from './eligibility'
 import { contactLimits } from './contact-model'
 
 export type AudienceQuery = {
@@ -24,7 +24,7 @@ export async function emailAudience(db: D1Database, input: AudienceQuery, exclud
   const reminders = invitationCollectorAdmissionSql('p.launch_id', 'f.flowId', now)
   const scope = "FROM flow_revisions r JOIN flows f ON f.id=r.flow_id WHERE f.workspace_id=? AND f.id=? AND r.id=? AND r.state='published'"
   const selection = `WITH publication AS (
-    SELECT f.id AS flowId, r.id, f.workspace_id, f.status,
+    SELECT f.id AS flowId, r.id, r.is_current, f.workspace_id, f.status,
       (f.status IN ('open','closed') AND ${revisionOpen}) AS accepting,
       (f.status='open' AND r.is_current=1 AND r.invitation_reserved_count<? AND ${invites.sql}) AS currentOpen
     ${scope}
@@ -34,7 +34,8 @@ export async function emailAudience(db: D1Database, input: AudienceQuery, exclud
       (p.id IS NOT NULL AND p.delivery_status!='bounced' AND c.opted_out_at IS NULL) AS eligibleParticipant,
       (? AND f.accepting AND f.currentOpen AND (${candidateOutcome})='pending') AS canInvite,
       CASE WHEN ? AND f.accepting AND d.status='pending' AND p.token IS NOT NULL AND c.opted_out_at IS NULL
-        AND p.delivery_status='sent' AND p.response_status!='completed' AND ${reminders.sql} AND ${senderActive}
+        AND p.delivery_status='sent' AND p.response_status!='completed' AND ${reminders.sql}
+        AND ${currentRecipient('f')} AND ${senderActive}
         THEN 1 ELSE 0 END AS canRemind,
       CASE WHEN w.assignee_id=? AND (${followUpSource()}) AND (${permittedReply})
         AND (w.reply_state IS NULL OR w.reply_state IN ('handoff','cancelled'))

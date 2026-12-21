@@ -1,4 +1,4 @@
-import { eraseContact } from '../distribution/server'
+import { eraseContact, excludeMailbox } from '../distribution/server'
 import { eraseResponseAndImportCustody } from '../importing/server'
 import { responseErasureStatements } from '../responses'
 import { restoreCheckpoint } from '../../platform/restore/checkpoint'
@@ -7,6 +7,8 @@ import type { PrivacySelection } from './selection'
 
 export async function erasePrivacyData(db: D1Database, workspaceId: string, operatorId: string, sessionId: string, selected: PrivacySelection) {
   const now = new Date().toISOString()
+  // Also retire pending invitations when the request precedes enrollment.
+  if (selected.identifier.kind === 'email') await db.batch(await excludeMailbox(db, workspaceId, selected.identifier.value))
   // Each response keeps DATA-002's imported-capture tombstones and live authority predicates.
   for (const response of selected.responses) {
     const input = { workspaceId, operatorId, sessionId, responseId: response.id, state: response.state, now }

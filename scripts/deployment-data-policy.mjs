@@ -125,6 +125,7 @@ const retained = {
   auth_magic_links: 'id operator_id token_hash expires_at consumed_at created_at revoked_at',
   choice_options: 'id step_id value label position created_at updated_at stable_id',
   contact_consent_events: 'id contact_id workspace_id consent actor source created_at',
+  invitation_exclusions: 'workspace_id fingerprint',
   distribution_contacts: 'id workspace_id email name opted_out_at created_at updated_at fields_json mobile sms_consent_at sms_consent_mobile sms_stopped_at time_zone',
   distribution_segments: 'id workspace_id name rules_json created_at updated_at',
   invitation_candidates: 'id launch_id contact_id email_snapshot name_snapshot outcome sms_mobile_snapshot',

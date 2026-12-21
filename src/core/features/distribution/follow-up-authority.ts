@@ -11,8 +11,11 @@ import { activeSender } from './eligibility'
 
 const followUp = 'pencil.flows.send_follow_up'
 export const reminderTool = 'pencil.flows.send_resume_reminder'
-type MailTool = typeof followUp | typeof reminderTool
+export const inviteTool = 'pencil.flows.invite'
+type MailTool = typeof followUp | typeof reminderTool | typeof inviteTool
 export const followUpClass = { class: 'external', facts: { measure: 1, counterparty: 'known' } } as const
+const inviteClass = { class: 'external', facts: { measure: 1, counterparty: 'new' } } as const
+const mailClass = (tool: MailTool) => tool === inviteTool ? inviteClass : followUpClass
 export type RequestActor = NativeAgentAttribution & {
   operationId: string; idempotencyKey: string | null; consent?: string; clientId?: string
 }
@@ -22,10 +25,10 @@ type Records = { envelope: string; row: string; evidence: string; digest: string
 // today's usage here would charge the last allowed recipient twice.
 function admitted(row: AuditRow, evidence: Evidence, tool: MailTool) {
   const document = validateDocument(evidence.document)
-  const classes = [followUpClass]
+  const classes = [mailClass(tool)]
   if (!row.agent?.id || !row.sponsor?.id || !row.consent?.trim() || !row.client_id?.trim() || !row.idempotency_key || !row.revision ||
     row.tombstone || row.replay_of || row.operation_id !== row.id || row.tool !== tool ||
-    !row.resource || typeof row.resource === 'string' || row.resource.kind !== (tool === followUp ? 'response' : 'resume-request') ||
+    !row.resource || typeof row.resource === 'string' || row.resource.kind !== (tool === followUp ? 'response' : tool === inviteTool ? 'flow' : 'resume-request') ||
     !Array.isArray(row.scopes) || !row.scopes.includes('pencil.audience.write') ||
     canonical(row.company_policy ?? null) !== canonical(evidence.company_policy ?? null) ||
     canonical(row.classes) !== canonical(classes) || canonical(evidence.classes) !== canonical(classes)) return null
@@ -99,8 +102,8 @@ function authority(operation: string, records: Records, tool: MailTool, actor?: 
   const result = call?.result as { delivery: string; responseId?: string; requestId?: string; version: number } | undefined
   if (!actor) {
     if (call?.outcome !== 'done' || call.decision?.id !== operation || call.decision.disposition !== row.decision ||
-      call.decision.revision !== row.revision || result?.delivery !== 'queued' ||
-      canonical(call.decision.classes) !== canonical([{ ...decision.classes[0], facts: followUpClass.facts }])) return null
+      call.decision.revision !== row.revision || (tool === inviteTool ? !result : result?.delivery !== 'queued') ||
+      canonical(call.decision.classes) !== canonical([{ ...decision.classes[0], facts: mailClass(tool).facts }])) return null
     if (decision.result === 'review') {
       if (!row.review?.id || call.review?.id !== row.review.id) return null
       checks.push(`EXISTS(SELECT 1 FROM agent_door_reviews WHERE id=? AND json_extract(saved,'$.decision_id')=?
@@ -135,7 +138,7 @@ function authority(operation: string, records: Records, tool: MailTool, actor?: 
       JOIN operator_auth_links link ON link.operator_id=w.assignee_id JOIN oa_operators o ON o.id=link.auth_id
       WHERE (ap.id=? AND ap.saved=? AND ap.approvals=? AND ap.state=? AND ap.result IS ?)
         AND json_extract(ap.saved,'$.principal.person.email')=o.email COLLATE NOCASE
-        AND json_extract(ap.saved,'$.expires_at')>strftime('%Y-%m-%dT%H:%M:%fZ','now'))`)
+        ${tool === inviteTool && !actor ? '' : "AND json_extract(ap.saved,'$.expires_at')>strftime('%Y-%m-%dT%H:%M:%fZ','now')"})`)
     values.push(approvalId, records.saved, records.marks, actor ? 'executing' : 'executed', actor ? null : records.outcome)
     // The pinned marks must still resolve as they did in the door. Keep
     // this independent of the approval join to stay within D1's depth limit.
@@ -164,7 +167,22 @@ function authority(operation: string, records: Records, tool: MailTool, actor?: 
   return {
     sql: '(' + checks.join(' AND ') + ')', values,
     senderLabel: row.label,
+    reference: (call?.result as { reference?: string } | undefined)?.reference,
+    delegation: { agent: row.agent, clientId: row.client_id ?? undefined, consent: row.consent ?? undefined },
     attribution: { agent: row.agent, for: row.sponsor, approvers },
+    // For invitations r is the form and w is the sponsor. Check the exact
+    // private input at creation and the durable launch receipt on timer runs.
+    async invitation(flowId: string, revisionId: string, recipient: unknown, launchId?: string) {
+      if (tool !== inviteTool) return false
+      if (!actor) {
+        const receipt = call?.result as { launchId?: string; revisionId?: string; invited?: number }
+        return receipt?.launchId === launchId && receipt.revisionId === revisionId && receipt.invited === 1
+      }
+      const args = { flowId, revisionId, recipient }
+      if (proposal && canonical(proposal.args) !== canonical(args)) return false
+      const hash = (guard: object) => digest({ name: tool, arguments: { ...args, idempotency_key: row.idempotency_key, ...guard }, client_id: row.client_id })
+      return records.digest === await hash({ expected_revision: revisionId }) || records.digest === await hash({})
+    },
     // The door hashes declared arguments, including an optional revision guard.
     async matches<T extends { version: number }>(scope: { flowId: string; revisionId: string } & ({ responseId: string } | { requestId: string }), review: T) {
       const { flowId, revisionId } = scope

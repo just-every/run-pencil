@@ -1,11 +1,12 @@
+import { excludeAddress } from './invitation-jobs'
 import { ulid } from 'ulid'
-import { NotFoundError } from '../../shared/errors'
 import { eraseContactLocalMail } from '../../platform/mail/erasure'
 import { restoreCheckpoint } from '../../platform/restore/checkpoint'
 import { analysisErasureStatements } from '../analysis'
 /** Pencil's one cascade declaration; SQL below and existing response triggers apply it atomically. */
 export const contactErasureCascade = [
   { target:'resume_reminders.*', action:'delete', reason:'Revoking the invitation removes its voluntary requests and reminder links.' },
+  { target:'invitation_exclusions.*', action:'retained', reason:'A workspace fingerprint blocks new agent enrollment after removal.' },
   { target:'distribution_contacts.* (including fields_json)', action:'delete', reason:'Remove the contact and every custom field.' },
   { target:'contact_consent_events.*', action:'delete', reason:'Remove contact-linked consent history and source text.' },
   { target:'invitation_candidates.contact_id,email_snapshot,name_snapshot,outcome', action:'anonymise', reason:'Remove staged identity; pending selections become terminal so replay cannot recreate credentials.' },
@@ -34,7 +35,7 @@ export const contactErasureCascade = [
 ] as const
 export async function eraseContact(db:D1Database, workspaceId: string, contactId: string, operatorId: string) {
     const started=Date.now()
-    if (!await db.prepare('SELECT id FROM distribution_contacts WHERE id = ? AND workspace_id = ?').bind(contactId, workspaceId).first()) throw new NotFoundError('This contact is not in your workspace.')
+    const exclusion = await excludeAddress(db, workspaceId, contactId)
     const counts = (await db.prepare(`SELECT
       1 AS contacts,
       (SELECT count(*) FROM invitation_participants WHERE contact_id=?1 AND workspace_id=?2) AS participants,
@@ -54,6 +55,7 @@ export async function eraseContact(db:D1Database, workspaceId: string, contactId
     const owned = `SELECT r.id FROM responses r JOIN invitation_participants p ON p.id = r.participant_id WHERE p.contact_id = ? AND p.workspace_id = ?`
     const now = new Date().toISOString()
     await db.batch([
+      ...exclusion,
       db.prepare(`INSERT INTO audit_entries (id, workspace_id, kind, actor_operator_id, subject_type, subject_id, details_json, created_at) VALUES (?, ?, 'contact.erased', ?, 'contact', NULL, ?, ?)`).bind(ulid(), workspaceId, operatorId, JSON.stringify(counts), now),
       db.prepare("UPDATE audit_entries SET subject_id = NULL, details_json = '{}' WHERE subject_type = 'contact' AND subject_id = ? AND workspace_id = ?").bind(contactId, workspaceId),
       db.prepare(`UPDATE revision_metric_counters SET completions = MAX(0, completions - (SELECT count(*) FROM responses WHERE id IN (${owned}) AND revision_id = revision_metric_counters.revision_id AND state = 'released')),

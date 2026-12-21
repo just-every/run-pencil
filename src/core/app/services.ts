@@ -67,7 +67,7 @@ export function createPencilServices(platform: PencilPlatform) {
   const audit = new AuditService(new AuditRepository(database))
 
   const collectors = new CollectorService(new CollectorRepository(platform.databaseBinding))
-  const deliveries = new MailDeliveries(platform.databaseBinding)
+  const deliveries = new MailDeliveries(platform.databaseBinding, () => pencilTrust(platform))
   let sender: MailSender
   let senderFailure: string | null = null
   try { sender = baseMailSender(platform.configuration.mail, platform.databaseBinding) }
@@ -125,7 +125,7 @@ export function createPencilServices(platform: PencilPlatform) {
     followUpEmail: new FollowUpEmail(platform.databaseBinding, sender, from, platform.configuration.appOrigin,
       senderFailure || !mailReachesRespondents(platform.configuration.mail) || mailProvider === 'local-development' || platform.configuration.isHostedDemo
         ? 'respondent_email_unavailable' : null, () => pencilTrust(platform)),
-    distribution: { segments: new DistributionSegments(platform.databaseBinding), importer: new ContactImport(platform.databaseBinding), contacts: new DistributionContacts(platform.databaseBinding,sms), launches: new InvitationLaunches(platform.databaseBinding, extensions.distributionPolicies, collectors, mailReachesRespondents(platform.configuration.mail)), deliveries, dispatcher },
+    distribution: { segments: new DistributionSegments(platform.databaseBinding), importer: new ContactImport(platform.databaseBinding), contacts: new DistributionContacts(platform.databaseBinding,sms), launches: new InvitationLaunches(platform.databaseBinding, extensions.distributionPolicies, collectors, mailReachesRespondents(platform.configuration.mail), () => pencilTrust(platform)), deliveries, dispatcher },
     responseContext: responseContext.bind(null, platform.databaseBinding, platform.configuration.sessionSecret),
     reporting: new ReportingService(new ReportingRepository(platform.databaseBinding)),
     audit,

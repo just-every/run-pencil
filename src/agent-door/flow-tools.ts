@@ -6,7 +6,7 @@ import type { ContextQuery } from '../core/features/reporting/response-context'
 import { queueTools } from './queue-tools'
 import { resumeTools } from './resume-tools'
 import { followUpTools } from './follow-up-tools'
-import { audienceRead, inviteWrite, readAudience, inviteContact } from './audience-tools'
+import { audienceRead, inviteWrite, audience, inviteContact, scopedJob } from './audience-tools'
 import { ToolRefusal, type ClassId } from '../base/agent-door/index.ts'
 import type { ClassAndFacts, JsonSchema, JsonSchemaObject, ResourceDefinition, ToolContext, ToolDefinition } from '../base/agent-door/types.ts'
 import type { PencilServices } from '../core/app/services'
@@ -171,6 +171,12 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
       if (Array.isArray(args.orderedStepIds)) items.push(`Proposed order: ${args.orderedStepIds.join(', ')}`)
       if (typeof args.revisionId === 'string') items.push(`Published revision: ${args.revisionId}`)
       if (typeof args.contactId === 'string') items.push(`Contact: ${args.contactId} (version ${args.contactVersion}). Includes one reminder if still eligible.`)
+      if (args.recipient) {
+        const recipient = args.recipient as { reference: string; reminder: boolean }
+        const sponsor = await operator(resolve, ctx.person.id)
+        const binding = await native(() => scopedJob(ctx, sponsor.workspaceId, String(args.flowId), String(args.revisionId), recipient.reference))
+        items.push(`Create one new contact and invite once. Reference ${recipient.reference} (company scope ${binding.slice(0, 16)}). ${recipient.reminder ? 'Includes one scheduled reminder if eligible.' : 'No scheduled reminder.'} No permission for later outreach.`)
+      }
       if ('deadlineAt' in args) items.push(`Deadline: ${String(args.deadlineAt ?? 'none')}`)
       if ('targetCompletedResponses' in args) items.push(`Completion target: ${String(args.targetCompletedResponses ?? 'none')}`)
       return { target: { ...(target ? { id: target.id } : {}), name: target?.title ?? String(args.title ?? spec.title) }, items }
@@ -244,12 +250,12 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
       } }),
     make({ ...contextRead, classes: ['sensitive'],
       run: (args, _flows, person, ctx) => readContext(services, person.workspaceId, args as ContextQuery, ctx) }),
-    make({ ...audienceRead, run: (args, _flows, person) => readAudience(services, person.workspaceId, person.id, args) }),
+    make({ ...audienceRead, run: (args, _flows, person, ctx) => audience(services, person.workspaceId, args, ctx) }),
     ...queueTools(ctx => operator(resolve, ctx.person.id), native),
     ...resumeTools(services, ctx => operator(resolve, ctx.person.id), native),
     ...followUpTools(services, ctx => operator(resolve, ctx.person.id), native),
     make({ ...inviteWrite, revision: 'published', classes: ['external'],
-      classification: async () => [{ class: 'external', facts: { measure: 1, counterparty: 'known' } }],
+      classification: async args => [{ class: 'external', facts: { measure: 1, counterparty: args.recipient ? 'new' : 'known' } }],
       run: (args, _flows, person, ctx) => inviteContact(services, person.workspaceId, args, ctx) }),
     make({ verb: 'record_test_response', title: 'Record a test response', description: 'Save a marked test response on the current published revision, using published step IDs and answer values. No notifications, integration deliveries or payments are created.', clauses: ['RESP-007', 'RSLT-001'], revision: 'published',
       inputSchema: object({ flowId: id, revisionId: id, answers: { type: 'array', maxItems: formLimits.questions.perRevision, items: object({ stepId: id, value: true }) } }),

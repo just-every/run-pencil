@@ -36,3 +36,8 @@ export function activeSender(operation: string, sponsor: string, tool: string, e
 
 const invitationOperation = "json_extract(l.policy_json,'$.agentOperation')"
 export const senderActive = `(${invitationOperation} IS NULL OR ${activeSender(invitationOperation, 'l.actor_operator_id', 'pencil.flows.invite')})`
+
+// Only new-recipient jobs bind reminders to an unchanged directory entry and the current publication.
+export const currentRecipient = (revision: 'r' | 'f' | 'v') => `(json_extract(l.policy_json,'$.job') IS NULL OR
+  (${revision}.is_current=1 AND f.status='open' AND c.workspace_id=l.workspace_id AND c.email=p.email_snapshot
+    AND c.updated_at=json_extract(l.policy_json,'$.contactVersion')))`

@@ -34,6 +34,27 @@ To check [cancellation follow-up](docs/guide/agents.md#find-requests-for-help-in
 
 To withdraw this capability, pause agents, stop the minute timer and settle pending and queued work as in the [agent rollback procedure](docs/guide/agents.md#follow-up-on-one-request-for-help). Revoke the sensitive grant and its Business consent. Keep the same stores, migrations, settings, erasures, opt-outs, workflow rows and audit. Restore v0.7.25 with commit `5d2e1a4` to render feedback without a score. Regenerate the edition source lock on the rollback branch before building. Older code assumes every deadline has a score. Inspect closed and open work before resuming. Never replay an attempted message.
 
+## Check and withdraw new-recipient invitations
+
+Candidate procedure recorded 2026-12-21T02:33:34Z. Apply `0086_invitation_jobs.sql` before starting the candidate. It adds lookup indexes, an empty workspace exclusion table and cleanup of completed private proposals. Existing invites and reminder choices stay in place. Confirm the signed company pairing, active sponsor, respondent mail configuration and external policy for **new** recipients. Run `pnpm run build` then `pnpm test invitation-jobs.emitted` for signed synthetic [invitation and response checks](docs/guide/agents.md#invite-someone-new) with intercepted mail.
+
+Protect backups like the contact directory. Address replacement and erasure retain a workspace-scoped email fingerprint solely to refuse future agent enrollment. A guessed address can be compared to it. Pencil cannot reconstruct addresses erased before this migration. Check earlier suppressions independently before authorizing a new recipient. Human proposals retain private input while pending. Decision or expiry clears it. The timer requires live signed evidence, including the door's 30-day replay window, for delayed attempts.
+
+For same-store undo, pause agents and stop the minute timer and other writers. Reject pending new invitations at `/agents`, revoke their grants and consents, drain running attempts and back up. Review outstanding requested reminders separately. With writes stopped, cancel only outstanding deliveries for these jobs and verify the count is zero.
+
+```sql
+UPDATE mail_deliveries SET status='cancelled', reason='Invitation withdrawn',
+  updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+WHERE status='pending' AND participant_id IN (
+  SELECT p.id FROM invitation_participants p JOIN invitation_launches l ON l.id=p.launch_id
+  WHERE json_extract(l.policy_json,'$.job') IS NOT NULL);
+SELECT count(*) FROM mail_deliveries d JOIN invitation_participants p ON p.id=d.participant_id
+  JOIN invitation_launches l ON l.id=p.launch_id
+  WHERE json_extract(l.policy_json,'$.job') IS NOT NULL AND d.status IN ('sending','pending');
+```
+
+Restore application commit `6c48781391cf853b429f3e1d9847978f6dd7bb26` on the same stores. Retain migration 0086, migration-aware archive tooling, contacts, exclusions, opt-outs, erasures, responses, attempts and audit. The older app cannot maintain the new exclusion list. Reconcile intervening changes before enabling new enrollment again. Sent invitations keep their native lifetimes. Never resend an unknown attempt. Review other queues before restarting timers.
+
 ## Withdraw requested reminders
 
 When upgrading from v0.7.26, apply `0085_resume_reminders.sql` before starting the Worker. It leaves existing saves and payments alone. Check the invitation mailbox, sending window, sponsorship and external policy before enabling dispatch. Run `pnpm run build` and `pnpm test resume-reminders.emitted` to exercise the [voluntary reminder](docs/guide/agents.md#help-someone-finish-a-form-or-checkout) with signed synthetic policy and intercepted mail and Stripe requests.

@@ -1,3 +1,5 @@
+import type { Trust } from '../../../base/agent-door/types'
+import { invitationAuthority, fingerprint, newContact, invitationJob, type NewInvitation } from './invitation-jobs'
 import { smsDeliveryMobile } from './deliveries'
 import { deliveryRetryAction, smsRefusal, smsRefusalReason } from '../sms'
 import { candidateOutcome, revisionOpen } from './eligibility'
@@ -11,7 +13,20 @@ import { DistributionSegments } from './segments'
 import { contactLimits } from './contact-model'
 type LaunchRow={id:string;revisionId:string;commandKey:string;resumeEnabled:number;collectorId:string|null}
 export class InvitationLaunches {
-  constructor(private readonly db: D1Database, private readonly policies: DistributionPolicies = defaultDistributionPolicies, private readonly collectors: CollectorService, private readonly mailAvailable = true) {}
+  constructor(private readonly db: D1Database, private readonly policies: DistributionPolicies = defaultDistributionPolicies, private readonly collectors: CollectorService, private readonly mailAvailable = true, private readonly trust: () => Trust | null = () => null) {}
+  job(workspaceId: string, flowId: string, revisionId: string, job: string) {
+    return invitationJob(this.db, workspaceId, flowId, revisionId, job)
+  }
+  async inviteNew(workspaceId: string, flowId: string, revisionId: string, request: NewInvitation) {
+    const { actor, recipient } = request
+    const contact = newContact(recipient)
+    const authority = await invitationAuthority(this.db, this.trust, actor.operationId, flowId, revisionId, actor.for.id, request)
+    if (!authority) throw new ConflictError('Refresh the invitation authorization.')
+    return this.launch({ workspaceId, flowId, operatorId: actor.for.id, commandKey: 'agent:' + actor.operationId,
+      contactIds: [ulid()], channel: 'email', agent: { ...actor, revisionId, contactVersion: new Date().toISOString(),
+        enrollment: { ...contact, job: request.job, reminder: recipient.reminder, authority,
+          fingerprint: await fingerprint(workspaceId, contact.email) } } })
+  }
   audience(input: AudienceQuery) {
     return emailAudience(this.db, input, audienceEligibility(this.policies).excludePreviouslyInvitedToFlow, this.mailAvailable)
   }
@@ -34,9 +49,11 @@ export class InvitationLaunches {
     return Promise.all(rows.map(row=>this.summary(row)))
   }
   async launch(input: { workspaceId: string; flowId: string; contactIds?: string[]; segmentId?:string; commandKey: string; operatorId: string; collectorId?: string; channel?:'email'|'sms'
-    agent?: NativeAgentAttribution & { operationId: string; revisionId: string; contactVersion: string }
+    agent?: NativeAgentAttribution & { operationId: string; revisionId: string; contactVersion: string
+      enrollment?: { name: string; email: string; job: string; reminder: boolean; fingerprint: string
+        authority: NonNullable<Awaited<ReturnType<typeof invitationAuthority>>> } }
   }) {
-    const agent = input.agent
+    const agent = input.agent, enrollment = agent?.enrollment
     if (agent && (!this.mailAvailable || input.channel !== 'email' || input.contactIds?.length !== 1 || input.segmentId || input.collectorId)) {
       throw new ValidationError('Choose one existing contact on an installation with respondent mail enabled.')
     }
@@ -58,19 +75,32 @@ export class InvitationLaunches {
         ? await this.collectors.requireOpen(input.flowId,'invitation')
         : await this.collectors.requireByIdOpen(input.workspaceId,input.flowId,input.collectorId,'invitation')
       const collectorOpen=collectorAdmissionSql('?','?',now,"'invitation'")
-      const owned=await this.db.prepare('SELECT count(*) n FROM distribution_contacts WHERE workspace_id=? AND id IN (SELECT value FROM json_each(?))').bind(input.workspaceId,JSON.stringify(ids)).first<{n:number}>()
-      if(owned?.n!==ids.length) throw new NotFoundError('A selected contact is not in your workspace.')
+      const owned=enrollment ? null : await this.db.prepare('SELECT count(*) n FROM distribution_contacts WHERE workspace_id=? AND id IN (SELECT value FROM json_each(?))').bind(input.workspaceId,JSON.stringify(ids)).first<{n:number}>()
+      if(!enrollment && owned?.n!==ids.length) throw new NotFoundError('A selected contact is not in your workspace.')
       const settings=await this.db.prepare('SELECT reminder_delay_hours AS delay FROM workspaces WHERE id=?').bind(input.workspaceId).first<{delay:number|null}>()
       const delay=settings?.delay??reminderDelayHours(this.policies)
-      const policy={ ...(agent ? { agentOperation: agent.operationId } : {}), channel:input.channel??'email', 'flow.audience-eligibility.v1':audience,'flow.reminder-schedule.v1':{delayHours:delay},reminderDelayHours:delay,admission:'one-completion',identity:'identified',participantIds:[] }
-      const guard = agent ? `AND EXISTS(SELECT 1 FROM flow_revisions r JOIN flows f ON f.id=r.flow_id
+      const policy={ ...(enrollment ? { job: enrollment.job, reminder: enrollment.reminder, contactVersion: agent!.contactVersion } : {}),
+        ...(agent ? { agentOperation: agent.operationId } : {}), channel:input.channel??'email', 'flow.audience-eligibility.v1':audience,'flow.reminder-schedule.v1':{delayHours:delay},reminderDelayHours:delay,admission:'one-completion',identity:'identified',participantIds:[] }
+      const guard = enrollment ? `AND ${enrollment.authority.sql}
+        AND EXISTS(SELECT 1 FROM flow_revisions r JOIN flows f ON f.id=r.flow_id
+          WHERE f.id=? AND f.workspace_id=? AND f.status='open' AND r.id=? AND r.is_current=1 AND r.state='published'
+          AND ${revisionOpen} AND coalesce(json_array_length(r.form_settings_json,'$.prefill'),0)=0)
+        AND (SELECT count(*) FROM distribution_contacts WHERE workspace_id=?) < ?
+        AND NOT EXISTS(SELECT 1 FROM distribution_contacts WHERE workspace_id=? AND lower(trim(email))=?)
+        AND NOT EXISTS(SELECT 1 FROM invitation_participants WHERE workspace_id=? AND lower(trim(email_snapshot))=?)
+        AND NOT EXISTS(SELECT 1 FROM invitation_exclusions WHERE workspace_id=? AND fingerprint=?)` : agent ? `AND EXISTS(SELECT 1 FROM flow_revisions r JOIN flows f ON f.id=r.flow_id
         JOIN distribution_contacts c ON c.workspace_id=f.workspace_id WHERE f.id=? AND f.status='open'
         AND r.id=? AND r.is_current=1 AND ${revisionOpen} AND c.id=? AND c.updated_at=? AND c.opted_out_at IS NULL)` : ''
-      const guardArgs = agent ? [input.flowId, agent.revisionId, now, ids[0], agent.contactVersion] : []
+      const guardArgs = enrollment ? [...enrollment.authority.values, input.flowId, input.workspaceId, revision.id, now,
+        input.workspaceId, contactLimits.total, input.workspaceId, enrollment.email,
+        input.workspaceId, enrollment.email, input.workspaceId, enrollment.fingerprint] : agent ? [input.flowId, agent.revisionId, now, ids[0], agent.contactVersion] : []
       try { await this.db.batch([
         this.db.prepare(`INSERT OR IGNORE INTO invitation_launches(id,workspace_id,revision_id,command_key,policy_json,actor_operator_id,created_at,resume_enabled)
           SELECT ?,?,?,?,?,(SELECT id FROM operators WHERE id=? AND workspace_id=?),?,1 WHERE ${collectorOpen.sql} ${guard}`)
           .bind(id,input.workspaceId,revision.id,input.commandKey,JSON.stringify(policy),input.operatorId,input.workspaceId,now,collector.id,input.flowId,...collectorOpen.params,...guardArgs),
+        ...(enrollment ? [this.db.prepare(`INSERT INTO distribution_contacts(id,workspace_id,name,email,fields_json,created_at,updated_at)
+          SELECT ?,?,?,?,'{}',?,? WHERE EXISTS(SELECT 1 FROM invitation_launches WHERE id=?)`)
+          .bind(ids[0],input.workspaceId,enrollment.name,enrollment.email,agent!.contactVersion,agent!.contactVersion,id)] : []),
         ...bindInvitationCollectorSql({launchId:id,collectorId:collector.id,flowId:input.flowId,now}).map(statement=>this.db.prepare(statement.sql).bind(...statement.params)),
         this.db.prepare(`INSERT INTO invitation_candidates(id,launch_id,contact_id,email_snapshot,name_snapshot,outcome,sms_mobile_snapshot)
           SELECT substr(hex(randomblob(16)),1,26),?,c.id,c.email,c.name,
@@ -82,6 +112,7 @@ export class InvitationLaunches {
           json_set(?, '$.selected', ?, '$.eligible', (SELECT count(*) FROM invitation_candidates WHERE launch_id=? AND outcome='pending')),?
           FROM invitation_launches WHERE id=?`).bind(ulid(),agent?'flow':'launch',agent?input.flowId:null,
             agent ? agentAuditDetails(agent,'distribution') : '{}',ids.length,id,now,id),
+        ...(enrollment ? this.enroll(id,now) : []),
       ]) } catch(error) { if(String(error).includes('invitation_reserved_count')) throw new ValidationError('Participant limit reached for this revision.');throwCollectorAdmissionFailure(error) }
       row=(await this.db.prepare('SELECT id,revision_id AS revisionId,command_key AS commandKey,resume_enabled AS resumeEnabled,(SELECT collector_id FROM invitation_launch_collector WHERE launch_id=invitation_launches.id) AS collectorId FROM invitation_launches WHERE workspace_id=? AND command_key=?').bind(input.workspaceId,input.commandKey).first<LaunchRow>())!
       if(!row) {
@@ -106,21 +137,24 @@ export class InvitationLaunches {
     // Ten bounded transactions per request. The same command resumes the durable selection.
     for(let chunk=0;chunk<10;chunk++) {
       const now=new Date().toISOString()
-      const collectorOpen=invitationCollectorAdmissionSql('l.id','v.flow_id',now)
-      const result=await this.db.batch([
-        this.db.prepare(`INSERT OR IGNORE INTO invitation_participants(id,launch_id,workspace_id,revision_id,contact_id,email_snapshot,name_snapshot,sms_mobile_snapshot,token,opt_out_token,delivery_status,response_status,created_at)
-          SELECT c.id,l.id,l.workspace_id,l.revision_id,c.contact_id,c.email_snapshot,c.name_snapshot,c.sms_mobile_snapshot,lower(hex(randomblob(32))),lower(hex(randomblob(32))),'queued','not-started',?
-          FROM invitation_candidates c JOIN invitation_launches l ON l.id=c.launch_id JOIN flow_revisions v ON v.id=l.revision_id
-          WHERE c.launch_id=? AND c.outcome='pending' AND ${collectorOpen.sql} ORDER BY c.id LIMIT 100`).bind(now,row.id,...collectorOpen.params),
-        this.db.prepare(`INSERT OR IGNORE INTO mail_deliveries(id,participant_id,kind,status,idempotency_key,available_at,created_at,updated_at)
-          SELECT substr(hex(randomblob(16)),1,26),p.id,'invitation','pending','invitation:'||p.id,?,?,? FROM invitation_participants p JOIN invitation_candidates c ON c.id=p.id WHERE c.launch_id=? AND c.outcome='pending'`).bind(now,now,now,row.id),
-        this.db.prepare("UPDATE invitation_candidates SET outcome='invited' WHERE launch_id=? AND outcome='pending' AND EXISTS(SELECT 1 FROM invitation_participants WHERE id=invitation_candidates.id)").bind(row.id),
-      ])
+      const result=await this.db.batch(this.enroll(row.id,now))
       if(!result[2].meta.changes) break
     }
     const completed=await this.summary(row)
     if(!completed.complete) await this.collectors.requireByIdOpen(input.workspaceId,input.flowId,frozenCollectorId,'invitation')
     return completed
+  }
+  private enroll(launchId: string, now: string) {
+    const collectorOpen=invitationCollectorAdmissionSql('l.id','v.flow_id',now)
+    return [
+        this.db.prepare(`INSERT OR IGNORE INTO invitation_participants(id,launch_id,workspace_id,revision_id,contact_id,email_snapshot,name_snapshot,sms_mobile_snapshot,token,opt_out_token,delivery_status,response_status,created_at)
+          SELECT c.id,l.id,l.workspace_id,l.revision_id,c.contact_id,c.email_snapshot,c.name_snapshot,c.sms_mobile_snapshot,lower(hex(randomblob(32))),lower(hex(randomblob(32))),'queued','not-started',?
+          FROM invitation_candidates c JOIN invitation_launches l ON l.id=c.launch_id JOIN flow_revisions v ON v.id=l.revision_id
+          WHERE c.launch_id=? AND c.outcome='pending' AND ${collectorOpen.sql} ORDER BY c.id LIMIT 100`).bind(now,launchId,...collectorOpen.params),
+        this.db.prepare(`INSERT OR IGNORE INTO mail_deliveries(id,participant_id,kind,status,idempotency_key,available_at,created_at,updated_at)
+          SELECT substr(hex(randomblob(16)),1,26),p.id,'invitation','pending','invitation:'||p.id,?,?,? FROM invitation_participants p JOIN invitation_candidates c ON c.id=p.id WHERE c.launch_id=? AND c.outcome='pending'`).bind(now,now,now,launchId),
+        this.db.prepare("UPDATE invitation_candidates SET outcome='invited' WHERE launch_id=? AND outcome='pending' AND EXISTS(SELECT 1 FROM invitation_participants WHERE id=invitation_candidates.id)").bind(launchId),
+    ]
   }
   async list(workspaceId: string, flowId: string) {
     if (!await this.db.prepare('SELECT id FROM flows WHERE id = ? AND workspace_id = ?').bind(flowId, workspaceId).first()) throw new NotFoundError('This flow is not in your workspace.')

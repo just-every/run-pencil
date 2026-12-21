@@ -76,16 +76,16 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | LANG-002 | Editable closed and system text | target | partial | `src/core/shared/respondentText.ts`; `src/core/shared/closedFlow.ts`; `src/core/features/flows/ui/RespondentTextSettings.tsx`; `tests/runtime/foundation.worker.test.ts`; `tests/e2e/closed-flow.spec.ts`; `tests/runtime/foundation.worker.test.ts` |
 | A11Y-001 | WCAG 2.2 AA respondent experience | published | done | `src/core/shared/ui/AnswerFieldset.tsx`; `src/core/shared/ui/useRespondentFocus.ts`; `tests/e2e/respondent-accessibility.spec.ts` |
 | A11Y-002 | Accessibility checker before publish | target | partial | `src/core/features/brand/brand.ts`; `tests/runtime/brand.worker.test.ts` |
-| AUD-001 | Contacts | published | done | `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/audience.worker.test.ts`; `tests/runtime/upgrades.worker.test.ts` |
+| AUD-001 | Contacts | published | done | `tests/invitation-jobs.emitted.test.ts`; `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/audience.worker.test.ts`; `tests/runtime/upgrades.worker.test.ts` |
 | AUD-002 | Segments | published | done | `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/audience.worker.test.ts` |
-| AUD-003 | Participants | published | done | `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/distribution.worker.test.ts` |
-| AUD-004 | Eligibility | published | done | `tests/runtime/audience.worker.test.ts` |
-| AUD-005 | Launch idempotency | published | done | `tests/runtime/audience.worker.test.ts` |
-| AUD-006 | Send-time eligibility | published | done | `tests/runtime/audience.worker.test.ts`; `tests/runtime/distribution.worker.test.ts` |
+| AUD-003 | Participants | published | done | `tests/invitation-jobs.emitted.test.ts`; `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/distribution.worker.test.ts` |
+| AUD-004 | Eligibility | published | done | `tests/invitation-jobs.emitted.test.ts`; `migrations/core/0086_invitation_jobs.sql`; `tests/runtime/audience.worker.test.ts` |
+| AUD-005 | Launch idempotency | published | done | `tests/invitation-jobs.emitted.test.ts`; `tests/runtime/audience.worker.test.ts` |
+| AUD-006 | Send-time eligibility | published | done | `tests/invitation-jobs.emitted.test.ts`; `tests/runtime/audience.worker.test.ts`; `tests/runtime/distribution.worker.test.ts` |
 | DIST-001 | Public link | published | done | `tests/e2e/public-flow.spec.ts`; `tests/e2e/review-corrections.spec.ts` |
 | DIST-002 | Embed | published | partial | `tests/e2e/public-flow.spec.ts`; `tests/e2e/script-embed.spec.ts`; `tests/e2e/calculations.spec.ts`; `tests/e2e/closed-flow.spec.ts` |
-| DIST-003 | Invitations | published | done | `tests/runtime/distribution.worker.test.ts` |
-| DIST-004 | Reminders | published | done | `tests/resume-reminders.emitted.test.ts`; `tests/runtime/distribution.worker.test.ts` |
+| DIST-003 | Invitations | published | done | `tests/invitation-jobs.emitted.test.ts`; `tests/runtime/distribution.worker.test.ts` |
+| DIST-004 | Reminders | published | done | `tests/invitation-jobs.emitted.test.ts`; `tests/resume-reminders.emitted.test.ts`; `tests/runtime/distribution.worker.test.ts` |
 | DIST-005 | Opt-out | published | done | `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/distribution.worker.test.ts` |
 | DIST-006 | Mail retry | published | done | `tests/runtime/distribution.worker.test.ts`; `tests/runtime/feedback-digest.worker.test.ts`; `tests/runtime/notifications.worker.test.ts` |
 | DIST-007 | Adapter isolation | published | done | `tests/runtime/base-auth.worker.test.ts` |
@@ -107,7 +107,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | RESP-002 | Truthful progress | published | done | `tests/e2e/question-progress.spec.ts` |
 | RESP-003 | Answers | published | done | `tests/e2e/new-question-types.spec.ts`; `tests/e2e/question-accessibility-foundation.spec.ts`; `tests/e2e/question-progress.spec.ts` |
 | RESP-004 | Back navigation | published | done | `tests/e2e/journey.spec.ts`; `tests/e2e/question-progress.spec.ts`; `tests/runtime/journey.worker.test.ts` |
-| RESP-005 | Privacy disclosure | published | done | `src/core/features/responses/ui/RespondentPrivacyNote.tsx`; `src/core/features/responses/ui/SaveResponse.tsx`; `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/analysis-safety.worker.test.ts`; `tests/cancellation.emitted.test.ts` |
+| RESP-005 | Privacy disclosure | published | done | `tests/invitation-jobs.emitted.test.ts`; `src/core/features/responses/ui/RespondentPrivacyNote.tsx`; `src/core/features/responses/ui/SaveResponse.tsx`; `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/analysis-safety.worker.test.ts`; `tests/cancellation.emitted.test.ts` |
 | RESP-006 | Anonymous means anonymous | published | done | `tests/runtime/distribution.worker.test.ts`; `tests/runtime/foundation.worker.test.ts` |
 | RESP-007 | Final submission | published | done | `tests/e2e/journey.spec.ts`; `tests/runtime/distribution.worker.test.ts` |
 | RESP-008 | Admission per invitation | published | done | `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/distribution.worker.test.ts` |
@@ -129,7 +129,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | RESP-022 | Response-quality flags | target | partial | `src/core/features/responses/service.ts`; `tests/runtime/journey.worker.test.ts` |
 | RESP-023 | Identified public links | target | partial | `src/core/shared/hiddenFields.ts`; `tests/runtime/hidden-fields.worker.test.ts`; `tests/e2e/hidden-fields.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs` |
 | RESP-024 | Review before submit | target | done | `src/core/shared/flowPolicies.ts`; `src/core/features/responses/ui/RespondentFlowPage.tsx`; `src/core/features/responses/ui/ReviewAnswers.tsx`; `tests/e2e/date-format.spec.ts`; `tests/e2e/review-journey.ts` |
-| LEDG-001 | Ledger | published | done | `tests/e2e/answer-results.spec.ts`; `tests/e2e/distribution-foundation.spec.ts`; `tests/e2e/imported-results.spec.ts`; `tests/cancellation.emitted.test.ts` |
+| LEDG-001 | Ledger | published | done | `tests/invitation-jobs.emitted.test.ts`; `tests/e2e/answer-results.spec.ts`; `tests/e2e/distribution-foundation.spec.ts`; `tests/e2e/imported-results.spec.ts`; `tests/cancellation.emitted.test.ts` |
 | LEDG-002 | Counts | published | done | `tests/runtime/form-import.worker.test.ts`; `tests/runtime/journey.worker.test.ts`; `tests/runtime/reporting-bounded.worker.test.ts` |
 | LEDG-003 | Filters | published | done | `tests/e2e/distribution-foundation.spec.ts`; `tests/e2e/ledger-filters.spec.ts`; `tests/e2e/reporting-counts.spec.ts` |
 | LEDG-004 | Response export | published | done | `tests/e2e/journey.spec.ts`; `tests/e2e/ledger-filters.spec.ts`; `tests/e2e/new-question-types.spec.ts` |

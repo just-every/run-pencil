@@ -1,3 +1,4 @@
+import { excludeAddress } from './invitation-jobs'
 import { ulid } from 'ulid'
 import type { SmsService } from '../sms'
 import { NotFoundError, ValidationError, ConflictError } from '../../shared/errors'
@@ -10,12 +11,12 @@ export class DistributionContacts {
   private async write(workspaceId: string, input: unknown, id?: string, actor?:string) {
     const valid = contactSchema.safeParse(input)
     if (!valid.success) throw new ValidationError('Provide a name, valid email and bounded custom fields.')
-    if (id && !await this.db.prepare('SELECT id FROM distribution_contacts WHERE workspace_id=? AND id=?').bind(workspaceId,id).first()) throw new NotFoundError('This contact is not in your workspace.')
     const data=valid.data
     if(data.smsConsent && (!data.mobile || !this.sms || !actor))throw new ValidationError('SMS consent requires a mobile number.')
     const now=new Date().toISOString(), contactId=id ?? ulid()
     try {
-      if (id) await this.db.prepare('UPDATE distribution_contacts SET name=?,email=?,fields_json=?,updated_at=? WHERE id=? AND workspace_id=?').bind(data.name,data.email,JSON.stringify(data.fields),now,id,workspaceId).run()
+      if (id) await this.db.batch([...await excludeAddress(this.db, workspaceId, id, data.email),
+        this.db.prepare('UPDATE distribution_contacts SET name=?,email=?,fields_json=?,updated_at=? WHERE id=? AND workspace_id=?').bind(data.name,data.email,JSON.stringify(data.fields),now,id,workspaceId)])
       else {
         const result=await this.db.prepare(`INSERT INTO distribution_contacts(id,workspace_id,name,email,fields_json,created_at,updated_at)
           SELECT ?,?,?,?,?,?,? WHERE (SELECT count(*) FROM distribution_contacts WHERE workspace_id=?) < ?`).bind(contactId,workspaceId,data.name,data.email,JSON.stringify(data.fields),now,now,workspaceId,contactLimits.total).run()

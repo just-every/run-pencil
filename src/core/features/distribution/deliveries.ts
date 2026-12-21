@@ -1,4 +1,6 @@
-import { senderActive } from './eligibility'
+import type { Trust } from '../../../base/agent-door/types'
+import { invitationAuthority, type NewInvitation } from './invitation-jobs'
+import { currentRecipient, senderActive } from './eligibility'
 import { deliveryRetryAction } from '../sms'
 import { emailFirstQuestion } from '../../shared/emailFirstQuestion'
 import { formSettings } from '../../shared/hiddenFields'
@@ -13,13 +15,16 @@ import { ulid } from 'ulid'
 import { ConflictError, NotFoundError, ValidationError } from '../../shared/errors'
 import { nextSendingInstant, retryInstant } from './schedule'
 export const smsDeliveryMobile = "COALESCE(d.sms_mobile, (SELECT invitation.sms_mobile FROM mail_deliveries invitation WHERE invitation.participant_id=p.id AND invitation.kind='invitation'), p.sms_mobile_snapshot)"
-type Delivery = { senderLabel: string | null; refusalCode:number|null; currentMobile:string|null; smsConsented:number; channel:'email'|'sms'; mobile:string|null; id: string; participantId: string; revisionId: string; formSettingsJson: string | null; policySnapshotJson: string | null; kind: 'invitation' | 'reminder'; status: string; key: string; attempts: number; retryBase: number; firstAttempt: string | null; availableAt: string; workspaceId: string; email: string | null; token: string | null; optOutToken: string | null; title: string; timeZone: string; sendingWindowStart: string; sendingWindowEnd: string; eligible: number; reminderDelayHours: number }
+type Delivery = {
+  job: string | null; operation: string; sponsor: string; flowId: string; launchId: string
+  senderLabel: string | null; refusalCode:number|null; currentMobile:string|null; smsConsented:number; channel:'email'|'sms'; mobile:string|null; id: string; participantId: string; revisionId: string; formSettingsJson: string | null; policySnapshotJson: string | null; kind: 'invitation' | 'reminder'; status: string; key: string; attempts: number; retryBase: number; firstAttempt: string | null; availableAt: string; workspaceId: string; email: string | null; token: string | null; optOutToken: string | null; title: string; timeZone: string; sendingWindowStart: string; sendingWindowEnd: string; eligible: number; reminderDelayHours: number }
 /** Domain receipts only. The maintained sender must call prepare before any provider effect. */
 export class MailDeliveries {
-  constructor(private readonly db: D1Database) {}
+  constructor(private readonly db: D1Database, private readonly trust: () => Trust | null = () => null) {}
   private async read(id: string, now = new Date().toISOString()) {
     const collectorOpen=invitationCollectorAdmissionSql('p.launch_id','f.id',now)
-    return this.db.prepare(`SELECT (SELECT json_extract(row,'$.label') FROM agent_door_audit
+    return this.db.prepare(`SELECT json_extract(l.policy_json,'$.job') AS job, json_extract(l.policy_json,'$.agentOperation') AS operation,
+      l.actor_operator_id AS sponsor, l.id AS launchId, f.id AS flowId, (SELECT json_extract(row,'$.label') FROM agent_door_audit
       WHERE id=json_extract(l.policy_json,'$.agentOperation')) AS senderLabel, d.id, d.participant_id AS participantId, d.kind, d.status, COALESCE(json_extract(l.policy_json,'$.channel'),'email') AS channel, ${smsDeliveryMobile} AS mobile, c.mobile AS currentMobile, d.refusal_code AS refusalCode,
       (c.mobile IS NOT NULL AND c.sms_consent_at IS NOT NULL AND c.sms_stopped_at IS NULL AND c.mobile=c.sms_consent_mobile) AS smsConsented, d.idempotency_key AS key, d.attempts,
       (SELECT COALESCE(MAX(ordinal), 0) FROM mail_delivery_attempts WHERE delivery_id = d.id AND event = 'operator-retry') AS retryBase,
@@ -28,16 +33,17 @@ export class MailDeliveries {
       p.token, p.opt_out_token AS optOutToken, p.revision_id AS revisionId, r.form_settings_json AS formSettingsJson, r.policy_snapshot_json AS policySnapshotJson, r.title, CASE WHEN COALESCE(json_extract(l.policy_json,'$.channel'),'email')='sms' THEN COALESCE(c.time_zone, w.time_zone) ELSE w.time_zone END AS timeZone,
       w.sending_window_start AS sendingWindowStart, w.sending_window_end AS sendingWindowEnd,
       json_extract(l.policy_json, '$.reminderDelayHours') AS reminderDelayHours,
-      (${senderActive} AND c.id IS NOT NULL AND c.opted_out_at IS NULL AND (COALESCE((SELECT json_extract(policy_json,'$.channel') FROM invitation_launches WHERE id=p.launch_id),'email')!='sms' OR (c.mobile IS NOT NULL AND c.sms_consent_at IS NOT NULL AND c.sms_stopped_at IS NULL AND c.mobile=c.sms_consent_mobile)) AND p.token IS NOT NULL AND f.status IN ('open', 'closed') AND r.admission_closed_at IS NULL
+      (c.id IS NOT NULL AND c.opted_out_at IS NULL AND (COALESCE((SELECT json_extract(policy_json,'$.channel') FROM invitation_launches WHERE id=p.launch_id),'email')!='sms' OR (c.mobile IS NOT NULL AND c.sms_consent_at IS NOT NULL AND c.sms_stopped_at IS NULL AND c.mobile=c.sms_consent_mobile)) AND p.token IS NOT NULL AND f.status IN ('open', 'closed') AND r.admission_closed_at IS NULL
         AND (r.deadline_at IS NULL OR r.deadline_at > ?)
         AND ${collectorOpen.sql}
         AND (r.target_completed_responses IS NULL OR (SELECT count(*) FROM responses admitted WHERE admitted.revision_id = r.id AND ${admittedResponseSql('admitted')}) < r.target_completed_responses)
-        AND p.delivery_status != 'bounced' AND (d.kind = 'invitation' OR (p.delivery_status = 'sent' AND p.response_status != 'completed'))) AS eligible
+        AND p.delivery_status != 'bounced' AND (d.kind = 'invitation' OR (p.delivery_status = 'sent' AND p.response_status != 'completed'))
+        AND ${currentRecipient('r')} AND ${senderActive}) AS eligible
       FROM mail_deliveries d JOIN invitation_participants p ON p.id = d.participant_id JOIN invitation_launches l ON l.id = p.launch_id JOIN workspaces w ON w.id = p.workspace_id
       JOIN flow_revisions r ON r.id = p.revision_id JOIN flows f ON f.id = r.flow_id
       LEFT JOIN distribution_contacts c ON c.id = p.contact_id WHERE d.id = ?`).bind(now, ...collectorOpen.params, id).first<Delivery>()
   }
-  async prepare(id: string, origin: string, now = new Date().toISOString()) {
+  async prepare(id: string, origin: string, now = new Date().toISOString(), request?: NewInvitation) {
     const delivery = await this.read(id, now)
     if (!delivery || delivery.status !== 'pending' || delivery.availableAt > now) return null
     // A delayed queue wakeup cannot extend the budget. Recheck the same
@@ -63,6 +69,15 @@ export class MailDeliveries {
       const next = nextSendingInstant(now, delivery)
       if (next > now) { await this.db.prepare("UPDATE mail_deliveries SET available_at = ?, updated_at = ? WHERE id = ? AND status = 'pending'").bind(next, now, id).run(); return null }
     }
+    const authority = delivery.job ? await invitationAuthority(this.db, this.trust, delivery.operation, delivery.flowId,
+      delivery.revisionId, delivery.sponsor, request, delivery) : null
+    if (delivery.job && !authority) {
+      // A simultaneous timer must not cancel a call still executing at the door.
+      await this.db.prepare(`UPDATE mail_deliveries SET status='cancelled', reason='Invitation authority unavailable.',updated_at=?
+        WHERE id=? AND status='pending' AND NOT EXISTS(SELECT 1 FROM agent_door_calls
+          WHERE decision_id=? AND state IN ('running','pending'))`).bind(now, id, delivery.operation).run()
+      return null
+    }
     let message: ReturnType<typeof participantInvitation> | undefined
     try {
       const repository = new FlowRepository(createDatabase(this.db), this.db)
@@ -70,7 +85,7 @@ export class MailDeliveries {
         readNotificationBrand(this.db, delivery.workspaceId),
         repository.getRevisionGraph(delivery.revisionId),
       ])
-      const embedded = emailFirstQuestion({
+      const embedded = delivery.job ? undefined : emailFirstQuestion({
         steps: publicSteps(graph.steps), choices: publicChoices(graph.steps, graph.choices), branchRules: publicRules(graph.rules),
         formSettings: formSettings(delivery.formSettingsJson), branchSelection: revisionBranchSelection(delivery.policySnapshotJson),
       })
@@ -90,16 +105,19 @@ export class MailDeliveries {
           AND (EXISTS (SELECT 1 FROM mail_delivery_attempts WHERE delivery_id = mail_deliveries.id AND event = 'operator-retry' AND ordinal = mail_deliveries.attempts)
             OR first_attempt_at IS NULL OR ? <= strftime('%Y-%m-%dT%H:%M:%fZ', first_attempt_at, '+1 hour'))
           AND attempts - (SELECT COALESCE(MAX(ordinal), 0) FROM mail_delivery_attempts WHERE delivery_id = mail_deliveries.id AND event = 'operator-retry') < 6
+          ${authority ? 'AND ' + authority.sql : ''}
           AND EXISTS (
           SELECT 1 FROM invitation_participants p JOIN distribution_contacts c ON c.id = p.contact_id
           JOIN invitation_launches l ON l.id=p.launch_id
-          JOIN flow_revisions r ON r.id = p.revision_id JOIN flows f ON f.id = r.flow_id WHERE p.id = mail_deliveries.participant_id AND ${senderActive}
+          JOIN flow_revisions r ON r.id = p.revision_id JOIN flows f ON f.id = r.flow_id WHERE p.id = mail_deliveries.participant_id
+          AND l.id=? AND p.email_snapshot IS ? AND p.token=?
           AND c.opted_out_at IS NULL AND (COALESCE((SELECT json_extract(policy_json,'$.channel') FROM invitation_launches WHERE id=p.launch_id),'email')!='sms' OR (c.mobile IS NOT NULL AND c.sms_consent_at IS NOT NULL AND c.sms_stopped_at IS NULL AND c.mobile=c.sms_consent_mobile AND c.mobile=COALESCE(mail_deliveries.sms_mobile, (SELECT invitation.sms_mobile FROM mail_deliveries invitation WHERE invitation.participant_id=p.id AND invitation.kind='invitation'), p.sms_mobile_snapshot))) AND p.token IS NOT NULL AND f.status IN ('open', 'closed') AND r.admission_closed_at IS NULL
           AND (r.deadline_at IS NULL OR r.deadline_at > ?)
           AND ${collectorOpen.sql}
           AND (r.target_completed_responses IS NULL OR (SELECT count(*) FROM responses admitted WHERE admitted.revision_id = r.id AND ${admittedResponseSql('admitted')}) < r.target_completed_responses) AND p.delivery_status != 'bounced'
-          AND (mail_deliveries.kind = 'invitation' OR (p.delivery_status = 'sent' AND p.response_status != 'completed')))`)
-        .bind(now, now, now, now, id, delivery.attempts, now, now, now, ...collectorOpen.params),
+          AND (mail_deliveries.kind = 'invitation' OR (p.delivery_status = 'sent' AND p.response_status != 'completed'))
+          AND ${currentRecipient('r')} AND ${senderActive})`)
+        .bind(now, now, now, now, id, delivery.attempts, now, now, ...(authority?.values ?? []), delivery.launchId, delivery.email, delivery.token, now, ...collectorOpen.params),
       this.db.prepare(`INSERT INTO mail_delivery_attempts (id, delivery_id, ordinal, event, created_at)
         SELECT ?, id, attempts, 'started', ? FROM mail_deliveries WHERE id = ? AND status = 'sending' AND attempts = ? AND last_attempt_at = ?
         AND NOT EXISTS (SELECT 1 FROM mail_delivery_attempts WHERE delivery_id = ? AND ordinal = ? AND event = 'started')`)
@@ -119,7 +137,7 @@ export class MailDeliveries {
     const retry = outcome.kind === 'transient' && delivery.firstAttempt ? retryInstant(delivery.firstAttempt, ordinal - delivery.retryBase) : null
     const canRetry = retry !== null && Date.parse(now) <= Date.parse(delivery.firstAttempt!) + 3600_000
     const status = outcome.kind === 'sent' ? 'sent' : outcome.kind === 'unknown' ? 'unknown' : canRetry ? 'pending' : 'failed'
-    const reason = 'reason' in outcome ? outcome.reason.slice(0, 1000) : null
+    const reason = 'reason' in outcome ? delivery.job ? 'Invitation mail outcome: ' + outcome.kind : outcome.reason.slice(0, 1000) : null
     const receipt = ulid()
     await this.db.batch([
       this.db.prepare(`INSERT INTO mail_delivery_attempts (id, delivery_id, ordinal, event, reason, provider_id, created_at)
@@ -131,6 +149,7 @@ export class MailDeliveries {
         AND EXISTS (SELECT 1 FROM mail_delivery_attempts WHERE id = ?)`).bind(outcome.kind === 'bounced' ? 'bounced' : status, delivery.participantId, status, delivery.kind, outcome.kind, receipt),
       this.db.prepare(`INSERT OR IGNORE INTO mail_deliveries (id, participant_id, kind, status, idempotency_key, available_at, created_at, updated_at)
         SELECT ?, p.id, 'reminder', 'pending', ?, ?, ?, ? FROM invitation_participants p WHERE p.id = ? AND p.response_status != 'completed'
+        AND coalesce((SELECT json_extract(policy_json,'$.reminder') FROM invitation_launches WHERE id=p.launch_id),1)=1
         AND ? = 'sent' AND ? = 'invitation' AND EXISTS (SELECT 1 FROM mail_delivery_attempts WHERE id = ?)`)
         .bind(ulid(), `reminder:${delivery.participantId}`, new Date(Date.parse(now) + delivery.reminderDelayHours * 3600_000).toISOString(), now, now, delivery.participantId, status, delivery.kind, receipt),
     ])

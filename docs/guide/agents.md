@@ -109,6 +109,17 @@ For one authorized contact with `canInvite`, call `pencil.flows.invite` with tho
 - `canInvite` identifies contacts eligible for a new invitation. `canRemind` identifies pending reminders still eligible under consent and admission rules. Delivery also observes sending hours.
 - `needsReply` counts permitted feedback follow-ups assigned to your sponsor that are still open, within the deadline and available for a proposal. An invitation or a low score alone gives no permission for a reply.
 
+### Invite someone new
+
+First confirm the company has permission to send this particular invitation. Use the current published revision of an open form without contact prefill. Keep the address only in the private recipient input. Never put it in a key, reference, form title or question.
+
+1. Generate two independent random UUIDs (lowercase v4). Keep one as the job `reference` and one as the `idempotency_key`. With `pencil.audience.write`, call `pencil.flows.invite` with `flowId`, `revisionId`, `expected_revision` equal to that revision, the key and `recipient` containing `email`, `authorized: true`, `reference` and `reminder`. Choose `false` unless one scheduled reminder is also authorized. Omit contact IDs and versions.
+2. The external policy counts one **new** counterparty. If held, check the reference and reminder choice at `/agents` against the company's authorization before approving. No contact is created while waiting. Pencil trims spaces and compares email without case. A match, prior exclusion, stale publication or reused reference can prevent enrollment. Never vary spelling or retry a refusal as another contact. Check existing records in Audience.
+3. Recover a lost receipt with the identical call. With `pencil.audience.read`, pass just `flowId`, `revisionId` and `reference` to `pencil.flows.audience`. Check `delivery`, `reminder` and `progress` separately. For `unknown` reconcile the provider outcome before taking any further action. An opt-out stops later mail. An unfinished job reveals no private save. Erasure removes the association.
+4. For `completed`, use the same selection plus one to six published `questionIds` with `pencil.flows.response_context`. This requires both audience read and sensitive `pencil.responses.read`. The reference selects only that invitation's released response. Anyone holding a forwarded link could have submitted it. Never infer identity or permission from the match. Only explicit feedback follow-up consent can permit later agent outreach.
+
+Keep the same company, sponsor, agent, specialist, client, form and revision. A Business manager can renew short-lived access. Other clients must keep the original consent. The reference carries no authority. Pencil stores a native contact named “Invited recipient” with empty custom fields. The invitation adds no answer values, tracking parameters or external integration. A separate voluntary reminder request still replaces a scheduled reminder.
+
 ## Find requests for help in a cancellation survey
 
 Ask about paying status, the reason for leaving, the request for help and permission to email in **separate questions**. Use an optional **Feedback follow-up by email** consent question for the last one. A “Paying” selection is a self-report. Check [recorded payments](#check-recorded-payments) separately for form totals. Those totals cannot verify a particular respondent’s account.
@@ -223,7 +234,7 @@ Use the summary once. It spans all pages. For individual queue records keep the 
 
 ## Follow up on one request for help
 
-Start an item from a released response or set an NPS, CSAT or CES follow-up rule for future work. Ask the optional **Feedback follow-up by email** consent question (`feedback_follow_up`). Only a released response to an email invitation with that explicit permission qualifies. Use `pencil.audience.read` to inspect it and `pencil.audience.write` to request mail or close it. No tool takes an address, recipient list, answer text or custom message.
+Start an item from a released response or set an NPS, CSAT or CES follow-up rule for future work. Ask the optional **Feedback follow-up by email** consent question (`feedback_follow_up`). Only a released response to an email invitation with that explicit permission qualifies. Use `pencil.audience.read` to inspect it and `pencil.audience.write` to request mail or close it. Follow-up tools accept no address, recipient list, answer text or custom message.
 
 Pencil counts one known recipient against the company's `external` rules. The door checks per-call and UTC daily limits when it authorizes the work. A request over a threshold takes the next applicable rule. Dispatch uses that reservation once.
 
@@ -256,6 +267,6 @@ To reverse assignments or rule changes, restore the previous assignee (null for 
 
 ## Access and limits
 
-Contacts are configured in Pencil. This door does not offer private contact details, consent changes, unrestricted ledger exports, analysis generation, tasks, payment processing, connection credentials, imports, device operations or installation management. Those features keep their existing native interfaces. Team reconciliation and local agent credentials are not offered. Unknown or inactive native sponsors are refused; promoting someone locally does not make them a company policy editor.
+Apart from the one new invitation above, contacts are configured in Pencil. This door does not offer private contact details, consent changes, unrestricted ledger exports, analysis generation, tasks, payment processing, connection credentials, imports, device operations or installation management. Those features keep their existing native interfaces. Team reconciliation and local agent credentials are not offered. Unknown or inactive native sponsors are refused; promoting someone locally does not make them a company policy editor.
 
 The declared capabilities are tools, policy, pause, audit, idempotency and form resources. MCP events, resource subscriptions and specialist prompt retrieval are undeclared and refused. Invitations and follow-ups use the configured mail adapter and may incur the provider’s usual charges. The tool registers no cost estimate and reserves no spend. Backups retain private activity history but exclude signed bindings, live policy, pending approvals and executable receipts; a restored installation must be linked and authorized again.

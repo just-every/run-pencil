@@ -95,6 +95,7 @@
         "external"
       ],
       "clauses": [
+        "AUD-001",
         "AUD-004",
         "AUD-005",
         "AUD-006",
