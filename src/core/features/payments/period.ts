@@ -144,9 +144,22 @@ export async function readPeriod(db: D1Database, secret: string, input: {
   const extra = input.rows ? { rows } : {}
   if (candidates.length > periodBudget) {
     const last = consumed.at(-1)!
+    let epoch = cursor?.epoch ?? clock.epoch
+    if (!epoch) {
+      // A store with no change yet has no clock, and a restored clock has an
+      // empty epoch. Give it a random one before sealing, so no continuation
+      // carries an empty epoch that a later restore would reproduce. Only a
+      // store already holding a full part of movements gets here.
+      const minted = await db.batch([
+        db.prepare(`INSERT INTO payment_period_clock(singleton, generation, epoch) VALUES (1, ?, lower(hex(randomblob(16))))
+          ON CONFLICT(singleton) DO UPDATE SET epoch=excluded.epoch WHERE payment_period_clock.epoch=''`).bind(clock.generation),
+        db.prepare('SELECT epoch FROM payment_period_clock WHERE singleton=1'),
+      ])
+      epoch = (minted[1].results[0] as { epoch: string }).epoch
+    }
     const next = await sealCursor({
       kind: 'payment-period-v1', workspaceId, principal, selection: bound,
-      generation: cursor?.generation ?? clock.generation, epoch: cursor?.epoch ?? clock.epoch,
+      generation: cursor?.generation ?? clock.generation, epoch,
       expires: cursor?.expires ?? Date.now() + lifetimeMs, at: last.at, id: last.id, sums,
     } satisfies Cursor, key)
     return { status: 'partial', selection, window: { ...window, timezone: 'UTC' }, next, ...extra }

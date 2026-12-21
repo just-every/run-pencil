@@ -16,12 +16,13 @@ export type Site = { repository: DocsRepository; sections: DocsSection[]; pages:
 /** An absolute path on the build machine (a home or temp directory) must never reach a published page. */
 export const absolutePath = /(?<![\w.@~-])\/(?:Users|home|private|tmp|var\/folders|root)\/[^\s"'`\\]*/g;
 
-/** The repository's GitHub URL and the branch its links name. */
+/** The repository's GitHub URL, the branch edits go to and the release tag its file links name. */
 export function readRepository(root: string): DocsRepository {
-  const { repository } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  const { repository, version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  if (typeof version !== 'string' || !version) throw new Error('package.json has no version for the docs links');
   if (typeof repository?.url !== 'string' || !repository.url) throw new Error('package.json has no repository.url for the docs links');
   // package.json's repository.url is the GitHub web address; a trailing .git (a clone URL) is dropped so page links work either way.
-  return { url: repository.url.replace(/\.git$/, ''), branch: 'main' };
+  return { url: repository.url.replace(/\.git$/, ''), branch: 'main', release: `v${version}` };
 }
 
 export const pathKind = (root: string) => (path: string): PathKind => {

@@ -1,7 +1,8 @@
 // The shapes the docs virtual modules export (src/core/features/docs/build/plugin.ts) and the docs components read.
 
 /** The public repository the pages link to for anything unpublished, and for "Edit this page". */
-export type DocsRepository = { url: string; branch: string };
+/** `branch` takes edits; `release` is the tag this build's links to other repository files name. */
+export type DocsRepository = { url: string; branch: string; release: string };
 
 /** One h2 or h3 of a page, for its contents list. */
 export type DocsTocEntry = { depth: 2 | 3; id: string; text: string };

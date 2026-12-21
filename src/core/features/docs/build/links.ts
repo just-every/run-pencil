@@ -1,14 +1,15 @@
 import { posix } from 'node:path';
 
 // Link rules for Markdown rendered on the site. A link to a published file becomes its /docs page; a link to any other
-// file or directory in the repository goes to GitHub; external links stay. Anything else is a problem the build reports.
+// file or directory in the repository goes to GitHub at this release's tag, so an installed copy never reads newer
+// text; external links stay. Anything else is a problem the build reports.
 
 export type PathKind = 'file' | 'directory' | null;
 
 export type LinkContext = {
   /** The repository path of the Markdown file being rendered. */
   source: string;
-  repository: { url: string; branch: string };
+  repository: { url: string; release: string };
   /** Published Markdown sources and their site hrefs. */
   published: ReadonlyMap<string, string>;
   /** Whether a repository path is a file, a directory or missing. */
@@ -53,8 +54,8 @@ export function rewriteHref(href: string, context: LinkContext): HrefResult {
   if (hash && !path.endsWith('.md')) return { problem: `${href} (an anchor can only point into a Markdown file)` };
   const site = context.published.get(path);
   if (site !== undefined) return { href: site + suffix, anchor };
-  const { url, branch } = context.repository;
-  return { href: `${url}/${kind === 'directory' ? 'tree' : 'blob'}/${branch}/${path}${suffix}`, anchor };
+  const { url, release } = context.repository;
+  return { href: `${url}/${kind === 'directory' ? 'tree' : 'blob'}/${release}/${path}${suffix}`, anchor };
 }
 
 /** Images may come only from docs/media, by a path relative to the Markdown file, with alt text. */

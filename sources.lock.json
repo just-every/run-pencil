@@ -853,7 +853,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "9189f9d5a771d6242004905fdf1d0209f6a8634970f0656a4376789f465b9959",
+      "sha256": "c2a0c2db045316cbd1f646923832fdbfd2855a2dfa3635b8404031bd344eb4d5",
       "executable": false
     },
     "CLAIMS.md": {
@@ -1033,7 +1033,7 @@
       "executable": false
     },
     "docs/guide/agents.md": {
-      "sha256": "41fbff53631f50d5b0eef97e17362f209ce62df93db96a827c44594a0fc0ca16",
+      "sha256": "0c5850f20f7a88ecb9137a59b44d14070c832c2ff998b85f1e7c22ecbb5a6dc4",
       "executable": false
     },
     "docs/guide/analysis.md": {
@@ -1525,11 +1525,11 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "54bd8a10c303e4127ff210178589db2838108f83bc39f0f6c00e5888d5370675",
+      "sha256": "e7d599bd4ae23404d49eb1bb3fd65739137b1f20d9bc23fcb09107fdb6a3ec44",
       "executable": false
     },
     "package.json": {
-      "sha256": "9e50ea8e870f4165ab0a1d378bdff2aab73e897dde61d80f9ee6a2306da88fb1",
+      "sha256": "782e918be225a6edaf5d1f9491616e12b8943e5581b8381bce00d6b3d2bac947",
       "executable": false
     },
     "playwright.admission.config.ts": {
@@ -1585,11 +1585,11 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "0e82e306687e908a992c1490474d75328be1098350ddb80b82c6c43505f1dd3a",
+      "sha256": "7e91c9a474febd77db8cc54ffa54a42dc84072815f8624036680ced30834a75c",
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "43c841b3178ee941fa92b04e06971c568bcbe46b214199de08a7382174dad3f9",
+      "sha256": "cc9847dca459e0ea6a2d77a576e1767901d75c65fcf01fbd010059842be28f13",
       "executable": false
     },
     "rer-project.json": {
@@ -2669,7 +2669,7 @@
       "executable": false
     },
     "scripts/release-upgrade-inputs.mjs": {
-      "sha256": "68f2df531f9beff4514ca6ba44f8316163ac750b12e6ba6708509d83a0e28872",
+      "sha256": "8f5f397e9b3b4f733a1969ba4cd0d0f47aea22fcd9295fb6ca9f89790a7e5d7e",
       "executable": false
     },
     "scripts/response-context-undo.check.mjs": {
@@ -2761,7 +2761,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "508a5f113cec6d87946f3a6977ebf034b75fdeaf281936f2f210626e8b7a2f00",
+      "sha256": "b0eb027eab34790dddeeabda0ef6f73908dc15708b91357204e5bf9960a2338f",
       "executable": false
     },
     "src/agent-door/audience-tools.ts": {
@@ -2777,7 +2777,7 @@
       "executable": false
     },
     "src/agent-door/index.ts": {
-      "sha256": "4c79db350a95e266b13703fded5c36d6e803088dd27ac0addcdd1044583845b1",
+      "sha256": "b24cfe403a596731ce47724477c887227a37dc1183e8dc8ef7cff7109a56269b",
       "executable": false
     },
     "src/agent-door/payment-attempt.ts": {
@@ -6073,7 +6073,7 @@
       "executable": false
     },
     "src/core/features/docs/build/links.ts": {
-      "sha256": "cb6b06320a69493c18d8eadf2813640464deeeb1027abdca1c12cb73975e881b",
+      "sha256": "d99835fe46391761175439496f8f54a99718af63eb98049227d215833e2e3a88",
       "executable": false
     },
     "src/core/features/docs/build/manifest.ts": {
@@ -6089,7 +6089,7 @@
       "executable": false
     },
     "src/core/features/docs/build/site.ts": {
-      "sha256": "140465ca3d6f49b3e8c2e5bbae15fd170931a59d400129d69fbbaff2944f8354",
+      "sha256": "a08574d04d56e8c4cd6224afbddd603105f8d068390eac56f277a35de8436f44",
       "executable": false
     },
     "src/core/features/docs/build/slug.ts": {
@@ -6177,7 +6177,7 @@
       "executable": false
     },
     "src/core/features/docs/types.ts": {
-      "sha256": "be169ff0a609db734b00e6d81896f60845c31ac5191b2d2b1eddd201310fe70f",
+      "sha256": "72fcbd6d75440edc1100b46a6108ab2158e63562ec80831811b4495a3cc8f6d2",
       "executable": false
     },
     "src/core/features/docs/useCurrentDocs.ts": {
@@ -7177,7 +7177,7 @@
       "executable": false
     },
     "src/core/features/payments/period.ts": {
-      "sha256": "7100b410e267d391921f8ee01e7d3606e30769caf09a252a16215dd318db6961",
+      "sha256": "0995cd394dddb0e90785ad2f49ef977aec1a278dc849381cfee2b284eeee6b35",
       "executable": false
     },
     "src/core/features/payments/refund-reconcile.ts": {

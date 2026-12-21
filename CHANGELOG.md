@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.7.34 — 2026-12-21
+
+A current owner can read the money Pencil recorded for one published form in a whole UTC day or month, natively under Payments and through signed MCP pencil.flows.payment_period under the separate sensitive pencil.movements.read grant: captures, refunds including those of orders placed before the period, refund reversals, unclassified adjustments and recorded net, with unknown modes, last-change-dated history and excluded test or imported movements kept apart. The native view lists the ledger and exports a matching CSV once every part is read. The owner's Compare with Stripe now checks each linked payment intent in both directions and refuses incomplete Stripe pages, so equal totals for different orders show as differences. An operator independently authorized for the records can prepare a private reconciliation before Resume with existing access only; Resume, revocation and withdrawal stay with the owner and approvals with their approvers. The README explains both payment reads and links the guide at this release, the door names the guide for the installed version, and the installed docs link other repository files at this release.
+
+Recorded movements only, never settlement, revenue, payout, fees or tax. Test mode is simulated. Erased orders leave no movements. Pre-ledger rows are dated by their last change. The comparison is a linked subset judged by current Stripe status and refuses windows over 2,000 recorded movements or 1,000 objects per Stripe list. Existing pencil.payments.read and pencil.orders.read grants gain nothing; no grant changes automatically.
+
+Pause agents, timers, checkout and return paths, form writers and webhook delivery, drain requests and back up D1, R2, private settings and the migration ledger. Apply 0092_payment_period.sql after 0091 before switching the Worker, client and archive tooling together. Refresh discovery, then enable pencil.movements.read separately only for approved managers. For undo, pause and drain again, revoke the scope and outstanding consent, reject pending period approvals, discard partial exports and restore only v0.7.33 on the same stores. Keep 0092, its indexes and triggers, matching archive tools, payment evidence, erasures and decisions. Do not rely on the v0.7.33 total-only Stripe reconciliation. Never rewind data, refund or replay payments or messages.
+
 ## 0.7.33 — 2026-12-21
 
 Buyers can share a private payment support code from a verified return or original receipt. A current owner or a signed manager with the separate sensitive pencil.orders.read grant can check that exact attempt. The code grants no access. Never request links, infer identity or treat a status as permission to contact or collect.
