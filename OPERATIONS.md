@@ -57,7 +57,7 @@ Restore application commit `6c48781391cf853b429f3e1d9847978f6dd7bb26` on the sam
 
 ## Withdraw reminder recovery
 
-Apply `0087_reminder_recovery.sql` after 0086 with writers stopped. It adds nullable timing and manager fields and guards for revocation and withdrawal. It leaves earlier rejections terminal and queues nothing. Use `pnpm run build` then `pnpm test reminder-recovery.emitted resume-reminders.emitted invitation-jobs.emitted --maxWorkers=1` for the signed local journeys. See the [manager procedure](docs/guide/agents.md#help-someone-finish-a-form-or-checkout).
+Apply `0087_reminder_recovery.sql` after 0086 with writers stopped. It adds nullable timing and manager fields and guards for revocation and withdrawal. It cancels previously queued voluntary reminders because their original pairing cannot be verified. Review outstanding work before upgrading. Earlier rejections remain terminal. It queues nothing. Check historical suppressions independently for addresses erased before 0086. Use `pnpm run build` then `pnpm test reminder-recovery.emitted resume-reminders.emitted invitation-jobs.emitted --maxWorkers=1` for the signed local journeys. See the [manager procedure](docs/guide/agents.md#help-someone-finish-a-form-or-checkout).
 
 Pencil records a confirmed rate limit as a rejected attempt with reason `rate_limited` for compatibility with 0085. The door reports `rate_limited` and the earliest possible `retryAt`. HTTP Retry-After accepts delay seconds or a GMT date. Without a header Pencil waits one minute. An invalid or overflowing value disables recovery. A deadline at or after expiry leaves no recovery window. No backoff extends consent. A lost acknowledgement or interrupted claim remains unknown even if mail never left the Worker.
 
@@ -72,7 +72,7 @@ SELECT count(*) FROM resume_reminders
 WHERE delivery IN ('requested','queued') OR retry_at IS NOT NULL;
 ```
 
-Verify zero. Restore only the previous application over the same stores. Retain 0087 and the newer archive tools, original saves and orders, exclusions, opt-outs, erasures, decisions, audit and attempt history. Keep accepted and unknown outcomes intact. Never rewind a snapshot, retry an unknown, reinstate a replaced invitation reminder or replay a send. Review unrelated queues before resuming timers. A later upgrade cannot reopen the closed requests.
+Verify zero. Restore only the previous application over the same stores. Retain 0087 and the newer archive tools, original saves and orders, exclusions, opt-outs, erasures, decisions, audit and attempt history. Keep accepted and unknown outcomes intact. Never rewind a snapshot, retry an unknown, reinstate a replaced invitation reminder or replay a send. Review unrelated queues before resuming timers. Keep address changes, deletions and erasures on a Worker that maintains the 0086 exclusion list. A later upgrade cannot reopen the closed requests. Before switching forward again, drain or close any new voluntary reminders queued under v0.7.28. The new timer refuses a queue without a recorded manager pairing.
 
 ## Withdraw requested reminders
 

@@ -1,48 +1,30 @@
 {
-  "version": "0.7.28",
-  "previousVersion": "0.7.27",
+  "version": "0.7.29",
+  "previousVersion": "0.7.28",
   "date": "2026-12-21",
   "contractChanges": {
-    "AUD-004": {
+    "DIST-004": {
       "change": "changed",
-      "summary": "Enroll a new recipient under external policy.",
-      "was": "Agents needed a contact ID.",
-      "now": "An explicitly authorized mailbox must be new and pass the exclusion check."
+      "summary": "Recover one requested reminder after a confirmed rate limit.",
+      "was": "All refused attempts were terminal.",
+      "now": "Only a confirmed rate limit allows a new decision after backoff. Unknown, accepted and other rejected attempts remain terminal."
     },
-    "AUD-005": {
+    "PART-002": {
       "change": "changed",
-      "summary": "Track one invitation.",
-      "was": "Launches used a command key.",
-      "now": "An opaque reference also identifies one job within its original delegation and publication."
-    },
-    "AUD-006": {
-      "change": "changed",
-      "summary": "Recheck the original authority.",
-      "was": "Delivery checked eligibility and opt-out.",
-      "now": "A changed contact, publication, pairing or loss of sponsor or original permission stops new-recipient mail."
-    },
-    "DIST-003": {
-      "change": "changed",
-      "summary": "Invite without contact prefill.",
-      "was": "Agents could invite existing contacts.",
-      "now": "Agents can invite a new counterparty with a separate reminder choice and read the outcome."
-    },
-    "RESP-005": {
-      "change": "changed",
-      "summary": "Explain invitation matching.",
-      "was": "The disclosure described agent access to selected answers.",
-      "now": "It also explains that agents can match released responses to invitations and that links can be forwarded."
+      "summary": "Keep the original save or checkout and deadline.",
+      "was": "A requested reminder had a single mail attempt.",
+      "now": "The same authorized manager may resubmit the same link to the original mailbox before expiry after a confirmed rate refusal."
     }
   },
   "proseChanges": [],
   "extensionPointChanges": [],
   "migrations": [
     {
-      "id": "0086_invitation_jobs.sql",
-      "buyerSteps": "Apply 0086_invitation_jobs.sql before starting the Worker. Check prior exclusions separately because Pencil cannot reconstruct addresses erased before this upgrade."
+      "id": "0087_reminder_recovery.sql",
+      "buyerSteps": "Pause writers and timers and apply 0087_reminder_recovery.sql after 0086. Earlier queued voluntary reminders are cancelled because their pairing cannot be verified. Older rejections stay final. Check exclusions for addresses erased before 0086 separately."
     }
   ],
   "breaking": false,
-  "publicReleaseNotes": "A sponsored agent can invite one authorized new recipient to an open form and follow the invitation through a completed response. The company’s external policy applies to a new counterparty. Choose a scheduled reminder only with separate permission. Use pencil.flows.invite with pencil.audience.write, a private recipient and a random reference. Check delivery and completion with pencil.flows.audience and pencil.audience.read. Add pencil.responses.read to select released answers by reference with pencil.flows.response_context. A match establishes neither identity nor permission for later contact.",
-  "agentUpdateInstructions": "Apply 0086_invitation_jobs.sql before starting the Worker. Check prior exclusions separately because Pencil cannot reconstruct addresses erased before this upgrade. For same-store return to v0.7.27, follow OPERATIONS.md to stop writers, revoke authority and cancel pending deliveries. Keep 0086, the stores, exclusions and updated archive tools. Keep contact changes and erasures on migration-aware code. Never replay an uncertain attempt."
+  "publicReleaseNotes": "An authorized manager can recover a requested reminder for a saved form or pending checkout after the mail service confirms a rate limit. The respondent must have asked separately for one reminder. Read pencil.flows.resume_requests again at retryAt and before expiresAt. Only a fresh review allows pencil.flows.send_resume_reminder with a new key. The timer checks authority, consent and the original destination again. Never retry accepted, unknown or permanently rejected mail.",
+  "agentUpdateInstructions": "Pause writers and timers and apply 0087_reminder_recovery.sql after 0086. Earlier queued voluntary reminders are cancelled because their pairing cannot be verified. Older rejections stay final. Check exclusions for addresses erased before 0086 separately. Before returning to v0.7.28 on the same stores, follow OPERATIONS.md to close outstanding requests. Retain 0087, updated archive tools, exclusions, privacy changes and attempt history. Never rewind or replay mail."
 }

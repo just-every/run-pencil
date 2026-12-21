@@ -71,6 +71,8 @@ Replies to your emails are not read. Pencil does not receive inbound mail, so a 
 
 ## When an email does not go through
 
+These queue controls apply to invitations and their scheduled reminders. A [requested private reminder](#request-one-private-reminder) has no automatic retry or duplicate-risk override. Only a confirmed rate limit allows the [manager to try again](agents.md#help-someone-finish-a-form-or-checkout).
+
 A message waits as pending, then becomes sent, failed or unknown. It is cancelled instead if the person has opted out or the flow has closed since you queued it.
 
 - **A rate-limit reply from the provider** is retried automatically, up to five times within an hour of the first attempt. If the provider is still limiting after that, the message is marked failed.

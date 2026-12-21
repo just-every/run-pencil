@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.7.29 — 2026-12-21
+
+An authorized manager can recover a requested reminder for a saved form or pending checkout after the mail service confirms a rate limit. The respondent must have asked separately for one reminder.
+
+Read pencil.flows.resume_requests again at retryAt and before expiresAt. Only a fresh review allows pencil.flows.send_resume_reminder with a new key. The timer checks authority, consent and the original destination again. Never retry accepted, unknown or permanently rejected mail.
+
+Pause writers and timers and apply 0087_reminder_recovery.sql after 0086. Earlier queued voluntary reminders are cancelled because their pairing cannot be verified. Older rejections stay final. Check exclusions for addresses erased before 0086 separately. Before returning to v0.7.28 on the same stores, follow OPERATIONS.md to close outstanding requests. Retain 0087, updated archive tools, exclusions, privacy changes and attempt history. Never rewind or replay mail.
+
 ## 0.7.28 — 2026-12-21
 
 A sponsored agent can invite one authorized new recipient to an open form and follow the invitation through a completed response. The company’s external policy applies to a new counterparty. Choose a scheduled reminder only with separate permission.

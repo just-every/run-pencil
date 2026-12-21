@@ -4,6 +4,11 @@ ALTER TABLE resume_reminders ADD COLUMN retry_at TEXT;
 ALTER TABLE resume_reminders ADD COLUMN manager_scope TEXT;
 ALTER TABLE resume_reminders ADD COLUMN first_operation TEXT;
 
+-- Earlier queued decisions cannot prove the pairing that authorized them.
+-- Never adopt one under the manager present at the next timer tick.
+UPDATE resume_reminders SET delivery='cancelled',reason='unbound_authority',
+  due_at=NULL,version=version+1 WHERE delivery='queued';
+
 -- A later envelope can omit a revocation. End both waiting and requeued
 -- work, including a refusal that arrives after the revocation.
 CREATE TRIGGER resume_reminder_revoked AFTER UPDATE OF envelope ON agent_door_state

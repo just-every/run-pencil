@@ -255,7 +255,7 @@ const nul = { type: 'null' };
 const captured = { local_mail_outbox: ['message_json'], rer_mail_development_outbox: ['message'], rer_ai_development_outbox: ['record'] };
 export const exclusions = {
   // Preserve delivery facts, never the link to a live agent admission.
-  resume_reminders: { token_hash: nul, operation: nul, sponsor_id: nul, manager_scope: nul, first_operation: nul },
+  resume_reminders: { token_hash: nul, retry_at: nul, operation: nul, sponsor_id: nul, manager_scope: nul, first_operation: nul },
   submission_workflows: { reply_operation: nul },
   chat_form_links: {armed:{type:'integer',value:'0'}},
   answer_alert_deliveries: { armed: {type:'integer',value:'0'} },

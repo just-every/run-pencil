@@ -33,6 +33,10 @@ const proposal = (item: Item, version: number) => ({
   ...(item.retryAt ? { retryAt: item.retryAt } : {}),
 })
 export type ReminderReview = ReturnType<typeof proposal>
+// Bind both links and the exact private target from the first submission.
+// Only the bearer hash is persisted. Recheck these inputs in the final claim.
+const continuation = `json_array(p.id,p.email_snapshot,p.token,p.opt_out_token,sv.delivery_id,sv.token_hash,
+  pay.checkout_session_id,pay.checkout_url,pay.return_token_hash)`
 const pending = "id=? AND operation IS ? AND delivery='queued'"
 
 export class ResumeReminders extends ResumeRequests {
@@ -115,7 +119,7 @@ export class ResumeReminders extends ResumeRequests {
   private async dispatch(id: string, operation: string) {
     const row = await this.db.prepare(`SELECT ${projection},r.workspace_id AS workspaceId,
       json_extract(l.policy_json,'$.job') AS job,json_extract(l.policy_json,'$.agentOperation') AS launchOperation,
-      l.id AS launchId,l.actor_operator_id AS inviter,coalesce(sv.delivery_id,pay.checkout_session_id) AS continuation,
+      l.id AS launchId,l.actor_operator_id AS inviter,${continuation} AS continuation,
       p.email_snapshot AS address,p.opt_out_token AS optOut,f.slug,
       r.sponsor_id AS sponsor,ws.time_zone AS timeZone,ws.sending_window_start AS sendingWindowStart,ws.sending_window_end AS sendingWindowEnd
       ${rows} JOIN workspaces ws ON ws.id=r.workspace_id WHERE r.id=? AND r.delivery='queued' AND r.operation=?`)
@@ -155,20 +159,19 @@ export class ResumeReminders extends ResumeRequests {
     link.searchParams.set('resume', token)
     const stop = new URL('/optout/' + row.optOut, this.origin).href
     const claimed = await this.change(id, this.db.prepare(`UPDATE resume_reminders
-      SET delivery='unknown',attempted_at=?,version=version+1,token_hash=?,retry_at=NULL,
-        manager_scope=?,first_operation=coalesce(first_operation,operation)
-      WHERE ${pending} AND version=? AND due_at<=? AND (manager_scope IS NULL OR manager_scope=?) AND ${manager.sql}
+      SET delivery='unknown',attempted_at=?,version=version+1,token_hash=?,retry_at=NULL
+      WHERE ${pending} AND version=? AND due_at<=? AND manager_scope=? AND ${manager.sql}
       AND ((attempted_at IS NULL AND token_hash IS NULL) OR (retry_at<=? AND token_hash=?))
       ${invitation ? 'AND ' + invitation.sql : ''}
       AND EXISTS(SELECT 1 ${rows} JOIN workspaces ws ON ws.id=r.workspace_id CROSS JOIN (SELECT ? AS assignee_id) w
         WHERE r.id=? AND r.sponsor_id=w.assignee_id AND r.flow_id=? AND r.revision_id=? AND r.kind=? AND r.expires_at=?
           AND l.id=? AND json_extract(l.policy_json,'$.job') IS ? AND json_extract(l.policy_json,'$.agentOperation') IS ?
-          AND l.actor_operator_id IS ? AND coalesce(sv.delivery_id,pay.checkout_session_id)=?
-          AND p.email_snapshot=? AND p.opt_out_token=? AND f.slug=? AND ws.time_zone=? AND ws.sending_window_start=?
+          AND l.actor_operator_id IS ? AND ${continuation}=?
+          AND f.slug=? AND ws.time_zone=? AND ws.sending_window_start=?
           AND ws.sending_window_end=? AND ${eligible} AND ${authority.sql}) RETURNING id`)
-      .bind(now, hash, manager.digest, id, operation, row.version, now, manager.digest, ...manager.values, now, hash,
+      .bind(now, hash, id, operation, row.version, now, manager.digest, ...manager.values, now, hash,
         ...(invitation?.values ?? []), row.sponsor, id, row.flowId, row.revisionId, row.kind, row.expiresAt,
-        row.launchId, row.job, row.launchOperation, row.inviter, row.continuation, row.address, row.optOut,
+        row.launchId, row.job, row.launchOperation, row.inviter, row.continuation,
         row.slug, row.timeZone, row.sendingWindowStart, row.sendingWindowEnd, ...authority.values), authority.attribution)
     if (!claimed) return cancel('eligibility_or_authority_changed')
     const label = row.kind === 'form' ? 'Continue your saved form' : 'Return to the existing Stripe checkout'
