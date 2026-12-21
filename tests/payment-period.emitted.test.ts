@@ -3,48 +3,11 @@ import { expect } from 'vitest'
 import { contract } from '../src/test/contract'
 import { accessToken, autonomousPolicy, heldPolicy } from '../src/base/agent-door/conformance/crypto.mjs'
 import { errorCode } from '../src/base/agent-door/conformance/protocol.mjs'
-import { signedWorker } from './helpers/signed-worker'
-import { workshop } from './helpers/checkout'
-import { charge, day, feb, history, network, postEvent, refund } from './helpers/period-fixture'
+import { charge, day, feb, setup, postEvent, refund } from './helpers/period-fixture'
 
 const tool = 'pencil.flows.payment_period', scope = 'pencil.movements.read'
 type Selection = { flowId: string; revisionId: string; period: string; mode: 'test' | 'live' }
 const same = ({ observedAt: _at, rows: _rows, ...rest }: Record<string, unknown>) => rest
-
-async function setup() {
-  const x = network()
-  const worker = await signedWorker(x.handler)
-  try {
-    const { api, door } = worker
-    const db = await worker.runtime.getD1Database('DB')
-    const { base, path, start, webhookSecret } = await workshop(worker)
-    await api(path + '/notifications', { mode: 'off' }, 'PUT')
-    const { flow } = await api(path + '/draft')
-    const pick = (period: string, mode: 'test' | 'live' = 'test'): Selection => ({ flowId: flow.id, revisionId: flow.currentPublishedRevisionId, period, mode })
-    const orders = [await start(), await start()]
-    await new Promise(resolve => setTimeout(resolve, 5100))
-    for (const [i, order] of orders.entries()) {
-      const result = await api(base + '/responses', order)
-      const { ref, id } = x.starts[i], c = charge(i, feb + i * day)
-      expect(result.payment.checkoutSessionId).toBe(id)
-      const t = new Date(c.created * 1000).toISOString()
-      await db.batch([db.prepare('UPDATE responses SET completed_at=?,released_at=?,created_at=? WHERE id=?').bind(t, t, t, ref),
-        db.prepare('UPDATE response_payments SET created_at=? WHERE response_id=?').bind(t, ref)])
-      await postEvent(door, webhookSecret, 'checkout.session.completed', c.created, { id, client_reference_id: ref,
-        metadata: { pencil_response: ref, pencil_attempt: '1' }, payment_status: 'paid', currency: 'usd',
-        payment_intent: c.payment_intent, amount_subtotal: c.amount, amount_total: c.amount })
-      x.charges.push(c)
-    }
-    // 300 older orders on one instant exceed one call's ledger budget.
-    await history(db, x.starts[0].ref, 300)
-    await db.prepare("UPDATE payment_movements SET id='capture:old_5' WHERE response_id='old_5'").run()
-    const r = refund('old_1', feb + 60)
-    x.refunds.push(r)
-    await postEvent(door, webhookSecret, 'refund.created', r.created, r)
-
-    return { x, worker, db, api, door, pick, r, webhookSecret, flow }
-  } catch (error) { await worker.runtime.dispose(); throw error }
-}
 
 contract(['PAY-001', 'PAY-005'], 'a scoped manager reads recorded money for a UTC day or month after a long history', async () => {
   const { x, worker, db, api, door, pick, r, webhookSecret, flow } = await setup()
@@ -200,7 +163,7 @@ contract(['PAY-005'], 'the owner comparison checks each linked payment and refus
     const busy = await compare(d, cs, rs)
     expect(busy.body).toMatchObject({ status: 'matched', unlinked: { charges: 100, refunds: 100 }, providerNet: 1500 })
     expect(JSON.stringify(busy.body)).not.toContain('outside_')
-    expect(x.calls.map(c => c.kind[0] + c.pos)).toEqual(['c0', 'c100', 'r0', 'r100'])
+    expect(x.calls.map(c => c.kind[0] + c.pos)).toEqual(['c0', 'c100', 'r0', 'r100', 'c0', 'c100', 'r0', 'r100'])
     // Any incomplete, repeated, malformed or wrong-mode page yields no totals.
     for (const fault of ['fail', 'stalled', 'repeat', 'missing', 'live']) {
       const { status, body } = await compare(d, cs, rs, fault)

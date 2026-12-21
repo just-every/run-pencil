@@ -7,7 +7,6 @@ import type { CheckoutOptions, PaymentLine, PaymentState } from '../../shared/pa
 import { admittedResponseSql } from './admission/index'
 import { readPeriod } from './period'
 import { comparePeriod } from './comparison'
-import type { stripeClient } from './stripe'
 
 export type PaymentRow = {
   supportCode: string | null; unresolved: number
@@ -58,8 +57,8 @@ export class PaymentRepository {
     return readPeriod(this.db, secret, input)
   }
 
-  compare(workspaceId: string, period: string, livemode: boolean, stripe: ReturnType<typeof stripeClient>) {
-    return comparePeriod(this.db, workspaceId, period, livemode, stripe)
+  compare(workspaceId: string, period: string, livemode: boolean, connect: Parameters<typeof comparePeriod>[4], delegation?: Parameters<typeof comparePeriod>[5]) {
+    return comparePeriod(this.db, workspaceId, period, livemode, connect, delegation)
   }
 
   async inWorkspace(workspaceId: string, responseId: string) {

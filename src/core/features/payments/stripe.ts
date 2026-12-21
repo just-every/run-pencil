@@ -18,8 +18,7 @@ export type StripeRefund = {
 type PeriodObject = { id: string; created: number; livemode?: boolean; amount: number; currency: string; status: string; payment_intent: string | null }
 export type PeriodCharge = PeriodObject & { paid: boolean; captured: boolean; amount_captured: number }
 export type PeriodRefund = PeriodObject
-/** At most 1,000 objects per list in one comparison. */
-const periodPages = 10
+
 
 export type CheckoutSession = { metadata?: Record<string, string>; client_reference_id?: string | null; id: string; url: string | null; amount_total: number | null; expires_at: number; livemode: boolean; status: string | null; payment_status: string; payment_intent: string | null }
 
@@ -101,34 +100,8 @@ export function stripeClient(origin: string, secretKey: string) {
         params.set('starting_after', after)
       }
     },
-    /** Every charge created in [chargesFrom, end) and refund created in [refundsFrom, end), newest first.
-     * Any page that is malformed, repeats an object, leaves its window or mode, or exceeds the budget fails the read. */
-    async periodObjects(chargesFrom: number, end: number, refundsFrom: number, livemode: boolean) {
-      const list = async <T extends PeriodObject>(path: string, from: number, valid: (row: T) => boolean) => {
-        const rows: T[] = [], seen = new Set<string>()
-        let after = ''
-        for (let page = 0; page < periodPages; page++) {
-          const result = await call<{ data?: unknown; has_more?: unknown }>('GET', `${path}?limit=100&created[gte]=${from}&created[lt]=${end}${after ? '&starting_after=' + encodeURIComponent(after) : ''}`)
-          if (!Array.isArray(result.data) || typeof result.has_more !== 'boolean') throw new StripeRequestError(502, 'invalid-period-page')
-          for (const row of result.data as T[]) {
-            if (!row || typeof row.id !== 'string' || !row.id || seen.has(row.id) || !Number.isSafeInteger(row.created) || row.created < from || row.created >= end
-              || (rows.length && row.created > rows.at(-1)!.created) || (row.livemode !== undefined && row.livemode !== livemode) || !Number.isSafeInteger(row.amount) || row.amount <= 0
-              || typeof row.currency !== 'string' || typeof row.status !== 'string' || !(row.payment_intent === null || typeof row.payment_intent === 'string') || !valid(row)) {
-              throw new StripeRequestError(502, 'invalid-period-row')
-            }
-            seen.add(row.id); rows.push(row)
-          }
-          if (!result.has_more) return rows
-          if (!result.data.length) throw new StripeRequestError(502, 'invalid-pagination')
-          after = rows.at(-1)!.id
-        }
-        throw new StripeRequestError(502, 'period-too-large')
-      }
-      return {
-        charges: await list<PeriodCharge>('/v1/charges', chargesFrom, row => row.livemode === livemode && typeof row.paid === 'boolean' && typeof row.captured === 'boolean' && Number.isSafeInteger(row.amount_captured) && row.amount_captured >= 0),
-        refunds: await list<PeriodRefund>('/v1/refunds', refundsFrom, () => true),
-      }
-    },
+    periodPage: (kind: 'charges' | 'refunds', from: number, end: number, after: string) =>
+      call<{ data?: unknown; has_more?: unknown }>('GET', `/v1/${kind}?limit=100&created[gte]=${from}&created[lt]=${end}${after ? '&starting_after=' + encodeURIComponent(after) : ''}`),
     expireCheckoutSession: (id: string) => call<CheckoutSession>('POST', `/v1/checkout/sessions/${encodeURIComponent(id)}/expire`, new URLSearchParams()),
     retrieveCheckoutSession: (id: string) => call<CheckoutSession>('GET', `/v1/checkout/sessions/${encodeURIComponent(id)}`),
     checkListAccess: (resource: 'checkout/sessions' | 'charges' | 'refunds') => call<void>('GET', `/v1/${resource}?limit=1`),

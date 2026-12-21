@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net'
 import type { TestProject } from 'vitest/node'
 
 export type StripeRequest = { method: string; path: string; authorization: string | null; idempotencyKey: string | null; version: string | null; form: Record<string, string> }
-export type StripeSession = { invoice?:string;subscription?:string; id: string; object: 'checkout.session'; url: string; amount_subtotal: number; total_details: { amount_discount: number; amount_tax: number }; amount_total: number; currency: 'usd'; status: 'open' | 'complete' | 'expired'; payment_status: 'paid' | 'unpaid'; payment_intent: string | null; expires_at: number; livemode: false; client_reference_id: string | null; metadata: Record<string, string>; success_url: string; cancel_url: string }
+export type StripeSession = { chargedAt?: number; invoice?:string;subscription?:string; id: string; object: 'checkout.session'; url: string; amount_subtotal: number; total_details: { amount_discount: number; amount_tax: number }; amount_total: number; currency: 'usd'; status: 'open' | 'complete' | 'expired'; payment_status: 'paid' | 'unpaid'; payment_intent: string | null; expires_at: number; livemode: false; client_reference_id: string | null; metadata: Record<string, string>; success_url: string; cancel_url: string }
 export type StripeRefundStatus = 'pending' | 'succeeded' | 'failed' | 'canceled'
 /** `server-error` and `rate-limited` fail before the endpoint runs, so Stripe keeps no result. `server-error-cached` fails inside it. */
 export type StripeRefundMode = StripeRefundStatus | 'server-error' | 'server-error-cached' | 'rate-limited' | 'drop' | 'drop-after-create' | 'slow'
@@ -99,7 +99,7 @@ export default async function setup(project: TestProject) {
     if (control) {
       const session = sessions.get(control[2])
       if (!session || session.status !== 'open') return refuse(response, 400, 'This Checkout Session is not open.')
-      Object.assign(session, control[1] === 'complete' ? { status: 'complete', payment_status: 'paid', payment_intent: session.subscription?null:`pi_test_${session.id.slice(8)}` } : { status: 'expired' })
+      Object.assign(session, control[1] === 'complete' ? { status: 'complete', payment_status: 'paid', chargedAt: Math.floor(Date.now() / 1000), payment_intent: session.subscription?null:`pi_test_${session.id.slice(8)}` } : { status: 'expired' })
       return json(response, 200, session)
     }
     const form = Object.fromEntries(new URLSearchParams(body)), key = request.headers['idempotency-key'] as string | undefined
@@ -173,12 +173,15 @@ export default async function setup(project: TestProject) {
     if(request.method==='GET' && ['/v1/charges','/v1/refunds'].includes(url.pathname)) {
       // Stripe lists objects created inside the requested window, newest first.
       const from = Number(url.searchParams.get('created[gte]') ?? 0), to = Number(url.searchParams.get('created[lt]') ?? Infinity)
-      const data = (url.pathname === '/v1/refunds' ? refundsFor(null)
+      const rows = (url.pathname === '/v1/refunds' ? refundsFor(null)
         : [...sessions.values()].filter(row => row.payment_status === 'paid').map(row => ({
           ...charge(row), amount: row.amount_total, amount_captured: row.amount_total, paid: true, captured: true,
-          status: 'succeeded', currency: 'usd', livemode: false, created: Math.floor(Date.now() / 1000),
+          status: 'succeeded', currency: 'usd', livemode: false, created: row.chargedAt!,
         }))).filter(row => row.created >= from && row.created < to).sort((a, b) => b.created - a.created)
-      return json(response,200,{data,has_more:false})
+      const after = url.searchParams.get('starting_after'), size = Number(url.searchParams.get('limit') ?? 10)
+      const start = after ? rows.findIndex(row => row.id === after) + 1 : 0
+      if (after && !start) return refuse(response, 400, 'Unknown cursor.')
+      return json(response, 200, { data: rows.slice(start, start + size), has_more: start + size < rows.length })
     }
     if (request.method === 'GET' && url.pathname === '/v1/checkout/sessions') return json(response, 200, { object: 'list', data: [...sessions.values()].slice(0, Number(url.searchParams.get('limit') ?? 10)) })
     const expire = /^\/v1\/checkout\/sessions\/(cs_test_\w+)\/expire$/.exec(url.pathname), one = /^\/v1\/checkout\/sessions\/(cs_test_\w+)$/.exec(url.pathname)

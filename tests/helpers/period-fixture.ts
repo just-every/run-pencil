@@ -1,4 +1,6 @@
 import { createHmac, randomUUID } from 'node:crypto'
+import { signedWorker } from './signed-worker.ts'
+import { workshop } from './checkout.ts'
 import { expect } from 'vitest'
 import { seconds } from '../../src/base/agent-door/conformance/crypto.mjs'
 
@@ -12,7 +14,7 @@ export const refund = (i: number | string, t: number): Item => ({ id: 're_' + i,
 
 export function network() {
   const x = { starts: [] as Array<{ id: string; ref: string }>, calls: [] as Array<{ kind: string; pos: number; n: number }>,
-    unexpected: 0, charges: [] as Item[], refunds: [] as Item[], fault: '', lookups: 0,
+    interrupt: undefined as (() => Promise<void>) | undefined, unexpected: 0, charges: [] as Item[], refunds: [] as Item[], fault: '', lookups: 0,
     handler: async (_request: Request): Promise<Response> => new Response(null) }
   x.handler = async request => {
     const { origin, pathname: p, searchParams: q } = new URL(request.url)
@@ -39,6 +41,12 @@ export function network() {
           if (after && !pos) { x.unexpected++; return new Response(null, { status: 400 }) }
           const data = rows.slice(pos, pos + 100)
           x.calls.push({ kind, pos, n: data.length })
+          if (x.interrupt) {
+            const interrupt = x.interrupt
+            x.interrupt = undefined
+            await interrupt()
+          }
+          if (pos && x.fault === 'empty') return Response.json({ data: [], has_more: false })
           if (pos && x.fault === 'fail') return new Response(null, { status: 503 })
           if (pos && x.fault === 'stalled') return Response.json({ data: [], has_more: true })
           if (pos && x.fault === 'repeat') return Response.json({ data: [...data, ...data], has_more: false })
@@ -80,4 +88,39 @@ export async function history(db: D1Database, source: string, count: number) {
     db.prepare(`INSERT INTO payment_movements(id,response_id,amount,occurred_at)
       SELECT 'capture:'||response_id||':1',response_id,amount,created_at FROM response_payments WHERE response_id GLOB 'old_*'`),
   ])
+}
+
+export async function setup() {
+  const x = network()
+  const worker = await signedWorker(x.handler)
+  try {
+    const { api, door } = worker
+    const db = await worker.runtime.getD1Database('DB')
+    const { base, path, start, webhookSecret } = await workshop(worker)
+    await api(path + '/notifications', { mode: 'off' }, 'PUT')
+    const { flow } = await api(path + '/draft')
+    const pick = (period: string, mode: 'test' | 'live' = 'test') => ({ flowId: flow.id, revisionId: flow.currentPublishedRevisionId, period, mode })
+    const orders = [await start(), await start()]
+    await new Promise(resolve => setTimeout(resolve, 5100))
+    for (const [i, order] of orders.entries()) {
+      const result = await api(base + '/responses', order)
+      const { ref, id } = x.starts[i], c = charge(i, feb + i * day)
+      expect(result.payment.checkoutSessionId).toBe(id)
+      const t = new Date(c.created * 1000).toISOString()
+      await db.batch([db.prepare('UPDATE responses SET completed_at=?,released_at=?,created_at=? WHERE id=?').bind(t, t, t, ref),
+        db.prepare('UPDATE response_payments SET created_at=? WHERE response_id=?').bind(t, ref)])
+      await postEvent(door, webhookSecret, 'checkout.session.completed', c.created, { id, client_reference_id: ref,
+        metadata: { pencil_response: ref, pencil_attempt: '1' }, payment_status: 'paid', currency: 'usd',
+        payment_intent: c.payment_intent, amount_subtotal: c.amount, amount_total: c.amount })
+      x.charges.push(c)
+    }
+    // 300 older orders on one instant exceed one call's ledger budget.
+    await history(db, x.starts[0].ref, 300)
+    await db.prepare("UPDATE payment_movements SET id='capture:old_5' WHERE response_id='old_5'").run()
+    const r = refund('old_1', feb + 60)
+    x.refunds.push(r)
+    await postEvent(door, webhookSecret, 'refund.created', r.created, r)
+
+    return { x, worker, db, api, door, pick, r, webhookSecret, flow }
+  } catch (error) { await worker.runtime.dispose(); throw error }
 }

@@ -12,7 +12,7 @@ The agent can list and read forms, create and duplicate drafts, edit questions a
 | Sensitive `pencil.responses.read` · `pencil.flows.response_context` | Selected answers together on one publication. Only released native responses without a test mark qualify, and only with no payment record or a currently paid record. Provider test mode counts as paid if the record says paid. Unpaid responses, both refund states, marked tests and imports stay out. |
 | Current owner with `pencil.payments.read` · `pencil.flows.payment_outcomes` | [Payment aggregates](#check-recorded-payments) by offer, provider mode and state. No individual answers or payer identities. |
 | Current owner with sensitive `pencil.orders.read` · `pencil.flows.payment_attempt` | [One incoming checkout](#check-one-payment-attempt) by exact buyer support code. No payer identity, answers or contact permission. |
-| Current owner with sensitive `pencil.movements.read` · `pencil.flows.payment_period` | [Money Pencil recorded](#check-money-recorded-in-a-day-or-month) for one publication, mode and UTC day or month. Totals by category only. No orders, payers, answers or identifiers. |
+| Current owner with sensitive `pencil.movements.read` · `pencil.flows.payment_period` | [Money Pencil recorded](#check-money-recorded-in-a-day-or-month) for one publication, mode and UTC day or month. Local totals by default. Explicitly [compare linked orders](#compare-linked-orders-with-stripe) for differences without payer details, answers or provider references. |
 
 Restrict both answer grants to agents you trust with personal information. Withholding sensitive access alone leaves ordinary text available, including submitted short or long text from prefilled questions and Other write-ins. Private saves and quarantined responses stay out. Never join question pages by position, label an answer with payment status or infer a payer from inclusion, absence, text or matching totals. A form can have paths that skip payment.
 
@@ -137,9 +137,22 @@ The report contains no individual orders, respondent details or provider IDs. It
 Use this to answer “how much came in on 1 February?” or “what went back in March?” for one published form. The linked current owner's agent needs the separate **sensitive** `pencil.movements.read` grant under company policy. Aggregate payment, support-code, form and response grants do not confer it, and it confers none of them.
 
 ```js
-const selection = { flowId, revisionId, period: "2026-02", mode: "live" }
-let page = await call("pencil.flows.payment_period", { selection })
-while (page.status === "partial") page = await call("pencil.flows.payment_period", { selection, continuation: page.next })
+const tool =
+  "pencil.flows.payment_period"
+const selection = {
+  flowId, revisionId,
+  period: "2026-02",
+  mode: "live"
+}
+let page = await call(tool, {
+  selection
+})
+while (page.status === "partial") {
+  page = await call(tool, {
+    selection,
+    continuation: page.next
+  })
+}
 ```
 
 1. `period` is a whole UTC day (`YYYY-MM-DD`) or month (`YYYY-MM`). The window runs from its first instant up to, not including, the next day or month. `mode` is `live` or `test`. Use the publication's own `revisionId`; an earlier published revision of the form still works.
@@ -156,11 +169,33 @@ while (page.status === "partial") page = await call("pencil.flows.payment_period
 | `unattributed` | Movements whose order no longer states a mode. Outside the net in both modes. |
 | `lastChangeDated` | Movements upgraded from before the ledger, dated by the order's last change instead of when money moved. |
 | `excludedMovements` | Movements on marked tests, imports or unreleased responses. Outside every total. |
-| `providerComparison` | Always `not_checked`. Comparing with Stripe is the owner's separate native check. |
+| `providerComparison` | `not_checked` on this local read. |
 
 `test` mode is simulated (`simulated: true`) and never money. Each read reports what Pencil recorded when it ran (`observedAt`). Erased orders leave no movements and missing history cannot prove absence. Equal totals for two periods or two forms say nothing about which orders they cover. This is not settlement, revenue, payout, fees or tax. The number of parts reflects all recorded activity in the window across the workspace, so it can suggest how busy other forms were; it never reveals their amounts.
 
-The read returns no orders, payers, answers, support codes, provider or internal identifiers, and makes no provider call. It cannot refund, collect, contact anyone, change prices or connect providers. A difference with what someone expected is a reason for the owner to inspect Payments, never to ask for or make another payment. Revoke the grant and outstanding consent to end access; Pause and Business Stop block the signed read but leave native access unchanged.
+The local read returns no orders, payers, answers, support codes, provider or internal identifiers, and makes no provider call. It cannot refund, collect, contact anyone, change prices or connect providers. A difference with what someone expected is a reason for the owner to inspect Payments, never to ask for or make another payment. Revoke the grant and outstanding consent to end access; Pause and Business Stop block the signed read but leave native access unchanged.
+
+### Compare linked orders with Stripe
+
+Use the same sensitive grant, current owner delegation and consent. Check that the installed tool lists `compare` and that company policy permits the sensitive `payment_comparison` request. Choose one published revision, the connected mode and a whole UTC day or month. Use the `tool` and `selection` above in a fresh request without a continuation.
+
+```js
+const result = await call(tool, {
+  selection, compare: "stripe"
+})
+const check =
+  result.providerComparison
+```
+
+Require `status: "complete"` and a `check.status` of `matched` or `differences`. An older Worker can ignore an unfamiliar argument and return `not_checked`. A held request needs the same approval and replay procedure as a recorded read. Approval alone returns no figures.
+
+For example, Pencil records a $19 capture and a $4 refund of an older order. Stripe puts the refund on another linked order. Both nets are $15. You should see two `refund_differs` rows, one with 400 recorded cents and zero provider cents and one with the reverse. Group differences by `order` only within this selection and delegation. The label cannot open an order, identify a customer or connect reports across periods.
+
+- Compare `recordedNetCents` with `check.netCents` and always inspect `check.differences`. Stripe totals use successful USD captures and refunds created in the window, at their current status. Refund cents show amounts returned. A local reversal reduces the refund side. Refunds are compared per order, even for orders placed years earlier.
+- `capture_not_at_provider`, `charge_not_recorded` and `capture_amount_differs` show missing or unequal capture amounts. `capture_timing` flags equal amounts across a date boundary. Previous-day evidence never adds to the window. `charge_incompatible` flags a charge Pencil cannot count as a complete USD capture.
+- Coverage is the linked subset of released native responses, excluding marked tests, imports, erased orders and other modes. No unrelated account counts or provider references are returned. A match cannot prove all activity was recorded. Test mode is simulated. This check says nothing about settlement, revenue or payout.
+- Pencil reads at most 2,000 local movements and 20 pages of up to 100 objects each for window charges, window refunds and, if needed, previous-day charges separately. When any list spans pages Pencil reads the lists again to check for changes. This is a point-in-time observation without a Stripe snapshot guarantee.
+- Treat a refusal, missing page, changed evidence or interrupted read as no comparison. Check access and connection with the owner. For an oversized month, check individual UTC days. For an oversized day or unresolved difference, ask the owner to inspect the records privately in Payments and Stripe. Only the owner has the account-wide comparison. Never collect again or issue a refund based on this read.
 
 ## Check one payment attempt
 
@@ -185,7 +220,7 @@ If someone says “I tried to pay you”, keep the original checkout on hold. As
 
 Check `environment` first. Only `live` concerns real funds. `test` is simulated. `mode` describes the checkout, not renewal status. All money fields are USD cents. `quotedCents` is the original quote. `capturedCents` is the recorded total after `discountCents` and `taxCents`. `refundedCents` is confirmed separately. Null means unknown, including when a paid record lacks a total. Zero is a known amount. Never substitute the quote. `endedUnpaid` and `replaced` refer only to the submitted code. A stored cancellation or expiry alone cannot rule out collection. An old unchanged event lacks an attempt reference and can leave an earlier end unresolved even when its replacement was paid. Never request redelivery or replay an event.
 
-A code grants no access. Neither the code nor payment status proves identity, consent or permission to contact anyone. Keep it out of URLs, notes, traces and exports. Handle any outreach under its own authority. This grant provides no payer details, answers, provider references, search or list. It cannot set prices or terms, make commitments, connect providers, move money, refund, cancel or send messages. Leave ledger work and the Stripe comparison in their existing native tools. Use [payment aggregates](#check-recorded-payments) separately for counts and [the period read](#check-money-recorded-in-a-day-or-month) for dated money.
+A code grants no access. Neither the code nor payment status proves identity, consent or permission to contact anyone. Keep it out of URLs, notes, traces and exports. Handle any outreach under its own authority. This grant provides no payer details, answers, provider references, search or list. It cannot set prices or terms, make commitments, connect providers, move money, refund, cancel or send messages. Leave account-wide comparisons to the owner. Use [payment aggregates](#check-recorded-payments) separately for counts and [the period read](#check-money-recorded-in-a-day-or-month) for dated money.
 
 ## Help a buyer stop
 

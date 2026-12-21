@@ -42,7 +42,7 @@ export function PaymentComparison() {
   }
   return <details><summary>Compare with Stripe</summary>
     <form className="payment-pricing" onSubmit={event => { event.preventDefault(); void compare() }}>
-      <p>Only the installation owner can compare or refund. A comparison reads Stripe and changes nothing.</p>
+      <p>Only the installation owner can compare across all forms or refund. A comparison reads Stripe and changes nothing.</p>
       <label>UTC day or month<input aria-label="Comparison UTC day or month" className="text-input" value={period} required pattern="[0-9]{4}-[0-9]{2}(-[0-9]{2})?" onChange={event => { request.current++; setPeriod(event.target.value); setReport(undefined); setNotice(''); setBusy(false) }} /></label>
       <button className="secondary-button focus-ring" disabled={busy}>Compare period</button>
     </form>

@@ -1,3 +1,4 @@
+import type { Delegation } from './comparison-store'
 import type { D1Sql } from '../../../base/import-kit/src/d1/types'
 import type { ChoiceOption, FlowStep } from '../../app/api'
 import { NotFoundError, ValidationError } from '../../shared/errors'
@@ -57,7 +58,35 @@ export class PaymentService {
   /** The owner's provider comparison for a UTC day or month, kept apart from the recorded period read. */
   async reconcile(workspaceId:string,period:string) {
     const connection=await this.connection()
-    return this.repository.compare(workspaceId,period,connection.secretKey.includes('_live_'),stripeClient(this.options.apiOrigin,connection.secretKey))
+    return this.repository.compare(workspaceId, period, connection.secretKey.includes('_live_'),
+      async () => stripeClient(this.options.apiOrigin, connection.secretKey))
+  }
+
+  /** Explicit, read-only comparison. Project an allowlist, never the
+   * account report. Order labels cannot be joined across selections. */
+  async linkedPeriod(workspaceId: string, principal: string, delegation: Delegation) {
+    const { selection } = delegation
+    const { flowId, revisionId, period, mode } = selection
+    const report = await this.repository.compare(workspaceId, period, mode === 'live', async () => {
+      const connection = await this.connections.payment().catch(() => undefined)
+      if (!connection || connection.secretKey.includes('_live_') !== (mode === 'live')) {
+        throw new ValidationError('Comparison requires an existing Stripe connection in the selected mode.')
+      }
+      return stripeClient(this.options.apiOrigin, connection.secretKey)
+    }, delegation)
+    if (report.status === 'acknowledged') return report
+    const encode = new TextEncoder()
+    const key = await crypto.subtle.importKey('raw', encode.encode('pencil-comparison:' + this.options.secret),
+      { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+    const differences = await Promise.all(report.differences.map(async ({ paymentIntentId, kind, recordedCents, providerCents }) => {
+      const subject = JSON.stringify([workspaceId, principal, flowId, revisionId, period, mode, paymentIntentId])
+      const order = hex(await crypto.subtle.sign('HMAC', key, encode.encode(subject))).slice(0, 32)
+      return { order, kind, recordedCents, providerCents }
+    }))
+    return { status: 'complete', selection, window: { ...report.window, timezone: 'UTC' }, observedAt: new Date().toISOString(),
+      currency: 'usd', simulated: mode === 'test', recordedNetCents: report.pencil, next: null,
+      providerComparison: { provider: 'stripe', coverage: 'linked_subset', status: report.status, differences,
+        capturedCents: report.providerPaid, refundedCents: report.providerRefunded, netCents: report.providerNet } }
   }
 
   /** Recorded money for one publication, mode and UTC window. No provider call. */
