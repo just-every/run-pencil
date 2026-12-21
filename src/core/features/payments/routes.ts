@@ -2,7 +2,8 @@ import type { Context, Hono } from 'hono'
 import { z } from 'zod'
 import type { WorkerEnvironment } from '../../app/environment'
 import { requireConnectionOwner } from '../../app/connection-owner'
-import { PencilError, RateLimitError } from '../../shared/errors'
+import { requireSameOriginRequest } from '../auth'
+import { NotFoundError, PencilError, RateLimitError } from '../../shared/errors'
 import { flowSlug, validateInput } from '../../shared/validation'
 
 function failure(context: Context<WorkerEnvironment>, error: unknown) {
@@ -36,8 +37,31 @@ export function registerPaymentRoutes(app: Hono<WorkerEnvironment>) {
     const result = await context.get('services').payments.webhook(await context.req.text(), context.req.header('Stripe-Signature'))
     return context.json({ received: result.status === 200, outcome: result.outcome }, result.status)
   })
+  const slug = z.object({ slug: flowSlug })
+  const token = z.string().regex(/^[a-f0-9]{64}$/)
+  app.use('/api/public/flows/:slug/payments/*', async (c, next) => {
+    c.header('Cache-Control', 'no-store')
+    c.header('Referrer-Policy', 'no-referrer')
+    await next()
+  })
+  // Only the exact return capability or a currently redeemable checkout
+  // reminder may end it. Neither the request nor the result carries answers.
+  app.post('/api/public/flows/:slug/payments/end', validateInput('param', slug),
+    validateInput('json', z.strictObject({ kind: z.enum(['return', 'reminder']), token })), async c => {
+      try {
+        requireSameOriginRequest(c.req.raw)
+        const { responses, payments, resumeReminders } = c.get('services')
+        await responses.enforcePublicRequestRateLimit({ clientAddress: c.req.header('CF-Connecting-IP'), scope: 'submission' })
+        const name = c.req.param('slug'), input = c.req.valid('json')
+        if (input.kind === 'return') return c.json(await payments.endCheckout(await responses.payments.returnPayment(name, input.token)))
+        const proof = (await resumeReminders.redeem(name, input.token))?.checkout
+        const payment = proof && await payments.forResponse(proof.responseId)
+        if (!proof || !payment || payment.attempt !== proof.attempt) throw new NotFoundError('This checkout link is unavailable. Do not pay again. Check with the business.')
+        return c.json(await payments.endCheckout(payment, proof.guard))
+      } catch (error) { return failure(c, error) }
+    })
   // The respondent's return from Stripe Checkout, carrying the attempt's own return key.
-  app.post('/api/public/flows/:slug/payments/return', validateInput('param', z.object({ slug: flowSlug })), validateInput('json', z.object({ token: z.string().regex(/^[a-f0-9]{64}$/), outcome: z.enum(['success', 'cancel']) }).strict()), async context => {
+  app.post('/api/public/flows/:slug/payments/return', validateInput('param', slug), validateInput('json', z.object({ token, outcome: z.enum(['success', 'cancel']) }).strict()), async context => {
     try {
       await context.get('services').responses.enforcePublicRequestRateLimit({ clientAddress: context.req.header('CF-Connecting-IP'), scope: 'session' })
       return context.json(await context.get('services').responses.payments.returnFromCheckout({ slug: context.req.param('slug'), ...context.req.valid('json') }))

@@ -35,6 +35,7 @@ const submitResponseSchema = sessionCredentials.extend({
   // retain their original format bounds and never bypass service admission.
   sessionToken: z.string().min(32).max(200).optional(),
   idempotencyKey: z.string().min(12).max(200),
+  replaceCheckout: z.string().regex(/^cs_[A-Za-z0-9_-]{1,252}$/).optional(),
   answers: z.array(z.object({ stepId: resourceId, value: answerValue })).max(formLimits.questions.perRevision),
   invitationToken: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   prefillProof:z.string().max(200000).optional(),

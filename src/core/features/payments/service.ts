@@ -1,10 +1,12 @@
+import type { D1Sql } from '../../../base/import-kit/src/d1/types'
 import type { ChoiceOption, FlowStep } from '../../app/api'
 import { NotFoundError, ValidationError } from '../../shared/errors'
 import { paymentQuote, paymentSettings, type PaymentQuote, type PaymentState } from '../../shared/payments'
 import type { IntegrationConnections, PaymentConnection } from '../../platform/config/connections'
 import type { EventMatch, PaymentAttempt, PaymentRepository, PaymentRow } from './repository'
 import { refundWebhook, requestRefund } from './refunds'
-import { StripeRequestError, stripeClient, stripeSignatureValid, type CheckoutSession } from './stripe'
+import { canEnd, checkoutUrl, ended, matchesSession, settled, uncertainCheckout, validSessionId } from './checkout'
+import { StripeRequestError, stripeApiVersion, stripeClient, stripeSignatureValid, type CheckoutSession } from './stripe'
 
 export type StripeEvent = { request?: { idempotency_key?: string | null } | null; id: string; type: string; created: number; livemode: boolean; data: { object: Record<string, unknown> } }
 export type PaymentReceipt = { state: PaymentState; checkoutUrl?: string; checkoutSessionId?: string }
@@ -27,7 +29,7 @@ export class PaymentService {
   async ledger(workspaceId: string, state?: string) {
     const rows=await this.repository.ledger(workspaceId,state)
     if(rows.length>1000)throw new ValidationError('This payment view exceeds 1,000 rows. Export responses or narrow the status.')
-    return rows.map(row=>({responseId:row.responseId,provider:'stripe',id:row.paymentIntentId??row.checkoutSessionId,state:row.state,amount:row.amount,total:row.total,refundedAmount:row.refundedAmount,methodType:row.methodType,methodLast4:row.methodLast4,subscriptionStatus:row.subscriptionStatus,at:row.stateChangedAt}))
+    return rows.map(row=>({responseId:row.responseId,provider:'stripe',id:row.paymentIntentId??row.checkoutSessionId,state:row.state,amount:row.amount,total:row.total,refundedAmount:row.refundedAmount,methodType:row.methodType,methodLast4:row.methodLast4,subscriptionStatus:row.subscriptionStatus,at:row.stateChangedAt,attempt:row.attempt,conflict:row.conflict,endUnconfirmed:!!row.endingAt && !row.endedAt && !settled(row)}))
   }
 
   async refund(workspaceId:string,responseId:string,amount:number) {
@@ -99,38 +101,70 @@ export class PaymentService {
     return { stepId: input.stepId, completionStepId: input.completionStepId, livemode: input.connection.secretKey.includes('_live_'), attempt: input.attempt, amount: input.quote.total, lines: input.quote.lines, checkout: input.quote.checkout, returnTokenHash: (await this.returnToken(input.responseId, input.attempt)).hash }
   }
 
-  /** Creates (or, after a lost answer, re-reads under the same idempotency key) the attempt's Checkout Session. */
-  async checkout(payment: PaymentRow, slug: string): Promise<PaymentReceipt> {
-    if (payment.checkoutSessionId && payment.checkoutUrl && payment.checkoutExpiresAt && payment.checkoutExpiresAt > new Date().toISOString()) return { state: payment.state, checkoutUrl: payment.checkoutUrl, checkoutSessionId: payment.checkoutSessionId }
-    const connection = await this.connection()
-    const { token } = await this.returnToken(payment.responseId, payment.attempt)
+  // Never derive a fresh operation from resubmitted answers. A bounded replay
+  // must have the same installation, provider account, URLs, terms and key.
+  private async create(payment: PaymentRow, slug: string) {
+    const connection = await this.connections.payment().catch(() => undefined)
+    const { token, hash } = await this.returnToken(payment.responseId, payment.attempt)
+    if (!connection || payment.returnTokenHash !== hash || connection.secretKey.includes('_live_') !== Boolean(payment.livemode)) return
     const back = (outcome: 'success' | 'cancel') => `${this.options.appOrigin}/f/${encodeURIComponent(slug)}?payment-return=${outcome}&payment-key=${token}`
-    let session: CheckoutSession
+    const input = { lines: JSON.parse(payment.linesJson), checkout: JSON.parse(payment.checkoutSettingsJson),
+      successUrl: back('success'), cancelUrl: back('cancel'), responseId: payment.responseId, attempt: payment.attempt,
+      idempotencyKey: `pencil-checkout:${payment.responseId}:${payment.attempt}` }
+    const operation = await sha256(JSON.stringify([stripeApiVersion, this.options.apiOrigin, connection.secretKey, input]))
+    const repo = this.repository.checkout
+    const until = await repo.claim(payment, operation)
+    if (!until) return
     try {
-      session = await stripeClient(this.options.apiOrigin, connection.secretKey).createCheckoutSession({ lines: JSON.parse(payment.linesJson), checkout: JSON.parse(payment.checkoutSettingsJson), successUrl: back('success'), cancelUrl: back('cancel'), responseId: payment.responseId, attempt: payment.attempt, idempotencyKey: `pencil-checkout:${payment.responseId}:${payment.attempt}` })
-    } catch (error) {
-      if (error instanceof StripeRequestError) throw new ValidationError('Stripe could not open checkout. Your answers are saved; retry to continue to payment.')
-      throw new ValidationError('Stripe could not be reached. Your answers are saved; retry to continue to payment.')
-    }
-    if (!session.url) throw new ValidationError('Stripe returned no checkout page. Retry to continue to payment.')
-    await this.repository.recordCheckout(payment.responseId, payment.attempt, { id: session.id, url: session.url, expiresAt: new Date(session.expires_at * 1000).toISOString() }, new Date().toISOString())
-    return { state: 'pending', checkoutUrl: session.url, checkoutSessionId: session.id }
+      const session = await stripeClient(this.options.apiOrigin, connection.secretKey).createCheckoutSession(input)
+      if (!matchesSession(session, payment) || session.status !== 'open' || session.payment_status !== 'unpaid'
+        || !checkoutUrl(session.url, this.options.apiOrigin) || !Number.isSafeInteger(session.expires_at)
+        || session.expires_at * 1000 <= Date.now()) return
+      if (await repo.record(payment, until, session.id, session.url, new Date(session.expires_at * 1000).toISOString())) return session.id
+      const latest = await this.forResponse(payment.responseId)
+      if (latest?.attempt === payment.attempt && latest.checkoutSessionId && latest.checkoutSessionId !== session.id) {
+        await repo.conflict(payment.responseId, payment.attempt, session.id)
+      }
+    } catch {
+      // The provider may have committed. Only the original claim can be retried.
+    } finally { await repo.release(payment, until) }
   }
 
-  /** Cancel ends the session at Stripe first, so the old checkout can never be paid after it is replaced.
-   * False means Stripe has already completed that checkout: the payment stands and its webhook will mark it. */
-  async cancel(payment: PaymentRow): Promise<boolean> {
-    if (payment.checkoutSessionId) {
-      const stripe = stripeClient(this.options.apiOrigin, (await this.connection()).secretKey)
-      try { await stripe.expireCheckoutSession(payment.checkoutSessionId) } catch (error) {
-        if (!(error instanceof StripeRequestError)) throw new ValidationError('Stripe could not be reached to cancel the checkout. Try again.')
-        const session = await stripe.retrieveCheckoutSession(payment.checkoutSessionId).catch(() => undefined)
-        if (session?.status === 'complete') return false
-        if (session?.status !== 'expired') throw new ValidationError('Stripe did not confirm the cancelled checkout. Try again.')
+  async checkout(payment: PaymentRow, slug: string): Promise<PaymentReceipt> {
+    const id = payment.checkoutSessionId ?? (payment.state === 'pending' ? await this.create(payment, slug) : undefined)
+    const latest = await this.forResponse(payment.responseId)
+    if (!latest || latest.attempt !== payment.attempt || (id && latest.checkoutSessionId !== id) || latest.conflict) throw uncertainCheckout()
+    if (settled(latest)) return { state: latest.state }
+    if (!validSessionId(id) || id !== latest.boundSession || latest.endingAt || latest.endedAt || latest.paymentIntentId
+      || !['pending','failed'].includes(latest.state) || !latest.returnTokenHash || !latest.checkoutExpiresAt
+      || !(Date.parse(latest.checkoutExpiresAt) > Date.now()) || !checkoutUrl(latest.checkoutUrl, this.options.apiOrigin)) throw uncertainCheckout()
+    return { state: latest.state, checkoutUrl: latest.checkoutUrl, checkoutSessionId: id }
+  }
+
+  async endCheckout(payment: PaymentRow, guard?: D1Sql) {
+    const repo = this.repository.checkout
+    const id = payment.checkoutSessionId
+    const until = id && canEnd(payment) && await repo.beginEnd(payment, guard)
+    if (until && id) try {
+      const connection = await this.connections.payment().catch(() => undefined)
+      if (connection && connection.secretKey.includes('_live_') === Boolean(payment.livemode)) {
+        const stripe = stripeClient(this.options.apiOrigin, connection.secretKey)
+        // After a lost reply or "already expired", read only this session.
+        const remote = await stripe.expireCheckoutSession(id).catch(() => stripe.retrieveCheckoutSession(id).catch(() => undefined))
+        if (remote && remote.id === id && matchesSession(remote, payment) && remote.status === 'expired' && remote.payment_status === 'unpaid') {
+          if (!await repo.cancel(payment, until)) {
+            // A lost compare-and-set can only report independently committed
+            // evidence for the original session, never the provider reply.
+            const owner = await repo.owner(id)
+            if (owner?.responseId !== payment.responseId || owner.attempt !== payment.attempt) throw uncertainCheckout()
+          }
+        }
       }
-    }
-    await this.repository.cancel(payment.responseId, payment.attempt, new Date().toISOString())
-    return true
+    } finally { await repo.release(payment, until) }
+    const latest = await this.forResponse(payment.responseId)
+    if (!latest || latest.attempt !== payment.attempt || latest.checkoutSessionId !== id
+      || latest.conflict || !(ended(latest) || settled(latest))) throw uncertainCheckout()
+    return { state: latest.state }
   }
 
   /** Stripe webhook: the signature is verified over the raw body before anything is parsed. */
@@ -144,8 +178,8 @@ export class PaymentService {
     if (!event) return { status: 400, outcome: 'invalid-event' }
     const object = event.data.object, text = (key: string) => typeof object[key] === 'string' ? object[key] as string : undefined
     const metadata = (object.metadata && typeof object.metadata === 'object' ? object.metadata : {}) as Record<string, unknown>
-    const byAttempt = (): EventMatch | undefined => typeof metadata.pencil_response === 'string' && /^\d+$/.test(String(metadata.pencil_attempt)) ? { kind: 'attempt', responseId: metadata.pencil_response, attempt: Number(metadata.pencil_attempt) } : undefined
-    const session = (to: PaymentState, from: PaymentState[], extra: { paymentIntentId?: string | null; providerAmount?: number | null; discount?: number; tax?: number; total?: number } = {}) => text('id')?.startsWith('cs_') ? { match: { kind: 'session' as const, sessionId: text('id')! }, transition: { to, from, ...extra } } : undefined
+    const byAttempt = (): Extract<EventMatch, { kind: 'attempt' }> | undefined => typeof metadata.pencil_response === 'string' && /^\d+$/.test(String(metadata.pencil_attempt)) ? { kind: 'attempt', responseId: metadata.pencil_response, attempt: Number(metadata.pencil_attempt) } : undefined
+    const session = (to: PaymentState, from: PaymentState[], extra: { paymentIntentId?: string | null; providerAmount?: number | null; discount?: number; tax?: number; total?: number } = {}) => validSessionId(text('id')) ? { match: { kind: 'session' as const, sessionId: text('id')! }, transition: { to, from, ...extra } } : undefined
     const details = object.total_details as Record<string, unknown> | undefined
     const amounts = { providerAmount: typeof object.amount_subtotal === 'number' ? object.amount_subtotal : null, discount: typeof details?.amount_discount === 'number' ? details.amount_discount : 0, tax: typeof details?.amount_tax === 'number' ? details.amount_tax : 0, total: typeof object.amount_total === 'number' ? object.amount_total : undefined }
     if(['customer.subscription.created','customer.subscription.updated','customer.subscription.deleted'].includes(event.type)) {
@@ -171,32 +205,67 @@ export class PaymentService {
       if (!payment || Boolean(payment.livemode) !== event.livemode) return {status: 200, outcome: 'ignored'}
       return refundWebhook(this.repository.refunds, payment, event, stripeClient(this.options.apiOrigin, connection.secretKey))
     }
-    let paymentIntentId=text('payment_intent')??null
-    if(['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type) && object.payment_status==='paid' && text('subscription') && !paymentIntentId) {
-      const own=text('id')?await this.repository.match({kind:'session',sessionId:text('id')!}):undefined
-      if(!own || Boolean(own.livemode)!==event.livemode)return {status:200,outcome:'ignored'}
+    const paymentIntentId = text('payment_intent') ?? null
+    // An exact signed settlement still wins if the expiry response arrived first.
+    const payable: PaymentState[] = ['pending', 'failed', 'expired', 'cancelled']
+    const handled = event.type === 'checkout.session.completed' ? object.payment_status === 'paid' ? session('paid', [...payable, 'processing'], { paymentIntentId, ...amounts }) : object.payment_status==='unpaid' ? session('processing',payable,{paymentIntentId}) : undefined
+      : event.type === 'checkout.session.async_payment_succeeded' ? session('paid', [...payable, 'processing'], { paymentIntentId, ...amounts })
+      : event.type === 'checkout.session.async_payment_failed' ? session('failed', ['pending','processing'])
+      : event.type === 'checkout.session.expired' && object.status === 'expired' && object.payment_status === 'unpaid' ? session('expired', ['pending', 'failed'])
+      : event.type === 'payment_intent.payment_failed' && byAttempt() ? { match: byAttempt()!, transition: { to: 'failed' as const, from: ['pending' as const] } }
+      : undefined
+    if (!handled) return { status: 200, outcome: 'ignored' }
+    const sessionId = handled.match.kind === 'session' ? handled.match.sessionId : undefined
+    let payment = await this.repository.match(handled.match)
+    const reference = byAttempt()
+    if (sessionId && !payment) {
+      const owner = await this.repository.checkout.owner(sessionId)
+      const settlement = ['paid', 'processing'].includes(handled.transition.to)
+      if (owner) {
+        // The create may have committed between the two reads.
+        payment = await this.repository.match({ kind: 'attempt', ...owner })
+        if (!payment || payment.checkoutSessionId !== sessionId) {
+          if (Boolean(owner.livemode) === event.livemode && settlement) {
+            await this.repository.checkout.conflict(owner.responseId, owner.attempt, sessionId, event.id)
+          }
+          return { status: 200, outcome: 'ignored' }
+        }
+      } else if (reference && object.client_reference_id === reference.responseId) {
+        payment = await this.repository.match(reference)
+        if (!payment?.operationHash || Boolean(payment.livemode) !== event.livemode) return { status: 200, outcome: 'ignored' }
+        // Signed settlement can arrive first. Metadata alone must never prove
+        // the unpaid end of a create whose actual session is still unknown.
+        if (!payment.checkoutSessionId && !settlement) return { status: 400, outcome: 'session-unconfirmed' }
+      }
+    }
+    if (!payment || Boolean(payment.livemode) !== event.livemode) return { status: 200, outcome: 'ignored' }
+    const transition = handled.transition
+    if (sessionId && ((payment.checkoutSessionId && payment.checkoutSessionId !== sessionId)
+      || (object.client_reference_id != null && object.client_reference_id !== payment.responseId)
+      || (metadata.pencil_response !== undefined && metadata.pencil_response !== payment.responseId)
+      || (metadata.pencil_attempt !== undefined && String(metadata.pencil_attempt) !== String(payment.attempt))
+      || (payment.paymentIntentId && paymentIntentId && paymentIntentId !== payment.paymentIntentId))) {
+      await this.repository.checkout.conflict(payment.responseId, payment.attempt, sessionId, event.id)
+      return { status: 400, outcome: 'session-mismatch' }
+    }
+    if (transition.to === 'paid' && text('subscription') && !paymentIntentId) {
       if(!text('invoice'))return {status:400,outcome:'invoice-missing'}
       try {
         const invoice=await stripeClient(this.options.apiOrigin,connection.secretKey).retrieveInvoice(text('invoice')!)
         if(invoice.subscription!==text('subscription') || invoice.currency!=='usd' || invoice.amount_paid!==object.amount_total || !invoice.payment_intent)return {status:400,outcome:'invoice-mismatch'}
-        paymentIntentId=invoice.payment_intent
+        transition.paymentIntentId=invoice.payment_intent
       }catch{return {status:400,outcome:'invoice-unavailable'}}
     }
-    const handled = event.type === 'checkout.session.completed' ? object.payment_status === 'paid' ? session('paid', ['pending', 'processing', 'failed'], { paymentIntentId, ...amounts }) : object.payment_status==='unpaid' ? session('processing',['pending'],{paymentIntentId}) : undefined
-      : event.type === 'checkout.session.async_payment_succeeded' ? session('paid', ['pending', 'processing', 'failed'], { paymentIntentId, ...amounts })
-      : event.type === 'checkout.session.async_payment_failed' ? session('failed', ['pending','processing'])
-      : event.type === 'checkout.session.expired' ? session('expired', ['pending', 'failed'])
-      : event.type === 'payment_intent.payment_failed' && byAttempt() ? { match: byAttempt()!, transition: { to: 'failed' as const, from: ['pending' as const] } }
-      : undefined
-    if (!handled) return { status: 200, outcome: 'ignored' }
-    const payment = await this.repository.match(handled.match)
-    // Events from other systems on the same Stripe account, or from the other mode, are acknowledged and not kept.
-    if (!payment || Boolean(payment.livemode) !== event.livemode) return { status: 200, outcome: 'ignored' }
     const checkout=JSON.parse(payment.checkoutSettingsJson) as {ach?:boolean;customDonation?:boolean;minimum?:number;maximum?:number}
     if(handled.transition.to==='processing' && !checkout.ach)return {status:200,outcome:'ignored'}
     const quotedAmount=checkout.customDonation ? Number.isSafeInteger(amounts.providerAmount) && amounts.providerAmount!>=checkout.minimum! && amounts.providerAmount!<=checkout.maximum! : amounts.providerAmount===payment.amount
-    if (handled.transition.to === 'paid' && (!quotedAmount || ![amounts.providerAmount, amounts.discount, amounts.tax, amounts.total].every(value => Number.isSafeInteger(value) && value! >= 0) || amounts.total !== amounts.providerAmount! - amounts.discount + amounts.tax)) return { status: 400, outcome: 'amount-mismatch' }
-    return { status: 200, outcome: await this.repository.applyEvent(event, payment, handled.transition, new Date().toISOString()) }
+    if (transition.to === 'paid' && (!quotedAmount || (object.currency !== undefined && object.currency !== 'usd')
+      || ![amounts.providerAmount, amounts.discount, amounts.tax, amounts.total].every(value => Number.isSafeInteger(value) && value! >= 0)
+      || amounts.total !== amounts.providerAmount! - amounts.discount + amounts.tax)) {
+      await this.repository.checkout.conflict(payment.responseId, payment.attempt, sessionId!, event.id)
+      return { status: 400, outcome: 'amount-mismatch' }
+    }
+    return { status: 200, outcome: await this.repository.applyEvent(event, payment, transition, new Date().toISOString(), sessionId) }
   }
 
   async testConnection() {

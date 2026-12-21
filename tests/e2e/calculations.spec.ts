@@ -169,7 +169,17 @@ contract(['LOGIC-003', 'LOGIC-006', 'PAY-001', 'PAY-005', 'PAY-003', 'PAY-004', 
     const pay = page.getByRole('button', { name: `Pay ${total} with Stripe`, exact: true })
     await expect(pay).toBeVisible()
     await expect(page.getByRole('definition').filter({ hasText: total }).last()).toBeVisible()
-    if (cancelFirst) await screenshot('payment-step')
+    if (cancelFirst) {
+      await screenshot('payment-step')
+      const submitted: string[] = []
+      page.on('request', request => { if (request.url().endsWith('/responses')) submitted.push(request.method()) })
+      await expect(page.getByRole('region', { name: 'Your answers' })).toContainText(String(count))
+      await page.getByRole('button', { name: 'Leave without submitting' }).click()
+      await expect(page.getByRole('heading', { name: 'You stopped before checkout' })).toBeVisible()
+      await page.getByRole('button', { name: 'Back to review' }).click()
+      expect(submitted).toEqual([])
+      expect(stripe.sessions.size).toBe(0)
+    }
     // BASE-PUBLIC-001: the respondent page itself loaded nothing from another origin.
     page.off('request', watch)
     expect(thirdParty).toEqual([])
@@ -177,12 +187,16 @@ contract(['LOGIC-003', 'LOGIC-006', 'PAY-001', 'PAY-005', 'PAY-003', 'PAY-004', 
     await expect(page).toHaveURL(new RegExp(`^${stripe.origin}/pay/cs_test_`))
     if (cancelFirst) {
       await page.getByRole('link', { name: 'Back', exact: true }).click()
-      await expect(page.getByText('Payment cancelled. Your answers are kept: go back to change them, or pay again.', { exact: true })).toBeVisible()
+      const end = page.getByRole('button', { name: 'End this checkout' })
+      await expect(end).toBeVisible()
+      expect([...stripe.sessions.values()][0].status).toBe('open')
+      await end.click()
+      await expect(page.getByText('This checkout ended unpaid. Your answers are saved. Review them before starting a new checkout.', { exact: true })).toBeVisible()
       const answers = page.getByRole('region', { name: 'Your answers', exact: true })
       await expect(answers.getByText(String(count), { exact: true })).toBeVisible()
       await expect(answers.getByText('Yes', { exact: true })).toBeVisible()
       await screenshot('cancel-return')
-      await page.getByRole('button', { name: `Pay ${total} with Stripe`, exact: true }).click()
+      await page.getByRole('button', { name: `Start a new ${total} checkout`, exact: true }).click()
       await expect(page).toHaveURL(new RegExp(`^${stripe.origin}/pay/cs_test_`))
     }
     await page.getByRole('button', { name: `Pay ${total}`, exact: true }).click()
@@ -318,7 +332,7 @@ contract(['LOGIC-003', 'LOGIC-006', 'PAY-001', 'PAY-005', 'PAY-003', 'PAY-004', 
         await submissionWindow(loaded)
         await child.getByRole('button', { name: 'Continue', exact: true }).click()
         await child.getByRole('button', { name: 'Pay $48.00 with Stripe', exact: true }).click()
-        await expect(child.getByRole('alert')).toHaveText('Stripe Checkout details could not be verified. Your saved answers remain pending payment.')
+        await expect(child.getByRole('alert')).toHaveText('We could not confirm this checkout. Do not pay again. Check this same order or contact the business before making another payment.')
         expect(invalid.url()).toBe(`${invalidHost.origin}/`)
         expect(await invalid.evaluate(() => (window as unknown as { messages: Array<{ type?: string }> }).messages.filter(message => message.type === 'pencil:checkout'))).toEqual([])
         expect(outside).toEqual([])

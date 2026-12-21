@@ -1,5 +1,6 @@
 import { invitationCollectorAdmissionSql } from '../collectors'
 import { currentRecipient, senderActive } from './eligibility'
+import { noConflict } from '../payments'
 import { admittedResponseSql } from '../payments/admission'
 
 // The same live test governs opt-in, discovery, authorization, the atomic
@@ -15,12 +16,13 @@ export const joins = `
   LEFT JOIN respondent_saves sv ON sv.session_id=r.save_id AND sv.participant_id=p.id AND sv.revision_id=v.id
   LEFT JOIN respondent_sessions ss ON ss.id=sv.session_id AND ss.revision_id=v.id
   LEFT JOIN responses res ON res.participant_id=p.id
-  LEFT JOIN response_payments pay ON pay.response_id=res.id`
+  LEFT JOIN response_payments pay ON pay.response_id=res.id
+  LEFT JOIN checkout_attempts ca ON ca.response_id=res.id AND ca.attempt=pay.attempt`
 export const rows = 'FROM resume_reminders r ' + joins
 
 // Keep the launch authority in a separate CASE arm. Folding it into
 // the contact checks exceeds D1's expression depth on approved claims.
-export const progress = `CASE
+const progressFor = (allowEnding: boolean) => `CASE
   WHEN r.kind='checkout' AND pay.state IN ('paid','partially_refunded','refunded') THEN 'paid'
   WHEN p.response_status='completed' THEN 'completed'
   WHEN r.withdrawn_at IS NOT NULL THEN 'withdrawn'
@@ -46,9 +48,12 @@ export const progress = `CASE
   WHEN r.kind='checkout' AND res.id=r.response_id AND res.revision_id=v.id AND res.workspace_id=r.workspace_id
     AND res.state='released' AND res.is_test=0 AND res.source='invitation' AND res.notification_eligible=1
     AND pay.provider='stripe' AND pay.attempt=r.attempt AND pay.state='pending' AND pay.checkout_expires_at=r.expires_at
-    AND pay.checkout_session_id IS NOT NULL AND pay.checkout_url LIKE 'https://checkout.stripe.com/%' AND pay.return_token_hash IS NOT NULL
+    AND ${noConflict('res.id')} AND ${allowEnding ? '1' : 'ca.ending_at IS NULL'}
+    AND pay.checkout_session_id=ca.session_id AND ca.ended_at IS NULL AND pay.payment_intent_id IS NULL AND pay.checkout_url LIKE 'https://checkout.stripe.com/%' AND pay.return_token_hash IS NOT NULL
     THEN 'unfinished'
   WHEN r.kind='checkout' THEN 'checkout_unavailable'
   ELSE 'save_unavailable' END`
 
+export const progress = progressFor(false)
+export const eligibleForEnd = `(${progressFor(true)})='unfinished'`
 export const eligible = `(${progress})='unfinished'`

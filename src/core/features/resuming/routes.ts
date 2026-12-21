@@ -47,7 +47,7 @@ export function registerResumeRoutes(app: Hono<WorkerEnvironment>, services: Req
     try{
       const token = c.req.valid('json').token, name = c.req.param('slug')
       const reminder = await services(c).resumeReminders.redeem(name, token)
-      if (reminder?.checkoutUrl) return c.json({ state: 'checkout', checkoutUrl: reminder.checkoutUrl })
+      if (reminder?.checkout) return c.json({ state: 'checkout', checkoutUrl: reminder.checkoutUrl })
       const value = await services(c).resuming.resolve(name, reminder?.original ?? token)
       if(value.state==='open') {
         const timing=await services(c).traffic.resumedView(value.sessionId,value.flow.flow.id,value.revisionId)

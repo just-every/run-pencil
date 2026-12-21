@@ -224,7 +224,7 @@ if (review) {
 }
 ```
 
-The respondent alone gets a continuation link. A reminder for a saved form returns to the saved step and answers. A checkout reminder offers the same open Stripe session with its original terms. Expiry, closure, a superseding publication, changed contact, withdrawal, erasure or payment can make the link unavailable. Sending a reminder never starts a replacement checkout. See [same-store rollback](../../OPERATIONS.md#withdraw-reminder-recovery).
+The respondent alone gets a continuation link. A reminder for a saved form returns to the saved step and answers. A checkout reminder lets the buyer return to the same open Stripe session or explicitly request an end to that unpaid session. Agents cannot end checkout or see the buyer’s link or answers through a reminder. Expiry, closure, a superseding publication, changed contact, withdrawal, erasure or payment can make the link unavailable. Sending a reminder never starts a replacement checkout. See [same-store rollback](../../OPERATIONS.md#withdraw-reminder-recovery).
 
 ## Work the feedback queue
 

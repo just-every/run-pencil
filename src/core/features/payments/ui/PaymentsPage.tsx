@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { formatUsd, paymentStateLabels, paymentMethodLabel, type PaymentState } from '../../../shared/payments'
 import './payments.css'
 
-type Row = {responseId:string;provider:string;id:string|null;state:PaymentState;amount:number;total:number|null;refundedAmount:number;methodType:string|null;methodLast4:string|null;subscriptionStatus:string|null;at:string}
+type Row = {attempt:number;endUnconfirmed:boolean;conflict:string|null;responseId:string;provider:string;id:string|null;state:PaymentState;amount:number;total:number|null;refundedAmount:number;methodType:string|null;methodLast4:string|null;subscriptionStatus:string|null;at:string}
 async function read<T>(path:string,data?:unknown):Promise<T> {
   const response=await fetch(path,{credentials:'same-origin',...(data===undefined ? {} : {method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)})})
   const body=await response.json() as T & {message?:string}
@@ -24,7 +24,9 @@ export function PaymentsPage() {
       <a className="secondary-button focus-ring" href={`/api/app/payments?format=csv${state?'&state='+encodeURIComponent(state):''}`}>Export payments</a><button className="secondary-button focus-ring" disabled={busy} onClick={()=>void act(async()=>{await load()})}>Refresh payments</button></div>
     {notice?<p role="status">{notice}</p>:null}
     <section aria-label="Payment ledger" className="payments-list">{rows.map(row=><article className="payments-row" key={row.responseId}>
-      <div><strong>{paymentStateLabels[row.state]}</strong><p>{row.provider} · <code>{row.id??'Checkout not opened'}</code></p><p>{paymentMethodLabel(row.methodType)}{row.methodLast4?` · ending ${row.methodLast4}`:''}</p>{row.subscriptionStatus?<p>Subscription: {row.subscriptionStatus}</p>:null}</div>
+      <div><strong>{paymentStateLabels[row.state]}</strong><p>{row.provider} · <code>{row.id??'Checkout unconfirmed'}</code></p>
+        {!row.id || row.endUnconfirmed ? <p>Check Stripe for response <code>{row.responseId}</code>, attempt {row.attempt}. {row.endUnconfirmed ? 'Ending this checkout is unconfirmed.' : ''}</p> : null}
+        {row.conflict ? <p role="alert">Check conflicting Stripe evidence before taking payment. Reference <code>{row.conflict}</code></p> : null}<p>{paymentMethodLabel(row.methodType)}{row.methodLast4?` · ending ${row.methodLast4}`:''}</p>{row.subscriptionStatus?<p>Subscription: {row.subscriptionStatus}</p>:null}</div>
       <div><p>{row.total===null?'Quoted':'Charged'} {formatUsd(row.total??row.amount)}</p><p>Refunded {formatUsd(row.refundedAmount)}</p>{['paid','partially_refunded'].includes(row.state)?<button className="quiet-button focus-ring" onClick={()=>{setSelected(row);setConfirmed(false)}}>Refund payment</button>:null}</div>
     </article>)}</section>
     {selected?<form className="payment-pricing" aria-label="Confirm refund" onSubmit={event=>{event.preventDefault();void act(async()=>{

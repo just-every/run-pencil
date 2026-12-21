@@ -129,9 +129,13 @@ An endpoint created for Pencil 0.7.3 or earlier keeps working with the events it
 
 Set a **Minimum charge** and **Maximum charge**. Publishing refuses a payment step, naming it, when it comes after a completion screen, when it does not lead straight to a completion screen, when a question that sets its amount comes after it, or when any possible total falls outside its limits. A path can reach only one payment step, so give each branch its own step if branches charge differently.
 
-**What respondents see.** The payment step shows the order and its total, recomputed by Pencil from the published form; an amount sent by the browser is refused. **Pay with Stripe** saves the response with its payment pending and opens Checkout. After paying, the respondent returns to the completion screen their path reached. **Back** on Checkout returns them to the payment step with every answer kept; Pencil cancels that checkout, and their next attempt replaces the cancelled one, so one respondent session keeps one response.
+**Before paying.** Check the answers and the order total on the payment step. Pencil computes the total from the published form. **Leave without submitting** sends no answers. Writing a note does not pause or cancel checkout. **Pay with Stripe** submits the answers and opens Stripe Checkout. After confirmed payment the respondent returns to the completion screen their path reached.
 
-**Payment states.** A response is **Paid** only after Stripe’s signed webhook says so for that checkout. **Payment failed**, **Checkout expired** (an abandoned checkout, after Stripe’s 24 hours) and **Refunded** also come from Stripe’s events; **Checkout cancelled** comes from the respondent. Each event is applied once. Results show every response with its payment; on a payment form only paid responses count toward a completion target, a collector’s response limit or an invitation’s one completion, and only paid responses send response emails and join daily digests.
+**Stopping one checkout.** Back from Stripe shows status. The buyer can choose **End this checkout** there or from a current checkout reminder. This asks Stripe to close just that unpaid checkout. It cannot reverse payment, stop a subscription or withdraw a reminder. The private return link keeps access to submitted answers. Once Pencil verifies that this session expired unpaid, the buyer can review the answers and explicitly start a new one-time checkout on the same response. A reminder never shows answers or starts a replacement.
+
+**If anything is uncertain, do not pay again.** Check the same checkout or contact the business. A retry uses the original order when Pencil can safely recover it. A separate anonymous start cannot be linked to it. If Payments shows an unconfirmed end or conflicting Stripe evidence, check the original session and any event reference in Stripe before accepting another payment.
+
+**Payment states.** A response is **Paid** only after Stripe’s signed webhook says so for that checkout. **Payment failed**, **Checkout expired** and **Refunded** also come from Stripe’s events. **Checkout cancelled** means Pencil confirmed an unpaid end requested by the buyer. Each event is applied once. Results show every response with its payment; on a payment form only paid responses count toward a completion target, a collector’s response limit or an invitation’s one completion, and only paid responses send response emails and join daily digests.
 
 An embedded payment form asks your page to open Checkout in the whole window; the respondent returns to the form’s own page.
 
@@ -189,7 +193,7 @@ Payment mode Settings also supports monthly or yearly subscriptions with an acti
 
 Enable **Offer ACH bank payments** in payment step Settings to add US bank accounts to Checkout. Apple Pay and Google Pay use Checkout’s card wallets on supported devices and Stripe accounts. ACH responses show **Payment processing** until a signed success or failure event arrives; only **Paid** consumes an admission place. The return page says Stripe is confirming while settlement is pending. PayPal and Square are not connected, and failed ACH retries require checking the payment in Stripe.
 
-A cancelled or expired subscription, donation or ACH checkout keeps its saved answers but cannot replace that checkout yet. Ask the business to check the payment in Stripe before starting a new response; the app refuses replacement instead of reusing stale billing settings. Ordinary one-time Checkout cancellation and retry remain supported.
+A cancelled or expired subscription, donation or ACH checkout keeps its saved answers but cannot replace that checkout yet. Ask the business to check the payment in Stripe before starting a new response; the app refuses replacement instead of reusing stale billing settings. An ordinary one-time checkout can be replaced after a verified unpaid end.
 
 
 ### Script embed modes

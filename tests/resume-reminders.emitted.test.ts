@@ -12,13 +12,18 @@ const flowName = (verb: string) => 'pencil.flows.' + verb
 
 contract(['PART-002', 'DIST-004', 'PAY-001'], 'requested reminders recover an invited save and the original unpaid checkout through the signed door', async () => {
   const messages: Array<{ to: string; text: string; subject: string }> = []
-  const checkouts: URLSearchParams[] = []
+  const checkouts: URLSearchParams[] = [], expired: string[] = []
   const refusedCheckouts = new Map<string, string>()
   const outbound = async (request: Request) => {
     if (request.url === 'https://api.stripe.com/v1/checkout/sessions' && request.method === 'POST') {
       checkouts.push(new URLSearchParams(await request.text()))
       const id = 'cs_fixture_' + checkouts.length
-      return Response.json({ id, url: 'https://checkout.stripe.com/c/pay/' + id, expires_at: seconds() + 3600 })
+      return Response.json({ id, status: 'open', payment_status: 'unpaid', livemode: false, url: 'https://checkout.stripe.com/c/pay/' + id, expires_at: seconds() + 3600 })
+    }
+    const end = request.url.match(/^https:\/\/api\.stripe\.com\/v1\/checkout\/sessions\/(cs_\w+)\/expire$/)
+    if (end && request.method === 'POST') {
+      expired.push(end[1])
+      return Response.json({ id: end[1], status: 'expired', payment_status: 'unpaid', livemode: false })
     }
     if (request.url !== relay) throw new Error('Unexpected network destination')
     const message = await request.json()
@@ -184,6 +189,22 @@ contract(['PART-002', 'DIST-004', 'PAY-001'], 'requested reminders recover an in
         headers: { 'Content-Type': 'application/json', 'Stripe-Signature': 't=' + at + ',v1=' + signature } })
       expect((await settled.json()).outcome).toBe('applied')
     }
+    const reminderToken = (to: string) => reminders().find(message => message.to === to)!.text.match(/[?&]resume=([a-f0-9]{64})/)![1]
+    const end = { kind: 'reminder', token: reminderToken(buyer.address) }
+    const denied = async (root: string, token: string) => {
+      const result = await door.request(root + '/payments/end', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...end, token }) })
+      expect(result.status).toBe(404)
+      expect(Object.keys(await result.json()).sort()).toEqual(['error', 'message'])
+    }
+    await denied(base, end.token)
+    await denied(base, reminderToken('willing@example.test'))
+    expect(expired).toEqual([])
+    expect(await api(buyer.base + '/payments/end', end)).toEqual({ state: 'cancelled' })
+    expect((await resume(buyer.base, 'buyer')).state).toBe('unavailable')
+    await denied(buyer.base, end.token)
+    expect(expired).toEqual([receipt.payment.checkoutSessionId])
+    // A late signed capture for this exact session still belongs to this buyer.
     await settle(receipt.payment.checkoutSessionId)
     expect((await resume(buyer.base, 'buyer')).state).toBe('unavailable')
     expect((await list(purchase.id))[0]).toMatchObject({ delivery: 'accepted', progress: 'paid', review: null })

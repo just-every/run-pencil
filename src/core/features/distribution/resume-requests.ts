@@ -3,7 +3,7 @@ import { ValidationError } from '../../shared/errors'
 import { privacyEmailHash } from '../../shared/privacyIdentity'
 import { validCheckoutUrl } from '../embedding'
 import { hashResumeValue, resumeBearer } from '../resuming'
-import { eligible, joins, rows } from './resume-eligibility'
+import { eligible, eligibleForEnd, joins, rows } from './resume-eligibility'
 
 export type OptIn = { invitationToken: string; sessionId: string; sessionToken: string } & (
   { kind: 'form'; commandKey: string } | { kind: 'checkout'; checkoutSessionId: string }
@@ -67,11 +67,17 @@ export class ResumeRequests {
   // This capability is distinct from both the invitation and a normal save.
   // Never call checkout(), settle() or cancel() when returning to Stripe.
   async redeem(slug: string, token: string) {
-    const row = await this.db.prepare(`SELECT r.save_id,sv.command_key,sv.token_hash,pay.checkout_url
-      ${rows} WHERE f.slug=? AND r.token_hash=? AND r.delivery IN ('accepted','unknown') AND ${eligible}`)
-      .bind(slug, await hashResumeValue(token)).first<{ save_id: string | null; command_key: string; token_hash: string; checkout_url: string }>()
+    const access = `${rows} WHERE f.slug=? AND r.token_hash=? AND r.delivery IN ('accepted','unknown') AND ${eligibleForEnd}`
+    const hash = await hashResumeValue(token)
+    const row = await this.db.prepare(`SELECT r.save_id,sv.command_key,sv.token_hash,pay.checkout_url,r.response_id,r.attempt,ca.ending_at ${access}`)
+      .bind(slug, hash).first<{ save_id: string | null; command_key: string; token_hash: string; checkout_url: string; response_id: string; attempt: number; ending_at: string | null }>()
     if (!row) return
-    if (!row.save_id) return validCheckoutUrl(row.checkout_url) ? { checkoutUrl: row.checkout_url } : undefined
+    if (!row.save_id) return validCheckoutUrl(row.checkout_url) ? {
+      checkout: { responseId: row.response_id, attempt: row.attempt,
+        // Repeat live authority inside the write that claims this End.
+        guard: { sql: `SELECT 1 ${access} AND r.response_id=? AND r.attempt=?`, params: [slug, hash, row.response_id, row.attempt] } },
+      checkoutUrl: row.ending_at ? undefined : row.checkout_url,
+    } : undefined
     const original = await resumeBearer(this.secret, row.save_id, row.command_key)
     if (await hashResumeValue(original) === row.token_hash) return { original }
   }

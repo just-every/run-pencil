@@ -258,6 +258,9 @@ test('[DATA-001,BASE-DATA-001,IMPORT-004,BASE-OPS-003,LEDG-006,PAY-001] whole-da
           const pricing = JSON.stringify({payment:{products:[],options:[],calculationId:'label',minimum:100,maximum:100000}})
           insert('flow_steps', { id: 'payment-row', revision_id: 'r', position: 1, kind: 'payment', prompt: 'Pay for the order', required: 0, stable_id: 'stable-payment', question_settings_json: pricing, created_at: stamp, updated_at: stamp })
           insert('response_payments', { response_id: 'response', step_id: 'stable-payment', completion_step_id: 'historical-end', provider: 'stripe', livemode: 0, state: 'paid', attempt: 2, amount: 6400, currency: 'usd', lines_json: JSON.stringify([{name:'Pay for the order',unitAmount:6400,quantity:1}]), checkout_session_id: 'cs_test_archive', checkout_url: 'https://checkout.stripe.com/c/pay/cs_test_archive', checkout_expires_at: stamp, payment_intent_id: 'pi_test_archive', provider_amount: 6400, return_token_hash: 'synthetic-return-hash', state_changed_at: stamp, created_at: stamp, updated_at: stamp })
+          insert('checkout_attempts', { response_id: 'response', attempt: 1, livemode: 0, session_id: 'cs_earlier',
+            started_at: stamp, operation_hash: 'synthetic-checkout-proof', claim_until: stamp, ending_at: stamp, ended_at: stamp,
+            conflict_session_id: 'cs_earlier', conflict_event_id: 'evt_earlier' })
           insert('payment_events', { id: 'evt_test_archive', type: 'checkout.session.completed', response_id: 'response', outcome: 'applied', created_at: stamp, received_at: stamp })
           insert('integration_connections', { kind: 'payment', sealed: 'synthetic-sealed-stripe-key', updated_at: stamp })
           db.close()
@@ -302,6 +305,9 @@ test('[DATA-001,BASE-DATA-001,IMPORT-004,BASE-OPS-003,LEDG-006,PAY-001] whole-da
             assert.equal(restored.prepare('SELECT count(*) n FROM rer_mail_development_outbox').get().n,0)
             assert.deepEqual({...restored.prepare('SELECT kind,question_settings_json FROM flow_steps WHERE id=?').get('payment-row')},{kind:'payment',question_settings_json:pricing})
             assert.deepEqual({...restored.prepare('SELECT state,attempt,amount,checkout_session_id,payment_intent_id,provider_amount,checkout_url,return_token_hash FROM response_payments').get()},{state:'paid',attempt:2,amount:6400,checkout_session_id:'cs_test_archive',payment_intent_id:'pi_test_archive',provider_amount:6400,checkout_url:null,return_token_hash:null})
+            assert.deepEqual({...restored.prepare('SELECT session_id,ended_at,conflict_event_id,operation_hash,claim_until FROM checkout_attempts').get()},
+              {session_id:'cs_earlier',ended_at:stamp,conflict_event_id:'evt_earlier',operation_hash:null,claim_until:null})
+            assert.equal(readFileSync(archive,'utf8').includes('synthetic-checkout-proof'),false)
             assert.deepEqual({...restored.prepare('SELECT id,response_id,outcome FROM payment_events').get()},{id:'evt_test_archive',response_id:'response',outcome:'applied'})
             assert.equal(restored.prepare('SELECT count(*) n FROM integration_connections').get().n,0)
             assert.equal(readFileSync(archive,'utf8').includes('synthetic-sealed-stripe-key')||readFileSync(archive,'utf8').includes('synthetic-return-hash')||readFileSync(archive,'utf8').includes('checkout.stripe.com'),false)

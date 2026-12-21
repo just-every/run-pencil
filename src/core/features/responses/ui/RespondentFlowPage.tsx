@@ -91,7 +91,9 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   const [honeypot, setHoneypot] = useState('')
   const sessionStart = useRef<Promise<SessionCredentials> | undefined>(resume ? Promise.resolve({ sessionId: resume.sessionId, sessionToken: resume.sessionToken, revisionId: resume.revisionId }) : undefined)
   const restartCandidate = useRef<Awaited<ReturnType<typeof api.startSession>> | undefined>(undefined)
-  // A payment's cancel return keeps the response's RESP-012 key, so the next attempt replaces the cancelled one.
+  const [left, setLeft] = useState(false)
+  const [replaceCheckout, setReplaceCheckout] = useState(resume?.replaceCheckout)
+  const [received, setReceived] = useState<PaymentState>()
   const idempotencyKey = useRef(resume?.idempotencyKey ?? crypto.randomUUID())
   const [leaving, setLeaving] = useState(false)
   const [checkoutReminder, setCheckoutReminder] = useState(false)
@@ -153,7 +155,15 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   const path = useMemo(() => flow ? visiblePath(flow, answers) : [], [flow, answers])
   const screens = responseScreens(flow.steps,path,flow.presentation)
   const screen = screens[Math.min(index,Math.max(0,screens.length-1))]
-  useRespondentFocus(completedStepId ?? (reviewing ? 'review' : screen?.id),hydrated && !closedFlow)
+  useRespondentFocus(left ? 'left' : completedStepId ?? (reviewing ? 'review' : screen?.id),hydrated && !closedFlow)
+  if (left) return <main className="pencil-canvas respondent-shell brand-surface" style={brandStyle(config)}>
+    <article className="respondent-card respondent-note-sheet">
+      <BrandIdentity config={config} />
+      <h1 className="display" id="respondent-title" tabIndex={-1}>You stopped before checkout</h1>
+      <p>You can close this tab. No answers were submitted by leaving. Earlier saves, reminders and other checkouts are unchanged.</p>
+      <button type="button" className="secondary-button focus-ring" onClick={() => setLeft(false)}>Back to review</button>
+    </article>
+  </main>
   if (closedFlow) return <PublicClosedPage config={config} flow={closedFlow} landing={landing} embedded={embedded} />
   const current = completedStepId ? flow.steps.find((step) => step.id === completedStepId && step.kind === 'completion') : screen?.steps[0]
   if (!current) return <main className="pencil-canvas respondent-shell"><p className="status-note" data-tone="error">This published flow has no visible steps.</p></main>
@@ -180,6 +190,11 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   const confirmFinal = async (attempt: PendingFinal) => {
     const receipt:Awaited<ReturnType<typeof api.submitResponse>> = editToken ? await (async()=>{const response=await fetch(`/api/public/flows/${encodeURIComponent(slug)}/edit`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:editToken,answers:attempt.input.answers})});const body=await response.json() as Awaited<ReturnType<typeof api.submitResponse>> & {message?:string};if(!response.ok)throw new Error(body.message??'The edit could not be saved.');return body})() : await api.submitResponse(slug, attempt.input)
     // PAY-001: the response is committed with payment pending; the respondent pays on Stripe's hosted Checkout page.
+    if (receipt.payment?.endedCheckout) {
+      setPendingFinal(undefined)
+      setReplaceCheckout(receipt.payment.endedCheckout)
+      return
+    }
     if (receipt.payment?.checkoutUrl) {
       if (checkoutReminder && canRequest && invitationToken && receipt.payment.checkoutSessionId) {
         const { sessionId, sessionToken } = attempt.input
@@ -209,6 +224,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
     setPendingFinal(undefined)
     setUnconfirmedClosedFlow(undefined)
     setReviewing(false)
+    setReceived(receipt.payment?.state)
     setCompletedStepId(completion.id)
     if (receipt.redirectUrl) window.location.assign(receipt.redirectUrl)
   }
@@ -236,7 +252,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   }
 
   const next = async () => {
-    if (navigating.current) return
+    if (navigating.current || left) return
     setInteracted(true)
     if(!editToken)void view.begin()
     setError(undefined)
@@ -268,19 +284,19 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
           return
         }
         const submittedAnswers = questionSteps.flatMap((step) => filled(answers[step.id]) ? [{ stepId: step.id, value: answers[step.id] }] : [])
-        const attempt = { input: { ...credentials, idempotencyKey: idempotencyKey.current, answers: submittedAnswers, prefillProof:initialFlow.prefillProof, hidden, identityLink:initialFlow.identityLink,removeIdentity, honeypot, loadTime: editToken?'':await view.token(), ...(invitationToken ? { invitationToken } : {}) } }
+        const attempt = { input: { ...credentials, replaceCheckout, idempotencyKey: idempotencyKey.current, answers: submittedAnswers, prefillProof:initialFlow.prefillProof, hidden, identityLink:initialFlow.identityLink,removeIdentity, honeypot, loadTime: editToken?'':await view.token(), ...(invitationToken ? { invitationToken } : {}) } }
         attemptedFinal = attempt
         setPendingFinal(attempt)
         await confirmFinal(attempt)
         return
       }
-      if(!editToken)await api.advanceSession(slug, { ...credentials, stepId: nextCandidate!.id })
+      if(!editToken && !resume?.replaceCheckout)await api.advanceSession(slug, { ...credentials, stepId: nextCandidate!.id })
       setSkipped(previous=>new Set([...previous,...(screen?.steps??[current]).filter(step=>step.kind==='question'&&!step.required&&isUnanswered(answers[step.id])).map(step=>step.id)]))
       setIndex((currentIndex) => Math.min(currentIndex + 1, screens.length - 1))
     } catch (reason) {
       // A refused first attempt did not commit. A refused retry (for example
       // a rate limit before receipt lookup) cannot resolve the original outcome.
-      if (!pendingFinal && reason instanceof ApiError && reason.status >= 400 && reason.status < 500 && reason.code !== 'FLOW_CLOSED') setPendingFinal(undefined)
+      if (!pendingFinal && reason instanceof ApiError && reason.status >= 400 && reason.status < 500 && reason.code !== 'FLOW_CLOSED' && reason.code !== 'CHECKOUT_UNCONFIRMED') setPendingFinal(undefined)
       showFailure(reason, 'The response could not be saved. Retry with the same answers.', { finalAttempt: attemptedFinal })
     } finally {
       navigating.current = false
@@ -329,7 +345,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
     event.preventDefault()
     event.currentTarget.querySelector<HTMLButtonElement>('.respondent-actions .primary-button')?.click()
   }
-  const primaryLabel = pendingFinal ? 'Retry submission' : formChanged ? 'Use current form' : sessionUnavailable ? 'Start again' : isWelcome ? respondentString(flow.formSettings?.text, 'startLabel') : nextCandidate?.kind === 'completion' ? flow.reviewBeforeSubmit && !reviewing ? 'Review answers' : !editToken && isPayment && charge !== undefined ? `Pay ${formatUsd(charge)} with Stripe` : respondentString(flow.formSettings?.text, 'submitLabel') : respondentString(flow.formSettings?.text, 'nextLabel')
+  const primaryLabel = pendingFinal ? isPayment ? 'Check this checkout' : 'Retry submission' : formChanged ? 'Use current form' : sessionUnavailable ? 'Start again' : isWelcome ? respondentString(flow.formSettings?.text, 'startLabel') : nextCandidate?.kind === 'completion' ? flow.reviewBeforeSubmit && !reviewing ? 'Review answers' : !editToken && isPayment && charge !== undefined ? replaceCheckout ? `Start a new ${formatUsd(charge)} checkout` : `Pay ${formatUsd(charge)} with Stripe` : respondentString(flow.formSettings?.text, 'submitLabel') : respondentString(flow.formSettings?.text, 'nextLabel')
 
   return (
     <main className="pencil-canvas respondent-shell brand-surface" data-hydrated={hydrated} data-embedded={embedded ? 'true' : undefined} data-landing={landing ? 'true' : undefined} style={configuredTheme}>
@@ -348,9 +364,10 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
         {!reviewing && !screen?.layout && current.kind === 'question' && current.required ? <p className="respondent-required">Required</p> : null}
         {!reviewing && !screen?.layout && current.kind === 'question' ? <QuestionVideo key={`${flow.revision.id}-${current.id}`} value={current.questionSettings?.video} disabled={!hydrated || submitting || !!pendingFinal || needsAdmission} /> : null}
         {reviewing ? <ReviewAnswers flow={flow} steps={questionSteps} answers={answers} disabled={!hydrated || submitting || !!pendingFinal || needsAdmission} onEdit={id=>backTo(screens.findIndex(entry=>entry.steps.some(step=>step.id===id)))} /> : current.kind === 'question' && screen?.layout ? <ScreenQuestions confirmationStepId={!editToken&&flow.formSettings?.confirmation?.enabled?flow.formSettings.confirmation.emailStepId:undefined} prefills={prefills} steps={screen.steps} choices={flow.choices} answers={answers} errors={fieldErrors} disabled={!hydrated || submitting || !!pendingFinal || needsAdmission} recall={(text,id)=>interpolateAnswerRecall(text,flow,answers,id)} onChange={changeAnswer}/> : current.kind === 'question' ? <AnswerFieldset id={current.id} disabled={prefills[current.id]?.locked || !hydrated || submitting || !!pendingFinal || needsAdmission} labelledBy="respondent-title" error={fieldErrors[current.id]}><QuestionInput key={`${flow.revision.id}-${current.id}`} choices={currentChoices} onChange={(value) => changeAnswer(current.id, value)} step={displayedStep} value={answers[current.id]} /></AnswerFieldset> : null}
-        {isPayment && payment?.notice ? <p className="status-note" role="status">{payment.notice}</p> : null}
-        {!reviewing && isPayment && quote ? <><PaymentSummary quote={quote} /><p className="payment-note">You pay on Stripe’s secure checkout page. Stripe receives the items and amounts above; {config.publicFlowBusinessName} and this form never receive your card or bank details.</p></> : null}
-        {!reviewing && isPayment && payment?.notice ? <ReviewAnswers flow={flow} steps={questionSteps} answers={answers} disabled={!hydrated || submitting || leaving} onEdit={id=>backTo(screens.findIndex(entry=>entry.steps.some(step=>step.id===id)))} /> : null}
+        {isPayment && replaceCheckout ? <p className="status-note" role="status">{payment?.notice ?? 'The previous checkout ended unpaid. Review your answers before starting a new checkout.'}</p> : null}
+        {isPayment && quote ? <><PaymentSummary quote={quote} /><p className="payment-note">You pay on Stripe’s secure checkout page. Stripe receives the items and amounts above; {config.publicFlowBusinessName} and this form never receive your card or bank details.</p></> : null}
+        {isPayment && !editToken && !pendingFinal ? <p className="payment-note">Continuing to Stripe submits your answers. Notes do not pause or cancel checkout. If you’ve already tried to pay, check with the business before starting again.</p> : null}
+        {!reviewing && isPayment && (!flow.reviewBeforeSubmit || payment?.notice) ? <ReviewAnswers flow={flow} steps={questionSteps} answers={answers} disabled={!hydrated || submitting || leaving || !!pendingFinal || needsAdmission} onEdit={id=>backTo(screens.findIndex(entry=>entry.steps.some(step=>step.id===id)))} /> : null}
         {isPayment && canRequest && !reviewing ? <label className="privacy-card">
           <input type="checkbox" checked={checkoutReminder} disabled={submitting || !!pendingFinal || cancelling}
             onChange={event => setCheckoutReminder(event.target.checked)} />
@@ -359,14 +376,16 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
             The team sees the request and its status. This replaces any scheduled invitation reminder.
             Reopen the invitation to cancel.</span>
         </label> : null}
-        {isCompletion && payment ? <RespondentPaymentNotice state={payment.state} /> : null}
+        {isCompletion && (received || payment) ? <RespondentPaymentNotice state={received ?? payment!.state} /> : null}
         <label className="respondent-honeypot" aria-hidden="true">Company website<input autoComplete="off" name="company-website" onChange={(event) => setHoneypot(event.target.value)} tabIndex={-1} value={honeypot} /></label>
         {checkoutFallback ? <p className="status-note">{embedded ? 'The embedding host could not open checkout.' : 'Your reminder could not be confirmed. You can still pay.'} <a className="primary-button focus-ring" href={checkoutFallback} target="_top" onClick={()=>setLeaving(true)}>Continue to Stripe Checkout</a> opens this payment in the same tab.</p> : null}
-        {pendingFinal && !submitting && !checkoutFallback ? <p className="status-note">Retry to confirm the answers already submitted.</p> : null}
+        {pendingFinal && !submitting && !checkoutFallback ? <p className="status-note">{isPayment ? 'Do not pay again. Check this same checkout to confirm what happened.' : 'Retry to confirm the answers already submitted.'}</p> : null}
         {error ? <p className="status-note" data-tone="error" role="alert">{error}</p> : null}
         {!isCompletion && nextCandidate?.kind === 'completion' && flow.formSettings?.marketing?.purpose === 'email_marketing' ? <p className="respondent-marketing" data-testid="marketing-opt-in">{flow.formSettings.marketing.wording}</p> : null}
         {!isCompletion ? <footer className="respondent-actions">{index > 0 || reviewing ? <button className="secondary-button focus-ring" disabled={!hydrated || submitting || !!pendingFinal || needsAdmission} onClick={() => backTo(reviewing ? index : Math.max(0, index - 1))} type="button"><ArrowLeft aria-hidden="true" size={17} /> Back</button> : null}<button className="primary-button focus-ring" disabled={!hydrated || submitting || leaving || !!checkoutFallback || (isPayment && !reviewing && charge === undefined)} onClick={needsAdmission && !pendingFinal ? restart : next} type="button">{leaving ? 'Opening Stripe Checkout…' : submitting ? (needsAdmission ? 'Starting again…' : pendingFinal || nextCandidate?.kind === 'completion' ? 'Submitting…' : 'Continuing…') : primaryLabel} <ArrowRight aria-hidden="true" size={17} /></button></footer> : null}
-        {config.resumeByEmail !== false && !editToken && !isCompletion && !isPayment && !onKioskComplete && !(invitationToken && flow.formSettings?.prefill?.length) ? <SaveResponse canRequest={!!canRequest} disabled={!hydrated || submitting || cancelling || !!pendingFinal || needsAdmission} onSave={saveForLater} /> : null}
+        {isPayment && !pendingFinal && !editToken ? <button type="button" className="quiet-button focus-ring respondent-save"
+          disabled={!hydrated || submitting || leaving} onClick={() => setLeft(true)}>Leave without submitting</button> : null}
+        {config.resumeByEmail !== false && !editToken && !resume?.replaceCheckout && !isCompletion && !isPayment && !onKioskComplete && !(invitationToken && flow.formSettings?.prefill?.length) ? <SaveResponse canRequest={!!canRequest} disabled={!hydrated || submitting || cancelling || !!pendingFinal || needsAdmission} onSave={saveForLater} /> : null}
         {invitationToken && !isCompletion && !editToken ? <div className="respondent-save respondent-reminder-controls">
           {reminderNotice ? <p role="status">{reminderNotice}</p> : null}
           <button type="button" className="quiet-button focus-ring" disabled={!hydrated || cancelling || submitting} onClick={async () => {

@@ -16,6 +16,11 @@ export async function privacyBundle(db: D1Database, selected: PrivacySelection, 
     }
     responses.push({ ...record, context: JSON.parse(contextJson), answers: portableAnswers, versions: versions.map(version => ({ ...version, answers: JSON.parse(version.answers), context: JSON.parse(version.context) })) })
   }
+  const checkoutAttempts = (await db.prepare(`SELECT response_id AS responseId, attempt, session_id AS checkoutSessionId,
+    started_at AS startedAt, ending_at AS endRequestedAt, ended_at AS endedAt, conflict_event_id AS conflictEventId,
+    conflict_session_id AS conflictSessionId FROM checkout_attempts
+    WHERE response_id IN (SELECT value FROM json_each(?)) ORDER BY response_id, attempt`)
+    .bind(JSON.stringify(selected.responses.map(row => row.id))).all()).results
   const contactIds = JSON.stringify(selected.contacts.map(row => row.id))
   const consent = (await db.prepare('SELECT contact_id AS contactId,consent,source,created_at AS createdAt FROM contact_consent_events WHERE contact_id IN(SELECT value FROM json_each(?)) ORDER BY created_at,id').bind(contactIds).all()).results
   const reminders = (await db.prepare(`SELECT participant_id AS participantId,kind,requested_at AS requestedAt,
@@ -30,7 +35,7 @@ export async function privacyBundle(db: D1Database, selected: PrivacySelection, 
     forms: selected.forms, contacts: selected.contacts.map(({ fieldsJson, ...row }) => ({ ...row, fields: JSON.parse(fieldsJson) })), consent, smsConsent,
     invitations: selected.participants, reminders, responses,
     partials: selected.partials.map(({ answersJson, contextJson, ...row }) => ({ ...row, answers: JSON.parse(answersJson), context: JSON.parse(contextJson ?? '{}') })),
-    paymentReferences: selected.payments, integrations,
+    paymentReferences: selected.payments, checkoutAttempts, integrations,
     // These data classes have no collection door yet; this is no claim that a provider removed data.
     uncollected: ['File-upload answers (FILE-001)', 'Signature answers (SIGN-001)', 'Automatic partial capture (PART-001)'],
   }

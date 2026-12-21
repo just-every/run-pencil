@@ -300,14 +300,18 @@ contract(['LOGIC-003', 'PAY-001', 'NOTIFY-003', 'DIST-017', 'GOV-003'], 'exclude
   expect((await payment(abandoned.receipt.responseId))!.state).toBe('expired')
   expect(await notified(abandoned.receipt.responseId)).toBe(0)
 
-  // Cancel returns to the payment step with every answer; the next attempt replaces it under the same RESP-012 key.
+  // Back just shows status. Explicit End retains the answers for deliberate replacement.
   const firstAttempt = checkoutId(cancelled.receipt), cancelLink = new URL((await stripe.state()).sessions[firstAttempt].cancel_url)
   expect(cancelLink.pathname).toBe(`/f/${p.slug}`)
+  const backToken = cancelLink.searchParams.get('payment-key')
+  expect(await accepted(await p.call(`/api/public/flows/${p.slug}/payments/return`, { token: backToken, outcome: 'cancel' }, { auth: false }))).toEqual({ state: 'unconfirmed', canEnd: true })
+  expect((await stripe.state()).sessions[firstAttempt].status).toBe('open')
+  expect(await accepted(await p.call(`/api/public/flows/${p.slug}/payments/end`, { kind: 'return', token: backToken }, { auth: false }))).toEqual({ state: 'cancelled' })
   const back = await accepted<PaymentReturnView>(await p.call(`/api/public/flows/${p.slug}/payments/return`, { token: cancelLink.searchParams.get('payment-key'), outcome: cancelLink.searchParams.get('payment-return') }, { auth: false }))
   expect(back).toMatchObject({ state: 'open', payment: { state: 'cancelled' }, currentStepId: standardPay.id, idempotencyKey: cancelled.input.idempotencyKey, answers: [{ stepId: p.quantity.id, value: 3 }, { stepId: p.discount.id, value: false }] })
   if (back.state !== 'open') throw new Error('The cancel return did not reopen the payment step.')
   expect((await stripe.state()).sessions[firstAttempt].status).toBe('expired')
-  const replaced = await order(4, false, back, { idempotencyKey: back.idempotencyKey })
+  const replaced = await order(4, false, back, { idempotencyKey: back.idempotencyKey, replaceCheckout: back.replaceCheckout })
   expect(replaced.receipt.responseId).toBe(cancelled.receipt.responseId)
   expect((await env.DB.prepare('SELECT count(*) AS n FROM responses WHERE session_id=?').bind(cancelled.input.sessionId).first<{ n: number }>())!.n).toBe(1)
   expect(await payment(cancelled.receipt.responseId)).toMatchObject({ state: 'pending', attempt: 2, amount: 8_000 })
@@ -325,7 +329,7 @@ contract(['LOGIC-003', 'PAY-001', 'NOTIFY-003', 'DIST-017', 'GOV-003'], 'exclude
   const invited = await order(2, false, await invitedSession(), { invitationToken })
   expect((await env.DB.prepare('SELECT response_status FROM invitation_participants WHERE id=?').bind(participantId).first<{ response_status: string }>())!.response_status).toBe('started')
   expect(await deliver(await stripeEvent('checkout.session.expired', await stripe.settle('expire', checkoutId(invited.receipt))))).toMatchObject({ outcome: 'applied' })
-  const again = await order(5, false, await invitedSession(), { invitationToken })
+  const again = await order(5, false, await invitedSession(), { invitationToken, replaceCheckout: checkoutId(invited.receipt) })
   expect(again.receipt.responseId).toBe(invited.receipt.responseId)
   expect(await deliver(await stripeEvent('checkout.session.completed', await stripe.settle('complete', checkoutId(again.receipt))))).toMatchObject({ outcome: 'applied' })
   expect((await env.DB.prepare('SELECT response_status FROM invitation_participants WHERE id=?').bind(participantId).first<{ response_status: string }>())!.response_status).toBe('completed')
@@ -830,10 +834,11 @@ contract(['PAY-002','PAY-005','PAY-003','PAY-004'], 'preserves signed tax and di
     }
     const abandoned=await b.submit([{stepId:b.quantity.id,value:2},{stepId:b.discount.id,value:false}])
     const open=Object.values((await stripe.state()).sessions).find(row=>row.client_reference_id===abandoned.receipt.responseId)!
+    expect(await accepted(await b.call(`/api/public/flows/${b.slug}/payments/end`,{kind:'return',token:new URL(open.cancel_url).searchParams.get('payment-key')},{auth:false}))).toEqual({state:'cancelled'})
     const returned=await accepted<PaymentReturnView>(await b.call(`/api/public/flows/${b.slug}/payments/return`,{token:new URL(open.cancel_url).searchParams.get('payment-key'),outcome:'cancel'},{auth:false}))
     expect(returned.state).toBe('open')
     if(returned.state!=='open')throw new Error('Cancelled billing checkout did not return the saved answers.')
-    const refused=await b.call(`/api/public/flows/${b.slug}/responses`,{sessionId:returned.sessionId,sessionToken:returned.sessionToken,idempotencyKey:returned.idempotencyKey,loadTime:await issueLoadTime(env.SESSION_SECRET,returned.revisionId,Date.now()-5000),answers:abandoned.input.answers},{auth:false})
+    const refused=await b.call(`/api/public/flows/${b.slug}/responses`,{sessionId:returned.sessionId,sessionToken:returned.sessionToken,idempotencyKey:returned.idempotencyKey,replaceCheckout:returned.replaceCheckout,loadTime:await issueLoadTime(env.SESSION_SECRET,returned.revisionId,Date.now()-5000),answers:abandoned.input.answers},{auth:false})
     expect(refused.status).toBe(400)
     expect(await refused.json()).toMatchObject({message:expect.stringContaining('cannot replace a cancelled or expired checkout')})
     expect((await b.call(`/api/app/responses/${abandoned.receipt.responseId}`,{},{method:'DELETE'})).status).toBe(204)

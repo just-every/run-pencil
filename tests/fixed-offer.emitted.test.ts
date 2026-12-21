@@ -214,7 +214,7 @@ contract(['PAY-001', 'PAY-003', 'PAY-005'], 'payment outcomes use released Resul
   const webhookSecret = 'whsec_' + randomUUID()
   const sessions: URLSearchParams[] = []
   const refunds: Array<{ id: string; amount: number; payment_intent: string; status: string; charge: string; currency: string }> = []
-  let priceAmount = 1900, requests = 0
+  let priceAmount = 1900, requests = 0, livemode = false
   const outbound = async (request: Request) => {
     requests++
     const url = new URL(request.url)
@@ -225,7 +225,7 @@ contract(['PAY-001', 'PAY-003', 'PAY-005'], 'payment outcomes use released Resul
     if (url.pathname === '/v1/checkout/sessions' && request.method === 'POST') {
       sessions.push(new URLSearchParams(await request.text()))
       const id = 'cs_fixture_' + sessions.length
-      return Response.json({ id, url: 'https://checkout.example.test/' + id, expires_at: seconds() + 3600 })
+      return Response.json({ id, status: 'open', payment_status: 'unpaid', livemode, url: 'https://checkout.stripe.com/c/pay/' + id, expires_at: seconds() + 3600 })
     }
     if (url.pathname === '/v1/invoices/in_fixture') return Response.json({
       payment_intent: 'pi_fixture', subscription: 'sub_fixture', currency: 'usd', amount_paid: 1700,
@@ -240,6 +240,7 @@ contract(['PAY-001', 'PAY-003', 'PAY-005'], 'payment outcomes use released Resul
   }
   await withOfferDoor(outbound, async ({ door, tools, call, link }) => {
     const connect = async (mode: 'test' | 'live') => {
+      livemode = mode === 'live'
       const secretKey = 'rk_' + mode + '_' + randomUUID().replaceAll('-', '')
       const response = await door.personRequest('/api/app/connections/payment', {
         method: 'PUT', body: JSON.stringify({ secretKey, webhookSecret }),
@@ -441,9 +442,12 @@ contract(['PAY-001', 'PAY-003', 'PAY-005'], 'payment outcomes use released Resul
     const retry = await start(), other = await start()
     await new Promise(resolve => setTimeout(resolve, manifest.limits.abuse.minimumSecondsFromFormLoadToSubmit * 1000))
     const original = await submit(retry)
-    expect(await event('checkout.session.expired', { id: 'cs_fixture_5' })).toBe('applied')
+    expect(await event('checkout.session.expired', { id: 'cs_fixture_5' })).toBe('ignored')
+    expect(await event('checkout.session.expired', { id: 'cs_fixture_5', status: 'expired', payment_status: 'unpaid' })).toBe('applied')
     expect((await oneTime()).outcomes).toEqual([{ ...pending, state: 'expired', subscriptionStatus: null }])
-    expect((await submit(retry)).responseId).toBe(original.responseId)
+    expect((await submit(retry)).payment).toEqual({ state: 'expired', endedCheckout: 'cs_fixture_5' })
+    expect(sessions).toHaveLength(5)
+    expect((await submit({ ...retry, replaceCheckout: 'cs_fixture_5' })).responseId).toBe(original.responseId)
     expect(sessions[5].get('metadata[pencil_attempt]')).toBe('2')
     expect(await event(completed, { ...checkout, id: 'cs_fixture_5' })).toBe('ignored')
     await submit(other)

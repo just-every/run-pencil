@@ -14,7 +14,7 @@ export type StripeRefund = {
   metadata?: { pencil_refund_attempt?: string }
 }
 
-export type CheckoutSession = { id: string; url: string | null; amount_total: number | null; expires_at: number; livemode: boolean; status: string | null; payment_status: string; payment_intent: string | null }
+export type CheckoutSession = { metadata?: Record<string, string>; client_reference_id?: string | null; id: string; url: string | null; amount_total: number | null; expires_at: number; livemode: boolean; status: string | null; payment_status: string; payment_intent: string | null }
 
 /** Only the hosted Checkout page takes card or bank details; this client never sees them. */
 export function stripeClient(origin: string, secretKey: string) {

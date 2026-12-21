@@ -2,13 +2,12 @@ import { closedFlowFor } from '../../shared/closedFlow'
 import { ulid } from 'ulid'
 import { evaluateCalculations } from '../../shared/calculations'
 import { completionRedirect } from '../../shared/completionRedirect'
-import { FlowClosedError, NotFoundError, ValidationError } from '../../shared/errors'
+import { FlowClosedError, NotFoundError } from '../../shared/errors'
 import { revisionBranchSelection, revisionReviewEnabled } from '../../shared/flowPolicies'
 import { formSettings, hiddenAnswers, normalizeHidden, type ResponseContext } from '../../shared/hiddenFields'
-import type { PaymentState } from '../../shared/payments'
 import { presentationOrder, presentFlow } from '../../shared/presentationOrder'
 import { publicChoices, publicRules, publicSteps, type FlowRepository, type StoredChoice, type StoredStep } from '../flows'
-import type { PaymentAttempt, PaymentRow, PaymentService } from '../payments'
+import { canEnd, ended, settled, uncertainCheckout, type PaymentAttempt, type PaymentRow, type PaymentService } from '../payments'
 import { issueLoadTime } from '../traffic'
 import { runtimeAnswerValue, storedAnswerValue } from './answerStorage'
 import { validatePathAnswers, type AnswerInput } from './path'
@@ -16,11 +15,9 @@ import { completionReceipt } from './receipt'
 import type { ResponseRepository } from './repository'
 
 type ResponseRow = NonNullable<Awaited<ReturnType<ResponseRepository['findResponseBySession']>>>
-export type PaymentSubmission = { slug: string; idempotencyKey: string; answers: AnswerInput[]; hidden?: Record<string, unknown> }
+export type PaymentSubmission = { slug: string; idempotencyKey: string; replaceCheckout?: string; answers: AnswerInput[]; hidden?: Record<string, unknown> }
+type Rebind = { sessionId: string; sessionTokenHash: string; invitationToken: string }
 const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('')
-const unpaidEnd = (payment: PaymentRow) => payment.state === 'cancelled' || payment.state === 'expired'
-  || ((payment.state === 'pending' || payment.state === 'failed') && !!payment.checkoutExpiresAt && payment.checkoutExpiresAt <= new Date().toISOString())
-
 /** PAY-001's respondent side of RESP-007, RESP-011 and RESP-012: commit pending, pay on Stripe Checkout, come back,
  * or replace an unpaid attempt so that one session (or one invitation) keeps one response. */
 export class PaymentResponses {
@@ -34,28 +31,45 @@ export class PaymentResponses {
     return this.payments.attempt({ responseId, attempt, stepId: path.paymentStepId, completionStepId: path.completionStepId, quote, connection })
   }
 
-  async checkoutReceipt(response: { id: string; state: 'released' | 'quarantined' }, slug: string, idempotent: boolean) {
+  async checkoutReceipt(response: { id: string; state: 'released' | 'quarantined' }, slug: string, idempotent: boolean, attempt: number) {
     const payment = await this.payments.forResponse(response.id)
-    if (!payment) throw new NotFoundError('This payment is no longer available.')
-    return { responseId: response.id, idempotent, disposition: response.state, completionStepId: null, redirectUrl: null, payment: await this.payments.checkout(payment, slug) }
+    if (!payment || payment.attempt !== attempt || payment.conflict) throw uncertainCheckout()
+    const receipt = await this.payments.checkout(payment, slug)
+    if (!receipt.checkoutUrl) {
+      const retained = await this.responses.findResponse(response.id)
+      if (!retained) throw uncertainCheckout()
+      const completion = await completionReceipt(this.flows, this.responses, retained)
+      const latest = await this.payments.forResponse(response.id)
+      if (!latest || latest.attempt !== attempt || !settled(latest) || latest.conflict) throw uncertainCheckout()
+      return { ...completion, redirectUrl: latest.state === 'paid' ? completion.redirectUrl : null, payment: { state: latest.state } }
+    }
+    return { responseId: response.id, idempotent, disposition: response.state, completionStepId: null, redirectUrl: null, payment: receipt }
   }
 
-  /** A retry under the response's key: a paid order keeps its completion, an open checkout resumes, an unpaid end is replaced. */
-  async settle(response: ResponseRow, input: PaymentSubmission) {
+  // Another invitation session cannot take over an open or unresolved attempt.
+  // Even after a verified end, replaying a submission only reports that end.
+  async settle(response: ResponseRow, input: PaymentSubmission, rebind?: Rebind) {
     const payment = await this.payments.forResponse(response.id)
-    if (!payment) return completionReceipt(this.flows, this.responses, response)
-    if (payment.state === 'paid' || payment.state === 'processing' || payment.state === 'partially_refunded' || payment.state === 'refunded') return { ...await completionReceipt(this.flows, this.responses, response), payment: { state: payment.state } }
-    if (!unpaidEnd(payment)) return this.checkoutReceipt(response, input.slug, true)
-    return this.replace(response, payment, input)
+    if (!payment) {
+      if (rebind || input.replaceCheckout) throw uncertainCheckout()
+      return completionReceipt(this.flows, this.responses, response)
+    }
+    const replay = (input.replaceCheckout ?? null) === payment.previousSession
+    if (!ended(payment)) {
+      if (rebind || (!replay && !(settled(payment) && input.replaceCheckout === payment.checkoutSessionId))) throw uncertainCheckout()
+      return this.checkoutReceipt(response, input.slug, true, payment.attempt)
+    }
+    if (!input.replaceCheckout || replay) return {
+      responseId: response.id, idempotent: true, disposition: response.state, completionStepId: null, redirectUrl: null,
+      payment: { state: payment.state, endedCheckout: payment.checkoutSessionId },
+    }
+    if (input.replaceCheckout !== payment.checkoutSessionId) throw uncertainCheckout()
+    return this.replace(response, payment, input, rebind)
   }
 
-  /** The next attempt replaces a cancelled or expired one. Stripe ends any open checkout first, so it can never be paid
-   * afterwards; final admission is rechecked as for a first submission. */
-  async replace(response: ResponseRow, payment: PaymentRow, input: PaymentSubmission, rebind?: { sessionId: string; sessionTokenHash: string }) {
-    if ((payment.state === 'pending' || payment.state === 'failed') && !await this.payments.cancel(payment)) return { ...await completionReceipt(this.flows, this.responses, response), payment: { state: payment.state } }
-    const current = await this.payments.forResponse(response.id)
+  private async replace(response: ResponseRow, payment: PaymentRow, input: PaymentSubmission, rebind?: Rebind) {
     const [{ steps, choices, rules }, revision, flow] = await Promise.all([this.flows.getRevisionGraph(response.revisionId), this.flows.findRevisionById(response.revisionId), this.flows.findFlow(response.flowId)])
-    if (!current || !revision || !flow || flow.slug !== input.slug) throw new NotFoundError('This response does not belong to the requested flow.')
+    if (!revision || !flow || flow.slug !== input.slug) throw new NotFoundError('This response does not belong to the requested flow.')
     const settings = formSettings(revision.formSettingsJson), previous = JSON.parse(response.contextJson ?? '{}') as ResponseContext
     const context: ResponseContext = { ...normalizeHidden(settings, input.hidden ?? {}), identityMode: previous.identityMode ?? settings.identityMode }
     if (previous.verifiedEmail) context.verifiedEmail = previous.verifiedEmail
@@ -63,34 +77,43 @@ export class PaymentResponses {
     if (previous.presentedOrder) context.presentedOrder = previous.presentedOrder
     const path = validatePathAnswers(steps, choices, rules, input.answers, revisionBranchSelection(revision.policySnapshotJson), hiddenAnswers(context), settings)
     if (settings.calculations?.length) context.calculations = evaluateCalculations(settings.calculations, Object.fromEntries(path.accepted.map(answer => [answer.stepId, answer.value])), context.hidden)
-    const next = path.paymentStepId ? await this.attempt(response.id, current.attempt + 1, steps, choices, { ...path, paymentStepId: path.paymentStepId }, context.calculations ?? {}) : undefined
+    const next = path.paymentStepId ? await this.attempt(response.id, payment.attempt + 1, steps, choices, { ...path, paymentStepId: path.paymentStepId }, context.calculations ?? {}) : undefined
     const now = new Date().toISOString()
     const replaced = await this.responses.replaceUnpaidResponse({
-      response, attempt: current.attempt, contextJson: JSON.stringify(context), completionStepId: path.completionStepId, payment: next, now,
+      response, attempt: payment.attempt, session: payment.checkoutSessionId!, contextJson: JSON.stringify(context), completionStepId: path.completionStepId, payment: next, now,
       answers: path.accepted.map(answer => ({ id: ulid(), responseId: response.id, stepId: answer.stepId, valueJson: JSON.stringify(storedAnswerValue(steps.find(step => step.stableId === answer.stepId)!, answer.value)), createdAt: now, updatedAt: now })),
       ...(rebind ? { rebind: { ...rebind, idempotencyKey: input.idempotencyKey, reachedStepIds: path.reachedStepIds } } : {}),
     })
     if (!replaced) {
+      const current = await this.payments.forResponse(response.id)
+      if (!rebind && current?.attempt === payment.attempt && settled(current)) return this.checkoutReceipt(response, input.slug, true, current.attempt)
       const latestFlow = await this.flows.findFlow(flow.id), latestRevision = await this.flows.findRevisionById(revision.id)
       if (!latestFlow || !['open', 'closed'].includes(latestFlow.status) || latestRevision?.admissionClosedAt || (latestRevision?.deadlineAt && Date.parse(latestRevision.deadlineAt) <= Date.now())
         || (latestRevision?.targetCompletedResponses != null && await this.responses.countAdmittedResponses(revision.id) >= latestRevision.targetCompletedResponses)) throw new FlowClosedError(closedFlowFor(revision, flow.slug))
-      throw new ValidationError('This response changed while it was being sent. Retry with the same answers.')
+      throw uncertainCheckout()
     }
-    if (next) return this.checkoutReceipt(response, flow.slug, false)
+    if (next) return this.checkoutReceipt(response, flow.slug, false, next.attempt)
     const redirectUrl = completionRedirect({ steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules), formSettings: settings, hiddenContext: context }, path.completionStepId, Object.fromEntries(path.accepted.map(answer => [answer.stepId, answer.value])))
     return { responseId: response.id, idempotent: false, disposition: response.state, completionStepId: path.completionStepId, redirectUrl: response.state === 'released' ? redirectUrl : null }
   }
 
-  /** Stripe's success and cancel links. Success shows the completion screen the path reached (RESP-011). Cancel ends the
-   * checkout at Stripe, marks it cancelled and reopens the payment step with every answer, under a fresh session token
-   * and the response's own key. */
+  async returnPayment(slug: string, token: string) {
+    const payment = await this.payments.byReturnToken(await this.payments.returnTokenHash(token))
+    if (!payment || payment.slug !== slug) throw new NotFoundError('This payment link is unavailable. Do not pay again. Check with the business.')
+    if (payment.conflict) throw uncertainCheckout()
+    return payment
+  }
+
+  // The navigation outcome comes from a URL. Only persisted provider evidence
+  // decides what the buyer sees. Neither landing can initiate a provider call.
   async returnFromCheckout(input: { slug: string; token: string; outcome: 'success' | 'cancel' }) {
-    const payment = await this.payments.byReturnToken(await this.payments.returnTokenHash(input.token))
-    if (!payment || payment.slug !== input.slug) throw new NotFoundError('This payment link is no longer available. Open the form again to answer it.')
+    const read = () => this.returnPayment(input.slug, input.token)
+    const payment = await read()
+    if (!settled(payment) && !ended(payment)) {
+      return { state: 'unconfirmed' as const, canEnd: canEnd(payment) }
+    }
     const response = await this.responses.findResponse(payment.responseId)
-    if (!response) throw new NotFoundError('This response is no longer available.')
-    let state: PaymentState = payment.state
-    if (input.outcome === 'cancel' && (state === 'pending' || state === 'failed') && await this.payments.cancel(payment)) state = 'cancelled'
+    if (!response) throw uncertainCheckout()
     const [{ steps, choices, rules }, revision, flow, answers] = await Promise.all([this.flows.getRevisionGraph(response.revisionId), this.flows.findRevisionById(response.revisionId), this.flows.findFlow(response.flowId), this.responses.getRetainedResponseAnswers(response.id)])
     if (!revision || !flow || !answers) throw new NotFoundError('This response is no longer available.')
     const settings = formSettings(revision.formSettingsJson), context = JSON.parse(response.contextJson ?? '{}') as ResponseContext
@@ -99,12 +122,23 @@ export class PaymentResponses {
       revision: { id: revision.id, number: revision.number, publishedAt: revision.publishedAt, deadlineAt: revision.deadlineAt, targetCompletedResponses: revision.targetCompletedResponses }, ...graph, branchRules: publicRules(rules) },
       { choices: { ...fresh.choices, ...context.presentedOrder?.choices }, blocks: { ...fresh.blocks, ...context.presentedOrder?.blocks } }), hiddenContext: context }
     const values = answers.map(answer => ({ stepId: answer.stepId, value: runtimeAnswerValue(steps.find(step => step.stableId === answer.stepId), JSON.parse(answer.valueJson)) }))
-    if (state === 'cancelled' || state === 'expired') {
+    if (ended(payment)) {
       const sessionToken = crypto.randomUUID().replaceAll('-', '') + crypto.randomUUID().replaceAll('-', '')
-      await this.responses.rotateSessionToken(response.id, hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sessionToken))))
-      return { state: 'open' as const, payment: { state }, flow: flowView, sessionId: response.sessionId, sessionToken, revisionId: revision.id, answers: values, currentStepId: payment.stepId, idempotencyKey: response.idempotencyKey, loadTime: await issueLoadTime(this.loadTimeSecret, revision.id) }
+      const loadTime = await issueLoadTime(this.loadTimeSecret, revision.id)
+      const rotated = await this.responses.rotateSessionToken(response.id, payment.attempt,
+        hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sessionToken))))
+      const latest = await read()
+      if (rotated && ended(latest)) {
+        return { state: 'open' as const, payment: { state: latest.state }, replaceCheckout: latest.checkoutSessionId,
+          flow: flowView, sessionId: response.sessionId, sessionToken, revisionId: revision.id, answers: values,
+          currentStepId: payment.stepId, idempotencyKey: response.idempotencyKey, loadTime }
+      }
+      if (!settled(latest)) throw uncertainCheckout()
     }
     const receipt = await completionReceipt(this.flows, this.responses, response)
-    return { state: 'completed' as const, payment: { state }, flow: flowView, answers: values, completionStepId: receipt.completionStepId, redirectUrl: receipt.redirectUrl }
+    const latest = await read()
+    if (!settled(latest)) throw uncertainCheckout()
+    return { state: 'completed' as const, payment: { state: latest.state }, flow: flowView, answers: values,
+      completionStepId: receipt.completionStepId, redirectUrl: latest.state === 'paid' ? receipt.redirectUrl : null }
   }
 }

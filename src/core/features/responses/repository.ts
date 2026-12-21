@@ -13,7 +13,7 @@ import type { D1Sql } from '../../../base/import-kit/src/d1/types'
 import type { PencilDatabase } from '../../platform/db/repository'
 import { flowRevisions, flows, respondentSessions, responseAnswers, responses, revisionMetricCounters } from '../../platform/db/schema'
 import { admittedResponseSql, unpaidResponseSql } from '../payments/admission'
-import { paymentInsertStatement, type PaymentAttempt } from '../payments'
+import { checkoutAttempt, noConflict, paymentInsertStatement, type PaymentAttempt } from '../payments'
 
 type SessionInsert = typeof respondentSessions.$inferInsert
 export type ResponseErasureInput = { workspaceId: string; responseId: string; operatorId: string; sessionId?: string }
@@ -201,21 +201,25 @@ export class ResponseRepository {
   }
 
   /** PAY-001 cancel return: the reopened tab gets a fresh bearer; the response keeps its RESP-012 key. */
-  async rotateSessionToken(responseId: string, sessionTokenHash: string) {
-    await this.binding.prepare('UPDATE responses SET session_token_hash = ? WHERE id = ?').bind(sessionTokenHash, responseId).run()
+  async rotateSessionToken(responseId: string, attempt: number, sessionTokenHash: string) {
+    return !!await this.binding.prepare(`UPDATE responses SET session_token_hash=? WHERE id=?
+      AND EXISTS (SELECT 1 FROM response_payments p JOIN checkout_attempts a ON a.response_id=p.response_id AND a.attempt=p.attempt
+        WHERE p.response_id=responses.id AND p.attempt=? AND p.state IN ('cancelled','expired') AND a.ended_at IS NOT NULL
+        AND ${noConflict('p.response_id')}) RETURNING id`).bind(sessionTokenHash, responseId, attempt).first()
   }
 
   /** PAY-001: a cancelled or expired attempt is replaced under RESP-012's key, so one session (or invitation) keeps one
    * response. Final admission is rechecked as for a first submission, and only an unpaid end can be replaced. With no
    * payment step on the new path the response completes as an ordinary one. */
   async replaceUnpaidResponse(input: {
-    response: { id: string; revisionId: string; participantId: string | null }
+    response: { id: string; revisionId: string; sessionTokenHash: string }
+    session: string
     attempt: number
     contextJson: string
     answers: Array<typeof responseAnswers.$inferInsert>
     payment?: PaymentAttempt
     completionStepId: string
-    rebind?: { sessionId: string; sessionTokenHash: string; idempotencyKey: string; reachedStepIds: string[] }
+    rebind?: { invitationToken: string; sessionId: string; sessionTokenHash: string; idempotencyKey: string; reachedStepIds: string[] }
     now: string
   }) {
     const auditId = crypto.randomUUID(), replaced = 'EXISTS (SELECT 1 FROM audit_entries WHERE id = ?)', id = input.response.id
@@ -224,17 +228,24 @@ export class ResponseRepository {
       this.binding.prepare(`INSERT INTO audit_entries (id, workspace_id, kind, actor_operator_id, subject_type, subject_id, details_json, created_at)
         SELECT ?, r.workspace_id, 'response.payment-replaced', NULL, 'response', r.id, json_object('attempt', ?), ?
         FROM responses r JOIN flow_revisions v ON v.id = r.revision_id JOIN flows f ON f.id = r.flow_id
-        WHERE r.id = ? AND EXISTS (SELECT 1 FROM response_payments WHERE response_id = r.id AND attempt = ? AND state IN ('cancelled', 'expired'))
+        WHERE r.id = ? AND r.session_token_hash=? AND ${noConflict('r.id')}
+          AND EXISTS (SELECT 1 FROM response_payments p JOIN checkout_attempts a ON a.response_id=p.response_id AND a.attempt=p.attempt
+            WHERE p.response_id=r.id AND p.attempt=? AND p.checkout_session_id=? AND a.session_id=p.checkout_session_id
+            AND p.state IN ('cancelled','expired') AND a.ended_at IS NOT NULL AND p.payment_intent_id IS NULL)
           AND f.status IN ('open', 'closed') AND v.admission_closed_at IS NULL AND (v.deadline_at IS NULL OR v.deadline_at > ?)
           AND (r.state = 'quarantined' OR v.target_completed_responses IS NULL OR (SELECT COUNT(*) FROM responses held WHERE held.revision_id = v.id AND ${admittedResponseSql('held')}) < v.target_completed_responses)
           AND NOT EXISTS (SELECT 1 FROM response_collector held_collector WHERE held_collector.response_id = r.id AND NOT ${collectorOpen.sql})
-          ${input.rebind ? 'AND EXISTS (SELECT 1 FROM respondent_sessions s WHERE s.id = ? AND s.revision_id = r.revision_id AND s.session_token_hash = ? AND s.completed_at IS NULL AND s.expires_at > ?)' : ''}`)
-        .bind(auditId, input.attempt + 1, input.now, id, input.attempt, input.now, ...collectorOpen.params, ...(input.rebind ? [input.rebind.sessionId, input.rebind.sessionTokenHash, input.now] : [])),
+          ${input.rebind ? `AND EXISTS (SELECT 1 FROM respondent_sessions s JOIN session_collector sc ON sc.session_id=s.id
+            JOIN invitation_launch_collector lc ON lc.collector_id=sc.collector_id JOIN invitation_participants i ON i.launch_id=lc.launch_id
+            WHERE s.id=? AND s.revision_id=r.revision_id AND s.session_token_hash=? AND s.completed_at IS NULL AND s.expires_at>?
+              AND i.id=r.participant_id AND i.token=? AND i.response_status!='completed')` : ''}`)
+        .bind(auditId, input.attempt + 1, input.now, id, input.response.sessionTokenHash, input.attempt, input.session, input.now, ...collectorOpen.params, ...(input.rebind ? [input.rebind.sessionId, input.rebind.sessionTokenHash, input.now, input.rebind.invitationToken] : [])),
       input.payment
-        ? this.binding.prepare(`UPDATE response_payments SET step_id = ?, completion_step_id = ?, livemode = ?, state = 'pending', attempt = ?, amount = ?, lines_json = ?, checkout_session_id = NULL, checkout_url = NULL,
+        ? this.binding.prepare(`UPDATE response_payments SET step_id = ?, completion_step_id = ?, livemode = ?, state = 'pending', attempt = ?, amount = ?, lines_json = ?, checkout_settings_json = ?, checkout_session_id = NULL, checkout_url = NULL,
             checkout_expires_at = NULL, payment_intent_id = NULL, provider_amount = NULL, return_token_hash = ?, state_changed_at = ?, updated_at = ? WHERE response_id = ? AND ${replaced}`)
-          .bind(input.payment.stepId, input.payment.completionStepId, input.payment.livemode ? 1 : 0, input.payment.attempt, input.payment.amount, JSON.stringify(input.payment.lines), input.payment.returnTokenHash, input.now, input.now, id, auditId)
+          .bind(input.payment.stepId, input.payment.completionStepId, input.payment.livemode ? 1 : 0, input.payment.attempt, input.payment.amount, JSON.stringify(input.payment.lines), JSON.stringify(input.payment.checkout ?? {}), input.payment.returnTokenHash, input.now, input.now, id, auditId)
         : this.binding.prepare(`DELETE FROM response_payments WHERE response_id = ? AND ${replaced}`).bind(id, auditId),
+      ...(input.payment ? [checkoutAttempt(this.binding, id, input.payment.attempt, input.now)] : []),
       this.binding.prepare(`UPDATE responses SET response_context_json = ?, completed_at = ?, updated_at = ?${input.rebind ? ', session_id = ?, session_token_hash = ?, idempotency_key = ?' : ''} WHERE id = ? AND ${replaced}`)
         .bind(input.contextJson, input.now, input.now, ...(input.rebind ? [input.rebind.sessionId, input.rebind.sessionTokenHash, input.rebind.idempotencyKey] : []), id, auditId),
       this.binding.prepare(`DELETE FROM response_answers WHERE response_id = ? AND ${replaced}`).bind(id, auditId),
@@ -324,7 +335,7 @@ export class ResponseRepository {
         response.sessionId, response.revisionId, input.sessionTokenHash, input.completedAt, response.participantId ?? null, response.participantId ?? null, response.flowId, input.completedAt, response.state, ...collectorOpen.params,
       ),
       // PAY-001: the pending payment commits with its response; it holds no admission place until paid.
-      ...(input.payment ? [paymentInsertStatement(this.binding, response.id, input.payment, input.completedAt)] : []),
+      ...(input.payment ? [paymentInsertStatement(this.binding, response.id, input.payment, input.completedAt), checkoutAttempt(this.binding, response.id, input.payment.attempt, input.completedAt)] : []),
       ...answers,
       this.binding.prepare(`
         INSERT INTO response_outbox (id, workspace_id, response_id, kind, idempotency_key, payload_json, status, available_at, dispatched_at, failure_reason, created_at, updated_at, notification_eligible)
