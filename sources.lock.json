@@ -7744,6 +7744,10 @@
       "sha256": "5ac1910fdd3f38333f10deaa3590918ba10cee69917bd1009e70b0128de67e6c",
       "executable": false
     },
+    "src/core/features/responses/ui/AgentAccessDisclosure.tsx": {
+      "sha256": "81745e1b27ed7f0fe7cd9c6cf3e1669d2fd4449ef5e26702a19452196380cebf",
+      "executable": false
+    },
     "src/core/features/responses/ui/CheckoutStatus.tsx": {
       "sha256": "817c9020b0b2ee08f294ddf0a492b2f8c2d44a7ae137e2c164964b1b5b647bb3",
       "executable": false
@@ -8530,6 +8534,10 @@
     },
     "src/core/shared/answers.ts": {
       "sha256": "6e7272e4b5b493057a96084f3c02e0511e91242bae36032ca10ae7b80bf5353e",
+      "executable": false
+    },
+    "src/core/shared/askedDetails.ts": {
+      "sha256": "77834d2788d656221b4a9d92980f2c7c9b60e1d97475fea67ebfbb9bb1b1f7a5",
       "executable": false
     },
     "src/core/shared/branching.ts": {
@@ -9862,6 +9870,10 @@
     },
     "tests/helpers/period-fixture.ts": {
       "sha256": "8cf006063ccee0cf48f95623a326b13114c6a13054391cba4883f257545c3f4d",
+      "executable": false
+    },
+    "tests/helpers/privacy-note.ts": {
+      "sha256": "5973fb0151a6b54f2fce5c5e2d8f61bcbcdee3a9fcbdd600a688c0e9775a999f",
       "executable": false
     },
     "tests/helpers/report-download.ts": {
