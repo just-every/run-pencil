@@ -73,13 +73,13 @@ export async function readOrders(db: D1Database, workspaceId: string, operatorId
   return { disclose: !!rows[0].disclose, orders: orders.slice(0, orderLimit), more: orders.length > orderLimit }
 }
 
-/** Addresses given on an order, for the person deciding its refund. Never part of an order read. */
-export async function orderEmails(db: D1Database, workspaceId: string, order: string) {
+/** Addresses behind one released response, to act on its writer's request or show an approver. Never part of a read. */
+export async function responseEmails(db: D1Database, workspaceId: string, responseId: string) {
   return (await db.prepare(`SELECT DISTINCT lower(trim(json_extract(a.value_json,'$'))) AS email FROM responses r
     JOIN response_answers a ON a.response_id=r.id
     JOIN flow_steps s ON s.revision_id=r.revision_id AND s.stable_id=a.step_id AND s.question_type='email'
-    WHERE r.id=?1 AND r.workspace_id=?2 AND json_type(a.value_json)='text'
+    WHERE r.id=?1 AND r.workspace_id=?2 AND r.state='released' AND r.is_test=0 AND r.source!='imported' AND json_type(a.value_json)='text'
     UNION SELECT lower(trim(i.email_snapshot)) FROM responses r JOIN invitation_participants i ON i.id=r.participant_id
-    WHERE r.id=?1 AND r.workspace_id=?2 AND i.email_snapshot IS NOT NULL`)
-    .bind(order, workspaceId).all<{ email: string }>()).results.map(row => row.email)
+    WHERE r.id=?1 AND r.workspace_id=?2 AND r.state='released' AND r.is_test=0 AND r.source!='imported' AND i.email_snapshot IS NOT NULL`)
+    .bind(responseId, workspaceId).all<{ email: string }>()).results.map(row => row.email)
 }

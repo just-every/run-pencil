@@ -23,7 +23,26 @@ async function loadBuild(directory) {
       redirects.push(init?.redirect ?? null);
       return realFetch(input, init);
     };
-    export default { ...worker, async fetch(request, env, execution) {
+    // A scenario that spans days names its own time. The Worker and its local
+    // database then read that clock, never the machine's.
+    const RealDate = Date;
+    let shift = 0;
+    const now = () => RealDate.now() + shift;
+    const setClock = (time, env) => {
+      if (!time) return env;
+      shift = Number(time) - RealDate.now();
+      globalThis.Date = new Proxy(RealDate, {
+        construct: (target, args, self) => Reflect.construct(target, args.length ? args : [now()], self),
+        get: (target, key) => key === 'now' ? now : Reflect.get(target, key),
+      });
+      const sql = query => query.replaceAll("'now'", "'" + new Date().toISOString() + "'").replaceAll('unixepoch()', String(Math.floor(now() / 1000)));
+      return { ...env, DB: new Proxy(env.DB, { get: (db, key) => key === 'prepare' ? query => db.prepare(sql(query))
+        : typeof db[key] === 'function' ? db[key].bind(db) : db[key] }) };
+    };
+    export default { ...worker, async scheduled(controller, env, execution) {
+      return worker.scheduled(controller, shift ? setClock(controller.scheduledTime, env) : env, execution);
+    }, async fetch(request, env, execution) {
+      env = setClock(request.headers.get('X-Test-Clock'), env);
       if (new URL(request.url).pathname === '/__test/fetch-options') return Response.json(redirects);
       // Let each request's real background dispatch finish before the caller
       // changes the relay response for the next scenario.

@@ -79,6 +79,11 @@ export async function afterStep(context) {
       'An agent order or refund differs from the owner’s Payments ledger.')
     return
   }
+  if (step.id === 'stop-email') {
+    const [contact] = await personJson(context, `/api/app/distribution/contacts?q=${args.responseId}`)
+    ensure(result.stopped && contact?.optedOutAt, 'The opt-out is missing from the contact.')
+    return
+  }
   if (step.id === 'list') return
   if (step.id === 'preview') {
     ensure(result.preview === true && result.complete === true, 'The native preview must reach completion.')

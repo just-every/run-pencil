@@ -13,11 +13,12 @@ const total = form => {
 export default { async fetch(request) {
   const { origin, pathname, searchParams } = new URL(request.url)
   if (origin !== 'https://api.stripe.com') return refused('Unexpected origin')
+  const livemode = request.headers.get('Authorization')?.includes('_live_') ?? false
   const form = new URLSearchParams(request.method === 'POST' ? await request.text() : '')
   if (request.method === 'POST' && pathname === '/v1/checkout/sessions') {
     const reference = form.get('client_reference_id'), id = 'cs_test_' + reference + '_' + form.get('metadata[pencil_attempt]')
     sessions.set('pi_' + reference, total(form))
-    return Response.json({ id, status: 'open', payment_status: 'unpaid', livemode: false, amount_total: total(form),
+    return Response.json({ id, status: 'open', payment_status: 'unpaid', livemode, amount_total: total(form),
       url: 'https://checkout.stripe.com/c/pay/' + id, expires_at: Math.floor(Date.now() / 1000) + 3600 })
   }
   if (request.method === 'POST' && pathname === '/v1/refunds') {

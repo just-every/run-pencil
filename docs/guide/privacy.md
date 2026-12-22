@@ -26,6 +26,8 @@ It holds no answers, no contact details, no IP address and no browser identifica
 
 **Abandoned forms are not captured automatically.** Pencil counts that a session started and how far it got. Choosing **Save and finish later** explicitly keeps private answers for that respondent to resume; operators, completed results and ordinary response exports cannot read those saved answers. Without that choice, abandoned answers are not retained.
 
+**Asking to stop works from any form.** Besides the opt-out link in each email, someone can ask in a form response. An authorized agent can [record that opt-out](agents.md#act-on-a-message-sent-through-a-form) without seeing the address. Requests to delete personal data go to the owner or an Admin in **Privacy requests**.
+
 **A reminder requires a separate request.** An email invitee can [ask for one reminder](invitations.md#request-one-private-reminder) for their saved form or existing unpaid checkout. The agent sees the request and its status, without the address, saved answers or link. An invitation, private save, typed address or payment attempt alone gives no permission. Reopen the invitation and choose **Cancel requested reminder** to withdraw. Erasing the invitation removes associated requests and disables their links.
 
 **Embedding keeps the host page out.** On a page that embeds your form, the form runs in an isolated frame. The host page cannot read answers, response IDs, invitation links or contact details. The script embed tells it only that the form loaded, how tall it is and that someone finished. Only websites on your **Allowed embed hosts** list can embed the form at all.

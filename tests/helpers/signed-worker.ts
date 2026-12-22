@@ -1,5 +1,5 @@
 import { randomUUID, webcrypto } from 'node:crypto'
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 import { emittedWorker } from './emitted-worker.mjs'
 import { createProtocol } from '../../src/base/agent-door/conformance/protocol.mjs'
 import { autonomousPolicy, seconds, signJws } from '../../src/base/agent-door/conformance/crypto.mjs'
@@ -24,7 +24,8 @@ export async function signedWorker(outbound: (request: Request) => Promise<Respo
   try {
     let serial = 0
     const fetch = (url: string, init: RequestInit) => runtime.dispatchFetch(url, { ...init,
-      headers: { Host: new URL(origin).host, 'CF-Connecting-IP': '192.0.2.' + ++serial, ...init.headers } })
+      headers: { Host: new URL(origin).host, 'CF-Connecting-IP': '192.0.2.' + ++serial,
+        ...(vi.isFakeTimers() && { 'X-Test-Clock': String(Date.now()) }), ...init.headers } })
     const boot = await fetch(origin + '/auth/bootstrap', { method: 'POST', redirect: 'manual',
       headers: { Origin: origin, 'Content-Type': 'application/json' },
       body: JSON.stringify({ token: bindings.SETUP_TOKEN, displayName: 'Synthetic owner' }) })
@@ -38,7 +39,7 @@ export async function signedWorker(outbound: (request: Request) => Promise<Respo
       const response = path.startsWith('/api/public/')
         ? await door.request(path, { ...init, headers: { Origin: origin, 'Content-Type': 'application/json' } })
         : await door.personRequest(path, init)
-      expect(response.ok, path).toBe(true)
+      expect(response.ok, path + (response.ok ? '' : ' ' + await response.clone().text())).toBe(true)
       return response.status === 204 ? undefined : response.json()
     }
     const link = async (rev: number, detached = false) => {

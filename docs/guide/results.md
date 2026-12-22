@@ -51,6 +51,8 @@ Imported responses (see [Moving in](moving-in.md)) count in the answers and the 
 
 **Starts by device class** splits starts into mobile, tablet and desktop. Under each question, a line such as **3 distinct sessions reached · 1 expired sessions ended here** shows drop-off: how many sessions got that far and how many stopped there.
 
+The line only counts a session as ended once it expires after 30 days, so a new form shows zero. An [agent report](agents.md#which-answers-can-an-agent-read) also counts the unfinished sessions that stand at each question now.
+
 Pencil counts that a session started and how far it got. It never keeps what someone typed in a form they abandoned, so those partial answers cannot be read, counted or exported.
 
 ## Views and start rate

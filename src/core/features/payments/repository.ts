@@ -1,6 +1,6 @@
 import type { D1Sql } from '../../../base/import-kit/src/d1/types'
 import { readPaymentAttempt } from './support'
-import { orderEmails, readOrders, type OrderSelection } from './orders'
+import { responseEmails, readOrders, type OrderSelection } from './orders'
 import { CheckoutRepository, unresolvedEvent } from './checkout-repository'
 import { RefundRepository } from './refund-repository'
 import { openScoreFollowUp } from '../submissions'
@@ -50,7 +50,7 @@ export class PaymentRepository {
     return readOrders(this.db, workspaceId, operatorId, selection, delegation)
   }
 
-  orderEmails(workspaceId: string, order: string) { return orderEmails(this.db, workspaceId, order) }
+  responseEmails(workspaceId: string, responseId: string) { return responseEmails(this.db, workspaceId, responseId) }
 
   forResponse(responseId: string) {
     return this.db.prepare(`SELECT ${columns} FROM ${table} WHERE p.response_id = ?`).bind(responseId).first<PaymentRow>()

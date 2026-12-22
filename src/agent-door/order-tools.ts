@@ -1,5 +1,6 @@
 import { paymentAccess } from './payment-attempt'
-import { ToolRefusal, type JsonSchema, type JsonSchemaObject, type ToolContext, type ToolDefinition } from '../base/agent-door/index.ts'
+import { ToolRefusal } from './refusal'
+import type { JsonSchema, JsonSchemaObject, ToolContext, ToolDefinition } from '../base/agent-door/index.ts'
 import type { PencilServices } from '../core/app/services'
 import type { Order, OrderSelection } from '../core/features/payments'
 import { PencilError } from '../core/shared/errors'
@@ -29,46 +30,51 @@ const order = object({ order: id, flowId: id, form: text, matchedQuestions: { ty
 const ownerOnly = (ctx: ToolContext) => {
   if (ctx.person.role !== 'owner' || ctx.door !== 'mcp' || !ctx.consent) throw new ToolRefusal('forbidden')
 }
-// The door transmits refusal fields, not messages. These explain an amount or
-// the state of an earlier request, and never name the buyer.
-const refuse = (code: string, message: string, fields: Args = {}) => new ToolRefusal(code, message, { message, ...fields })
+/** The one address behind a message. The agent acts on it without reading it. */
+export async function writerEmail(services: PencilServices, workspaceId: string, responseId: string) {
+  const emails = await services.payments.responseEmails(workspaceId, responseId)
+  if (!emails.length) throw new ToolRefusal('NOT_FOUND', 'This response is not available or gives no email address.')
+  if (emails.length > 1) throw new ToolRefusal('ambiguous_address', 'This response gives more than one email address. Leave it for the owner in Results.')
+  return emails[0]
+}
 const day = (at: string) => at.slice(0, 10)
 
 export function orderTools(services: PencilServices, operator: (ctx: ToolContext) => Promise<{ id: string; workspaceId: string }>): ToolDefinition[] {
   const payments = services.payments
   const native = async <T>(call: () => Promise<T>) => {
     try { return await call() } catch (error) {
-      if (error instanceof PencilError) throw refuse(error.code, error.message)
+      if (error instanceof PencilError) throw new ToolRefusal(error.code, error.message)
       throw error
     }
   }
-  const selection = (args: Args): OrderSelection => {
-    if ((args.email === undefined) === (args.supportCode === undefined)) throw refuse('invalid_arguments', 'Give either the exact email address or the exact support code.')
+  const selection = (args: Args): OrderSelection | { responseId: string } => {
+    if ([args.email, args.supportCode, args.responseId].filter(value => value !== undefined).length !== 1) throw new ToolRefusal('invalid_arguments', 'Give one of the exact email address, the exact support code or the responseId of a message.')
+    if (args.responseId !== undefined) return { responseId: String(args.responseId) }
     if (args.supportCode !== undefined) return { supportCode: String(args.supportCode) }
     try {
       const identity = privacyIdentifier(String(args.email))
       if (identity.kind === 'email') return { email: identity.value }
     } catch { /* The same answer covers a phone number and an incomplete address. */ }
-    throw refuse('invalid_arguments', 'Give one complete email address.')
+    throw new ToolRefusal('invalid_arguments', 'Give one complete email address.')
   }
   const one = async (args: Args, ctx: ToolContext, delegated = false): Promise<Order> => {
     const person = await operator(ctx)
     const { orders } = await native(() => payments.orders(person.workspaceId, person.id, { order: String(args.order) },
       delegated ? paymentAccess(ctx, refundTool, refundScope) : undefined))
-    if (!orders[0]) throw refuse('NOT_FOUND', 'This order is not available.')
+    if (!orders[0]) throw new ToolRefusal('NOT_FOUND', 'This order is not available.')
     return orders[0]
   }
   const refundable = (current: Order, amount: number) => {
-    if (current.evidence !== 'recorded' || current.capturedCents === null) throw refuse('order_unresolved', 'This order has no settled payment record. Leave it for the owner to check in Payments.')
+    if (current.evidence !== 'recorded' || current.capturedCents === null) throw new ToolRefusal('order_unresolved', 'This order has no settled payment record. Leave it for the owner to check in Payments.')
     // Native refunds repeat an unconfirmed request for the same amount without a second refund.
     if (current.pendingRefundCents) {
-      if (current.pendingRefundCents !== amount) throw refuse('refund_pending', `A ${formatUsd(current.pendingRefundCents)} refund is not yet confirmed. Request that same amount or wait.`, { pendingRefundCents: current.pendingRefundCents })
-    } else if (amount > current.refundableCents) throw refuse('refund_exceeds_order', `${formatUsd(current.refundableCents)} of this order can still be refunded.`, { refundableCents: current.refundableCents })
+      if (current.pendingRefundCents !== amount) throw new ToolRefusal('refund_pending', `A ${formatUsd(current.pendingRefundCents)} refund is not yet confirmed. Request that same amount or wait.`, { pendingRefundCents: current.pendingRefundCents })
+    } else if (amount > current.refundableCents) throw new ToolRefusal('refund_exceeds_order', `${formatUsd(current.refundableCents)} of this order can still be refunded.`, { refundableCents: current.refundableCents })
   }
   return [
     { name: buyerOrdersTool, title: 'Find one buyer’s orders', readOnly: true, scope: buyerOrdersScope, classes: ['sensitive'], clauses: ['PAY-001', 'PAY-005'], untrusted: true,
-      description: 'Current owner delegation with sensitive pencil.orders.find. Give the exact email address a customer wrote from, or their exact support code. Returns up to 20 released orders, newest first: what was bought, when it was paid, and captured, refunded and still refundable USD cents. An address matches the email answers on the order form or the invited contact. Anyone can type any address on a form, so matchedQuestions names the question it answered. Tell order details only to the address you searched, never to someone writing from another one. more means older orders exist. No match proves nothing: ask for the address used at checkout or the support code. Check environment: test is simulated. Hold conflicting and unresolved orders for the owner. Pass order and revision to refund_order. No provider call.',
-      inputSchema: object({ email: { type: 'string', minLength: 3, maxLength: 320 }, supportCode: { type: 'string', pattern: supportCodePattern.source } }, []),
+      description: 'Current owner delegation with sensitive pencil.orders.find. Give the exact email address a customer wrote from, or their exact support code. For a message sent through a form, give its responseId from response_context instead: the address it holds is matched but never shown. Returns up to 20 released orders, newest first: what was bought, when it was paid, and captured, refunded and still refundable USD cents. An address matches the email answers on the order form or the invited contact. Anyone can type any address on a form, so matchedQuestions names the question it answered. Tell order details only to the address you searched, never to someone writing from another one. more means older orders exist. No match proves nothing: ask for the address used at checkout or the support code. Check environment: test is simulated. Hold conflicting and unresolved orders for the owner. Pass order and revision to refund_order. No provider call.',
+      inputSchema: object({ email: { type: 'string', minLength: 3, maxLength: 320 }, supportCode: { type: 'string', pattern: supportCodePattern.source }, responseId: id }, []),
       outputSchema: { type: 'object', anyOf: [object({ status: { const: 'acknowledged' } }), object({ status: { const: 'complete' }, orders: { type: 'array', items: order }, more: { type: 'boolean' } })] },
       classify: async (args, ctx) => {
         ownerOnly(ctx)
@@ -76,8 +82,9 @@ export function orderTools(services: PencilServices, operator: (ctx: ToolContext
         return [{ class: 'sensitive', facts: { measure: 1, kind: 'buyer_orders' } }]
       },
       run: async (args, ctx) => {
-        const person = await operator(ctx)
-        const { disclose, orders, more } = await native(() => payments.orders(person.workspaceId, person.id, selection(args), paymentAccess(ctx, buyerOrdersTool, buyerOrdersScope)))
+        const person = await operator(ctx), chosen = selection(args)
+        const search = 'responseId' in chosen ? { email: await writerEmail(services, person.workspaceId, chosen.responseId) } : chosen
+        const { disclose, orders, more } = await native(() => payments.orders(person.workspaceId, person.id, search, paymentAccess(ctx, buyerOrdersTool, buyerOrdersScope)))
         return { result: disclose ? { status: 'complete', orders, more } : { status: 'acknowledged' } }
       } },
     { name: refundTool, title: 'Refund an order', readOnly: false, scope: refundScope, classes: ['money'], clauses: ['PAY-005'], untrusted: true,
@@ -94,7 +101,7 @@ export function orderTools(services: PencilServices, operator: (ctx: ToolContext
       },
       summary: async (args, ctx) => {
         const current = await one(args, ctx), amount = Number(args.amountCents), captured = current.capturedCents!
-        const emails = await payments.orderEmails((await operator(ctx)).workspaceId, current.order)
+        const emails = await payments.responseEmails((await operator(ctx)).workspaceId, current.order)
         return { target: { id: current.order, name: current.form, ...(emails.length ? { email: emails.join(', ') } : {}) }, amount: { value: amount / 100, currency: 'USD' },
           items: [`${amount === captured ? 'Full refund' : 'Partial refund'} of a ${formatUsd(captured)} payment${current.paidAt ? ' received ' + day(current.paidAt) : ''}.`,
             ...(current.refundedCents ? [`Already refunded: ${formatUsd(current.refundedCents)}.`] : []),

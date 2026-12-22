@@ -1,4 +1,5 @@
 import type { Recipient } from '../core/features/distribution/invitation-jobs'
+import { writerEmail } from './order-tools'
 import { ToolRefusal } from './refusal'
 import type { JsonSchema, JsonSchemaObject, ToolContext } from '../base/agent-door/types.ts'
 import type { PencilServices } from '../core/app/services'
@@ -41,6 +42,12 @@ export const inviteWrite = {
     oneOf: [{ required: ['contactId','contactVersion'], not: { required: ['recipient'] } },
       { required: ['recipient'], not: { anyOf: [{ required: ['contactId'] }, { required: ['contactVersion'] }] } }] },
   outputSchema: object({ revisionId: id, launchId: id, invited: count, reference }, ['revisionId','launchId','invited']),
+}
+
+export const stopWrite = {
+  verb: 'stop_email', title: 'Stop email to the person behind a response', scope: 'pencil.audience.write',
+  description: 'When someone asks in a form response to get no more email, pass its responseId from response_context. Records their opt-out on the contact with that address, exactly as the link in each invitation does: invitations, reminders, follow-ups and confirmations stop. The address is never shown. stopped false means no contact has it, so Pencil has nobody to invite. Never use it to delete data, and only a person can undo it with renewed consent. This sends nothing.',
+  clauses: ['DIST-005'], inputSchema: object({ responseId: id }), outputSchema: object({ responseId: id, stopped: flag }),
 }
 
 export async function scopedJob(services: PencilServices, ctx: ToolContext, workspaceId: string, flowId: string, revisionId: string, value: string) {
@@ -86,4 +93,9 @@ export async function inviteContact(services: PencilServices, workspaceId: strin
   })
   if (launch.counts.invited) await dispatcher.dispatchInvitation(launch.id)
   return { revisionId: launch.revisionId, launchId: launch.id, invited: launch.counts.invited }
+}
+
+export async function stopEmail(services: PencilServices, workspaceId: string, responseId: string, ctx: ToolContext) {
+  const stopped = await services.distribution.contacts.stop(workspaceId, await writerEmail(services, workspaceId, responseId), ctx.person.id, `Form response, recorded by ${ctx.agent.name}`.slice(0, 200))
+  return { responseId, stopped }
 }

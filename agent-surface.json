@@ -165,6 +165,17 @@
       ]
     },
     {
+      "name": "pencil.flows.stop_email",
+      "scope": "pencil.audience.write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DIST-005"
+      ]
+    },
+    {
       "name": "pencil.flows.follow_up_queue",
       "scope": "pencil.submissions.read",
       "readOnly": true,
@@ -1236,6 +1247,24 @@
             "measure": 48,
             "currency": "USD",
             "counterparty": "known"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stop-email",
+      "tool": "pencil.flows.stop_email",
+      "args": {
+        "responseId": {
+          "$fixture": "order",
+          "pointer": "/order"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
           }
         }
       ]

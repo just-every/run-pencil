@@ -36,7 +36,7 @@ export class PaymentService {
   orders(workspaceId: string, operatorId: string, selection: OrderSelection, delegation?: D1Sql) {
     return this.repository.orders(workspaceId, operatorId, selection, delegation)
   }
-  orderEmails(workspaceId: string, order: string) { return this.repository.orderEmails(workspaceId, order) }
+  responseEmails(workspaceId: string, responseId: string) { return this.repository.responseEmails(workspaceId, responseId) }
 
   async ledger(workspaceId: string, state?: string) {
     const rows=await this.repository.ledger(workspaceId,state)

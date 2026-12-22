@@ -50,6 +50,12 @@ export class DistributionContacts {
     ])
     if (!results[0].meta.changes) throw new NotFoundError('This contact is not in your workspace.')
   }
+  /** An opt-out asked for in a form response, recorded for its sponsor on the contact with that exact address. */
+  async stop(workspaceId: string, email: string, actor: string, source: string) {
+    const { results } = await this.db.prepare('SELECT id FROM distribution_contacts WHERE workspace_id=? AND lower(trim(email))=?').bind(workspaceId, email).all<{ id: string }>()
+    for (const { id } of results) await this.consent({ workspaceId, contactId: id, actor, source, renewed: false })
+    return results.length > 0
+  }
   async erase(workspaceId: string, contactId: string, operatorId: string) { return eraseContact(this.db,workspaceId,contactId,operatorId) }
   async optOut(token: string) {
     const participant = await this.db.prepare('SELECT contact_id AS contactId, workspace_id AS workspaceId FROM invitation_participants WHERE opt_out_token = ? AND contact_id IS NOT NULL').bind(token).first<{ contactId: string; workspaceId: string }>()

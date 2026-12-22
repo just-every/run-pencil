@@ -1,8 +1,9 @@
 import { reference, scopedJob } from './audience-tools'
 import { reportSession } from './report-session'
-import { ToolRefusal, type JsonSchema, type JsonSchemaObject, type ToolContext } from '../base/agent-door/index.ts'
+import { ToolRefusal } from './refusal'
+import type { JsonSchema, JsonSchemaObject, ToolContext } from '../base/agent-door/index.ts'
 import type { PencilServices } from '../core/app/services'
-import { ValidationError } from '../core/shared/errors'
+import { NotFoundError, ValidationError } from '../core/shared/errors'
 import { contextRestart, type ContextQuery } from '../core/features/reporting/response-context'
 
 const object = (properties: Record<string, JsonSchema>, required = Object.keys(properties)): JsonSchemaObject =>
@@ -71,8 +72,9 @@ export async function readContext(services: PencilServices, workspaceId: string,
     // MCP transmits refusal fields, not exception messages. Never include
     // the reason a selection became invalid or echo a position or answer.
     if (error instanceof ValidationError) {
-      throw new ToolRefusal(error.code, contextRestart, { message: contextRestart })
+      throw new ToolRefusal(error.code, contextRestart)
     }
+    if (error instanceof NotFoundError) throw new ToolRefusal(error.code, error.message)
     throw error
   }
 }

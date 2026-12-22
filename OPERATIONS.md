@@ -52,6 +52,8 @@ From v0.7.35 there is no migration. `pencil.orders.find` and `pencil.refunds.wri
 
 Before undo, stop agents and decide or reject every held `refund_order` request. Restore only the v0.7.35 Worker and client on the same stores. Refunds, reservations and movements stay valid because the native refund records them. The earlier Worker cannot clear an address kept in a decided search or refund request, so complete due erasures first, and repeat any made in between after coming forward. Never repeat a refund to undo a release.
 
+After v0.7.36 `buyer_orders` also accepts a message's `responseId`, and `stop_email` joins the existing `pencil.audience.write` grant. It can only record an opt-out. There is no migration. An earlier Worker keeps every recorded opt-out and simply lacks the tool.
+
 After building run `pnpm exec vitest run tests/buyer-orders.emitted.test.ts`.
 
 ## Upgrade or withdraw period money reads
