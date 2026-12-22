@@ -138,7 +138,7 @@ jobs:
           - shard: 2
             lanes: mobile-1 mobile-5
           - shard: 3
-            lanes: worker-2 mobile-6 hosted
+            lanes: worker-2 hosted
           - shard: 4
             lanes: worker-1 desktop-7 archive-delivery
           - shard: 5
@@ -148,7 +148,7 @@ jobs:
           - shard: 7
             lanes: mobile-4 desktop-6 mobile-3 archive-restore
           - shard: 8
-            lanes: desktop-2 archive-recovery desktop-8 archive-stream
+            lanes: desktop-2 archive-recovery desktop-8 archive-stream mobile-6
     steps:
       - uses: actions/checkout@v4
         with:
