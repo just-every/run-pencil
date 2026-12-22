@@ -1,5 +1,7 @@
-export { followUpMessage } from './follow-up-model'
+export { followUpMessage, type SupportTicket } from './follow-up-model'
 export { contactScope, followUpSource, recordFollowUp, permission as followUpPermission } from './follow-ups'
+export { readReplyAddress, recordSupportTicket, type FollowUpScope, type ReplyPermission } from './support'
+export { supportOutcome, supportTicket, supportTicketSql } from './support-ticket'
 export { openScoreFollowUp } from './open-follow-up'
 export { SubmissionService } from './service'
 export { registerSubmissionRoutes } from './routes'

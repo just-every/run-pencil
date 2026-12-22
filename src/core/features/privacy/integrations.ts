@@ -1,4 +1,5 @@
 import type { PrivacySelection } from './selection'
+import { supportTicket, supportTicketSql } from '../submissions'
 export type PrivacyIntegration = { name: string; flowId: string | null; supportsDeletion: boolean; detail: string }
 export async function privacyIntegrations(db: D1Database, workspaceId: string, selected: PrivacySelection): Promise<PrivacyIntegration[]> {
   const forms = JSON.stringify(selected.forms.map(form => form.id))
@@ -14,5 +15,10 @@ export async function privacyIntegrations(db: D1Database, workspaceId: string, s
   if (selected.participants.length) result.push({ name: 'Delivered invitations', flowId: null, supportsDeletion: false, detail: 'Local copies and credentials are erased. Delivered email and SMS cannot be recalled.' })
   const analysis = await db.prepare('SELECT 1 FROM analysis_evidence WHERE response_id IN(SELECT value FROM json_each(?)) LIMIT 1').bind(JSON.stringify(selected.responses.map(row => row.id))).first()
   if (analysis) result.push({ name: 'Analysis provider', flowId: null, supportsDeletion: false, detail: 'Local analysis is redacted. No provider deletion API is configured.' })
+  const tickets = (await db.prepare(`SELECT DISTINCT r.flow_id AS flowId,${supportTicketSql} AS ticket FROM submission_workflows w JOIN responses r ON r.id=w.response_id
+    WHERE r.workspace_id=? AND (${supportTicketSql}) IS NOT NULL AND r.id IN(SELECT value FROM json_each(?))`)
+    .bind(workspaceId, JSON.stringify(selected.responses.map(row => row.id))).all<{ flowId: string; ticket: string }>()).results
+  result.push(...tickets.map(row => ({ name: 'Support ticket ' + supportTicket(row.ticket)!.id, flowId: row.flowId, supportsDeletion: false,
+    detail: 'An agent recorded that this request went to your help desk. Erase the person there too.' })))
   return result
 }

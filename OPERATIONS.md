@@ -46,6 +46,14 @@ From v0.7.34 there is no new migration or scope. An unexpired `pencil.movements.
 
 Rehearse equal nets on different orders, a busy previous day, interrupted comparisons and erasure with fictional records. After building run `pnpm exec vitest run tests/payment-comparison.emitted.test.ts tests/payment-period.emitted.test.ts --maxWorkers=1`. See [the manager procedure](https://github.com/just-every/run-pencil/blob/v0.7.36/docs/guide/agents.md#compare-linked-orders-with-stripe).
 
+## Let an agent hand requests to a help desk
+
+There is no migration. `pencil.addresses.read` is new, so no issued grant can read an address when the Worker changes. The `sensitive` policy rule decides each read. A recorded ticket reuses the follow-up's handoff state, so exports and archives already carry it.
+
+Before undo, stop agents and list `pencil.flows.follow_up_queue` for `check_support_ticket`. The earlier Worker keeps those items open but does not know the ticket, and would offer its own follow-up email where the person permitted one. Finish each ticket and close its item, or close it in the submission inbox with the ticket in the outcome. Then restore only the earlier Worker and client on the same stores. Coming forward again shows every recorded ticket. The earlier privacy lookup does not list tickets, so check the help desk separately for erasures made in between.
+
+After building run `pnpm exec vitest run tests/support-handoff.emitted.test.ts`.
+
 ## Let an agent find orders and request refunds
 
 From v0.7.35 there is no migration. `pencil.orders.find` and `pencil.refunds.write` are new, so no issued grant changes when the Worker does. Switch the Worker and client together, then check the installed guide, OAuth resource metadata and fresh MCP `tools/list` at the intended origin. Each tool is listed only when the signed policy has a rule for its whole class (`sensitive` or `money`) or for `*`. Grant the two separately: an agent can look up orders without being able to request refunds. Check the signed policy's `money` rule before granting the second one. Without a limit chosen by the owner, keep it on approval. The Stripe key needs write access to Refunds, as for the owner's own refunds.

@@ -37,7 +37,8 @@ const rule = nullable(object({
 }))
 const item = object({ ...assignment, revisionId: id, dueAt: date, closedAt: nullable(date),
   delivery: nullable({ type: 'string' }), emailInvitation: { type: 'boolean' },
-  nextAction: { enum: ['done', 'assign_follow_up', 'follow_up', 'with-assignee'] } })
+  nextAction: { enum: ['done', 'assign_follow_up', 'follow_up', 'check_support_ticket', 'with-assignee'] },
+  supportTicket: nullable(object({ id: { type: 'string' }, url: nullable({ type: 'string' }) })) })
 const actor = (ctx: ToolContext) => ({ ...ctx.actor, approvers: ctx.approvers })
 const resources = (args: Args) => [{ uri: `pencil://flows/${args.flowId}`, name: `Pencil form ${args.flowId}` }]
 
@@ -86,7 +87,7 @@ export function queueTools(operator: (ctx: ToolContext) => Promise<{ id: string;
   })
   return [
     { ...base, name: 'pencil.flows.follow_up_queue', title: 'Find feedback follow-ups and measure outcomes by deadline', readOnly: true, scope: 'pencil.submissions.read',
-      description: 'Page by deadline across published revisions. Pass next as after until null. Defaults to open. With pencil.flows.read too, supply dueWindow {from,to} (inclusive start, exclusive end, ISO timestamps) to include open and closed and get full filtered totals on every page. summary.all covers the window, summary.due only deadlines reached by asOf. Rates use each total. closedEvidence counts each closure once. Only recorded contact confirms outreach. Acceptance alone is unconfirmed and unknown attempts must never be resent. Filter by revisionId or current assignment (all, assigned, mine, unassigned or operator ID). Use sponsorId for your sponsor. Follow nextAction. Leave with-assignee to its operator unless authorized to reassign. Assignment grants no contact permission. For help requests without an item use response_context. Check follow_up for work assigned to your sponsor.',
+      description: 'Page by deadline across published revisions. Pass next as after until null. Defaults to open. With pencil.flows.read too, supply dueWindow {from,to} (inclusive start, exclusive end, ISO timestamps) to include open and closed and get full filtered totals on every page. summary.all covers the window, summary.due only deadlines reached by asOf. Rates use each total. closedEvidence counts each closure once. Only recorded contact confirms outreach. Acceptance alone is unconfirmed and unknown attempts must never be resent. Filter by revisionId or current assignment (all, assigned, mine, unassigned or operator ID). Use sponsorId for your sponsor. Follow nextAction. supportTicket shows a request already with a help desk: check that ticket and never open another. Leave with-assignee to its operator unless authorized to reassign. Assignment grants no contact permission. For help requests without an item use response_context. Check follow_up for work assigned to your sponsor.',
       inputSchema: object({ flowId: id, state: states, assignment: assignments, revisionId: id,
         dueWindow: object({ from: instant, to: instant }), after: position,
         limit: { type: 'integer', minimum: 1, maximum: submissionLimits.pageSize } }, ['flowId']),

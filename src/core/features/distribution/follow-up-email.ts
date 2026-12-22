@@ -2,11 +2,13 @@ import type { Trust } from '../../../base/agent-door/types'
 import type { MailSender } from '../../../base/operator-auth/index.mjs'
 import { ConflictError, NotFoundError } from '../../shared/errors'
 import { agentAuditDetails, type NativeAgentAttribution } from '../audit'
-import { contactScope, followUpSource, followUpMessage, followUpPermission, recordFollowUp } from '../submissions'
+import { contactScope, followUpSource, followUpMessage, followUpPermission, readReplyAddress, recordFollowUp, recordSupportTicket, supportOutcome, supportTicket, supportTicketSql,
+  type FollowUpScope, type SupportTicket } from '../submissions'
+import type { D1Sql } from '../../../base/import-kit/src/d1/types'
 import { followUpAuthority, type RequestActor } from './follow-up-authority'
 import { nextSendingInstant, type SendingWindow } from './schedule'
 
-export type ReplyScope = { workspaceId: string; operatorId: string; flowId: string; revisionId: string; responseId: string; includeNonEmail?: boolean }
+export type ReplyScope = FollowUpScope & { includeNonEmail?: boolean }
 export type Review = typeof followUpMessage & {
   version: number; responseVersion: string; contactId: string; contactVersion: string; dueAt: string
 }
@@ -26,6 +28,7 @@ const ids = (s: ReplyScope) => [s.workspaceId, s.flowId, s.revisionId, s.respons
 const replyBlocker = `CASE
   WHEN w.closed_at IS NOT NULL THEN 'closed'
   WHEN w.contacted_at IS NOT NULL THEN 'contact-recorded'
+  WHEN (${supportTicketSql}) IS NOT NULL THEN 'support-ticket'
   WHEN f.status NOT IN ('open','closed') THEN 'form-unavailable'
   WHEN w.due_at IS NULL OR w.due_at<=strftime('%Y-%m-%dT%H:%M:%fZ','now') THEN 'deadline-passed'
   WHEN (${followUpPermission})!='permitted' THEN 'permission'
@@ -52,20 +55,24 @@ export class FollowUpEmail {
         'external_approval_required','respondent_email_unavailable') THEN w.reply_reason END AS reason,
       c.id AS contactId,c.updated_at AS contactVersion,r.updated_at AS responseVersion,
       (${followUpPermission}) AS permission, (${replyBlocker}) AS blocker,
-      CASE WHEN w.outcome IN (?,?,?) THEN w.outcome END AS recordedOutcome
+      ${supportTicketSql} AS support, w.outcome
       ${followUpRows} WHERE ${assigned} AND ${released} AND (? OR (${emailRoute}))`)
-      .bind(...Object.values(outcomes), ...ids(scope), Number(Boolean(scope.includeNonEmail))).first<Omit<Review, 'subject' | 'body'> & {
+      .bind(...ids(scope), Number(Boolean(scope.includeNonEmail))).first<Omit<Review, 'subject' | 'body'> & {
         closedAt: string | null; contactedAt: string | null; delivery: string | null; reason: string | null
-        deliveryAt: string | null; scheduledFor: string | null; permission: string; blocker: string | null; recordedOutcome: string | null
+        deliveryAt: string | null; scheduledFor: string | null; permission: string; blocker: string | null; support: string | null; outcome: string | null
       }>()
     if (!row) throw new NotFoundError('No assigned follow-up for this response.')
-    const { contactId, contactVersion, responseVersion, version, dueAt, blocker, ...status } = row
+    const { contactId, contactVersion, responseVersion, version, dueAt, blocker, support, outcome, ...status } = row
+    const ticket = supportTicket(support)
+    // An operator's own wording stays in the inbox. Only fixed closures reach an agent.
+    const fixed = [...Object.values(outcomes), ...(ticket ? [supportOutcome(ticket.id)] : [])]
+    const recordedOutcome = outcome && fixed.includes(outcome) ? outcome : null
     const reviewBlocker = blocker === 'permission' ? row.permission : blocker ?? (row.delivery === 'handoff' || row.delivery === 'cancelled' ? null : row.delivery)
     const available = !reviewBlocker
     const nextAction = row.closedAt ? 'done' : row.delivery === 'queued' ? 'wait'
-      : row.delivery === 'unknown' ? 'reconcile-without-resending'
+      : row.delivery === 'unknown' ? 'reconcile-without-resending' : ticket ? 'check_support_ticket'
       : !available ? 'close_follow_up' : this.unavailable ? 'operator-handoff' : 'send_follow_up'
-    return { responseId: scope.responseId, version, dueAt, ...status, reviewBlocker, nextAction,
+    return { responseId: scope.responseId, version, dueAt, ...status, supportTicket: ticket, recordedOutcome, reviewBlocker, nextAction,
       inbox: `/app/flows/${scope.flowId}/inbox?followUp=${scope.responseId}`, scheduledFor: row.delivery === 'queued' ? row.scheduledFor : null,
       confirmed: Boolean(row.contactedAt), dependency: available ? this.unavailable : null,
       review: available ? { contactId, contactVersion, responseVersion, version, dueAt, ...followUpMessage } : null }
@@ -96,12 +103,19 @@ export class FollowUpEmail {
     return this.read(scope)
   }
 
+  replyAddress(scope: ReplyScope, delegation: D1Sql) { return readReplyAddress(this.db, scope, delegation) }
+
+  async recordTicket(scope: ReplyScope, version: number, ticket: SupportTicket, actor: NativeAgentAttribution) {
+    await recordSupportTicket(this.db, scope, version, ticket, actor)
+    return this.read(scope)
+  }
+
   async close(scope: ReplyScope, version: number, actor: NativeAgentAttribution) {
     const current = await this.read(scope)
     if (current.version !== version || current.closedAt || current.delivery === 'queued') {
       throw new ConflictError('Refresh the follow-up and wait for any queued attempt before closing.')
     }
-    const outcome = current.delivery === 'accepted' || current.delivery === 'unknown' ? outcomes[current.delivery] : outcomes.reviewed
+    const outcome = current.supportTicket ? supportOutcome(current.supportTicket.id) : current.delivery === 'accepted' || current.delivery === 'unknown' ? outcomes[current.delivery] : outcomes.reviewed
     await recordFollowUp(this.db, scope.workspaceId, scope.flowId, scope.responseId, scope.operatorId,
       { version, contacted: false, outcome }, { actor, revisionId: scope.revisionId })
     return this.read(scope)

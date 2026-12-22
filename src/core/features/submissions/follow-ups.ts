@@ -2,6 +2,7 @@ import { admittedResponseSql } from '../payments/admission'
 import { ConflictError, NotFoundError } from '../../shared/errors'
 import { agentAuditDetails, type NativeAgentAttribution } from '../audit'
 import type { FollowUpDetail, FollowUpOutcome, FollowUpRule } from './follow-up-model'
+import { supportTicket, supportTicketSql } from './support-ticket'
 
 export async function saveFollowUpRule(db: D1Database, workspaceId: string, flowId: string, operatorId: string, rule: FollowUpRule | null,
   change?: { expected: FollowUpRule | null; actor: NativeAgentAttribution }) {
@@ -38,10 +39,10 @@ export const contactScope = `FROM responses r
   LEFT JOIN distribution_contacts c ON c.id=p.contact_id AND c.workspace_id=r.workspace_id
   LEFT JOIN distribution_contacts verified ON verified.workspace_id=r.workspace_id
     AND verified.email=json_extract(r.response_context_json,'$.verifiedEmail')`
-const email = `CASE WHEN r.participant_id IS NOT NULL THEN
+export const email = `CASE WHEN r.participant_id IS NOT NULL THEN
   CASE WHEN c.email=p.email_snapshot COLLATE NOCASE AND p.delivery_status!='bounced' THEN p.email_snapshot END
   ELSE json_extract(r.response_context_json,'$.verifiedEmail') END`
-const consent = `SELECT MIN(CASE WHEN json_extract(a.value_json,'$.accepted')=1 THEN 1 ELSE 0 END)
+export const consent = `SELECT MIN(CASE WHEN json_extract(a.value_json,'$.accepted')=1 THEN 1 ELSE 0 END)
   FROM response_answers a JOIN flow_steps s ON s.revision_id=r.revision_id AND s.stable_id=a.step_id
   WHERE a.response_id=r.id AND s.question_type='consent' AND json_extract(s.question_settings_json,'$.purpose')='feedback_follow_up'`
 export const permission = `CASE
@@ -53,15 +54,17 @@ export const permission = `CASE
 
 export async function readFollowUp(db: D1Database, workspaceId: string, flowId: string, responseId: string, operatorId: string): Promise<FollowUpDetail | null> {
   const row = await db.prepare(`SELECT metric,score,dueAt,delivery,deliveryReason,deliveryAt,contactedAt,closedAt,outcome,isAssignee,permission,
-      CASE WHEN permission='permitted' THEN address END AS contactEmail
+      CASE WHEN permission='permitted' THEN address END AS contactEmail,support
     FROM (SELECT w.follow_up_metric AS metric,w.follow_up_score AS score,w.due_at AS dueAt,
       w.reply_state AS delivery,w.reply_reason AS deliveryReason,w.reply_at AS deliveryAt,
-      w.contacted_at AS contactedAt,w.closed_at AS closedAt,w.outcome,w.assignee_id IS ? AS isAssignee,
+      w.contacted_at AS contactedAt,w.closed_at AS closedAt,w.outcome,w.assignee_id IS ? AS isAssignee,${supportTicketSql} AS support,
       ${permission} AS permission,${email} AS address ${contactScope}
       JOIN submission_workflows w ON w.response_id=r.id
       WHERE r.workspace_id=? AND r.flow_id=? AND r.id=? AND r.state='released' AND w.due_at IS NOT NULL)`)
-    .bind(operatorId, workspaceId, flowId, responseId).first<Omit<FollowUpDetail, 'isAssignee'> & {isAssignee: number}>()
-  return row && { ...row, isAssignee: Boolean(row.isAssignee) }
+    .bind(operatorId, workspaceId, flowId, responseId).first<Omit<FollowUpDetail, 'isAssignee' | 'supportTicket'> & {isAssignee: number; support: string | null}>()
+  if (!row) return null
+  const { support, ...detail } = row
+  return { ...detail, isAssignee: Boolean(row.isAssignee), supportTicket: supportTicket(support) }
 }
 
 export async function recordFollowUp(db: D1Database, workspaceId: string, flowId: string, responseId: string, operatorId: string, input: FollowUpOutcome, agent?: { actor: NativeAgentAttribution; revisionId: string }) {

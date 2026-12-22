@@ -144,9 +144,14 @@ export async function afterStep(context) {
     const { followUpRule } = await personJson(context, `/api/app/flows/${flowId}/submissions/options`)
     ensure(isDeepStrictEqual(followUpRule, args.rule), 'Follow-up rule differs from the inbox.')
   }
-  if (verb === 'follow_up' || verb === 'send_follow_up' || verb === 'close_follow_up') {
+  if (verb === 'reply_address') {
+    ensure(result.permission === 'not-granted' && result.addresses.length === 0, 'A declined follow-up must keep its address with the team.')
+    return
+  }
+  if (['follow_up', 'send_follow_up', 'record_support_ticket', 'close_follow_up'].includes(verb)) {
     const detail = await personJson(context, `/api/app/flows/${flowId}/submissions/${args.responseId}`)
     ensure(detail.followUp && result.version === detail.submission.version && result.delivery === detail.followUp.delivery
+      && isDeepStrictEqual(result.supportTicket, detail.followUp.supportTicket)
       && result.closedAt === detail.followUp.closedAt && !result.confirmed, 'Agent follow-up differs from Results.')
     if (verb === 'follow_up') return
   }

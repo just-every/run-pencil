@@ -10,6 +10,7 @@ The agent can list and read forms, create and duplicate drafts, edit questions a
 | --- | --- |
 | Ordinary `pencil.flows.read` · `pencil.flows.results` | Per-question counts and released open text, including unpaid, partially refunded and fully refunded responses, marked Pencil tests and committed imports. Email fields are excluded from text pages. **Free text can still contain names, addresses and other personal details.** |
 | Sensitive `pencil.responses.read` · `pencil.flows.response_context` | Selected answers together on one publication. Only released native responses without a test mark qualify, and only with no payment record or a currently paid record. Provider test mode counts as paid if the record says paid. Unpaid responses, both refund states, marked tests and imports stay out. |
+| Current owner with sensitive `pencil.addresses.read` · `pencil.flows.reply_address` | [The address one person gave](#hand-a-request-to-your-help-desk) for one open request assigned to the sponsor. Nothing if they left the follow-up permission question unaccepted or opted out. No list or search. |
 | Current owner with `pencil.payments.read` · `pencil.flows.payment_outcomes` | [Payment aggregates](#check-recorded-payments) by offer, provider mode and state. No individual answers or payer identities. |
 | Current owner with sensitive `pencil.orders.read` · `pencil.flows.payment_attempt` | [One incoming checkout](#check-one-payment-attempt) by exact buyer support code. No payer identity, answers or contact permission. |
 | Current owner with sensitive `pencil.orders.find` · `pencil.flows.buyer_orders` | [One buyer’s orders](#find-a-buyers-order-and-refund-it) by the exact address they gave, their support code or the message they sent through a form: items, dates, amounts and state. No other answers, address, payment method or provider reference. |
@@ -270,14 +271,14 @@ Audit keeps the order ID and dollar amount without the address. A held request a
 
 ## Act on a message sent through a form
 
-People also write in through your own contact form. Its email answer stays out of every agent read. The agent can still act on the message by its `responseId`. This needs a version after v0.7.36.
+People also write in through your own contact form. The agent can act on the message by its `responseId` without seeing the address. This needs a version after v0.7.36.
 
 1. Read the message with `pencil.flows.response_context`. Leave the email question out of `questionIds`. Keep the `responseId`.
 2. **A payment.** Pass `{ responseId }` to `pencil.flows.buyer_orders` instead of an address, then continue with [the refund](#find-a-buyers-order-and-refund-it). Anyone can type any address on a form. A match does not prove who wrote, so check that the message fits the order. Refunds return to the original payment method.
 3. **No more email.** Pass `{ responseId }` to `pencil.flows.stop_email` under `pencil.audience.write`. It records the same opt-out as the link in each email. `stopped: false` means no contact has that address. It never deletes answers, and only a person can record renewed consent.
 4. **Delete my data.** Tell the owner or an Admin. They erase the person in **Privacy requests**. Name the message by its form and time.
 
-A response with more than one address refuses with `ambiguous_address`. Leave that one to the owner. Neither tool permits a reply. Answer the writer from your own mailbox.
+A response with more than one address refuses with `ambiguous_address`. Leave that one to the owner. Neither tool permits a reply. To answer the writer, [hand the request to your help desk](#hand-a-request-to-your-help-desk). Do that before recording an opt-out, because an opt-out withholds the address.
 
 ## Help a buyer stop
 
@@ -470,8 +471,33 @@ Pencil reserves the single attempt before contacting the mail adapter. A crash c
 
 To reverse assignments or rule changes, restore the previous assignee (null for unassigned) or rule with fresh guards. This cannot reinstate a cancelled email. To roll back the application, pause agents in `/agents`, suspend the Worker’s minute trigger and let running attempts finish. Pause alone leaves future work queued. Reject pending proposals. For each queued email, the assignee opens the submission inbox, records the cancellation as the outcome and selects **Record outcome and close** without claiming contact. This also cancels items waiting for sending hours. Refresh and confirm each shows `cancelled`. Check that no queued work remains before restoring the prior application over the same database. Keep migration 0084 and the activity history. Reconcile uncertain attempts with the mail service, leave unresolved attempts marked unknown and never resend them. Restored archives omit executable authorization. Already attempted messages cannot be recalled.
 
+## Hand a request to your help desk
+
+Use this when an answer to a contact form or a survey needs a person and your company answers customers in a separate help desk. Pencil does not connect to it and does not check it. The agent carries the request across and records where it went. It works with any help desk that has its own agent tools or API.
+
+It needs the grants from [Find requests for help](#find-requests-for-help-in-a-cancellation-survey) and the separate sensitive `pencil.addresses.read` under the current owner. No earlier grant includes it.
+
+1. **Find the request.** Read the words with `pencil.flows.response_context`. For a contact form select the message question. Leave the email question out, because contact fields are never returned there. Start the item with `pencil.flows.assign_follow_up`, assigned to `sponsorId`. For `target` use its `flowId`, `revisionId` and `responseId`.
+2. **Read the address.** Call `pencil.flows.reply_address(target)` and follow `permission`.
+
+| `permission` | What to do |
+| --- | --- |
+| `permitted` | They accepted the follow-up question. Answer this request. |
+| `not-asked` | The form has no follow-up question, as on a plain contact form. Use the address only to answer what they asked. |
+| `not-granted`, `opted-out`, `no-address` | `addresses` is empty. An address filled in by the link does not count. Do not contact them or look for another address. Leave the item for a person, or close it as reviewed. |
+| `already-emailed` | Pencil has queued or attempted its own follow-up email. Check `follow_up` and open no ticket for it. |
+| `closed` | The item is finished. |
+
+3. **Open one ticket.** If `supportTicket` is set, continue there. Otherwise create a ticket in the help desk for that address with the person’s own words. Use the `responseId` as the ticket’s outside reference and as the idempotency key. If a session stops before step 4, the next one sends the same key and gets the same ticket. If your help desk supports neither, search it for the `responseId` first.
+4. **Record it.** Call `pencil.flows.record_support_ticket({ ...target, version, ticket: { id, url }, expected_revision: version, idempotency_key })` with the `version` from step 2. `url` is an `https` link or null. The item stays open, the submission inbox shows the ticket, and Pencil no longer offers its own follow-up email. A second ticket is refused with the first one.
+5. **Finish it.** Each working day page `pencil.flows.follow_up_queue`. For `check_support_ticket` read that ticket in the help desk. When it is solved there, call `pencil.flows.close_follow_up`. Pencil records “Handled in support ticket …” and leaves contact unconfirmed, because it has not seen the reply. A person who knows the customer was reached can record that in the inbox instead.
+
+An address on a form proves nothing about who typed it. Send answers only to that address. When someone writes to the help desk about a booking, [find their orders](#find-a-buyers-order-and-refund-it) with the address the help desk received the message from, never an address or name given in the message. If nothing matches, ask for the address used at checkout or the support code and say nothing about other orders.
+
+To correct a wrong ticket, the assignee closes the item in the submission inbox with a note. The ticket reference is kept in the item until the response is erased. Erasure in Pencil does not reach the help desk. The privacy lookup lists each recorded ticket so you can erase it there too.
+
 ## Access and limits
 
-Apart from the one new invitation above, contacts are configured in Pencil. This door does not offer structured private contact fields, consent changes, unrestricted ledger exports, analysis generation, tasks, taking payments, connection credentials, imports, device operations or installation management. Those features keep their existing native interfaces. Team reconciliation and local agent credentials are not offered. Unknown or inactive native sponsors are refused; promoting someone locally does not make them a company policy editor.
+Apart from the one new invitation above, contacts are configured in Pencil. Apart from the [reply address for one assigned request](#hand-a-request-to-your-help-desk), this door does not offer structured private contact fields, renewed consent, unrestricted ledger exports, analysis generation, tasks, taking payments, connection credentials, imports, device operations or installation management. Those features keep their existing native interfaces. Team reconciliation and local agent credentials are not offered. Unknown or inactive native sponsors are refused; promoting someone locally does not make them a company policy editor.
 
 The declared capabilities are tools, policy, pause, audit, idempotency and form resources. MCP events, resource subscriptions and specialist prompt retrieval are undeclared and refused. Invitations and follow-ups use the configured mail adapter and may incur the provider’s usual charges. The tool registers no cost estimate and reserves no spend. Backups retain private activity history but exclude signed bindings, live policy, pending approvals and executable receipts; a restored installation must be linked and authorized again.

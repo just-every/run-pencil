@@ -81,7 +81,7 @@ export async function responseContext(db: D1Database, secret: string, access: Ac
       .bind(...params, limit, ...fields),
   ])
   const unreadable = questionIds.filter(id => !(steps.results as Question[]).some(step => step.id === id))
-  if (unreadable.length) throw new NotFoundError(`Leave out ${unreadable.join(', ')}. Only choice, yes/no, score and text questions without prefill, and feedback_follow_up consent, on this publication can be read together. Email and other contact questions stay out.`)
+  if (unreadable.length) throw new NotFoundError(`Leave out ${unreadable.join(', ')}. Only choice, yes/no, score and text questions without prefill, and feedback_follow_up consent, on this publication can be read together. Email and other contact questions stay out. To answer one open request assigned to your sponsor, use reply_address.`)
   if (responseId && !rows.results.length) {
     throw new NotFoundError('Choose a released response on this publication.')
   }

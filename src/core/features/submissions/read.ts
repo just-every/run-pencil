@@ -1,6 +1,7 @@
 import { followUpCounts, followUpTotals, type DueWindow } from './follow-up-summary'
 import type { FollowUpRule } from './follow-up-model'
 import { followUpSource, readFollowUp } from './follow-ups'
+import { supportTicket, supportTicketSql } from './support-ticket'
 import { NotFoundError } from '../../shared/errors'
 import { builtinStatuses, submissionLimits, type SubmissionDetail, type SubmissionMetadata, type SubmissionNote, type SubmissionOptions, type SubmissionOperator, type SubmissionStatus } from './model'
 export const releasedSubmission = "r.state='released' AND (r.source!='imported' OR EXISTS(SELECT 1 FROM form_import_targets it WHERE it.target_id=r.id AND it.kind='response' AND it.workspace_id=r.workspace_id))"
@@ -77,7 +78,7 @@ export async function followUpQueue(db: D1Database, workspaceId: string, flowId:
   const where = parts.join(' AND ')
   const limit = query.limit ?? submissionLimits.pageSize
   const page = db.prepare(`SELECT r.id AS responseId,r.revision_id AS revisionId,w.version,w.due_at AS dueAt,
-      w.assignee_id AS assigneeId,w.closed_at AS closedAt,w.reply_state AS delivery,
+      w.assignee_id AS assigneeId,w.closed_at AS closedAt,w.reply_state AS delivery,${supportTicketSql} AS support,
       CASE WHEN r.source='invitation' AND l.id IS NOT NULL AND coalesce(json_extract(l.policy_json,'$.channel'),'email')='email'
         THEN 1 ELSE 0 END AS emailInvitation
     FROM responses r JOIN submission_workflows w ON w.response_id=r.id
@@ -87,15 +88,15 @@ export async function followUpQueue(db: D1Database, workspaceId: string, flowId:
     .bind(...bindings, query.after?.dueAt ?? '', query.after?.responseId ?? '', limit + 1)
   // Read both selections in one snapshot. Pagination never limits the denominator.
   const [rows, counts] = await db.batch(dueWindow ? [page, followUpCounts(db, where, bindings, asOf)] : [page])
-  type Row = QueuePosition & { revisionId: string; version: number; assigneeId: string | null; closedAt: string | null; delivery: string | null; emailInvitation: number }
+  type Row = QueuePosition & { revisionId: string; version: number; assigneeId: string | null; closedAt: string | null; delivery: string | null; support: string | null; emailInvitation: number }
   const summary = dueWindow && { fromInclusive: dueWindow.from, toExclusive: dueWindow.to, asOf,
     assignmentBasis: 'current', assignment, state, revisionId: revisionId ?? null,
     all: followUpTotals(counts.results[0] as Record<string, number>),
     due: followUpTotals(counts.results[1] as Record<string, number>) }
-  const items = (rows.results as Row[]).slice(0, limit).map(row => ({
-    ...row, emailInvitation: Boolean(row.emailInvitation),
+  const items = (rows.results as Row[]).slice(0, limit).map(({ support, ...row }) => ({
+    ...row, emailInvitation: Boolean(row.emailInvitation), supportTicket: supportTicket(support),
     nextAction: row.closedAt ? 'done' : !row.assigneeId ? 'assign_follow_up'
-      : row.assigneeId === sponsorId ? 'follow_up' : 'with-assignee',
+      : row.assigneeId !== sponsorId ? 'with-assignee' : support ? 'check_support_ticket' : 'follow_up',
   }))
   const last = items.at(-1)
   return { sponsorId, operatorIds: operators.map(o => o.id), followUpRule, items, ...(summary && { summary }),

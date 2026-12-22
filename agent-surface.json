@@ -112,6 +112,18 @@
       ]
     },
     {
+      "name": "pencil.flows.reply_address",
+      "scope": "pencil.addresses.read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "LEDG-001",
+        "PROG-004"
+      ]
+    },
+    {
       "name": "pencil.flows.audience",
       "scope": "pencil.audience.read",
       "readOnly": true,
@@ -239,6 +251,18 @@
       "name": "pencil.flows.follow_up",
       "scope": "pencil.audience.read",
       "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "PROG-004",
+        "AUD-006"
+      ]
+    },
+    {
+      "name": "pencil.flows.record_support_ticket",
+      "scope": "pencil.audience.write",
+      "readOnly": false,
       "classes": [
         "standard"
       ],
@@ -1669,8 +1693,35 @@
       }
     },
     {
-      "id": "close-declined",
-      "tool": "pencil.flows.close_follow_up",
+      "id": "declined-address",
+      "tool": "pencil.flows.reply_address",
+      "args": {
+        "flowId": {
+          "$fixture": "noContact",
+          "pointer": "/flowId"
+        },
+        "revisionId": {
+          "$fixture": "noContact",
+          "pointer": "/revisionId"
+        },
+        "responseId": {
+          "$fixture": "noContact",
+          "pointer": "/responseId"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "reply_address"
+          }
+        }
+      ]
+    },
+    {
+      "id": "declined-ticket",
+      "tool": "pencil.flows.record_support_ticket",
       "args": {
         "flowId": {
           "$fixture": "noContact",
@@ -1690,6 +1741,51 @@
         },
         "expected_revision": {
           "$from": "declined",
+          "pointer": "/version"
+        },
+        "ticket": {
+          "id": "T-1",
+          "url": null
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "response",
+        "id": {
+          "$fixture": "noContact",
+          "pointer": "/responseId"
+        }
+      }
+    },
+    {
+      "id": "close-declined",
+      "tool": "pencil.flows.close_follow_up",
+      "args": {
+        "flowId": {
+          "$fixture": "noContact",
+          "pointer": "/flowId"
+        },
+        "revisionId": {
+          "$fixture": "noContact",
+          "pointer": "/revisionId"
+        },
+        "responseId": {
+          "$fixture": "noContact",
+          "pointer": "/responseId"
+        },
+        "version": {
+          "$from": "declined-ticket",
+          "pointer": "/version"
+        },
+        "expected_revision": {
+          "$from": "declined-ticket",
           "pointer": "/version"
         }
       },

@@ -23,6 +23,8 @@ export const followUpOutcomeSchema = z.object({
 }).strict()
 export type FollowUpRule = z.infer<typeof followUpRuleSchema>
 export type FollowUpOutcome = z.infer<typeof followUpOutcomeSchema>
+/** A help desk's own reference. Pencil never opens or checks it. */
+export type SupportTicket = { id: string; url: string | null }
 export type FollowUpDetail = {
   metric: FollowUpRule['metric'] | null
   score: number | null
@@ -36,4 +38,5 @@ export type FollowUpDetail = {
   closedAt: string | null
   outcome: string | null
   isAssignee: boolean
+  supportTicket: SupportTicket | null
 }
