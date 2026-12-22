@@ -90,6 +90,21 @@ export async function afterStep(context) {
     ensure(isDeepStrictEqual(previewBefore, await personJson(context, '/api/app/dashboard')), 'Preview changed native form or response counts.')
     return
   }
+  if (step.tool.startsWith('pencil.imports.')) {
+    const imports = await personJson(context, '/api/app/imports')
+    if (step.id === 'review-import') return ensure(result.ready && result.responses.new === 2 && !imports.some(item => item.title === result.title), 'A review must find both answers and store nothing.')
+    if (step.id === 'list-imports') return ensure(isDeepStrictEqual(result.imports.map(item => [item.importId, item.state]), imports.map(item => [item.id, item.state])), 'The import list differs from Import history.')
+    const native = imports.find(item => item.id === result.importId), { flows } = output(await context.tool('pencil.flows.list', {}))
+    if (step.id === 'drop-import') ensure(result.state === 'cancelled' && !native, 'A private preparation was not dropped.')
+    else ensure(native?.state === result.state, 'The import differs from Import history.')
+    if (step.id === 'continue-import') {
+      const { questions } = output(await context.tool('pencil.flows.results', { flowId: result.flowId, revisionId: result.importedRevisionId }))
+      const ledger = await personJson(context, `/api/app/flows/${result.flowId}/ledger?source=imported`)
+      ensure(result.state === 'completed' && ledger.total === 2 && questions.some(question => question.importedAnswered === 2) && questions.every(question => question.answered === question.importedAnswered), 'Imported answers must arrive once, marked as imported.')
+    } else if (step.id !== 'undo-import') ensure(!result.flowId || !flows.some(flow => flow.id === result.flowId), 'A private preparation must not create a form.')
+    await decisionFor(context, args.idempotency_key)
+    return
+  }
   const verb = step.tool.split('.').at(-1)
   const flowId = ['create', 'duplicate'].includes(verb) ? result.id : args.flowId
   const draft = await nativeDraft(context, flowId)

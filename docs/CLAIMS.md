@@ -194,9 +194,9 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | GOV-006 | Respondent privacy requests | target | done | `tests/runtime/resuming.worker.test.ts`; `tests/e2e/retention.spec.ts`; `tests/runtime/analysis-safety.worker.test.ts` |
 | GOV-007 | Marketing and messaging consent | target | partial | `src/core/shared/marketingConsent.ts`; `tests/runtime/new-question-types.worker.test.ts`; `src/core/features/results/ui/ConsentRecords.tsx`; `src/core/features/flows/ui/MarketingOptInSettings.tsx`; `tests/runtime/foundation.worker.test.ts`; `tests/e2e/closed-flow.spec.ts` |
 | IMPORT-001 | Reviewed definition | published | done | `tests/e2e/form-import.spec.ts`; `tests/e2e/google-forms-import.spec.ts`; `tests/runtime/form-import.worker.test.ts` |
-| IMPORT-002 | Reviewed CSV | published | done | `tests/runtime/signup-import.worker.test.ts`; `tests/e2e/signup-import.spec.ts`; `tests/e2e/form-import.spec.ts`; `tests/e2e/google-forms-import.spec.ts`; `tests/e2e/import-acknowledgement.spec.ts` |
-| IMPORT-003 | Historical privacy and pinning | published | done | `tests/e2e/form-import.spec.ts`; `tests/e2e/google-forms-import.spec.ts`; `tests/e2e/import-acknowledgement.spec.ts` |
-| IMPORT-004 | Durable replay and reversal | published | done | `tests/e2e/form-import.spec.ts`; `tests/e2e/google-forms-import.spec.ts`; `tests/e2e/import-acknowledgement.spec.ts` |
+| IMPORT-002 | Reviewed CSV | published | done | `tests/moving-in.emitted.test.ts`; `tests/runtime/signup-import.worker.test.ts`; `tests/e2e/signup-import.spec.ts`; `tests/e2e/form-import.spec.ts`; `tests/e2e/google-forms-import.spec.ts`; `tests/e2e/import-acknowledgement.spec.ts` |
+| IMPORT-003 | Historical privacy and pinning | published | done | `tests/moving-in.emitted.test.ts`; `tests/e2e/form-import.spec.ts`; `tests/e2e/google-forms-import.spec.ts`; `tests/e2e/import-acknowledgement.spec.ts` |
+| IMPORT-004 | Durable replay and reversal | published | done | `tests/moving-in.emitted.test.ts`; `tests/e2e/form-import.spec.ts`; `tests/e2e/google-forms-import.spec.ts`; `tests/e2e/import-acknowledgement.spec.ts` |
 | IMPORT-005 | SurveyMonkey migration | target | partial | `tests/runtime/form-import.worker.test.ts`; `tests/e2e/surveymonkey-import.spec.ts` |
 | IMPORT-006 | Jotform migration | target | missing |  |
 | IMPORT-007 | Typeform and Google Forms by connection | target | partial | `src/core/features/importing/typeform-definition.ts`; `tests/runtime/typeform-definition.worker.test.ts`; `tests/e2e/google-forms-import.spec.ts`; `tests/e2e/form-import.spec.ts` |
@@ -244,7 +244,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | AGENT-006 | Adaptive probe | push-further | missing |  |
 | AGENT-007 | Close-the-loop drafter | push-further | missing |  |
 | AGENT-008 | Completion optimizer | push-further | missing |  |
-| AGENT-009 | Migration agent | push-further | partial | `src/core/features/importing/typeform-definition.ts`; `tests/runtime/typeform-definition.worker.test.ts` |
+| AGENT-009 | Migration agent | push-further | partial | `src/core/features/importing/typeform-definition.ts`; `tests/runtime/typeform-definition.worker.test.ts`; `tests/moving-in.emitted.test.ts` |
 | BASE-AGENT-001 | One MCP door per seed | target | partial | `agent-surface.json`; `tests/agent-door/native-journey.mjs`; `src/agent-door/flow-tools.ts` |
 | BASE-AGENT-002 | The seed's jobs are tools, through the UI's own actions | target | partial | `tests/payment-support.emitted.test.ts`; `src/agent-door/payment-attempt.ts`; `agent-surface.json`; `tests/agent-door/native-journey.mjs`; `src/agent-door/flow-tools.ts` |
 | BASE-AGENT-003 | Records are resources | target | partial | `agent-surface.json`; `tests/agent-door/native-journey.mjs`; `src/agent-door/flow-tools.ts`; `tests/agent-door/resources.mjs` |

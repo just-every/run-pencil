@@ -1,3 +1,4 @@
+import { nativeId as id } from './ids'
 import type { JsonSchema, JsonSchemaObject, ToolContext, ToolDefinition } from '../base/agent-door/types.ts'
 import { ToolRefusal } from './refusal'
 import { paymentAccess } from './payment-attempt'
@@ -10,7 +11,6 @@ type Args = Record<string, unknown>
 type Operator = { id: string; workspaceId: string }
 const object = (properties: Record<string, JsonSchema>): JsonSchemaObject =>
   ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false })
-const id = { type: 'string', pattern: '^[0-9A-HJKMNP-TV-Z]{26}$' }
 const ids = { flowId: id, revisionId: id, responseId: id }
 const version = { type: 'integer', minimum: 1 }
 const date = { type: 'string', format: 'date-time' }

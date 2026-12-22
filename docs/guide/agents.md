@@ -9,7 +9,7 @@ The agent can list and read forms, create and duplicate drafts, edit questions a
 | Grant and tool | What the agent can read |
 | --- | --- |
 | Ordinary `pencil.flows.read` · `pencil.flows.results` | Per-question counts and released open text, including unpaid, partially refunded and fully refunded responses, marked Pencil tests and committed imports. Email fields are excluded from text pages. **Free text can still contain names, addresses and other personal details.** |
-| Sensitive `pencil.responses.read` · `pencil.flows.response_context` | Selected answers together on one publication. Only released native responses without a test mark qualify, and only with no payment record or a currently paid record. Provider test mode counts as paid if the record says paid. Unpaid responses, both refund states, marked tests and imports stay out. |
+| Sensitive `pencil.responses.read` · `pencil.flows.response_context` | Selected answers together on one publication. Only released native responses without a test mark qualify, and only with no payment record or a currently paid record. Provider test mode counts as paid if the record says paid. Unpaid responses, both refund states and marked tests stay out. Answers imported from an earlier product appear only when asked for with `imported: true`, each marked as imported. |
 | Current owner with sensitive `pencil.addresses.read` · `pencil.flows.reply_address` | [The address one person gave](#hand-a-request-to-your-help-desk) for one open request assigned to the sponsor. Nothing if they left the follow-up permission question unaccepted or opted out. No list or search. |
 | Current owner with `pencil.payments.read` · `pencil.flows.payment_outcomes` | [Payment aggregates](#check-recorded-payments) by offer, provider mode and state. No individual answers or payer identities. |
 | Current owner with sensitive `pencil.orders.read` · `pencil.flows.payment_attempt` | [One incoming checkout](#check-one-payment-attempt) by exact buyer support code. No payer identity, answers or contact permission. |
@@ -39,6 +39,52 @@ For number questions `summary.total` adds up every released answer, including un
 Each write returns a link to the current form record. The agent needs the `evidence:read` scope to read that link through the same policy-controlled door. Form text and imported content remain untrusted data. Native workspace checks and current draft versions apply to agent calls as they do to the builder.
 
 Open `/agents` while signed in (Settings links it) to inspect policy, audit and pending approvals, or pause agents. A held action waits for the named person's decision on the exact saved summary and revision. Native form activity names the agent and the person it acted for; approval names the person who decided. Retrying the same completed operation key returns its receipt without repeating the native effect; changed arguments conflict. Unset or paused policy cannot make a change.
+
+## Move a company in
+
+Use this when the company already collects answers in Typeform, Google Forms or SurveyMonkey. Checking needs `pencil.imports.read`. Importing and undoing need `pencil.imports.write`. Company policy can hold any step, and undoing a finished import is a destructive action.
+
+**Ask the owner for** each form's definition JSON and response export, the list of pages, emails and printed codes that point at each form, who receives its emails, and any webhook or connected sheet. [Where to download the files](moving-in.md#get-typeform-files). An export holds links to uploaded files, never the files.
+
+1. **Check.** Call `pencil.imports.review` with `definition` and `csv`. Nothing is stored. Files can be megabytes, so send them from a program, not by writing them out. One request can carry up to 12 MiB of JSON, and the two files up to 8 MiB.
+2. **Read the review.** `responses` counts `new`, `alreadyHere` and `unfinished`. `questions` counts the answers to each question. `differences` groups everything that changed or stays behind, with the reason. `problems` groups the rows that block the import. Correct the definition or the file as each message says, then review again. Pass hidden fields the company uses, such as `utm_source`, in `keepHidden`.
+3. **Prepare.** Call `pencil.imports.start` with the same input plus `fingerprint`, `plannedAt` and `acceptDifferences: true`. Tell the owner what changed or stayed behind. No form exists yet.
+4. **Bring in.** Call `pencil.imports.continue` with `importId` until `state` is `completed`. Each call works for about 12 seconds.
+5. **Prove it.** Read `pencil.flows.results` with `flowId` and `importedRevisionId`. Each question's `importedAnswered` must equal `answered` from the review, plus the counts of any later import of the same form.
+6. **Repair and publish.** The result is an ordinary draft. Fix paths named by `pencil.flows.preview`, then publish under company policy. Imported answers stay on their own closed revision.
+
+```js
+const input = {
+  definition, csv,
+  keepHidden: ["utm_source"]
+}
+const review = await call(
+  "pencil.imports.review", input)
+if (review.ready) {
+  const { fingerprint, plannedAt } =
+    review
+  let job = await call(
+    "pencil.imports.start", {
+      ...input, fingerprint, plannedAt,
+      acceptDifferences: true,
+      idempotency_key: key()
+    })
+  while (job.state !== "completed")
+    job = await call(
+      "pencil.imports.continue", {
+        importId: job.importId,
+        idempotency_key: key()
+      })
+}
+```
+
+**While the old form still collects.** Imported answers cause no email, follow-up, webhook or payment. Leave the old product's notifications on until its links are changed. Then import a fresh export with the same definition and `keepHidden`: only new answers are added, to the same form. The old product can be switched off once its links are changed, its form is closed, a last review shows `new: 0`, the owner expects nobody still counted in `unfinished`, and the owner has the uploaded files. Unfinished answers cannot be moved, and ones people abandoned long ago stay in that count. Typeform's responses API can leave out the most recent answers for a while, so wait half an hour after the last one.
+
+**Undo.** `pencil.imports.list` shows every import and its progress. `pencil.imports.undo` removes what one import created. Undo a later import of the same form first. Once the form was edited or published, Undo is refused, because the answers would go and the form would stay: archive the form instead.
+
+**Look someone up from before the move.** Call `pencil.flows.response_context` with `imported: true`, the `importedRevisionId`, one to six `questionIds`, and `search`: words from a text answer, or one exact email address. Each item shows its original `submittedAt`. An imported answer gives no permission to write to anyone.
+
+**What stays with a person:** signing in to the old product, changing links on the company's site, connecting Stripe, sheets and webhooks, and choosing who gets email.
 
 ## Show a visitor an existing fixed-price offer
 
@@ -498,6 +544,6 @@ To correct a wrong ticket, the assignee closes the item in the submission inbox 
 
 ## Access and limits
 
-Apart from the one new invitation above, contacts are configured in Pencil. Apart from the [reply address for one assigned request](#hand-a-request-to-your-help-desk), this door does not offer structured private contact fields, renewed consent, unrestricted ledger exports, analysis generation, tasks, taking payments, connection credentials, imports, device operations or installation management. Those features keep their existing native interfaces. Team reconciliation and local agent credentials are not offered. Unknown or inactive native sponsors are refused; promoting someone locally does not make them a company policy editor.
+Apart from the one new invitation above, contacts are configured in Pencil. Apart from the [reply address for one assigned request](#hand-a-request-to-your-help-desk), this door does not offer structured private contact fields, renewed consent, unrestricted ledger exports, analysis generation, tasks, taking payments, connection credentials, device operations or installation management. Those features keep their existing native interfaces. Team reconciliation and local agent credentials are not offered. Unknown or inactive native sponsors are refused; promoting someone locally does not make them a company policy editor.
 
 The declared capabilities are tools, policy, pause, audit, idempotency and form resources. MCP events, resource subscriptions and specialist prompt retrieval are undeclared and refused. Invitations and follow-ups use the configured mail adapter and may incur the provider’s usual charges. The tool registers no cost estimate and reserves no spend. Backups retain private activity history but exclude signed bindings, live policy, pending approvals and executable receipts; a restored installation must be linked and authorized again.

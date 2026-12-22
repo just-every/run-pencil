@@ -27,8 +27,8 @@ export async function saveFollowUpRule(db: D1Database, workspaceId: string, flow
 
 // Every agent read, guarded write and delayed attempt uses the original
 // publication, including when a newer revision has since gone live.
-export function followUpSource(cutoff = "strftime('%Y-%m-%dT%H:%M:%fZ','now')") {
-  return `${admittedResponseSql('r')} AND r.source!='imported' AND r.completed_at<=${cutoff} AND r.released_at<=${cutoff}
+export function followUpSource(cutoff = "strftime('%Y-%m-%dT%H:%M:%fZ','now')", imported = false) {
+  return `${admittedResponseSql('r')} AND r.source${imported ? '=' : '!='}'imported' AND r.completed_at<=${cutoff} AND r.released_at<=${cutoff}
     AND EXISTS(SELECT 1 FROM flow_revisions v WHERE v.id=r.revision_id AND v.flow_id=r.flow_id AND v.state='published')`
 }
 

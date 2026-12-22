@@ -1,3 +1,4 @@
+import { nativeId as id } from './ids'
 import { ToolRefusal } from './refusal'
 import type { JsonSchema, JsonSchemaObject, ToolContext, ToolDefinition } from '../base/agent-door/index.ts'
 import { followUpRuleSchema, type FollowUpRule } from '../core/features/submissions/follow-up-model'
@@ -11,7 +12,6 @@ type Args = Record<string, unknown>
 const object = (properties: Record<string, JsonSchema>, required = Object.keys(properties)): JsonSchemaObject =>
   ({ type: 'object', properties, required, additionalProperties: false })
 const nullable = (value: JsonSchema) => ({ anyOf: [value, { type: 'null' }] })
-const id = { type: 'string', pattern: '^[0-9A-HJKMNP-TV-Z]{26}$' }
 const date = { type: 'string', format: 'date-time' }
 const version = { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER }
 const position = object({ dueAt: date, responseId: id })

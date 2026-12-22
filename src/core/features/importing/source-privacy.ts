@@ -5,8 +5,8 @@ export const sourceNames = (field: Record<string, unknown>): string[] => [field.
 
 /** Source identities and their display aliases are inspected before mapping.
  * This set is request-local: hidden names and values never enter the safe plan. */
-export function forbiddenSources(definition: Record<string, unknown>): Set<string> {
-  const names = new Set((definition.hidden as string[] | undefined ?? []).map(normalize))
+export function forbiddenSources(definition: Record<string, unknown>, kept: readonly string[] = []): Set<string> {
+  const names = new Set((definition.hidden as string[] | undefined ?? []).filter(name => !kept.includes(name)).map(normalize))
   const fields: Record<string, unknown>[] = []
   const visit = (values: unknown) => {
     if (!Array.isArray(values)) return

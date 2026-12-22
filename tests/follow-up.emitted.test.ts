@@ -81,7 +81,13 @@ contract('PROG-004', 'one consented follow-up follows external policy from reque
     expect((await door.tool(flowName('read'), { flowId: history })).result.structuredContent.flow.status).toBe('draft')
     const historical = (await door.tool(flowName('results'), { flowId: history })).result.structuredContent
     expect(historical.questions).toContainEqual(expect.objectContaining({ importedAnswered: 1, summary: { texts: ['Hello'], nextText: null } }))
-    expect(errorCode(await door.tool(flowName('publish'), { flowId: history, expectedVersion: 0, idempotency_key: randomUUID() }))).toBe('invalid_arguments')
+    // The imported form can go live like any other. Its history stays on its own publication, marked as imported.
+    expect(errorCode(await door.tool(flowName('publish'), { flowId: history, expectedVersion: 7, idempotency_key: randomUUID() }))).not.toBeNull()
+    expect(errorCode(await door.tool(flowName('publish'), { flowId: history, expectedVersion: 0, idempotency_key: randomUUID() }))).toBeNull()
+    const live = (await door.tool(flowName('read'), { flowId: history })).result.structuredContent.flow.currentPublishedRevisionId
+    const split = (await door.tool(flowName('results'), { flowId: history })).result.structuredContent.questions
+    expect(split.filter((question: { revisionId: string }) => question.revisionId === live).every((question: { answered: number }) => question.answered === 0)).toBe(true)
+    expect(split.filter((question: { revisionId: string }) => question.revisionId !== live)).toContainEqual(expect.objectContaining({ answered: 1, importedAnswered: 1 }))
     const published = forms.find((flow: { slug: string }) => flow.slug === slug).currentPublishedRevisionId
     expect((await door.tool(flowName('read'), { flowId })).result.structuredContent.flow.currentPublishedRevisionId).toBe(published)
     const rule = (await door.tool(flowName('follow_up_queue'), { flowId })).result.structuredContent

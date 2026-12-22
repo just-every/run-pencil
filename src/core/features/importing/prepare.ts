@@ -8,6 +8,7 @@ import { canonicalJson, sha256, type SourceBundle, type TargetEffect, type Json,
 import manifest from '../../../../seed.json'
 import { typeSettingsValid } from '../../shared/questionTypes'
 import { ValidationError } from '../../shared/errors'
+import { submissionLimits, workflowTag } from '../submissions'
 import { csvRows } from './csv'
 import { responseStore } from './response-store'
 import { rowErrorStore } from './row-errors'
@@ -24,8 +25,9 @@ import { googleSource } from './google-source'
 import { googleTime } from './google-time'
 import { googleIdentity } from './google-fields'
 import { otherChoiceId } from './choice-response'
+import { importedStructure, responseId, typeformResponseColumn, typeformScope, type EarlierImport } from './typeform-history'
 import { canonicalHash } from '../../../base/import-kit/src/provenance/canonical-hash'
-export function prepareImport(input: ImportInput, workspaceId: string, hashPayload = canonicalHash) {
+export function prepareImport(input: ImportInput, workspaceId: string, hashPayload = canonicalHash, history: { earlier?: EarlierImport[]; attempt?: number } = {}) {
   const definitionBytes = Buffer.byteLength(input.definition), csvBytes = Buffer.byteLength(input.csv)
   if (definitionBytes + csvBytes > 8 * 1024 * 1024) throw new ValidationError('Import files exceed the 8 MiB combined upload limit. Nothing was written.')
   const signup = input.source === 'signup-csv'
@@ -40,12 +42,23 @@ export function prepareImport(input: ImportInput, workspaceId: string, hashPaylo
   if (!google && !monkey) for (const key of ['welcome_screens', 'thankyou_screens', 'logic']) if (definition[key] !== undefined && !Array.isArray(definition[key])) throw new ValidationError(`${key} must be an array.`)
   if (definition.hidden !== undefined && (!Array.isArray(definition.hidden) || definition.hidden.some((name: unknown) => typeof name !== 'string'))) throw new ValidationError('Hidden source names must be an array of strings.')
   const plannedAt = input.plannedAt ?? new Date().toISOString()
-  const formHash = sha256(input.definition), csvHash = sha256(input.csv), digest = sha256(`${formHash}:${csvHash}`)
-  const namespace = `${signup ? 'signup-csv' : monkey ? 'surveymonkey' : google ? 'google-forms' : 'documented-form'}:${digest}`, flowId = stableId(workspaceId, signup || google || monkey ? namespace : digest)
+  const formHash = sha256(input.definition), csvHash = sha256(input.csv), files = sha256(`${formHash}:${csvHash}`)
+  // Files whose import was undone can be imported again. The first import keeps the identity it always had.
+  const digest = history.attempt ? sha256(`${files}:again-${history.attempt}`) : files
+  const namespace = `${signup ? 'signup-csv' : monkey ? 'surveymonkey' : google ? 'google-forms' : 'documented-form'}:${digest}`, ownFlowId = stableId(workspaceId, signup || google || monkey ? namespace : digest)
   const googleParsed = google ? googleSource(input, definition, namespace) : undefined
   const monkeyParsed = monkey ? surveyMonkeySource(input, definition, namespace) : undefined
   const normalizedCsv = monkeyParsed?.csv ?? input.csv
-  const forbidden = googleParsed?.forbidden ?? forbiddenSources(definition), form = monkeyParsed?.form ?? googleParsed?.form ?? mapFields(definition, namespace, forbidden)
+  const kept = !google && !monkey && !signup ? [...new Set(input.keepHidden ?? [])] : []
+  const forbidden = googleParsed?.forbidden ?? forbiddenSources(definition, kept)
+  // A later export of a form already here adds its new answers to the earlier ones, if every question still means the same.
+  const joins = history.earlier?.find(item => {
+    if (!item.matchable) return false
+    const now = mapFields(definition, typeformScope(item.digest), forbidden, kept)
+    return canonicalJson(importedStructure(now) as never) === canonicalJson(item.structure as never) && canonicalJson((now.settings?.hiddenFields ?? []).map(field => field.id)) === canonicalJson(item.hidden)
+  })
+  const flowId = joins?.flowId ?? ownFlowId
+  const form = monkeyParsed?.form ?? googleParsed?.form ?? mapFields(definition, joins ? typeformScope(joins.digest) : namespace, forbidden, kept)
   if (!google && !monkey) mapLogic(form, definition.logic)
   reportGraph(form)
   const limits = manifest.limits
@@ -89,11 +102,40 @@ export function prepareImport(input: ImportInput, workspaceId: string, hashPaylo
     form.report.push({ location: `/csv/columns/${c.column}`, label: prohibited && (!google || forbiddenSource(headers[c.column], forbidden)) ? 'Private source column' : headers[c.column], sourceType: 'CSV column', state: c.target === 'skip' ? 'unsupported' : 'imported', change: c.target === 'skip' ? 'Never imported' : c.target, reason: google ? `${googleParsed!.counts[c.column]} nonblank cells ${c.target === 'skip' ? 'skipped' : 'mapped'}. ${prohibited ? googleParsed!.hardReasons.get(c.column) ?? 'Private metadata is never imported.' : googleIdentity(headers[c.column]) && c.target !== 'skip' ? 'Explicitly retained as ordinary email answer data only; never contacts, invitations, sessions or notifications.' : c.target === 'skip' ? googleParsed!.skipReasons.get(c.column) ?? 'Skipped by the reviewed mapping.' : 'Blank cells stay unanswered; native limits apply.'}` : prohibited ? 'Hidden and network/IP source identities are discarded before storage and cannot be mapped.' : c.target === 'skip' ? 'Skipped by the reviewed column mapping.' : 'Column mapping reviewed by the operator; blank cells remain unanswered.' })
   }
   const responses = responseStore()
+  const idColumn = typeformResponseColumn(input, headers), sourceIds = new Map<string, number>(), names = new Map<number, string>()
+  const typeColumn = idColumn < 0 ? -1 : headers.findIndex((header, i) => /^response type$/i.test(header.trim()) && columns.some(c => c.column === i && c.target === 'skip'))
+  // A tag is how a team marks work done on an answer, so it stays with that answer.
+  const tagColumn = idColumn < 0 ? -1 : headers.findIndex((header, i) => /^tags$/i.test(header.trim()) && columns.some(c => c.column === i && c.target === 'skip')), tagged = new Map<number, string[]>()
+  if (tagColumn >= 0) Object.assign(form.report.find(item => item.location === `/csv/columns/${tagColumn}`)!, { state: 'changed', change: 'Kept as submission tags', reason: 'Tags separated by commas stay on their answers in Submissions.' })
+  const submitColumn = columns.find(c => c.target === 'submittedAt')?.column ?? -1
+  let alreadyHere = 0, unfinished = 0
+  const answered: Record<string, number> = {}
+  function* newRows() {
+    for (const row of admittedRows()) {
+      const sourceId = idColumn < 0 ? '' : row.cells[idColumn] ?? ''
+      if (sourceId && !row.errors.length) {
+        // People who stopped part way never sent these answers. They are counted, not turned into finished responses.
+        if (typeColumn >= 0 && submitColumn >= 0 && !row.cells[submitColumn] && /^(partial|started)$/i.test(row.cells[typeColumn] ?? '')) { unfinished++; continue }
+        if (history.earlier?.some(item => item.recognized.has(sourceId))) { alreadyHere++; continue }
+        const first = sourceIds.get(sourceId)
+        if (first !== undefined) { errors.push({ row: row.row, column: headers[idColumn], message: `This response ID is already on row ${first}. Keep one of the two rows.` }); continue }
+        sourceIds.set(sourceId, row.row); names.set(row.row, joins?.returning.get(sourceId) ?? responseId(flowId, sourceId))
+        const tags = tagColumn < 0 ? [] : [...new Set((row.cells[tagColumn] ?? '').split(',').map(tag => tag.trim()).filter(Boolean))]
+        if (tags.length > submissionLimits.tagsPerResponse || tags.some(tag => !workflowTag.safeParse(tag).success)) { errors.push({ row: row.row, column: headers[tagColumn], message: `Use at most ${submissionLimits.tagsPerResponse} tags of up to 40 characters.` }); continue }
+        if (tags.length) tagged.set(row.row, tags)
+      }
+      yield row
+    }
+  }
   const time = googleParsed ? googleTime(input.csv, columns, input.google ?? {}, googleParsed.review) : undefined
   if (googleParsed) form.report.push({ location: '/google/interpretation', label: 'Google response interpretation', sourceType: 'operator settings', state: 'changed', change: `${googleParsed.review.dateOrder ?? 'Date order required'} · ${googleParsed.review.timeZone ?? 'Sheet time zone required'}`, reason: 'Sheet timestamps use this explicit zone and reviewed date order. Ambiguous and nonexistent local times are refused. Checkbox answers require unambiguous whole option labels.' })
   const signupPreview: ParsedResponse[] = []
   const requiredEmail = signup ? form.steps.find(step => step.questionType === 'email') : undefined
-  for (const response of mapResponses(admittedRows(), headers, form, columns, errors, forbiddenColumns, time ? { time, dateOrder: googleParsed!.review.dateOrder } : undefined)) {
+  for (const response of mapResponses(newRows(), headers, form, columns, errors, forbiddenColumns, time ? { time, dateOrder: googleParsed!.review.dateOrder } : undefined, form.settings?.hiddenFields)) {
+    const id = names.get(response.row)
+    if (id) { response.id = id; names.delete(response.row) }
+    const tags = tagged.get(response.row)
+    if (tags) response.tags = tags
     if(monkeyParsed && Object.keys(monkeyParsed.contexts[response.row-2]?.hidden ?? {}).length) response.context=monkeyParsed.contexts[response.row-2]
     if (requiredEmail && !response.answers[requiredEmail.id]) {
       errors.push({ row: response.row, column: requiredEmail.prompt, message: 'Map a nonempty work email for each signup.' })
@@ -101,10 +143,15 @@ export function prepareImport(input: ImportInput, workspaceId: string, hashPaylo
     }
     if (signup && signupPreview.length < 2) signupPreview.push(response)
     responses.add(response)
+    for (const step of Object.keys(response.answers)) answered[step] = (answered[step] ?? 0) + 1
   }
   if (signup && !responses.length && !errors.length) throw new ValidationError('Include at least one signup after the CSV headings.')
+  if (unfinished) form.report.push({ location: '/responses/unfinished', label: 'Unfinished answers', sourceType: 'CSV rows', state: 'unsupported', change: `${unfinished} left out`, reason: 'These people had not sent the form when it was exported. Keep the old form open until they finish, then import a later export.' })
+  if (alreadyHere) form.report.push({ location: '/responses/already-here', label: 'Answers already here', sourceType: 'CSV rows', state: 'changed', change: `${alreadyHere} not imported again`, reason: 'Their response IDs match answers imported earlier, including any erased since.' })
+  if (joins) form.report.push({ location: '/responses/joins', label: joins.title, sourceType: 'earlier import', state: 'changed', change: 'New answers join the earlier import', reason: 'Every question is unchanged since then. No second form is created, and the current draft stays as it is.' })
+  else if (history.earlier?.length) form.report.push({ location: '/responses/separate', label: history.earlier[0].title, sourceType: 'earlier import', state: 'changed', change: 'New answers go to a separate form', reason: history.earlier.some(item => !item.matchable) ? 'The earlier import did not record response IDs. Answers in both exports would count twice: undo the earlier import first, or remove the overlap.' : 'A question, choice, title or kept hidden field differs from the earlier import. Use the same definition and keepHidden to add to it.' })
   form.report.push({ location: '/custody', label: 'Original files', sourceType: 'artifact', state: 'unsupported', change: 'Original bytes not retained', reason: 'Only source hashes, safe mapping records and imported answers are retained. Keep your original files privately; hidden and network/IP values are discarded.' })
-  form.report.push({ location: '/responses/identity', label: 'Response identity', sourceType: 'CSV rows', state: 'changed', change: 'Anonymous imported responses', reason: 'File digest and row position recognize exact repeat files. Different exports are not deduplicated across files; no contacts, sessions or effects are created.' })
+  form.report.push({ location: '/responses/identity', label: 'Response identity', sourceType: 'CSV rows', state: 'changed', change: 'Anonymous imported responses', reason: idColumn < 0 ? 'File digest and row position recognize exact repeat files. Different exports are not deduplicated across files; no contacts, sessions or effects are created.' : 'Response IDs recognize answers across exports of the same form. No contacts, sessions or effects are created.' })
   const source: SourceBundle = { records: [], artifacts: [{ name: 'form.json', sha256: formHash, size: definitionBytes, original: { status: 'unavailable', reason: 'not-supplied' } }, ...(csvBytes ? [{ name: monkey ? 'responses-bulk.json' : 'responses.csv', sha256: csvHash, size: csvBytes, original: { status: 'unavailable' as const, reason: 'not-supplied' as const } }] : [])], diagnostics: [] }
   const encodeValue = nativeValueStrings(), consentSteps = new Set(form.steps.filter(step => step.questionType === 'consent').map(step => step.id))
   const previewUpload = form.settings?.linkPreview?.image && 'base64' in form.settings.linkPreview.image ? form.settings.linkPreview.image as LinkPreviewUpload : undefined
@@ -114,7 +161,7 @@ export function prepareImport(input: ImportInput, workspaceId: string, hashPaylo
     form.settings={...form.settings!,linkPreview:{...form.settings!.linkPreview,image:{mime:previewUpload.mime,alt:previewUpload.alt,key:`previews/${workspaceId}/${flowId}/${sha256(fingerprint)}`}}}
   }
   const formTarget = formEffect(form, flowId, workspaceId, digest, plannedAt)
-  const effectFor = (r: Pick<SourceRecord, 'kind' | 'payload'>): TargetEffect[] => r.kind === 'form' ? [formTarget] : r.kind === 'response' ? [responseEffect(r.payload as unknown as ParsedResponse, flowId, workspaceId, encodeValue, consentSteps)] : []
+  const effectFor = (r: Pick<SourceRecord, 'kind' | 'payload'>): TargetEffect[] => r.kind === 'form' ? joins ? [] : [formTarget] : r.kind === 'response' ? [responseEffect(r.payload as unknown as ParsedResponse, flowId, workspaceId, encodeValue, consentSteps)] : []
   // Native response tables are expanded only for the record currently planned.
   const effects = { *values() { for (const record of source.records) yield* effectFor(record) } }
   const payload = form as unknown as Json
@@ -122,5 +169,5 @@ export function prepareImport(input: ImportInput, workspaceId: string, hashPaylo
   // Invalid rows retain locations and diagnostics, never unreviewed or skipped values.
   const { rejected, rowErrors } = errors.finish()
   source.records = sourceRecords(formRecord,responses,rejected,csvHash,hashPayload,monkey ? 'responses-bulk.json' : 'responses.csv')
-  return { ...(signup ? { sourceName: 'signup-csv' as const, signupPreview } : {}), ...(monkey ? {sourceName:'surveymonkey' as const} : {}), ...(googleParsed ? { sourceName: 'google-forms' as const, google: googleParsed.review } : {}), plannedAt, form, previewUpload, flowId, namespace, digest, source, effects, headers, columns, forbiddenColumns, rowErrors, responseCount: responses.length, mapping: { version: mappingVersion, map: (r: SourceRecord) => ({ effects: effectFor(r), unmapped: r.kind === 'form' ? form.report.filter(i => i.state !== 'imported').map(i => ({ field: i.location, reason: i.reason })) : [], ...(r.kind === 'rejected-row' ? { rejection: 'CSV row is invalid; inspect every listed row error.' } : {}) }) } }
+  return { ...(signup ? { sourceName: 'signup-csv' as const, signupPreview } : {}), ...(monkey ? {sourceName:'surveymonkey' as const} : {}), ...(googleParsed ? { sourceName: 'google-forms' as const, google: googleParsed.review } : {}), plannedAt, form, previewUpload, flowId, namespace, digest, source, effects, headers, columns, forbiddenColumns, rowErrors, responseCount: responses.length, answered, ...(alreadyHere ? { alreadyHere } : {}), ...(unfinished ? { unfinished } : {}), ...(joins ? { joins: joins.flowId } : {}), mapping: { version: mappingVersion, map: (r: SourceRecord) => ({ effects: effectFor(r), unmapped: r.kind === 'form' ? form.report.filter(i => i.state !== 'imported').map(i => ({ field: i.location, reason: i.reason })) : [], ...(r.kind === 'rejected-row' ? { rejection: 'CSV row is invalid; inspect every listed row error.' } : {}) }) } }
 }

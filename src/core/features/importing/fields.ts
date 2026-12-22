@@ -4,9 +4,10 @@ import { forbiddenSource, sourceNames } from './source-privacy'
 import { ValidationError } from '../../shared/errors'
 import { mapQuestionGroup } from './typeform-groups'
 import { mapTypeformSettings } from './typeform-meta'
+import { hiddenSettingsIssue, type HiddenField } from '../../shared/hiddenFields'
 export const stableId = (scope: string, id: string) => `i_${sha256(scope + ':' + id).slice(0, 28)}`
 export function object(value: unknown): Record<string, any> { return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, any> : {} }
-export function mapFields(definition: Record<string, any>, scope: string, forbidden: Set<string>): ImportForm {
+export function mapFields(definition: Record<string, any>, scope: string, forbidden: Set<string>, kept: readonly string[] = []): ImportForm {
   const report: ReportItem[] = [], steps: ImportStep[] = []
   const identities = new Set<string>()
   const omittedChildren = (values: unknown, path: string) => {
@@ -25,7 +26,7 @@ export function mapFields(definition: Record<string, any>, scope: string, forbid
     if (!kind && sourceNames(field).some(name => forbiddenSource(name, forbidden))) { item.label = 'Private source field'; item.state = 'unsupported'; item.change = 'Field and answers omitted'; item.reason = 'Hidden and network/IP source identities cannot be imported, including through their display titles.'; return }
     if (!sourceId || identities.has(sourceId)) { item.state = 'unsupported'; item.reason = 'Missing or duplicated field reference; no identity was guessed.'; return }
     identities.add(sourceId)
-    if (!kind && ['group', 'inline_group'].includes(type)) {
+    if (!kind && (['group', 'inline_group'].includes(type) || type === 'contact_info' && Array.isArray(properties.fields))) {
       if (inGroup) {
         item.state = 'unsupported'; item.change = 'Nested group omitted'; item.reason = 'Question groups cannot contain another group.'
         omittedChildren(properties.fields, `${location}/properties/fields`)
@@ -39,7 +40,7 @@ export function mapFields(definition: Record<string, any>, scope: string, forbid
     if (['picture_choice', 'checkbox'].includes(type) && !(Array.isArray(properties.choices) && properties.choices.length)) { item.state = 'unsupported'; item.reason = 'A choice field without choices has no native representation. The field and its answers are omitted.'; return }
     if (type === 'statement' && steps.length === 0 && !kind && !inGroup) kind = 'welcome'
     const questionType = kind ? null : mapped[type]
-    if (!kind && !questionType) { item.state = 'unsupported'; item.reason = 'No native question representation. The field and its answers are omitted.'; omittedChildren(properties.fields, `${location}/properties/fields`); return }
+    if (!kind && !questionType) { item.state = 'unsupported'; item.reason = type === 'statement' ? 'Only an opening statement has a native screen. It has no answers. Add its text to the next question.' : 'No native question representation. The field and its answers are omitted. To keep the answers as text, change this field’s type to long_text in the definition, then delete that step from the draft and join the path around it before publishing.'; omittedChildren(properties.fields, `${location}/properties/fields`); return }
     const choices = choiceTypes.includes(type) && Array.isArray(properties.choices) ? properties.choices.map((c: any, i: number) => ({ id: stableId(scope, `${sourceId}:choice:${c.ref ?? c.id ?? i}`), sourceId: String(c.ref ?? c.id ?? i), label: String(c.label ?? '') })) : []
     const settings: Record<string, unknown> = {}
     const supportsOther = ['single_choice', 'multiple_choice', 'dropdown'].includes(questionType ?? '')
@@ -88,7 +89,18 @@ export function mapFields(definition: Record<string, any>, scope: string, forbid
     report.push({ location: '/thankyou_screens', label: 'Thank you', sourceType: 'missing', state: 'changed', change: 'Completion added', reason: 'A native flow requires a completion screen.' })
   }
   steps.forEach((step, i) => { if (step.kind !== 'completion') step.next = steps[i + 1]?.id ?? null })
-  const settings = mapTypeformSettings(definition.settings, report)
-  for (const key of Object.keys(definition)) if (!['id', 'title', 'fields', 'welcome_screens', 'thankyou_screens', 'logic', 'settings'].includes(key)) report.push({ location: `/${key}`, label: key, sourceType: 'form property', state: 'unsupported', change: 'Omitted', reason: ['hidden', 'variables'].includes(key) ? 'Hidden fields, variables and scoring are never imported.' : 'Settings, styling, integrations and other form properties are not reproduced.' })
+  let settings = mapTypeformSettings(definition.settings, report)
+  if (kept.length) {
+    const declared = definition.hidden as string[] | undefined ?? []
+    const unknown = kept.find(name => !declared.includes(name) || forbiddenSource(name, forbidden))
+    if (unknown !== undefined) throw new ValidationError(`${unknown} is not a hidden field this form declares, or it holds network identity, which is never kept.`)
+    const hiddenFields = kept.map((name): HiddenField => ({ id: stableId(scope, `hidden:${name}`), name, type: /email/i.test(name) ? 'email' : 'text',
+      category: /email|name|phone/i.test(name) ? 'identifying' : /^utm_/.test(name) ? 'campaign' : /^(?:fbclid|gclid|gbraid|wbraid|ga_client_id)$/.test(name) ? 'click_id' : 'plain' }))
+    settings = { ...settings, hiddenFields, identityMode: hiddenFields.some(field => field.category === 'identifying') ? 'identified' : 'anonymous' }
+    const issue = hiddenSettingsIssue(settings)
+    if (issue) throw new ValidationError(issue)
+    for (const { name } of hiddenFields) report.push({ location: `/hidden/${declared.indexOf(name)}`, label: name, sourceType: 'hidden field', state: 'imported', change: 'Hidden field', reason: 'Kept because this review asked for it. New links can carry the same parameter.' })
+  }
+  for (const key of Object.keys(definition)) if (!(key === 'hidden' && kept.length === definition.hidden.length) && !['id', 'title', 'fields', 'welcome_screens', 'thankyou_screens', 'logic', 'settings'].includes(key)) report.push({ location: `/${key}`, label: key, sourceType: 'form property', state: 'unsupported', change: 'Omitted', reason: ['hidden', 'variables'].includes(key) ? key === 'hidden' ? 'Hidden fields and their answers are left out unless the review names them to keep.' : 'Variables and scoring are not imported.' : 'Settings, styling, integrations and other form properties are not reproduced.' })
   return { title: String(definition.title ?? ''), steps, rules: [], report, ...(settings ? { settings } : {}) }
 }

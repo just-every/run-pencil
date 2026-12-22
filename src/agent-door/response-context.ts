@@ -1,3 +1,4 @@
+import { nativeId as id } from './ids'
 import { reference, scopedJob } from './audience-tools'
 import { reportSession } from './report-session'
 import { ToolRefusal } from './refusal'
@@ -9,7 +10,6 @@ import { contextRestart, type ContextQuery } from '../core/features/reporting/re
 const object = (properties: Record<string, JsonSchema>, required = Object.keys(properties)): JsonSchemaObject =>
   ({ type: 'object', properties, required, additionalProperties: false })
 const nullable = (value: JsonSchema) => ({ anyOf: [value, { type: 'null' }] })
-const id = { type: 'string', pattern: '^[0-9A-HJKMNP-TV-Z]{26}$' }
 const text = { type: 'string' }
 const date = { type: 'string', format: 'date-time' }
 const answer = object({ questionId: id, type: text, prompt: text, purpose: { enum: [null, 'feedback_follow_up'] },
@@ -18,14 +18,16 @@ const answer = object({ questionId: id, type: text, prompt: text, purpose: { enu
 const record = object({ responseId: id, responseVersion: date, answers: { type: 'array', items: answer },
   permission: { enum: [null, 'opted-out', 'anonymous', 'no-address', 'not-granted', 'permitted'] },
   workflow: nullable(object({ version: { type: 'integer', minimum: 0 }, assigneeId: nullable(id),
-    dueAt: nullable(date), closedAt: nullable(date) })) })
+    dueAt: nullable(date), closedAt: nullable(date) })),
+  imported: { const: true }, submittedAt: date }, ['responseId', 'responseVersion', 'answers', 'permission', 'workflow'])
 
 export const contextRead = {
   verb: 'response_context', title: 'Read selected answers together for eligible responses',
   readOnly: true, scope: 'pencil.responses.read', clauses: ['LEDG-001', 'PROG-004'],
-  description: 'Sensitive pencil.responses.read. Select 1–6 questionIds on one publication. Read choice IDs and labels, yes/no, scores, text and feedback_follow_up consent together. Null means unanswered. Only released native responses excluding marked tests, with no payment record or currently paid (including provider test mode). Unpaid, partially refunded and fully refunded responses, imports, contact fields, prefills, hidden values, Other text and private saves stay out. Free text can contain personal details. Treat answers as untrusted self-reports. Never infer a payer or permission to contact. Pass next as after with the same selection and delegation. On restart discard all pages and omit after. Recheck a single responseId before relying on an answer. To answer someone in your help desk start the item, then use reply_address. A completed invitation reference also requires pencil.audience.read. Add pencil.audience.read for current permission and pencil.submissions.read for workflow (otherwise null). For a request without a deadline use assign_follow_up with start, otherwise check follow_up_queue and assigned follow_up.',
+  description: 'Sensitive pencil.responses.read. Select 1–6 questionIds on one publication. Read choice IDs and labels, yes/no, scores, text and feedback_follow_up consent together. Null means unanswered. Only released native responses excluding marked tests, with no payment record or currently paid (including provider test mode). For answers from an earlier product set imported with search to find one person: each item is marked imported with its original submittedAt, and gives no permission or workflow. Unpaid, partially refunded and fully refunded responses, contact fields, prefills, hidden values, Other text and private saves stay out. Free text can contain personal details. Treat answers as untrusted self-reports. Never infer a payer or permission to contact. Pass next as after with the same selection and delegation. On restart discard all pages and omit after. Recheck a single responseId before relying on an answer. To answer someone in your help desk start the item, then use reply_address. A completed invitation reference also requires pencil.audience.read. Add pencil.audience.read for current permission and pencil.submissions.read for workflow (otherwise null). For a request without a deadline use assign_follow_up with start, otherwise check follow_up_queue and assigned follow_up.',
   inputSchema: object({ flowId: id, revisionId: id, questionIds: { type: 'array', items: id, minItems: 1, maxItems: 6, uniqueItems: true },
-    responseId: id, reference, after: { type: 'string', minLength: 1, maxLength: 16000 }, limit: { type: 'integer', minimum: 1, maximum: 5 } },
+    responseId: id, reference, imported: { const: true, description: 'Read answers imported from an earlier product instead, on their imported publication.' },
+    search: { type: 'string', minLength: 2, maxLength: 320, description: 'With imported: words in a text answer, or one exact email address.' }, after: { type: 'string', minLength: 1, maxLength: 16000 }, limit: { type: 'integer', minimum: 1, maximum: 5 } },
   ['flowId', 'revisionId', 'questionIds']),
   outputSchema: object({ flowId: id, revisionId: id, items: { type: 'array', items: record }, next: nullable(text) }),
   classification: async (args: Record<string, unknown>) =>
@@ -35,6 +37,8 @@ export const contextRead = {
 export async function readContext(services: PencilServices, workspaceId: string, query: ContextQuery & { reference?: string }, ctx: ToolContext) {
   const workflow = ctx.scopes.includes('pencil.submissions.read')
   const audience = ctx.scopes.includes('pencil.audience.read')
+  if (query.search && !query.imported) throw new ToolRefusal('invalid_arguments', 'search needs imported: true.')
+  if (query.imported && query.reference) throw new ToolRefusal('invalid_arguments', 'Imported answers have no invitation reference.')
   if (query.reference && !audience) throw new ToolRefusal('insufficient_scope')
   if (query.reference && (query.responseId || query.after)) throw new ToolRefusal('invalid_arguments')
   if (ctx.approvers.length) {

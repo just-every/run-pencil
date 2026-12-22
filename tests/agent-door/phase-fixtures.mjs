@@ -1,5 +1,6 @@
 import { followUpFixture } from './follow-up-fixture.mjs'
 import { randomUUID } from 'node:crypto'
+import { exported, forms } from './typeform-company.mjs'
 import { orderForm, placeOrders } from './order-fixture.mjs'
 
 // Provision a fresh known recipient through the ordinary signed-in route.
@@ -13,7 +14,13 @@ export default async function phaseFixtures(context) {
   const { id: contactId } = await response.json()
   const used = phase === 'autonomous' || phase === 'held' || phase.startsWith('blocked:')
   const [replies, order] = used ? await Promise.all([followUpFixture(context), paidOrder(context)]) : [{}]
-  return { values: { ...replies, ...(order && { order }), contactId, slug: `door-${randomUUID()}`, copySlug: `door-copy-${randomUUID()}` } }
+  return { values: { ...replies, ...(order && { order }), contactId, movingIn: movingIn(), slug: `door-${randomUUID()}`, copySlug: `door-copy-${randomUUID()}` } }
+}
+
+/** A course certificate form with its first two answers, as another product exports them. Each phase brings its own form. */
+function movingIn() {
+  const source = forms.find(form => form.key === 'certificate')
+  return { definition: JSON.stringify({ ...source.definition, title: `Certificate ${randomUUID()}` }), csv: exported(source).csv.split('\r\n').slice(0, 3).join('\r\n') }
 }
 
 /** One paid order to find by its buyer's address and refund, on the test network edge. */

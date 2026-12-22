@@ -1,3 +1,4 @@
+import { nativeId as id } from './ids'
 import { paymentAccess } from './payment-attempt'
 import { reportSession } from './report-session'
 import { ToolRefusal, type JsonSchema, type JsonSchemaObject, type ToolContext } from '../base/agent-door/index.ts'
@@ -11,7 +12,6 @@ export const periodScope = 'pencil.movements.read'
 
 const object = (properties: Record<string, JsonSchema>, required = Object.keys(properties)): JsonSchemaObject =>
   ({ type: 'object', properties, required, additionalProperties: false })
-const id = { anyOf: [{ type: 'string', pattern: '^[0-9A-HJKMNP-TV-Z]{26}$' }, { type: 'string', pattern: '^i_[a-f0-9]{28}$' }] }
 const count = { type: 'integer', minimum: 0 }
 const cents = { type: 'integer' }
 const tally = object({ count, cents: count })

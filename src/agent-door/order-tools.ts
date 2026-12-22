@@ -1,3 +1,4 @@
+import { nativeId as id } from './ids'
 import { paymentAccess } from './payment-attempt'
 import { ToolRefusal } from './refusal'
 import type { JsonSchema, JsonSchemaObject, ToolContext, ToolDefinition } from '../base/agent-door/index.ts'
@@ -15,7 +16,6 @@ type Args = Record<string, unknown>
 const object = (properties: Record<string, JsonSchema>, required = Object.keys(properties)): JsonSchemaObject =>
   ({ type: 'object', properties, required, additionalProperties: false })
 const nullable = (value: JsonSchema) => ({ anyOf: [value, { type: 'null' }] })
-const id = { type: 'string', pattern: '^[0-9A-HJKMNP-TV-Z]{26}$' }
 const instant = { type: 'string', format: 'date-time' }
 const text = { type: 'string' }
 const cents = { type: 'integer', minimum: 0 }

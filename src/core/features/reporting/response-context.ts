@@ -9,6 +9,8 @@ export const contextRestart = 'Discard earlier pages and restart this selection 
 export type ContextQuery = {
   flowId: string; revisionId: string; questionIds: string[]
   responseId?: string; after?: string; limit?: number
+  /** Answers from an earlier product, found by words in a text answer or by one exact email address. */
+  imported?: true; search?: string
 }
 type Access = { workspaceId: string; sessionId: string; workflow: boolean; audience: boolean }
 // Pre-migration cursors cannot account for earlier payment transitions.
@@ -17,7 +19,7 @@ type Cursor = EvidenceScope & { kind: 'response-context-v2'; selection: string; 
 type Question = { id: string; prompt: string; type: string; settings: string | null; required: number }
 type Choice = { questionId: string; id: string; label: string }
 type Row = {
-  responseId: string; responseVersion: string; permission: string | null
+  responseId: string; responseVersion: string; submittedAt: string; permission: string | null
   version: number; dueAt: string | null; closedAt: string | null; assigneeId: string | null
 }
 type Answer = { responseId: string; questionId: string; valueJson: string }
@@ -52,8 +54,8 @@ function answer(question: Question, choices: Choice[], stored?: Answer) {
  * Keep the page, current permissions and answers in one database snapshot. */
 export async function responseContext(db: D1Database, secret: string, access: Access, query: ContextQuery) {
   const { workspaceId, sessionId } = access
-  const { flowId, revisionId, questionIds, responseId, limit = 5 } = query
-  const selection = JSON.stringify([revisionId, questionIds, responseId])
+  const { flowId, revisionId, questionIds, responseId, limit = 5, imported = false, search } = query
+  const selection = JSON.stringify([revisionId, questionIds, responseId, ...(imported ? ['imported', search] : [])])
   const cursor: Cursor = query.after ? await openCursor(query.after, secret) : {
     kind: 'response-context-v2', workspaceId, sessionId, flowId, selection, last: '',
     cutoff: new Date().toISOString(), generation: await generation(db, workspaceId),
@@ -63,16 +65,18 @@ export async function responseContext(db: D1Database, secret: string, access: Ac
   const ids = JSON.stringify(questionIds)
   const fields = [workspaceId, flowId, revisionId, ids]
   const page = `SELECT r.id FROM responses r
-    WHERE r.workspace_id=? AND r.flow_id=? AND r.revision_id=? AND ${followUpSource('?')}
+    WHERE r.workspace_id=? AND r.flow_id=? AND r.revision_id=? AND ${followUpSource('?', imported)}
+      ${search ? `AND EXISTS(SELECT 1 FROM response_answers a JOIN flow_steps s ON s.revision_id=r.revision_id AND s.stable_id=a.step_id WHERE a.response_id=r.id
+        AND (s.question_type IN ('short_text','long_text') AND instr(lower(json_extract(a.value_json,'$')),lower(?))>0 OR s.question_type='email' AND lower(json_extract(a.value_json,'$'))=lower(?)))` : ''}
       AND r.id>? AND (? IS NULL OR r.id=?) ORDER BY r.id LIMIT ?`
-  const params = [workspaceId, flowId, revisionId, cursor.cutoff, cursor.cutoff, cursor.last, responseId ?? null, responseId ?? null]
+  const params = [workspaceId, flowId, revisionId, cursor.cutoff, cursor.cutoff, ...(search ? [search, search] : []), cursor.last, responseId ?? null, responseId ?? null]
   const [steps, options, rows, values] = await db.batch([
     db.prepare(`SELECT s.stable_id AS id,s.prompt,s.question_type AS type,s.question_settings_json AS settings,s.required
       ${questions} ORDER BY s.position`).bind(...fields),
     db.prepare(`SELECT s.stable_id AS questionId,c.stable_id AS id,c.label FROM choice_options c
       JOIN flow_steps s ON c.step_id=s.id WHERE s.id IN (SELECT s.id ${questions})`).bind(...fields),
-    db.prepare(`SELECT r.id AS responseId,r.updated_at AS responseVersion,
-      ${access.audience ? followUpPermission : 'NULL'} AS permission,
+    db.prepare(`SELECT r.id AS responseId,r.updated_at AS responseVersion,r.completed_at AS submittedAt,
+      ${access.audience && !imported ? followUpPermission : 'NULL'} AS permission,
       COALESCE(w.version,0) AS version,w.due_at AS dueAt,w.closed_at AS closedAt,w.assignee_id AS assigneeId
       ${contactScope} LEFT JOIN submission_workflows w ON w.response_id=r.id
       WHERE r.id IN (${page}) ORDER BY r.id`).bind(...params, limit + 1),
@@ -91,10 +95,10 @@ export async function responseContext(db: D1Database, secret: string, access: Ac
     WHERE workspace_id=? AND revision_id=? AND generation>? AND eligible_at<=? LIMIT 1`)
     .bind(workspaceId, revisionId, cursor.generation, cursor.cutoff).first()
   if (changed) throw new ValidationError(contextRestart)
-  const items = (rows.results as Row[]).slice(0, limit).map(({ responseId, responseVersion, permission, ...workflow }) => {
+  const items = (rows.results as Row[]).slice(0, limit).map(({ responseId, responseVersion, submittedAt, permission, ...workflow }) => {
     const answers = (steps.results as Question[]).map(step => answer(step, options.results as Choice[],
       (values.results as Answer[]).find(a => a.responseId === responseId && a.questionId === step.id)))
-    return { responseId, responseVersion, permission, workflow: access.workflow ? workflow : null, answers }
+    return { responseId, responseVersion, permission, workflow: access.workflow && !imported ? workflow : null, answers, ...(imported ? { imported, submittedAt } : {}) }
   })
   const next = rows.results.length > limit ? await sealCursor({ ...cursor, last: items.at(-1)!.responseId }, secret) : null
   return { flowId, revisionId, items, next }

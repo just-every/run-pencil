@@ -188,6 +188,87 @@
       ]
     },
     {
+      "name": "pencil.imports.review",
+      "scope": "pencil.imports.read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "IMPORT-001",
+        "IMPORT-002",
+        "IMPORT-003",
+        "IMPORT-004",
+        "IMPORT-005",
+        "IMPORT-007"
+      ]
+    },
+    {
+      "name": "pencil.imports.start",
+      "scope": "pencil.imports.write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "IMPORT-001",
+        "IMPORT-002",
+        "IMPORT-003",
+        "IMPORT-004",
+        "IMPORT-005",
+        "IMPORT-007"
+      ]
+    },
+    {
+      "name": "pencil.imports.continue",
+      "scope": "pencil.imports.write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "IMPORT-001",
+        "IMPORT-002",
+        "IMPORT-003",
+        "IMPORT-004",
+        "IMPORT-005",
+        "IMPORT-007"
+      ]
+    },
+    {
+      "name": "pencil.imports.list",
+      "scope": "pencil.imports.read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "IMPORT-001",
+        "IMPORT-002",
+        "IMPORT-003",
+        "IMPORT-004",
+        "IMPORT-005",
+        "IMPORT-007"
+      ]
+    },
+    {
+      "name": "pencil.imports.undo",
+      "scope": "pencil.imports.write",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "destructive"
+      ],
+      "clauses": [
+        "IMPORT-001",
+        "IMPORT-002",
+        "IMPORT-003",
+        "IMPORT-004",
+        "IMPORT-005",
+        "IMPORT-007"
+      ]
+    },
+    {
       "name": "pencil.flows.follow_up_queue",
       "scope": "pencil.submissions.read",
       "readOnly": true,
@@ -484,13 +565,7 @@
   "notTools": [
     {
       "clauses": [
-        "IMPORT-001",
-        "IMPORT-002",
-        "IMPORT-003",
-        "IMPORT-004",
-        "IMPORT-005",
         "IMPORT-006",
-        "IMPORT-007",
         "IMPORT-008"
       ],
       "reason": "import-door"
@@ -1957,6 +2032,178 @@
         "id": {
           "$from": "create",
           "pointer": "/id"
+        }
+      }
+    },
+    {
+      "id": "review-import",
+      "tool": "pencil.imports.review",
+      "args": {
+        "definition": {
+          "$fixture": "movingIn",
+          "pointer": "/definition"
+        },
+        "csv": {
+          "$fixture": "movingIn",
+          "pointer": "/csv"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "start-import",
+      "tool": "pencil.imports.start",
+      "args": {
+        "definition": {
+          "$fixture": "movingIn",
+          "pointer": "/definition"
+        },
+        "csv": {
+          "$fixture": "movingIn",
+          "pointer": "/csv"
+        },
+        "fingerprint": {
+          "$from": "review-import",
+          "pointer": "/fingerprint"
+        },
+        "plannedAt": {
+          "$from": "review-import",
+          "pointer": "/plannedAt"
+        },
+        "acceptDifferences": true
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "drop-import",
+      "tool": "pencil.imports.undo",
+      "args": {
+        "importId": {
+          "$from": "start-import",
+          "pointer": "/importId"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "import",
+        "id": {
+          "$from": "start-import",
+          "pointer": "/importId"
+        }
+      }
+    },
+    {
+      "id": "start-import-again",
+      "tool": "pencil.imports.start",
+      "args": {
+        "definition": {
+          "$fixture": "movingIn",
+          "pointer": "/definition"
+        },
+        "csv": {
+          "$fixture": "movingIn",
+          "pointer": "/csv"
+        },
+        "fingerprint": {
+          "$from": "review-import",
+          "pointer": "/fingerprint"
+        },
+        "plannedAt": {
+          "$from": "review-import",
+          "pointer": "/plannedAt"
+        },
+        "acceptDifferences": true
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "continue-import",
+      "tool": "pencil.imports.continue",
+      "args": {
+        "importId": {
+          "$from": "start-import-again",
+          "pointer": "/importId"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 3
+          }
+        }
+      ],
+      "target": {
+        "kind": "import",
+        "id": {
+          "$from": "start-import-again",
+          "pointer": "/importId"
+        }
+      }
+    },
+    {
+      "id": "list-imports",
+      "tool": "pencil.imports.list",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "undo-import",
+      "tool": "pencil.imports.undo",
+      "args": {
+        "importId": {
+          "$from": "start-import-again",
+          "pointer": "/importId"
+        }
+      },
+      "expect": [
+        {
+          "class": "destructive",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "import",
+        "id": {
+          "$from": "start-import-again",
+          "pointer": "/importId"
         }
       }
     }

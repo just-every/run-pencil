@@ -31,7 +31,7 @@
 
 # Pencil
 
-Pencil is an editable form builder and feedback workspace with branching questions, published forms, results, branding, response email, embeds, a bounded Typeform JSON/CSV importer and a Google Forms CSV-first importer with an optional `forms.get` definition. To bring existing forms and historical responses into an editable draft, read the [moving-in guide](https://github.com/just-every/run-pencil/blob/v0.7.37/docs/guide/moving-in.md).
+Pencil is an editable form builder and feedback workspace with branching questions, published forms, results, branding, response email, embeds, a bounded Typeform JSON/CSV importer and a Google Forms CSV-first importer with an optional `forms.get` definition. To bring existing forms and historical responses into an editable draft, read the [moving-in guide](https://github.com/just-every/run-pencil/blob/v0.7.37/docs/guide/moving-in.md). A linked company agent can review, run and undo the same import through `/mcp`, as the agent guide describes under “Move a company in”.
 
 ## Company agents
 

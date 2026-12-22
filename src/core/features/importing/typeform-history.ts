@@ -1,0 +1,62 @@
+import { canonicalJson } from '../../../base/import-kit/src/d1/index'
+import type { D1Database } from '../../../base/import-kit/src/d1/index'
+import { targetIdentity } from '../../../base/import-kit/src/d1/erasure-index'
+import { csvRows } from './csv'
+import { object, stableId } from './fields'
+import type { ImportForm, ImportInput } from './model'
+
+/** Typeform's export starts with "#", its own ID for each response. The same form exported again carries the same IDs. */
+export const typeformResponseColumn = (input: Pick<ImportInput, 'source'>, headers: string[]) => (input.source ?? 'typeform') === 'typeform' && headers[0]?.trim() === '#' ? 0 : -1
+export const responseId = (flowId: string, sourceId: string, again = 0) => stableId(flowId, `response-${sourceId}${again ? `:again-${again}` : ''}`)
+export const typeformScope = (digest: string) => `documented-form:${digest}`
+
+/** What an answer means: a later export may join earlier answers only when every question still asks the same thing. */
+export type Structure = { title: string; steps: string[] }
+type Shape = { id: string; type: string | null; prompt: string; settings: Record<string, unknown>; choices: { id: string; label: string }[] }
+const structure = (title: string, steps: Shape[]): Structure => ({ title, steps: steps.map(step => canonicalJson(step as never)).sort() })
+export const importedStructure = (form: ImportForm) => structure(form.title, form.steps.filter(step => step.kind === 'question').map(step => ({ id: step.id, type: step.questionType, prompt: step.prompt, settings: step.settings, choices: step.choices.map(({ id, label }) => ({ id, label })) })))
+
+/** One earlier import of the same form. `recognized` holds the source IDs whose answers are here or were erased here.
+ * `returning` holds those an undo removed: an ID never names a second record, so a returning answer gets a fresh one. */
+export type EarlierImport = { flowId: string; digest: string; title: string; hidden: string[]; structure: Structure; matchable: boolean; recognized: Set<string>; returning: Map<string, string> }
+
+export async function earlierImports(db: D1Database, workspaceId: string, input: ImportInput): Promise<EarlierImport[]> {
+  if ((input.source ?? 'typeform') !== 'typeform' || !input.csv) return []
+  let fields: unknown
+  try { fields = object(JSON.parse(input.definition)).fields } catch { return [] }
+  if (!Array.isArray(fields)) return []
+  const refs = fields.flatMap(field => [field, ...(Array.isArray(object(object(field).properties).fields) ? object(object(field).properties).fields : [])]).map(field => String(object(field).ref ?? object(field).id ?? '')).filter(Boolean)
+  const revisions = (await db.prepare('SELECT i.flow_id flowId,i.revision_id revisionId,i.source_digest digest,v.title,v.form_settings_json settings FROM form_import_revisions i JOIN flow_revisions v ON v.id=i.revision_id JOIN flows f ON f.id=i.flow_id WHERE f.workspace_id=? ORDER BY v.created_at,i.flow_id').bind(workspaceId).all<{ flowId: string; revisionId: string; digest: string; title: string; settings: string }>()).results
+  if (!revisions.length) return []
+  const stepIds = new Map(revisions.map(row => [row.revisionId, refs.map(ref => stableId(typeformScope(row.digest), ref))]))
+  const related = new Set((await db.prepare('SELECT DISTINCT s.revision_id id FROM json_each(?) e JOIN json_each(e.value,\'$[1]\') r JOIN flow_steps s ON s.revision_id=json_extract(e.value,\'$[0]\') AND s.stable_id=r.value').bind(JSON.stringify([...stepIds])).all<{ id: string }>()).results.map(row => row.id))
+  const found = revisions.filter(row => related.has(row.revisionId))
+  if (!found.length) return []
+  const rows = csvRows(input.csv), headers = rows.next().value?.cells ?? [], column = typeformResponseColumn(input, headers), sourceIds: string[] = []
+  if (column >= 0) for (const row of rows) if (row.cells[column]) sourceIds.push(row.cells[column])
+  return Promise.all(found.map(async row => {
+    const recognized = new Set<string>(), returning = new Map<string, string>()
+    let open = sourceIds
+    for (let again = 0; open.length; again++) {
+      const left: string[] = []
+      for (let at = 0; at < open.length; at += 10_000) {
+        const sources = new Map(open.slice(at, at + 10_000).map(id => [responseId(row.flowId, id, again), id]))
+        // An erased answer stays erased, whether or not its ID is still noted here. Only an undo leaves an ID with neither a response nor an erasure.
+        const known = (await db.prepare('SELECT e.target_id id,EXISTS(SELECT 1 FROM responses r WHERE r.id=e.target_id) present FROM form_import_native_epochs e WHERE e.target_id IN (SELECT value FROM json_each(?))').bind(JSON.stringify([...sources.keys()])).all<{ id: string; present: number }>()).results
+        const identities = new Map([...sources.keys()].map(id => [targetIdentity(workspaceId, 'response', id), id]))
+        const erased = new Set((await db.prepare('SELECT identity FROM ik_d1_erased_targets WHERE destination=? AND identity IN (SELECT value FROM json_each(?))').bind(workspaceId, JSON.stringify([...identities.keys()])).all<{ identity: string }>()).results.map(item => identities.get(item.identity)!))
+        const found = new Set([...known.map(item => item.id), ...erased])
+        for (const id of erased) recognized.add(sources.get(id)!)
+        for (const item of known) if (!erased.has(item.id)) item.present ? recognized.add(sources.get(item.id)!) : left.push(sources.get(item.id)!)
+        if (again) for (const [id, source] of sources) if (!found.has(id)) returning.set(source, id)
+      }
+      open = left
+    }
+    const steps = (await db.prepare("SELECT s.stable_id id,s.question_type type,s.prompt,s.question_settings_json settings,(SELECT json_group_array(json_object('id',c.stable_id,'label',c.label)) FROM (SELECT * FROM choice_options WHERE step_id=s.id ORDER BY position) c) choices FROM flow_steps s WHERE s.revision_id=? AND s.kind='question'").bind(row.revisionId).all<{ id: string; type: string; prompt: string; settings: string; choices: string }>()).results
+    // Imports made before responses were matched by ID stored the row position instead.
+    const byRow = await db.prepare('SELECT 1 FROM responses WHERE id=?').bind(responseId(row.flowId, '2')).first()
+    return { flowId: row.flowId, digest: row.digest, title: row.title, matchable: !byRow, recognized, returning,
+      hidden: (object(JSON.parse(row.settings || '{}')).hiddenFields ?? []).map((field: { id: string }) => field.id),
+      structure: structure(row.title, steps.map(step => ({ ...step, settings: JSON.parse(step.settings || '{}'), choices: JSON.parse(step.choices) }))) }
+  }))
+}

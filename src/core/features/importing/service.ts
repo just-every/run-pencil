@@ -1,18 +1,27 @@
 import type { LinkPreviewAssets } from '../link-preview'
 import { planD1ImportStream, prepareD1ImportStream, publishD1ImportPreparation, readD1ImportPreparation, resumeD1ImportStream, readD1ImportStream, undoD1ImportStream, upgradeD1ImportErasureIndex, resumeD1Import, undoD1Import, rollbackD1Import, readD1ImportJob, cancelD1NativeStaging, cancelD1ErasureStaging, d1RequestContext, type D1ImportContext } from '../../../base/import-kit/src/d1/index'
+import { remaining } from '../../../base/import-kit/src/d1/budget'
 import { ValidationError } from '../../shared/errors'
 import manifest from '../../../../seed.json'
 import { importTargetsFor } from './native'
 import { mappingVersion, type ImportInput, type ImportReview } from './model'
 import { prepareImport } from './prepare'
+import { earlierImports, typeformScope } from './typeform-history'
+import { sha256 } from '../../../base/import-kit/src/provenance/identity'
 import { createCanonicalHasher } from '../../../base/import-kit/src/provenance/canonical-hash'
+import { firstPreparationPlan } from './preparation-plan'
 import { cancelPrivatePreparation, publishedCancellation, requireCancellationAuthority } from './cancellation'
-export type ImportActor = { id: string; operatorId: string; workspaceId: string }
+/** `id` is the person's session. An agent acting for an operator has none: the agent door admits each call, and Stop still ends the work between batches. */
+export type ImportActor = { id?: string; operatorId: string; workspaceId: string }
+const agentAuthority = (actor: ImportActor) => ({ sql: `EXISTS (SELECT 1 FROM operators p JOIN operator_auth_links l ON l.operator_id = p.id JOIN oa_operators o ON o.id = l.auth_id WHERE p.id = ? AND p.workspace_id = ? AND o.status = 'active') AND NOT EXISTS (SELECT 1 FROM bs_settings WHERE singleton = 1 AND stopped <> 0)`, params: [actor.operatorId, actor.workspaceId] })
 // HTTP callers supply the session already authenticated by native getSession, including
 // local-key-gated dev sessions. This predicate rechecks live database authority on each batch.
 export function importContext(database: D1Database, actor: ImportActor, namespace: string): D1ImportContext {
-  return { destination: actor.workspaceId, namespace, mappingVersion, storage: { database, targets: importTargetsFor(actor.operatorId) }, batchSize: 10, maxBatches: 1, maxBatchBytes: 2 * 1024 * 1024, authorization: { principalId: actor.operatorId, predicate: () => ({ sql: `EXISTS (SELECT 1 FROM oa_sessions s JOIN oa_operators o ON o.id = s.operator_id JOIN operator_auth_links l ON l.auth_id = o.id JOIN operators p ON p.id = l.operator_id WHERE s.id = ? AND p.id = ? AND p.workspace_id = ? AND s.revoked_at IS NULL AND s.expires_at > unixepoch('subsec')*1000 AND s.operator_version = o.version AND o.status = 'active' AND s.kind IN ('native','dev'))`, params: [actor.id, actor.operatorId, actor.workspaceId] }) } }
+  return { destination: actor.workspaceId, namespace, mappingVersion, storage: { database, targets: importTargetsFor(actor.operatorId) }, batchSize: actor.id === undefined ? AGENT_BATCH : 10, maxBatches: 1, maxBatchBytes: 2 * 1024 * 1024, authorization: { principalId: actor.operatorId, predicate: () => actor.id === undefined ? agentAuthority(actor) : ({ sql: `EXISTS (SELECT 1 FROM oa_sessions s JOIN oa_operators o ON o.id = s.operator_id JOIN operator_auth_links l ON l.auth_id = o.id JOIN operators p ON p.id = l.operator_id WHERE s.id = ? AND p.id = ? AND p.workspace_id = ? AND s.revoked_at IS NULL AND s.expires_at > unixepoch('subsec')*1000 AND s.operator_version = o.version AND o.status = 'active' AND s.kind IN ('native','dev'))`, params: [actor.id, actor.operatorId, actor.workspaceId] }) } }
 }
+/** One database query allowance for a caller that takes several steps in one request. */
+export const importDatabase = (database: D1Database) => d1RequestContext(importContext(database, { operatorId: '', workspaceId: '' }, '')).storage.database as D1Database
+const AGENT_BATCH = 50
 async function requireReviewedPlan(prepared: ReturnType<typeof prepareImport>, context: D1ImportContext, fingerprint: string) {
   const plan = await planD1ImportStream(prepared.source, prepared.mapping, context)
   if (plan.fingerprint !== fingerprint) throw new ValidationError('The mapping changed. Review the new report before importing.')
@@ -20,11 +29,29 @@ async function requireReviewedPlan(prepared: ReturnType<typeof prepareImport>, c
 }
 export class FormImports {
   constructor(private readonly database: D1Database, private readonly actor: ImportActor, private readonly assets?: LinkPreviewAssets) {}
+  /** What these files already did here. Files whose import was undone start again, and answers stored earlier are recognized. */
+  private async history(input: ImportInput) {
+    if (![undefined, 'typeform'].includes(input.source as undefined)) return {}
+    const files = sha256(`${sha256(input.definition)}:${sha256(input.csv)}`), context = importContext(this.database, this.actor, 'history')
+    for (let attempt = 0; ; attempt++) {
+      const existing = await this.existing(typeformScope(attempt ? sha256(`${files}:again-${attempt}`) : files), context)
+      if (!existing || existing.stream === 2) {
+        const earlier = await earlierImports(this.database, this.actor.workspaceId, input)
+        const running = earlier.length && await this.database.prepare(`SELECT s.id FROM ik_d1_streams s JOIN ik_d1_stream_pages p ON p.stream_id=s.id JOIN ik_jobs j ON j.id=p.job_id WHERE s.destination=? AND s.state<>'undoing' AND j.state NOT IN ('completed','undoing','undone','rolling_back','rolled_back') AND s.namespace IN (SELECT value FROM json_each(?)) LIMIT 1`).bind(this.actor.workspaceId, JSON.stringify(earlier.map(item => typeformScope(item.digest)))).first<{ id: string }>()
+        if (running) throw new ValidationError(`Import ${running.id} of this form has not finished. Continue or undo it before bringing in another export.`)
+        return { attempt, earlier }
+      }
+      if (existing.principal_id !== this.actor.operatorId || !['undone', 'rolled_back'].includes((await this.status(existing.id)).state)) return { attempt }
+      // An erased person is still in the files. Those files stay undone, so they cannot bring that person back.
+      const erased = await this.database.prepare('SELECT SUM(erased_records) AS n FROM ik_d1_stream_pages WHERE stream_id=?').bind(existing.id).first<{ n: number | null }>()
+      if (erased?.n !== 0) return { attempt }
+    }
+  }
   private async prepared(input: ImportInput, releaseUpload?: () => void) {
-    const payloadHasher = createCanonicalHasher()
+    const history = await this.history(input), payloadHasher = createCanonicalHasher()
     let prepared: ReturnType<typeof prepareImport>, context: ReturnType<typeof d1RequestContext>, plan
     try {
-      prepared = prepareImport(input, this.actor.workspaceId, payloadHasher.hash)
+      prepared = prepareImport(input, this.actor.workspaceId, payloadHasher.hash, history)
       releaseUpload?.()
       context = d1RequestContext(importContext(this.database, this.actor, prepared.namespace))
       plan = await planD1ImportStream(prepared.source, prepared.mapping, context)
@@ -32,7 +59,7 @@ export class FormImports {
     finally { payloadHasher.clear() }
     const existing = await this.existing(prepared.namespace, context)
     const count = await context.storage.database.prepare('SELECT COUNT(*) AS count FROM flows WHERE workspace_id = ?').bind(this.actor.workspaceId).first<{ count: number }>()
-    if (!existing && Number(count?.count) >= manifest.limits.flows.total) throw new ValidationError('Workspace flow limit reached. Nothing was written.')
+    if (!existing && !prepared.joins && Number(count?.count) >= manifest.limits.flows.total) throw new ValidationError('Workspace flow limit reached. Nothing was written.')
     const { source: _source, mapping: _mapping, effects: _effects, previewUpload: _previewUpload, ...review } = prepared
     return { ...review, context, plan, existing }
   }
@@ -40,13 +67,13 @@ export class FormImports {
     const p = await this.prepared(input, releaseUpload)
     const authority = p.context.authorization.predicate('read', this.actor.workspaceId)
     const pending = await p.context.storage.database.prepare(`SELECT fingerprint FROM ik_d1_staging WHERE destination=? AND principal_id=? AND namespace=? AND (${authority.sql}) UNION SELECT s.fingerprint FROM ik_d1_native_staging n JOIN ik_d1_stream_pages p ON p.job_id=n.job_id JOIN ik_d1_streams s ON s.id=p.stream_id WHERE n.destination=? AND n.principal_id=? AND s.namespace=? AND (${authority.sql}) LIMIT 1`).bind(this.actor.workspaceId, this.actor.operatorId, p.namespace, ...authority.params ?? [], this.actor.workspaceId, this.actor.operatorId, p.namespace, ...authority.params ?? []).first<{ fingerprint: string }>()
-    return { ...(p.sourceName ? { source: p.sourceName, ...(p.signupPreview ? { signupPreview: p.signupPreview } : {}), ...(p.google ? { google: p.google } : {}) } : {}), plannedAt: p.plannedAt, fingerprint: p.plan.fingerprint, flowId: p.flowId, title: p.form.title, ...(p.form.settings ? { settings: p.form.settings } : {}), report: p.form.report, headers: p.headers, forbiddenColumns: p.forbiddenColumns, columns: p.columns, questions: p.form.steps.filter(s => s.kind === 'question'), rowErrors: p.rowErrors, responseCount: p.responseCount, lossRequired: p.form.report.some(i => i.state !== 'imported'), alreadyImported: p.existing?.state === 'completed', heldByOtherOperator: !!p.existing && p.existing.principal_id !== this.actor.operatorId, ...(p.existing && p.existing.principal_id === this.actor.operatorId ? { jobId: p.existing.id, jobState: p.existing.state } : {}), ...(pending ? { pendingCustody: pending.fingerprint } : {}) }
+    return { ...(p.sourceName ? { source: p.sourceName, ...(p.signupPreview ? { signupPreview: p.signupPreview } : {}), ...(p.google ? { google: p.google } : {}) } : {}), plannedAt: p.plannedAt, fingerprint: p.plan.fingerprint, flowId: p.flowId, title: p.form.title, ...(p.form.settings ? { settings: p.form.settings } : {}), report: p.form.report, headers: p.headers, forbiddenColumns: p.forbiddenColumns, columns: p.columns, questions: p.form.steps.filter(s => s.kind === 'question'), rowErrors: p.rowErrors, responseCount: p.responseCount, ...(p.alreadyHere ? { alreadyHere: p.alreadyHere } : {}), ...(p.unfinished ? { unfinished: p.unfinished } : {}), ...(p.joins ? { joins: p.joins } : {}), answered: p.answered, lossRequired: p.form.report.some(i => i.state !== 'imported'), alreadyImported: p.existing?.state === 'completed', heldByOtherOperator: !!p.existing && p.existing.principal_id !== this.actor.operatorId, ...(p.existing && p.existing.principal_id === this.actor.operatorId ? { jobId: p.existing.id, jobState: p.existing.state } : {}), ...(pending ? { pendingCustody: pending.fingerprint } : {}) }
   }
   async commit(input: ImportInput, fingerprint: string, acknowledged: boolean, releaseUpload?: () => void) {
     if (!acknowledged) throw new ValidationError('Acknowledge the reported changes and losses before importing.')
-    const payloadHasher = createCanonicalHasher()
+    const history = await this.history(input), payloadHasher = createCanonicalHasher()
     try {
-      const p = prepareImport(input, this.actor.workspaceId, payloadHasher.hash)
+      const p = prepareImport(input, this.actor.workspaceId, payloadHasher.hash, history)
       releaseUpload?.()
       if (!p.form.steps.some(step => step.kind === 'question')) throw new ValidationError('Choose at least one ordinary question before importing.')
       if (p.rowErrors.length) throw new ValidationError('Correct every CSV row error before importing. Nothing was written.')
@@ -60,7 +87,7 @@ export class FormImports {
       }
       await requireReviewedPlan(p, context, fingerprint)
       const count = await context.storage.database.prepare('SELECT COUNT(*) AS count FROM flows WHERE workspace_id = ?').bind(this.actor.workspaceId).first<{ count: number }>()
-      if (!existing && Number(count?.count) >= manifest.limits.flows.total) throw new ValidationError('Workspace flow limit reached. Nothing was written.')
+      if (!existing && !p.joins && Number(count?.count) >= manifest.limits.flows.total) throw new ValidationError('Workspace flow limit reached. Nothing was written.')
       if(p.previewUpload){
         if(!this.assets)throw new ValidationError('Share image storage is unavailable.')
         await this.assets.save(this.actor.workspaceId,p.flowId,{hiddenFields:[],identityMode:'anonymous',linkPreview:{image:p.previewUpload}})
@@ -116,10 +143,42 @@ export class FormImports {
       const job = await cancelPrivatePreparation(d1RequestContext(context), row.fingerprint, row.operation_key, { id, generation: row.generation })
       return job ?? { id, expectedFingerprint: row.fingerprint, state: 'cancelled' as const, checkpoint: 0, total: row.total, error: null }
     }
-    if (stream) return undoD1ImportStream(id,context)
+    if (stream) {
+      const later = await this.laterImport(id)
+      if (later) throw new ValidationError(`Import ${later} added answers to this form afterwards. Undo that import first. Nothing was changed.`)
+      return undoD1ImportStream(id,context)
+    }
     const job = await readD1ImportJob(id,context)
     return job.state === 'completed' || job.state === 'undoing' || job.state === 'undone' ? undoD1Import(id,context) : rollbackD1Import(id,context)
   }
+  /** An import that created the form cannot be taken back from under answers a later import added to it. */
+  private async laterImport(id: string) {
+    const row = await this.database.prepare(`SELECT p.stream_id id FROM ik_provenance v JOIN ik_d1_stream_pages p ON p.job_id=v.job_id JOIN form_import_targets t ON t.target_id=v.target_id
+      WHERE v.reversed=0 AND p.stream_id<>?1 AND t.kind='response' AND t.flow_id IN (SELECT t2.target_id FROM ik_provenance f JOIN ik_d1_stream_pages q ON q.job_id=f.job_id JOIN form_import_targets t2 ON t2.target_id=f.target_id WHERE q.stream_id=?1 AND f.reversed=0 AND t2.kind='form') LIMIT 1`).bind(id).first<{ id: string }>()
+    return row?.id
+  }
+  /** Whether the form an import created was edited or published since. Undo would then take its answers and leave the form. */
+  async editedSince(id: string) {
+    return !!await this.database.prepare(`SELECT 1 FROM ik_provenance v JOIN ik_d1_stream_pages p ON p.job_id=v.job_id JOIN flows f ON f.id=v.target_id WHERE p.stream_id=? AND v.reversed=0 AND f.workspace_id=? AND (f.draft_version<>0 OR f.status<>'draft') LIMIT 1`).bind(id, this.actor.workspaceId).first()
+  }
+  /** Which form an import creates or adds to, read from its stored plan so an approval can name it. */
+  async describe(id: string): Promise<{ flowId: string | null; title: string; createsForm: boolean }> {
+    const { context, stream } = await this.context(id)
+    let flowId: string | undefined, title: string | undefined, createsForm = false
+    if (stream === 2) {
+      const plan = await firstPreparationPlan(id, context)
+      const values = plan?.entries.flatMap(entry => entry.effects.map(effect => ({ kind: effect.targetKind, value: effect.value as { flowId: string; tables: Record<string, { title: string }[]> } }))) ?? []
+      const form = values.find(item => item.kind === 'form')
+      flowId = values[0]?.value.flowId; title = form?.value.tables.flows[0]?.title; createsForm = !!form
+    } else {
+      const row = await this.database.prepare(`SELECT t.flow_id flowId,t.kind FROM ik_provenance v JOIN form_import_targets t ON t.target_id=v.target_id WHERE v.job_id IN (SELECT job_id FROM ik_d1_stream_pages WHERE stream_id=?1 UNION ALL SELECT ?1) ORDER BY t.kind LIMIT 1`).bind(id).first<{ flowId: string; kind: string }>()
+      flowId = row?.flowId; createsForm = row?.kind === 'form'
+    }
+    if (!title && flowId) title = (await this.database.prepare('SELECT title FROM flows WHERE id=? AND workspace_id=?').bind(flowId, this.actor.workspaceId).first<{ title: string }>())?.title
+    return { flowId: flowId ?? null, title: title ?? 'Imported form', createsForm }
+  }
+  /** Database queries this request may still make, when created with importDatabase. */
+  queriesLeft() { return remaining(importContext(this.database, this.actor, '')) }
   async list() {
     const context = importContext(this.database,this.actor,'history'), authority=context.authorization.predicate('read',this.actor.workspaceId)
     if (!await this.database.prepare(`SELECT 1 WHERE ${authority.sql}`).bind(...authority.params!).first()) throw new ValidationError('Current operator session required.')

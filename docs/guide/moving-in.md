@@ -2,6 +2,25 @@
 
 Bring Google Forms response history into an editable Pencil draft from a CSV, with an optional Google Forms definition JSON. You can also bring in a Typeform definition JSON with an optional response CSV. The same review, import, resume and undo process handles both sources.
 
+## Hand the move to your agent
+
+A [company agent](agents.md#move-a-company-in) can do the whole import: check the files, bring in the answers, compare the totals and repair the draft. It needs you for five things:
+
+1. **The files.** Download each form's response CSV, and let the agent have the form definition. Only someone signed in to the old product can do this.
+2. **Uploaded files.** A response export holds a link to each upload, not the file. Download them from the old product before you close it.
+3. **Sign-ins.** Connect Stripe, Google Sheets, webhooks and other services in Pencil's settings.
+4. **Who gets email.** Each person chooses their own notifications on each form.
+5. **The links.** Put the new address or embed on your website, in email templates and behind printed codes. Pencil cannot change a link on another site.
+
+The old form keeps collecting until you change its links, so move in this order:
+
+1. Import and publish each form here. Keep the old forms open.
+2. Change every link and embed.
+3. Wait until nobody is part way through an old form. Then close it there, download a fresh export and import it with the same definition. Pencil adds only the answers that are not here yet.
+4. Import one last export. When its review says **0 new**, nobody you still expect is part way through, and you have your uploaded files, you can switch the old product off. An unfinished answer stays in the old product and is lost with it.
+
+Leave the old product's emails and webhooks on until step 3. Imported answers send nothing from Pencil, so each answer is announced once, by the product that collected it.
+
 ## Before you start
 
 - **Google Forms is CSV-first.** A response CSV can be imported by itself or with an optional definition JSON. With the CSV alone, Pencil makes a flat draft from the columns and cannot rebuild the form's branching. A definition JSON by itself creates a structure-only draft with no response history.
@@ -68,13 +87,20 @@ If you supplied the definition without a response CSV, the draft has no historic
 
 ### If you supplied a Typeform definition
 
-Every field and logic jump is listed with its Typeform type, whether it was imported, changed or left out, what changed and why. Supported mappings include short/long text, email, single/multiple choice, picture choice (as single or multiple choice, without its pictures), checkbox (as multiple choice), dropdown, yes/no, rating/opinion scale, NPS, number, date, legal consent and complete ranking. Phone and website become short text of up to 200 characters; Typeform's checks on the format are lost. Other statements, grouped questions, file upload, payment, contact info, matrix, media, integrations, redirects, recall, calculations, hidden-variable conditions and unsupported validations are omitted or listed. A path the importer cannot reproduce is left unfinished. A calculation (add, subtract, multiply, divide or set) is listed as omitted and leaves the question's paths as they are. Repair it before publishing and inspect every path in **Preview**.
+Every field and logic jump is listed with its Typeform type, whether it was imported, changed or left out, what changed and why. Supported mappings include short/long text, email, single/multiple choice, picture choice (as single or multiple choice, without its pictures), checkbox (as multiple choice), dropdown, yes/no, rating/opinion scale, NPS, number, date, legal consent and complete ranking. Phone and website become short text of up to 200 characters; Typeform's checks on the format are lost. Contact info and question groups become a group of questions. Later statements, file upload, payment, matrix, media, integrations, redirects, recall, calculations, hidden-variable conditions and unsupported validations are omitted or listed. A path the importer cannot reproduce is left unfinished. A calculation (add, subtract, multiply, divide or set) is listed as omitted and leaves the question's paths as they are. Repair it before publishing and inspect every path in **Preview**.
 
 ### Check CSV columns and row errors
 
-Choose a question, timestamp or **Skip** for every CSV column. Repeated headings require an explicit mapping for each column. Google checkbox cells with a supplied definition use the whole-label comma-and-space rule above. Typeform's export splits a multiple-selection question into one column per option, headed by the option's label; when exactly one option of one such question has that label, Pencil suggests the question and option for you to review, and otherwise you choose. Typeform's **Start Date (UTC)** and **Submit Date (UTC)** columns are suggested as the start and submission times; the `#` response id, **Tags**, scores and hidden fields start as **Skip**. Google columns named **Email Address**, **Respondent email**, **Verified**, **Workspace identity** or **username** are **Skip** by default. You may explicitly map an ordinary email question to keep that answer as response data; doing so creates no contact, invitation or mail.
+Choose a question, timestamp or **Skip** for every CSV column. Repeated headings require an explicit mapping for each column. Google checkbox cells with a supplied definition use the whole-label comma-and-space rule above. Typeform's export splits a multiple-selection question into one column per option, headed by the option's label. Pencil suggests the question and option when a label belongs to one question, or when the columns follow one question's whole option list. Otherwise you choose. Typeform's **Start Date (UTC)** and **Submit Date (UTC)** columns are suggested as the start and submission times; the `#` response ID, scores and hidden fields start as **Skip**. **Tags** stay on their answers in Submissions. Google columns named **Email Address**, **Respondent email**, **Verified**, **Workspace identity** or **username** are **Skip** by default. You may explicitly map an ordinary email question to keep that answer as response data; doing so creates no contact, invitation or mail.
 
-Every value Pencil cannot read is listed by row and column. No row is skipped silently. Correct the source file or mapping and refresh the report. You cannot import until all row errors are resolved. Hidden values, Typeform Network ID and network/IP columns are skipped or removed before durable planning.
+Every value Pencil cannot read is listed by row and column. No row is skipped silently. Two problems are common in older Typeform exports:
+
+- **An option the form no longer offers.** Add it to the question's `choices` in the definition, import, then remove it from the draft.
+- **A short text answer over 200 characters.** Change that field's `type` to `long_text` in the definition.
+
+To keep file links or payment notes as text, change a `file_upload` or `payment` field to `long_text` in the same way, then delete the question from the draft and join the path around it. A payment note is only text: it is never a Pencil payment record.
+
+Rows that Typeform marks as partial or started, with no submission time, are people who had not finished. The report counts them and leaves them out. Correct the source file or mapping and refresh the report. You cannot import until all row errors are resolved. Typeform Network ID and network/IP columns are always removed before durable planning. Hidden values are removed too, unless an agent names the declared fields to keep, such as `utm_source`. The import page has no choice for this yet.
 
 The CSV reader preserves quoted commas, doubled quotes, Unicode and multiline cells; blank cells stay unanswered. Google dates accept `YYYY-MM-DD` or the selected source order; Typeform dates use `YYYY-MM-DD`. Numbers are plain finite decimals. Typeform yes/no and consent answers use `1` or `0`, or `true` or `false`. Google Yes/No answers must match the two exact labels you explicitly confirmed. A choice must exactly match one option label or source reference. With a Google definition, checkbox cells containing several selections use comma-space-separated whole labels that must match the source options unambiguously; a label containing the separator or an ambiguous match is rejected. Typeform multiple-choice or ranking cells that hold several values use a JSON list of exact labels, such as `["Coffee","Tea"]`; a comma inside a Typeform label is not a separator. Separate Typeform option columns can be mapped individually. A ranking must include every option once. Submission timestamps are required and never invented; optional start timestamps are retained. A blank historical answer stays unanswered, even if the question is required for future respondents.
 
@@ -98,11 +124,13 @@ To abandon a preparation before it creates anything, choose **Cancel preparation
 - **Results without false starts.** Imported responses appear in answers, the **Responses** card, the ledger and exports. They do not count as starts or change completion rate or average time.
 - **No reconstructed identity.** Imported responses are anonymous, and importing sends no email. An ordinary email question you explicitly map is kept only as answer data.
 
-Importing the same exact files again creates nothing new. A different export is a separate import and may overlap responses already brought in; Pencil does not deduplicate across different exports.
+Importing the same exact files again creates nothing new. A later Typeform export of the same form adds only the answers that are not here, to the form you already imported. Pencil recognizes them by the `#` response ID. Use the same definition and the same kept hidden fields; if a question, choice or title differs, the new answers go to a separate form and answers already here are still left out. An erased answer stays erased.
+
+This needs the `#` column, and an earlier import made by a version that recorded it. The review says when it cannot match. A different Google Forms or SurveyMonkey export is always a separate import and may overlap answers already brought in.
 
 ## Undo an import
 
-Under **Import history**, choose **Undo import** and confirm. Pencil removes imported responses and the imported draft in batches. Choose **Continue undo** if it stops before finishing. If you edited the draft or its content since the import, Pencil preserves your edits, stops, and shows the conflict. Anything already removed stays removed. An import that stopped halfway can be undone the same way.
+Under **Import history**, choose **Undo import** and confirm. Pencil removes imported responses and the imported draft in batches. Choose **Continue undo** if it stops before finishing. If you edited the draft or its content since the import, Pencil preserves your edits, stops, and shows the conflict. Anything already removed stays removed. An import that stopped halfway can be undone the same way. If a later export added answers to the form, undo that import first. After an undo you can import the same files again, unless one of their answers was erased: remove that person's row first.
 
 Undo does not delete the import's stored safe record, which includes the mapped answers. To erase one person's imported answers, erase that response from the ledger. That also removes it from the import record, in the same step, while everyone else in the same file can still be continued or undone. An erasure journal records how many records and which stores it changed, never the values. A response still waiting in an unfinished import is erased the same way once it has been imported. See [Erase a response](results.md#erase-a-response), and [Backup and restore](backup.md#refuse-an-archive-made-before-an-erasure) to keep an older archive from bringing it back.
 

@@ -1,3 +1,4 @@
+import { nativeId as id } from './ids'
 import type { Recipient } from '../core/features/distribution/invitation-jobs'
 import { writerEmail } from './order-tools'
 import { ToolRefusal } from './refusal'
@@ -5,7 +6,6 @@ import type { JsonSchema, JsonSchemaObject, ToolContext } from '../base/agent-do
 import type { PencilServices } from '../core/app/services'
 
 type Args = Record<string, unknown>
-const id = { type: 'string', pattern: '^[0-9A-HJKMNP-TV-Z]{26}$' }
 const object = (properties: Record<string, JsonSchema>, required = Object.keys(properties)): JsonSchemaObject =>
   ({ type: 'object', properties, required, additionalProperties: false })
 export const reference = { type: 'string', pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' }

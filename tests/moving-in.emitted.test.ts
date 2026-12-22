@@ -1,0 +1,105 @@
+import { randomUUID } from 'node:crypto'
+import { writeFileSync } from 'node:fs'
+import { expect } from 'vitest'
+import { contract } from '../src/test/contract'
+import { signedWorker } from './helpers/signed-worker'
+import { errorCode } from '../src/base/agent-door/conformance/protocol.mjs'
+import { exported, forms } from './agent-door/typeform-company.mjs'
+
+// Move the whole company after a build. All nine forms take several minutes; MOVE_TRACE keeps every call:
+// MOVE_FORMS=all MOVE_TRACE=/path/move.json pnpm exec vitest run tests/moving-in.emitted.test.ts
+// MOVE_FORMS=booking,feedback moves only those. Undo is checked in the default run.
+type Source = (typeof forms)[number]
+const company = process.env.MOVE_FORMS
+const chosen = company === 'all' ? forms.map(form => form.key) : company?.split(',') ?? ['certificate']
+const trace: unknown[] = []
+
+/** What the agent changes in its copy of a definition after reading the review, so no answer is left behind. */
+function corrected(source: Source) {
+  const definition = structuredClone(source.definition)
+  const walk = (fields: any[]): any[] => fields.flatMap(field => [field, ...walk(field.properties?.fields ?? [])])
+  for (const field of walk(definition.fields)) {
+    if (['file_upload', 'payment'].includes(field.type)) field.type = 'long_text'
+    if (['Note', 'Job title', 'A referee we can ask'].includes(field.title)) field.type = 'long_text'
+    if (field.ref === 'enq_topic') field.properties.choices.push({ id: 'food', ref: 'enq_topic_food', label: 'Food hygiene' })
+  }
+  return definition
+}
+
+contract(['IMPORT-002', 'IMPORT-003', 'IMPORT-004'], 'an agent moves a company in while its old forms keep collecting: every answer once, none sent out, and undo takes it back', async () => {
+  const sent: unknown[] = []
+  const worker = await signedWorker(async request => { sent.push(request.url); return new Response(null, { status: 202 }) })
+  try {
+    const { door, api } = worker
+    const ask = async (name: string, args: object, write = false) => {
+      const at = Date.now(), answer = await door.tool(`pencil.${name}`, write ? { ...args, idempotency_key: randomUUID() } : args), refused = errorCode(answer)
+      const short = Object.fromEntries(Object.entries(args).map(([key, value]) => [key, typeof value === 'string' && value.length > 300 ? `${value.length} characters` : value]))
+      trace.push({ name, ms: Date.now() - at, args: short, ...(refused ? { refused, detail: answer.result?._meta?.['com.runeditrun/error'] } : { result: answer.result.structuredContent }) })
+      return { refused, value: answer.result?.structuredContent }
+    }
+    const call = async (name: string, args: object, write = false) => {
+      const { refused, value } = await ask(name, args, write)
+      expect(refused, name).toBeNull()
+      return value
+    }
+    const finish = async (importId: string, state: string) => {
+      for (;;) { const now = await call('imports.continue', { importId }, true); if (now.state === state) return now }
+    }
+    const bringIn = async (files: object, review: any) => {
+      const started = await call('imports.start', { ...files, fingerprint: review.fingerprint, plannedAt: review.plannedAt, acceptDifferences: true }, true)
+      return finish(started.importId, 'completed')
+    }
+    /** What Results shows for the imported publication, against what the reviews counted. */
+    const compare = async (job: any, reviews: any[]) => {
+      const { questions } = await call('flows.results', { flowId: job.flowId, revisionId: job.importedRevisionId })
+      for (const question of reviews[0].questions) {
+        const counted = reviews.reduce((sum, review) => sum + review.questions.find((item: any) => item.id === question.id).answered, 0)
+        expect(questions.find((item: any) => item.id === question.id).importedAnswered, question.prompt).toBe(counted)
+      }
+    }
+
+    for (const source of forms.filter(form => chosen.includes(form.key))) {
+      const files = { definition: JSON.stringify(corrected(source)), csv: exported(source).csv, ...(source.definition.hidden ? { keepHidden: source.definition.hidden } : {}) }
+      if (company) await ask('imports.review', { definition: JSON.stringify(source.definition), csv: files.csv }) // What the files give before any correction.
+      const first = await call('imports.review', files)
+      expect(first.problems).toEqual([])
+      const complete = (late: boolean) => exported(source, late).records.filter((record: any) => !record.unfinished).length
+      const sentIn = complete(false), late = complete(true) - sentIn
+      expect(first.responses).toMatchObject({ new: sentIn, alreadyHere: 0 })
+      const moved = await bringIn(files, first)
+      await compare(moved, [first])
+
+      // The same files again bring nothing.
+      expect((await call('imports.review', files)).responses).toMatchObject({ new: 0, alreadyHere: sentIn })
+      // The old form collected more before its links changed. Only those answers are added, to the same form.
+      const later = { ...files, csv: exported(source, true).csv }
+      const second = await call('imports.review', later)
+      expect(second).toMatchObject({ flowId: moved.flowId, addsToEarlierImport: true, responses: { new: late, alreadyHere: sentIn } })
+      const added = await bringIn(later, second)
+      await compare(moved, [first, second])
+      expect((await call('flows.list', {})).flows.filter((flow: any) => flow.title === source.definition.title)).toHaveLength(1)
+      if (company) continue
+
+      // The import that made the form cannot be taken back from under the answers added later.
+      expect((await ask('imports.undo', { importId: moved.importId }, true)).refused).toBe('VALIDATION_ERROR')
+      for (const { importId } of [added, moved]) {
+        const undone = await call('imports.undo', { importId }, true)
+        if (undone.state !== 'undone') await finish(importId, 'undone')
+      }
+      expect((await call('flows.list', {})).flows.some((flow: any) => flow.id === moved.flowId)).toBe(false)
+      const third = await call('imports.review', later), again = await bringIn(later, third)
+      expect(again).toMatchObject({ state: 'completed', done: sentIn + late + 1 })
+
+      // Someone asks to be erased. The next export still holds their answer, and it stays out.
+      const { items } = await call('flows.response_context', { flowId: again.flowId, revisionId: again.importedRevisionId, questionIds: [third.questions.find((item: any) => item.questionType === 'short_text').id], imported: true, limit: 1 })
+      await api(`/api/app/responses/${items[0].responseId}`, undefined, 'DELETE')
+      const next = await call('imports.review', { ...later, csv: `${later.csv.trimEnd()}\r\n\r\n` })
+      expect(next.responses).toMatchObject({ new: 0, alreadyHere: sentIn + late })
+    }
+    expect((await (await worker.runtime.getWorker()).scheduled({ scheduledTime: new Date() })).outcome).toBe('ok')
+    expect(sent).toEqual([])
+  } finally {
+    if (process.env.MOVE_TRACE) writeFileSync(process.env.MOVE_TRACE, JSON.stringify(trace, null, 1))
+    await worker.runtime.dispose()
+  }
+}, company ? 1_500_000 : 60_000)
