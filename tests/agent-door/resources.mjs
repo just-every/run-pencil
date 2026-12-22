@@ -39,22 +39,24 @@ export async function checkPencilResources(root, declaration) {
     const context = { signer: { privateKey: pair.privateKey, kid, installationId, issuer }, origin: HOSTED_ORIGIN,
       person: { sub, email }, business, consent: randomUUID(), agentId: randomUUID(), seq: 0, revision: 0,
       surface: { specialist: 'form-design', tools: [{ scope: 'pencil.flows.read' }, { scope: 'pencil.flows.write' }] }, resourceScopes: ['evidence:read'] }
-    const policy = await policyEnvelope(context, autonomousPolicy())
-    const adopted = await post('/api/rer/agent-policy', { policy: policy.policy })
-    assert.equal(adopted.status, 200)
-    await adopted.body?.cancel()
+    const adopt = async () => post('/api/rer/agent-policy', { policy: (await policyEnvelope(context, autonomousPolicy())).policy })
+    const early = await adopt()
+    assert.equal(early.status, 409, 'A door takes no policy before its Business settings are paired')
+    await early.body?.cancel()
     const unknownIat = seconds()
     const unknown = await post('/api/rer/agent-decisions', { pull: await sign('rer-agent-decisions+jwt', {
       v: 1, iss: issuer, aud: HOSTED_ORIGIN, sub: installationId, business,
       after: 0, limit: 200, iat: unknownIat, exp: unknownIat + 60, jti: randomUUID(),
     }) })
-    assert.equal(unknown.status, 404, 'A policy alone cannot prove durable Business settings are running')
+    assert.equal(unknown.status, 404, 'Unpaired: there is nothing to report')
     assert.equal(await unknown.text(), '')
-    console.log('PROBE pencil-0.2.104: signed relay pull with adopted policy but missing Business settings -> empty 404')
     const settings = await sign('rer-business-settings+jwt', { v: 1, iss: issuer, aud: HOSTED_ORIGIN, sub: installationId, business, email, owner_id: sub, jti: randomUUID(), iat, exp: iat + 300, rev: 1, values: {}, logo: null, team: null })
     const paired = await post('/api/rer/business-settings', { settings })
     assert.equal(paired.status, 200)
     assert.equal((await paired.json()).rev, 1)
+    const adopted = await adopt()
+    assert.equal(adopted.status, 200)
+    await adopted.body?.cancel()
     const token = await accessToken(context)
     let id = 0
     async function mcp(method, params, bearer = token) {

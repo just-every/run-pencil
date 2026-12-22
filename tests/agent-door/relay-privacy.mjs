@@ -36,45 +36,13 @@ export async function proveRelayPrivacy({ hosted, post, sign, cookie, context, m
     assert.equal(approval.state, 'pending')
     pending.push({ action, approval })
   }
-  const oldIds = pending.map(({ approval }) => approval.decision_id)
-  // Signed policy adoption is the public agent-door pairing switch.
-  const nextBusiness = `${context.business}-new`
-  const next = { ...context, business: nextBusiness }
-  const policy = await policyEnvelope(next, autonomousPolicy(), { seq: 3, revision: 3 })
-  const switched = await post('/api/rer/agent-policy', { policy: policy.policy })
-  assert.equal(switched.status, 200)
+  // A policy alone cannot hand a paired door to another Business.
+  const other = await policyEnvelope({ ...context, business: `${context.business}-new` }, autonomousPolicy(), { seq: 3, revision: 3 })
+  const switched = await post('/api/rer/agent-policy', { policy: other.policy })
+  assert.equal(switched.status, 409)
   await switched.body?.cancel()
-  const newToken = await accessToken(next)
-  const listed = await mcp('tools/list', {}, newToken)
-  assert.equal(listed.response.status, 200, 'The newly paired running Business must be admitted')
-  const freshCall = await mcp('tools/call', { name: 'pencil.flows.create', arguments: {
-    title: 'Synthetic newly paired Business decision', slug: `synthetic-pencil-new-${randomUUID()}`,
-    template: 'feedback', idempotency_key: randomUUID(),
-  } }, newToken)
-  assert.equal(freshCall.response.status, 200)
-  assert.ok(!freshCall.body.result?.isError)
-  const newDecision = freshCall.body.result?._meta?.['com.runeditrun/decision']?.id
-  assert.ok(newDecision)
-  for (const { action, approval } of pending) {
-    const decided = await post(`/agents/api/approvals/${approval.id}/${action}`, {
-      revision: approval.revision, summary_sha256: approval.summary_sha256,
-    }, cookie)
-    assert.equal(decided.status, 200, 'The native sponsor can decide the historical approval')
-    const body = await decided.json()
-    assert.equal(body.approval.state, action === 'approve' ? 'refused' : 'rejected')
-    const fresh = await pull(nextBusiness)
-    assert.equal(fresh.status, 200)
-    const feed = await fresh.json()
-    assert.ok(feed.decisions.some(row => row.id === newDecision), 'The new feed must contain its own new decision')
-    assert.ok(feed.decisions.every(row => !oldIds.includes(row.id) && !oldIds.includes(row.execution_of)),
-      'Neither old pending decision nor its execution may enter the new Business feed')
-    console.log(`PROBE pencil-0.2.104: POST old Business approval/${action} after pairing new Business -> ${body.approval.state}; new signed relay has no old decision or execution`)
-  }
-  const native = await get(`/api/app/flows/${draft.flow.id}/draft`)
-  assert.equal(native.status, 200)
-  const after = await native.json()
-  assert.equal(after.flow.status, 'draft', 'An old Business approval must not publish the native form')
-  assert.equal(after.flow.draftVersion, draft.flow.draftVersion)
+  const token = await accessToken(context)
+  assert.equal((await mcp('tools/list', {}, token)).response.status, 200, 'The paired Business stays admitted')
   const stopIat = seconds()
   const detached = await sign('rer-business-settings+jwt', {
     v: 1, iss: context.signer.issuer, aud: context.origin, sub: context.signer.installationId,
@@ -85,13 +53,22 @@ export async function proveRelayPrivacy({ hosted, post, sign, cookie, context, m
   const stopped = await post('/api/rer/business-settings', { settings: detached })
   assert.equal(stopped.status, 200, 'Signed Business detachment must durably stop Business settings')
   assert.equal((await stopped.json()).rev, 2)
-  const refused = await pull(nextBusiness)
+  // Stop ends what waited for a yes: neither answer can run it afterwards.
+  for (const { action, approval } of pending) {
+    const decided = await post(`/agents/api/approvals/${approval.id}/${action}`, {
+      revision: approval.revision, summary_sha256: approval.summary_sha256,
+    }, cookie)
+    assert.equal(decided.status, 200, 'The native sponsor can still open the historical approval')
+    assert.equal((await decided.json()).approval.state, 'refused')
+  }
+  const native = await get(`/api/app/flows/${draft.flow.id}/draft`)
+  assert.equal(native.status, 200)
+  const after = await native.json()
+  assert.equal(after.flow.status, 'draft', 'A stopped Business approval must not publish the native form')
+  assert.equal(after.flow.draftVersion, draft.flow.draftVersion)
+  const refused = await pull()
   assert.equal(refused.status, 404, 'A stopped Business must not read any relay decision')
   assert.equal(await refused.text(), '')
-  const tokenRefusal = await mcp('tools/list', {}, newToken)
+  const tokenRefusal = await mcp('tools/list', {}, token)
   assert.equal(tokenRefusal.response.status, 401, 'Stopping Business also ends token admission')
-  console.log('PROBE pencil-0.2.104: POST /api/rer/business-settings + signed detached:true then relay pull / MCP tools/list -> empty 404 / 401')
-  const oldPull = await pull()
-  assert.equal(oldPull.status, 404)
-  assert.equal(await oldPull.text(), '')
 }

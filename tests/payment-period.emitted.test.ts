@@ -100,7 +100,9 @@ contract(['PAY-001', 'PAY-005'], 'a scoped manager reads recorded money for a UT
     expect((await door.decideApproval(held)).body.approval.state).toBe('executed')
     const replay = async (claims = {}) => (await call({ selection: pick('2026-02-01') }, claims, { requestState: held.result.requestState })).result
     expect(same((await replay()).structuredContent)).toEqual(same({ ...control, rows: undefined, parts: undefined, next: null }) as object)
-    for (const change of [{ consent: randomUUID() }, { client_id: 'other' }, { scope: 'pencil.payments.read' }]) {
+    // The bearer that asked is short-lived: the next one has its own consent and still collects. Another client or less scope does not.
+    expect((await replay({ consent: randomUUID() })).structuredContent.status).toBe('complete')
+    for (const change of [{ client_id: 'other' }, { scope: 'pencil.payments.read' }]) {
       expect((await replay(change))?.structuredContent).toBeUndefined()
     }
     const stored = JSON.stringify((await db.prepare('SELECT row,evidence FROM agent_door_audit').all()).results)
@@ -110,6 +112,8 @@ contract(['PAY-001', 'PAY-005'], 'a scoped manager reads recorded money for a UT
     expect(errorCode(await call({ selection: pick('2026-02-01') }))).toBe('agents_paused')
     await door.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [door.consent] } })
     expect((await call({ selection: pick('2026-02-01') })).status).toBe(401)
+    // Withdrawing the consent that asked also ends what a newer token could collect.
+    expect((await replay({ consent: randomUUID() }))?.structuredContent).toBeUndefined()
     expect((await native(pick('2026-02-01'))).recordedNetCents).toBe(1500)
 
     // A refund that later fails is a reversal on its own day, never a sale.

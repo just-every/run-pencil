@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { ulid } from 'ulid'
 import { expect } from 'vitest'
 import { contract } from '../src/test/contract'
@@ -73,7 +74,7 @@ contract('PROG-004', 'deadline cohorts distinguish closure, confirmation and tra
     // A person can attest to late contact. Reassignment cannot credit a second contact.
     const inbox = path + '/submissions/'
     await api(inbox + ids[8] + '/outcome', { version: 1, contacted: true, outcome: 'private follow-up' })
-    const reader = await accessToken(door, { scope: 'pencil.submissions.read pencil.flows.read' })
+    let reader = await accessToken(door, { scope: 'pencil.submissions.read pencil.flows.read' })
     const report = async (args = {}) => {
       const answer = await door.tool(queue, { flowId, dueWindow, ...args }, { token: reader })
       expect(errorCode(answer)).toBeNull()
@@ -172,7 +173,11 @@ contract('PROG-004', 'deadline cohorts distinguish closure, confirmation and tra
     expect(errorCode(await door.tool(queue, args))).toBe('agents_paused')
     await door.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [door.consent] } })
     expect((await door.tool(queue, args, { token: reader })).status).toBe(401)
+    // A withdrawn consent stays withdrawn under a later policy; only a new connection reads again.
     await door.adopt(autonomousPolicy())
+    expect((await door.tool(queue, args, { token: reader })).status).toBe(401)
+    door.consent = randomUUID()
+    reader = await accessToken(door, { scope: 'pencil.submissions.read pencil.flows.read' })
     expect((await report()).summary.due.total).toBe(51)
     // Even a stale workflow row must not bring an ineligible response back into the cohort.
     await db.batch([

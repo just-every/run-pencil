@@ -158,8 +158,10 @@ contract('PROG-004', 'one consented follow-up follows external policy from reque
     await door.adopt({ ...heldPolicy(), rules: [heldPolicy().rules[0]] })
     const waitingAssignment = await door.tool(flowName('assign_follow_up'), { ...assign, idempotency_key: randomUUID() })
     expect(waitingAssignment.result.resultType).toBe('input_required')
-    await door.adopt(autonomousPolicy())
+    // The door decides again at the yes, so a policy that now forbids the action wins over it.
+    await door.adopt({ ...autonomousPolicy(), rules: [{ id: 'stop', class: '*', do: 'blocked' }] })
     expect((await door.decideApproval(waitingAssignment)).body.approval.state).toBe('refused')
+    await door.adopt(autonomousPolicy())
     expect((await queue({ assignment: 'unassigned' })).result.structuredContent.items).toEqual(backlog.items)
     await door.adopt(heldPolicy())
     const assigned = await claim()
@@ -215,11 +217,13 @@ contract('PROG-004', 'one consented follow-up follows external policy from reque
       const bad = await send({ ...args, review: { ...args.review, ...extra }, idempotency_key: randomUUID() })
       expect(bad.result?.isError).toBe(true)
     }
+    let asked: { items: string[] } = { items: [] }
     const approval = await approve(args, async () => {
       // Only Business can refresh the signed envelope. A fresh access token
       // and a restart leave the original decision pending with the same expiry.
       const pending = await send(args)
       const original = pending.result._meta['com.runeditrun/approval']
+      asked = (await (await door.personRequest('/agents/api/approvals/' + original.id)).json()).approval.summary
       const { iat, exp, seq } = door.adoptedPolicy
       await door.adopt(heldPolicy(), { revision: door.revision, seq, iat: iat + 1, exp: exp + 1 })
       runtime = await runtime.restart()
@@ -228,9 +232,11 @@ contract('PROG-004', 'one consented follow-up follows external policy from reque
       await tick()
       expect(messages.length).toBe(cases.length)
     })
-    expect(approval.summary.items).toContain(before.review.body)
-    expect(approval.summary.items).toContain('Subject: ' + before.review.subject)
-    expect(approval.summary.items.join(' ')).toContain(contactId)
+    // The person sees the whole mail before the yes. The door keeps no message text once it has run.
+    expect(asked.items).toContain(before.review.body)
+    expect(asked.items).toContain('Subject: ' + before.review.subject)
+    expect(asked.items.join(' ')).toContain(contactId)
+    expect(approval.summary.items).not.toContain(before.review.body)
     expect(messages.length).toBe(cases.length)
     const queued = await read('reader')
     expect(queued.delivery).toBe('queued')
@@ -330,6 +336,7 @@ contract('PROG-004', 'one consented follow-up follows external policy from reque
     await approve(await propose('revoked'))
     await door.adopt(heldPolicy(), { revision: door.revision, revoked: { agents: [], consents: [door.consent] } })
     await tick()
+    door.consent = randomUUID() // a withdrawn consent stays withdrawn: the company connects again
     await door.adopt(heldPolicy())
     expect(await read('revoked')).toMatchObject({ delivery: 'cancelled', reason: 'approval_or_authority' })
 
@@ -415,7 +422,9 @@ contract('PROG-004', 'one consented follow-up follows external policy from reque
     await tick()
     expect(await read('excess')).toMatchObject(cancelled)
     expect((await send(await propose('excess'))).result.structuredContent.delivery).toBe('queued')
-    await door.adopt(blocked, { revision: door.revision })
+    // A revision number names one document: a different one under it is refused.
+    await expect(door.adopt(blocked, { revision: door.revision })).rejects.toThrow('policy_stale')
+    await door.adopt(blocked)
     await tick()
     expect(await read('excess')).toMatchObject(cancelled)
     const blockedArgs = await propose('excess')
@@ -511,7 +520,8 @@ contract('PROG-004', 'one consented follow-up follows external policy from reque
     const waiting = await send(await propose('excess'))
     expect(waiting.result.resultType).toBe('input_required')
     await api('/agents/api/pause', { paused: true })
-    expect((await door.decideApproval(waiting, 'reject')).body.approval.state).toBe('rejected')
+    // A pause ends what waits for a yes, so there is nothing left to decide.
+    expect((await door.decideApproval(waiting, 'reject')).body.approval).toMatchObject({ state: 'refused', code: 'approval_authority_lost' })
     await api(path + '/submissions/' + held.responseId + '/outcome',
       { version: held.version, contacted: false, outcome: 'Cancelled before the next sending window.' })
     runtime = await runtime.restart()

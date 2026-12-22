@@ -64,7 +64,7 @@ export async function readContext(services: PencilServices, workspaceId: string,
     const { flowId, revisionId, reference } = query
     const job = await scopedJob(services, ctx, workspaceId, flowId, revisionId, reference)
     const { responseId } = await services.distribution.launches.job(workspaceId, flowId, revisionId, ctx.person.id, job)
-    if (!responseId) throw new ToolRefusal('response_unavailable')
+    if (!responseId) throw new ToolRefusal('response_unavailable', 'This reference has no response you can read yet.')
     query = { ...query, responseId }
   }
   // Bind the specialist for consent-bound clients too, without changing

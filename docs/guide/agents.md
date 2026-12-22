@@ -40,7 +40,7 @@ For number questions `summary.total` adds up every released answer, including un
 
 Each write returns a link to the current form record. The agent needs the `evidence:read` scope to read that link through the same policy-controlled door. Form text and imported content remain untrusted data. Native workspace checks and current draft versions apply to agent calls as they do to the builder.
 
-Open `/agents` while signed in (Settings links it) to inspect policy, audit and pending approvals, or pause agents. A held action waits for the named person's decision on the exact saved summary and revision. Native form activity names the agent and the person it acted for; approval names the person who decided. Retrying the same completed operation key returns its receipt without repeating the native effect; changed arguments conflict. Unset or paused policy cannot make a change.
+Open `/agents` while signed in (Settings links it) to inspect policy, audit and pending approvals, or pause agents. A held action waits for the named person's decision on the exact saved summary and revision: 30 days, or as long as company policy says, and longer than the access token that asked. The door decides again under the present policy at the yes. Pausing agents or stopping the Business ends what a Business agent has waiting. Native form activity names the agent and the person it acted for; approval names the person who decided. Retrying the same completed operation key returns its receipt without repeating the native effect; changed arguments conflict. Unset or paused policy cannot make a change.
 
 ## Ask one question, from draft to closed
 
@@ -264,7 +264,7 @@ while (page.status === "partial") {
 
 1. `period` is a whole UTC day (`YYYY-MM-DD`) or month (`YYYY-MM`). The window runs from its first instant up to, not including, the next day or month. `mode` is `live` or `test`. Use the publication's own `revisionId`; an earlier published revision of the form still works.
 2. A long history arrives in parts. Pass `next` unchanged as `continuation` with the identical selection and the same delegation. Totals appear only on `complete`. A refusal means the period changed, the continuation expired after 15 minutes, or authority changed: discard everything from that read and start again without `continuation`. A late refund, an erasure, a marked test or a changed mode inside the window forces that restart.
-3. If approval is required, the person reviews the request at `/agents`. Repeat the same arguments with the returned `requestState` under the same sponsor, agent, specialist, client and consent. The approval keeps no money figures.
+3. If approval is required, the person reviews the request at `/agents`. Repeat the same arguments with the returned `requestState` as the same sponsor, agent, specialist and client. A newer token works: the read repeats under the scopes and consent it was asked with. The approval keeps no money figures.
 
 | Field | Meaning |
 | --- | --- |
@@ -318,7 +318,7 @@ If someone says “I tried to pay you”, keep the original checkout on hold. As
    const outcome = await call("pencil.flows.payment_attempt", { supportCode })
    ```
 
-2. If approval is required, have the authorized person review the request at `/agents`. Repeat the same arguments with the returned `requestState` and current authority. Keep the same sponsor, agent, specialist, client and consent. Business managers can renew short-lived tokens under the same delegation. After expiry, revocation, a role change, a pairing change or a new policy decision, discard the old approval. A denial says nothing about payment.
+2. If approval is required, have the authorized person review the request at `/agents`. Repeat the same arguments with the returned `requestState` and current authority. Keep the same sponsor, agent, specialist and client; a newer token works. After expiry, revocation, Pause, a role change, a pairing change or a new policy revision, discard the old approval. A denial says nothing about payment.
 3. A signed-in owner can check the same code at **Payments → Check one checkout by support code** or go directly to `/app/payment-support`. This view reads one attempt even when the ledger exceeds its display limit. It makes no request to Stripe.
 4. Read `evidence` before repeating a state to the buyer. Read again before relying on it. Each new start and replacement has a different code.
 
@@ -502,7 +502,7 @@ Use `server/discover` and `tools/list` for instructions, schemas and scopes. Fin
 3. For **future** low scores use `pencil.flows.set_follow_up_rule` with the same write scope, `flowId`, the queue’s exact `followUpRule` as `expectedRule` and a new `rule`, for example `{ metric: "nps", threshold: 6, deadlineHours: 24, assigneeId: queue.sponsorId }`. A qualifying score at or below the threshold opens an item on release. A null rule turns off future assignments. Existing deadlines and assignments stay intact.
 4. For a sponsor-assigned `emailInvitation`, use the three IDs in the steps below. The invitation alone gives no permission. Anonymous responses have no contact route. Check `pencil.flows.results` for `followUp.qualifying`, `onTime` and `rate` over the selected revision or form. Only confirmed contact by the deadline counts. With no qualifying items the rate is null.
 
-Access tokens last at most 15 minutes. Obtain a fresh token from Business under a still-current grant. Business can refresh the signed policy envelope for an unchanged revision. Neither refresh authorizes a new scope, extends a pending approval or converts it to autonomous work. Respect expiry, revocation, Pause and Stop. At the door’s capacity limit (600 requests per agent per minute), follow `Retry-After`. Company recipient limits still apply.
+Access tokens last at most 24 hours, and a changed policy ends a long one early. Obtain a fresh token from Business under a still-current grant. A request that waits for a person does not end with the token that asked. Pencil's money reads and sends still require the policy revision they were asked under, so ask again after a policy change. Business can refresh the signed policy envelope for an unchanged revision. Neither refresh authorizes a new scope or converts a waiting request to autonomous work. Respect expiry, revocation, Pause and Stop. At the door’s capacity limit (600 requests per agent per minute), follow `Retry-After`. Company recipient limits still apply.
 
 ## Measure follow-ups by deadline
 

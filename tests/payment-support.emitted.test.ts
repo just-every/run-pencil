@@ -163,7 +163,9 @@ contract(['PAY-001', 'PAY-005'], 'a buyer can share just one attempt with a curr
     const resume = { requestState: held.result.requestState }
     const again = async (claims = {}) => (await call(current, claims, resume)).result
     expect((await again()).structuredContent).toEqual(paid)
-    for (const change of [{ consent: randomUUID() }, { act: { sub: door.agentId, name: 'Reader', specialist: 'other' } },
+    // The bearer that asked is short-lived: the next one has its own consent and still collects.
+    expect((await again({ consent: randomUUID() })).structuredContent).toEqual(paid)
+    for (const change of [{ act: { sub: door.agentId, name: 'Reader', specialist: 'other' } },
       { client_id: 'other' }, { scope: 'pencil.payments.read' }]) {
       expect((await again(change))?.structuredContent).toBeUndefined()
     }
@@ -190,6 +192,7 @@ contract(['PAY-001', 'PAY-005'], 'a buyer can share just one attempt with a curr
     expect(errorCode(await call(lost))).toBe('agents_paused')
     await door.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [door.consent] } })
     expect((await call(lost)).status).toBe(401)
+    expect((await again({ consent: randomUUID() }))?.structuredContent).toBeUndefined()
     await door.adopt(heldPolicy())
     const managed = { client_id: 'rer-business', consent: randomUUID() }
     const pending = await call(lost, managed)

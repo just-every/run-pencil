@@ -23,6 +23,9 @@ export function pencilPeople(db: D1Database, services: PencilServices) {
     .first<{ owner_id: string | null; rev: number; policySeq: number | null }>()
   const people: PeopleAdapter = {
     person: nativeOperator,
+    // The door repeats Stop inside its own D1 statements, so a held request cannot run past it.
+    businessRunningSql: `EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=0 AND length(owner_id)>0)
+      AND EXISTS(SELECT 1 FROM sqlite_schema WHERE type='trigger' AND name='agent_door_approval_stop')`,
     async businessStopped() {
       const state = await db.prepare('SELECT stopped,owner_id FROM bs_settings WHERE singleton=1')
         .first<{ stopped: number; owner_id: string | null }>()

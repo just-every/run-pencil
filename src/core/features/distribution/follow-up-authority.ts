@@ -179,11 +179,11 @@ function authority(operation: string, records: Records, tool: MailTool, actor?: 
         return receipt?.launchId === launchId && receipt.revisionId === revisionId && receipt.invited === 1
       }
       const args = { flowId, revisionId, recipient }
-      if (proposal && canonical(proposal.args) !== canonical(args)) return false
       const hash = (guard: object) => digest({ name: tool, arguments: { ...args, idempotency_key: row.idempotency_key, ...guard }, client_id: row.client_id })
       return records.digest === await hash({ expected_revision: revisionId }) || records.digest === await hash({})
     },
-    // The door hashes declared arguments, including an optional revision guard.
+    // The door drops a request's arguments once it has run. Its digest, pinned above, still binds them:
+    // it hashes the declared arguments, including an optional revision guard.
     async matches<T extends { version: number }>(scope: { flowId: string; revisionId: string } & ({ responseId: string } | { requestId: string }), review: T) {
       const { flowId, revisionId } = scope
       if (tool === reminderTool && 'kind' in review && review.kind === 'checkout'
@@ -191,7 +191,6 @@ function authority(operation: string, records: Records, tool: MailTool, actor?: 
       const key = tool === followUp ? 'responseId' : 'requestId'
       const id = 'responseId' in scope ? scope.responseId : scope.requestId
       const args = { flowId, revisionId, [key]: id, review }
-      if (proposal && canonical(proposal.args) !== canonical(args)) return false
       if (!actor && (result?.[key] !== id || result.version !== review.version + 1)) return false
       const hash = (guard: object) => digest({ name: tool, arguments: { ...args, idempotency_key: row.idempotency_key, ...guard }, client_id: row.client_id })
       return records.digest === await hash({ expected_revision: review.version }) || records.digest === await hash({})

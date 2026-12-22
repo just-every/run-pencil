@@ -5,6 +5,8 @@ import { failure } from './deployment-data-errors.mjs';
 const retained = {
   // Door decisions contain private product data. Pending authority and signed
   // Business bindings are inventoried but never travel to another installation.
+  // Value-free denials of retired Business bearers. A restore must not let one back in.
+  agent_door_access_revocations: 'issuer origin business installation_id token_id token_exp',
   agent_door_agents: 'id name specialist sponsor sponsor_name revoked window requests tombstone',
   // 0079 restores legacy Business principal provenance; saved authority still never travels.
   agent_door_approvals: 'id state saved approvals result version',
@@ -16,7 +18,7 @@ const retained = {
   // 0078 repairs relay memberships/triggers; all Business feed custody stays excluded.
   agent_door_relay: 'sequence decision_id business',
   agent_door_retired_refs: 'digest marker',
-  agent_door_reviews: 'id state saved marked_by marked_at',
+  agent_door_reviews: 'id state saved marked_by marked_at version',
   agent_door_state: 'id envelope local_document local_revision local_paused decision_lock decision_until',
   agent_door_usage: 'decision_id at seed specialist agent classes',
   bs_assert: 'value',

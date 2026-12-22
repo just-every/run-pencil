@@ -4,7 +4,7 @@ import { canonical } from './policy/document.ts'
 import { decide, scopeMatches } from './policy/decide.ts'
 import type { Rule, PolicyDocument } from './policy/document.ts'
 import type { ClassId } from './policy/catalogue.ts'
-import type { ClassAndFacts, CompanyPolicyDecision, DecisionMeta, NativeTarget, Principal, Runtime } from './types.ts'
+import type { CallResult, ClassAndFacts, CompanyPolicyDecision, DecisionMeta, NativeTarget, Principal, Runtime } from './types.ts'
 import { preparedBy } from './people.ts'
 
 export interface AuditRow {
@@ -22,7 +22,10 @@ export interface AuditRow {
   resources?: string[]; resource_count?: number
   classification_refusal?: string
 }
-export interface Evidence { company_policy?: CompanyPolicyDecision; document: PolicyDocument; usage: Record<string, number>; classes: ClassAndFacts[]; result: string; rules: unknown }
+export interface Evidence {
+  company_policy?: CompanyPolicyDecision; document: PolicyDocument; usage: Record<string, number>; classes: ClassAndFacts[]; result: string; rules: unknown
+  fixedRead?: string; readResult?: string
+}
 export function newAudit(rt: Runtime, principal: Principal, tool: string, door: AuditRow['door'], trace: unknown): AuditRow {
   const id = crypto.randomUUID()
   return { id, role: principal.person.role, operation_id: principal.operationId ?? id, scopes: [...principal.scopes], client_id: principal.clientId ?? null, at: new Date(rt.now()).toISOString(), door, agent: { ...principal.agent, specialist: principal.agent.specialist ?? null }, sponsor: { id: principal.person.id, name: principal.person.name }, label: preparedBy(principal).label,
@@ -36,10 +39,11 @@ export function recordDecision(row: AuditRow, decision: DecisionMeta) {
   row.classes = decision.classes.map(item => ({ class: item.class as ClassId, facts: item.facts as ClassAndFacts['facts'] }))
   row.rules = decision.classes.map(({ class: cls, rule, do: action }) => ({ class: cls, rule, do: action }))
 }
-export async function auditInsert(rt: Runtime, row: AuditRow, evidence?: Evidence, guard?: string) {
+export interface SqlGuard { sql: string; bindings: Array<string | number | null> }
+export async function auditInsert(rt: Runtime, row: AuditRow, evidence?: Evidence, guard?: SqlGuard) {
   const [storedRow, storedEvidence] = await Promise.all([retire(rt.options.db, row), evidence ? retire(rt.options.db, evidence) : { sql: '?', value: null }])
-  return rt.options.db.prepare(`INSERT INTO agent_door_audit(id,at,agent,classes,row,evidence) SELECT ?,?,?,?,${storedRow.sql},${storedEvidence.sql} WHERE NOT EXISTS(SELECT 1 FROM agent_door_audit WHERE id IN (?,?) AND json_extract(row,'$.tombstone') IS NOT NULL)${guard ? ' AND EXISTS(SELECT 1 FROM agent_door_usage WHERE decision_id=?)' : ''}`)
-    .bind(row.id, row.at, row.agent.id, JSON.stringify(row.classes.map(item => item.class)), storedRow.value, storedEvidence.value, row.operation_id, row.decision_id, ...(guard ? [guard] : []))
+  return rt.options.db.prepare(`INSERT INTO agent_door_audit(id,at,agent,classes,row,evidence) SELECT ?,?,?,?,${storedRow.sql},${storedEvidence.sql} WHERE NOT EXISTS(SELECT 1 FROM agent_door_audit WHERE id IN (?,?) AND json_extract(row,'$.tombstone') IS NOT NULL)${guard ? ' AND ' + guard.sql : ''}`)
+    .bind(row.id, row.at, row.agent.id, JSON.stringify(row.classes.map(item => item.class)), storedRow.value, storedEvidence.value, row.operation_id, row.decision_id, ...guard?.bindings ?? [])
 }
 export async function audit(rt: Runtime, row: AuditRow, evidence?: Evidence) {
   const [storedRow, storedEvidence] = await Promise.all([retire(rt.options.db, row), evidence ? retire(rt.options.db, evidence) : { sql: '?', value: null }])
@@ -48,7 +52,7 @@ export async function audit(rt: Runtime, row: AuditRow, evidence?: Evidence) {
 }
 export function outcomeRow(row: AuditRow, result: import('./types.ts').CallResult) {
   if (result.decision) recordDecision(row, result.decision)
-  if (row.outcome !== 'replayed' && row.outcome !== 'failed') row.outcome = result.code === 'output_invalid' || result.code === 'execution_failed' ? 'failed' : result.outcome
+  if (row.outcome !== 'replayed' && row.outcome !== 'failed') row.outcome = result.code === 'output_invalid' || result.code === 'execution_failed' || result.code === 'approval_uncertain' ? 'failed' : result.outcome
   if (row.outcome === 'done' && result.resources) {
     row.resources = result.resources.map(link => link.uri).filter(uri => typeof uri === 'string')
     row.resource_count = row.resources.length
@@ -65,18 +69,82 @@ export async function recoverAudit(rt: Runtime, id: string, result: import('./ty
   outcomeRow(row, result)
   await audit(rt, row, record.evidence ? JSON.parse(record.evidence) : undefined)
 }
-export async function usage(rt: Runtime, document: PolicyDocument, principal: Principal) {
+/** A call can change a capped rule's daily total even when another rule wins. */
+export function countsTowardDailyLimit(rt: Runtime, document: PolicyDocument, principal: Principal, classes: ClassAndFacts[]) {
+  const call = { seed: rt.options.seed, specialist: principal.agent.specialist ?? null, agent: principal.agent.id }
+  return document.rules.some(rule => rule.max_per_day !== undefined && classes.some(item =>
+    (rule.class === '*' || rule.class === item.class) && scopeMatches(rule, call, item.facts)
+    && (typeof rule.max_per_day !== 'object' || item.facts.currency === rule.max_per_day.currency)))
+}
+
+interface MutationReplay { request: AuditRow; original: AuditRow; result: CallResult }
+
+/** The pipeline has matched the claim and obtained a completed mutation result.
+ * The reservation alone never proves completion. An approval charges its
+ * execution, not the hold, and a continuation charges just its own item. */
+async function receiptCharge(rt: Runtime, principal: Principal, { request, original, result }: MutationReplay) {
+  const decision = result.decision
+  const approval = original.approval?.id
+  // A person can approve under a later policy and the answer can be collected by a later bearer, with a consent of its own.
+  if (result.outcome !== 'done' || !request.idempotency_key || original.tombstone || decision?.id !== original.id ||
+      !approval && (decision.revision !== original.revision || original.revision !== request.revision || original.consent !== request.consent) ||
+      original.tool !== request.tool || original.door !== request.door || original.idempotency_key !== request.idempotency_key ||
+      original.agent.id !== principal.agent.id || original.agent.specialist !== request.agent.specialist ||
+      original.sponsor.id !== principal.person.id || original.client_id !== request.client_id ||
+      !original.scopes?.every(scope => principal.scopes.includes(scope))) return null
+
+  if (approval) {
+    if (!result.execution_id || result.approval?.id !== approval || result.receipt?.approval_id !== approval ||
+        result.receipt.decision_id !== original.id) return null
+  } else if (result.execution_id || result.approval || decision.disposition === 'approval') return null
+
+  const id = result.execution_id ?? original.id
+  const charge = await rt.options.db.prepare(`SELECT a.row,u.classes FROM agent_door_usage u
+    JOIN agent_door_audit a ON a.id=u.decision_id AND a.evidence IS NOT NULL
+    WHERE u.decision_id=? AND u.seed=? AND u.agent=? AND u.specialist IS ?`)
+    .bind(id, rt.options.seed, principal.agent.id, principal.agent.specialist ?? null).first<{ row: string; classes: string }>()
+  if (!charge) return null
+  const execution: AuditRow = JSON.parse(charge.row)
+  const facts = canonical(original.classes)
+  if (execution.tombstone || execution.id !== id || execution.operation_id !== original.operation_id ||
+      execution.decision_id !== (approval ? original.id : null) || execution.approval?.id !== approval ||
+      execution.revision !== decision.revision || execution.tool !== original.tool ||
+      execution.idempotency_key !== original.idempotency_key || execution.agent.id !== original.agent.id ||
+      execution.sponsor.id !== original.sponsor.id || execution.client_id !== original.client_id || execution.consent !== original.consent ||
+      canonical(execution.classes) !== facts || canonical(JSON.parse(charge.classes)) !== facts ||
+      canonical(decision.classes.map(({ class: cls, facts }) => ({ class: cls, facts }))) !== facts) return null
+  return id
+}
+
+/** Audit records the day's usage for every rule and declared class, even when the
+ * current decision needs no daily cap. Return sums from D1, independent of the
+ * number of reservations made today. Scope is matched against each counted call. */
+export async function usage(rt: Runtime, document: PolicyDocument, principal: Principal, replay?: MutationReplay | { fixedRead: string }) {
   const day = Math.floor(rt.now() / 86400000) * 86400000
-  const rows = (await rt.options.db.prepare('SELECT seed,specialist,agent,classes FROM agent_door_usage WHERE at>=? AND at<?').bind(day, day + 86400000).all<{ seed: string; specialist: string | null; agent: string; classes: string }>()).results
+  const classes = new Set([...rt.tools.flatMap(tool => tool.classes), ...rt.options.resources?.flatMap(resource => resource.classes) ?? []])
   const sums: Record<string, number> = {}
-  for (const rule of document.rules) for (const cls of [...new Set([...rt.tools.flatMap(tool => tool.classes), ...rt.options.resources?.flatMap(resource => resource.classes) ?? []])]) {
-    const key = `${rule.id}:${cls}`
-    if (key in sums) continue
-    sums[key] = rows.reduce((sum, row) => sum + (JSON.parse(row.classes) as ClassAndFacts[]).filter(item => item.class === cls && scopeMatches(rule, row, item.facts)
-      && (typeof rule.max_per_day !== 'object' || item.facts.currency === rule.max_per_day.currency)).reduce((total, item) => total + item.facts.measure, 0), 0)
-  }
-  // Principal is explicitly part of the decision context; the scope test above uses each counted call.
-  void principal
+  for (const rule of document.rules) for (const cls of classes) sums[`${rule.id}:${cls}`] = 0
+  if (!classes.size || !document.rules.length) return sums
+  // decide adds the full effect facts to these sums. Count a matching charge
+  // once, preserving every other reservation and the ledger itself.
+  const charged = replay && 'fixedRead' in replay ? replay.fixedRead
+    : replay && document.rules.some(rule => rule.max_per_day !== undefined) ? await receiptCharge(rt, principal, replay) : null
+  const totals = await rt.options.db.prepare(`WITH rules AS MATERIALIZED (
+      SELECT json_extract(value,'$.id') AS id, json_extract(value,'$.seed') AS seed,
+        json_extract(value,'$.specialist') AS specialist, json_extract(value,'$.agent') AS agent,
+        json_extract(value,'$.counterparty') AS counterparty, json_extract(value,'$.direction') AS direction,
+        json_extract(value,'$.max_per_day.currency') AS currency FROM json_each(?)
+    )
+    SELECT r.id, json_extract(item.value,'$.class') AS cls, total(json_extract(item.value,'$.facts.measure')) AS amount
+    FROM agent_door_usage u CROSS JOIN json_each(u.classes) item JOIN rules r
+    ON (r.seed IS NULL OR r.seed=u.seed) AND (r.specialist IS NULL OR r.specialist=u.specialist)
+      AND (r.agent IS NULL OR r.agent=u.agent)
+      AND (r.counterparty IS NULL OR r.counterparty=json_extract(item.value,'$.facts.counterparty'))
+      AND (r.direction IS NULL OR r.direction=json_extract(item.value,'$.facts.direction'))
+      AND (r.currency IS NULL OR r.currency=json_extract(item.value,'$.facts.currency'))
+    WHERE u.at>=? AND u.at<? AND (? IS NULL OR u.decision_id IS NOT ?) GROUP BY r.id,cls`)
+    .bind(JSON.stringify(document.rules), day, day + 86400000, charged, charged).all<{ id: string; cls: ClassId; amount: number }>()
+  for (const {id, cls, amount} of totals.results) if (classes.has(cls)) sums[`${id}:${cls}`] = amount
   return sums
 }
 export const usageToday = (sums: Record<string, number>) => (rule: Rule, cls: ClassId) => sums[`${rule.id}:${cls}`] ?? 0

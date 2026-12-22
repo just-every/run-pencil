@@ -1,4 +1,5 @@
-import { ToolRefusal, type ToolContext } from '../base/agent-door/index.ts'
+import type { ToolContext } from '../base/agent-door/index.ts'
+import { ToolRefusal } from './refusal'
 
 // Business issues a new consent ID on each manager token. A report cursor
 // carries position only. The door admits and classifies every page afresh.

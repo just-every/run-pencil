@@ -282,17 +282,22 @@ contract(['RESP-005', 'LEDG-001', 'WORK-001', 'PROG-004'], 'work a cancellation 
     const approvedRead = { requestState: pendingRead.result.requestState }
     expect((await managed(selection, { ...approvedRead, token: await manager('pencil.responses.read') })).items[0])
       .toMatchObject({ responseId: eligible.responseId, workflow: null, permission: null })
-    expect(errorCode(await call('response_context', selection, { ...approvedRead, token: await manager() }))).toBe('insufficient_scope')
+    // A bearer with more scopes adds nothing: the read is repeated as it was asked and approved.
+    expect((await managed(selection, { ...approvedRead, token: await manager() })).items[0])
+      .toMatchObject({ responseId: eligible.responseId, workflow: null, permission: null })
     await door.adopt(heldPolicy(), { revision: door.revision, revoked: { agents: [], consents: [approvalConsent] } })
     expect(errorCode(await call('response_context', selection, { ...approvedRead, token: await manager('pencil.responses.read') })))
-      .toBe('insufficient_scope')
+      .toBe('approval_authority_lost')
     const held = await call('response_context', selection)
     expect(held.result.resultType).toBe('input_required')
     expect((await door.decideApproval(held)).body.approval.state).toBe('executed')
     const resume = { requestState: held.result.requestState }
     expect((await read('response_context', selection, resume)).items[0].responseId).toBe(eligible.responseId)
+    // The next bearer has its own consent and collects the approved read; another client does not.
+    expect((await read('response_context', selection, { ...resume,
+      token: await accessToken(door, { scope, consent: randomUUID() }) })).items[0].responseId).toBe(eligible.responseId)
     expect(errorCode(await call('response_context', selection, { ...resume,
-      token: await accessToken(door, { scope, consent: randomUUID() }) }))).toBe('insufficient_scope')
+      token: await accessToken(door, { scope, client_id: 'other' }) }))).toBe('invalid_arguments')
     const db = await worker.runtime.getD1Database('DB')
     expect((await db.prepare("SELECT count(*) AS n FROM agent_door_approvals WHERE result LIKE '%Sync failed%'").first()).n).toBe(0)
     await api('/api/app/responses/' + eligible.responseId, undefined, 'DELETE')
@@ -303,9 +308,13 @@ contract(['RESP-005', 'LEDG-001', 'WORK-001', 'PROG-004'], 'work a cancellation 
     expect(JSON.stringify(await read('follow_up_queue', { ...publication, state: 'all' }))).not.toContain(eligible.responseId)
     await door.adopt(autonomousPolicy(), { paused: true })
     expect(errorCode(await call('response_context', query))).toBe('agents_paused')
-    await door.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [door.consent] } })
+    // Withdrawals add up: a policy that dropped an earlier one would be refused.
+    await door.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [approvalConsent, door.consent] } })
     expect((await call('response_context', query)).status).toBe(401)
     await door.adopt(autonomousPolicy())
+    expect((await call('response_context', query)).status).toBe(401)
+    door.consent = randomUUID()
+    expect((await call('response_context', query)).status).toBe(200)
     await worker.link(2, true)
     expect((await call('response_context', query)).status).toBe(401)
     expect(attempts).toHaveLength(1)

@@ -145,18 +145,18 @@ export async function checkLegacyApprovals(root = process.cwd()) {
     await json('/api/rer/agent-policy', { policy: policy.policy })
     const token = await accessToken(context)
     let rpcId = 0
-    async function call(name, args) {
+    async function call(name, args, refused = false) {
       const response = await request('/mcp', { jsonrpc: '2.0', id: ++rpcId, method: 'tools/call', params: { name, arguments: args,
         _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28' } } }, 'POST', {
         Accept: 'application/json', Authorization: `Bearer ${token}`, 'MCP-Protocol-Version': '2026-07-28', 'Mcp-Method': 'tools/call', 'Mcp-Name': name,
       })
       assert.equal(response.status, 200)
       const answer = await response.json()
-      assert.ok(!answer.error && !answer.result?.isError, 'Historical native call must succeed')
+      assert.ok(!answer.error && !!answer.result?.isError === refused, `${name} must ${refused ? 'be refused' : 'succeed'}`)
       return answer.result
     }
     const cases = []
-    for (const name of ['tagged-stopped', 'untagged-stopped', 'untagged-missing-state', 'untagged-unreadable-state', 'running', 'embedded']) {
+    for (const name of ['tagged', 'untagged', 'embedded']) {
       const result = await call('pencil.flows.create', { title: `Synthetic ${name}`, slug: `legacy-${randomUUID()}`, template: 'feedback', idempotency_key: randomUUID() })
       const draft = await json(`/api/app/flows/${result.structuredContent.id}/draft`)
       cases.push({ name, draft })
@@ -173,7 +173,7 @@ export async function checkLegacyApprovals(root = process.cwd()) {
       assert.equal(JSON.parse(item.before).principal.source, undefined)
       assert.equal(JSON.parse(item.before).principal.consent, context.consent)
     }
-    console.log('Pencil legacy approvals: historical public MCP saved five untagged Business approvals')
+    console.log('Pencil legacy approvals: historical public MCP saved two untagged Business approvals')
     const newMigrations = (await readdir(join(root, 'migrations/core'))).filter(name => name.endsWith('.sql') && !oldMigrations.includes(name)).sort()
     await migrate(db, join(root, 'migrations/core'), newMigrations)
     await runtime.setOptions(options(await bundle(root, root)))
@@ -184,8 +184,10 @@ export async function checkLegacyApprovals(root = process.cwd()) {
       assert.equal(upgraded.principal.source, 'business', '0079 tags every historical pending Business principal')
       const expected = JSON.parse(item.before)
       expected.principal.source = 'business'
+      // No old hold saved which key asked, so it cannot be checked at a yes. The upgrade closes it and invents nothing.
+      expected.withdrawn = 'approval_unbound'
       assert.deepEqual(upgraded, expected, 'Upgrade preserves every other saved approval field')
-      if (item.name.startsWith('untagged')) await db.prepare('UPDATE agent_door_approvals SET saved=? WHERE id=?').bind(item.before, item.approval.id).run()
+      if (item.name === 'untagged') await db.prepare('UPDATE agent_door_approvals SET saved=? WHERE id=?').bind(item.before, item.approval.id).run()
     }
     for (const item of cases) {
       const upgradedDraft = await json(`/api/app/flows/${item.draft.flow.id}/draft`)
@@ -204,7 +206,21 @@ export async function checkLegacyApprovals(root = process.cwd()) {
       else assert.equal(after.flow.status, 'open', 'Approved native form becomes open')
       console.log(`PROBE pencil-0.2.105: POST /agents/api/approvals/:id/approve + ${item.name} ${item.name === 'embedded' ? 'public embedded invoke' : 'historical MCP'} approval -> ${state}${code ? ` ${code}; draft unchanged` : '; native form open'}`)
     }
-    await approve(cases.find(item => item.name === 'running'), 'executed', null)
+    // The paired Business is still running. An old Worker's late write, without the marks, is closed at the yes.
+    await approve(cases.find(item => item.name === 'tagged'), 'refused', 'approval_unbound')
+    await approve(cases.find(item => item.name === 'untagged'), 'refused', 'approval_unbound')
+    // Neither the person nor the agent is left with a fault: both read that the update ended it, and asking again works.
+    const ended = cases.find(item => item.name === 'tagged')
+    const page = await request(`/agents/approvals/${ended.approval.id}`)
+    assert.match(await page.text(), /data-update-notice>This request was waiting when Pencil was updated/)
+    const { args, key } = JSON.parse(ended.before)
+    const asked = { ...args, expected_revision: args.expectedVersion }
+    const again = await call('pencil.flows.publish', { ...asked, idempotency_key: key }, true)
+    assert.equal(again._meta['com.runeditrun/error'].code, 'approval_unbound')
+    assert.match(again.content[0].text, /the update ended it.*new idempotency_key/)
+    const fresh = await call('pencil.flows.publish', { ...asked, idempotency_key: randomUUID() })
+    ended.approval = (await json(`/agents/api/approvals/${fresh._meta['com.runeditrun/approval'].id}`)).approval
+    await approve(ended, 'executed', null)
     const embedded = cases.find(item => item.name === 'embedded')
     const embeddedResult = await json('/__probe/embedded', { name: 'pencil.flows.publish', args: {
       flowId: embedded.draft.flow.id, expectedVersion: embedded.draft.flow.draftVersion, expected_revision: embedded.draft.flow.draftVersion, idempotency_key: randomUUID(),
@@ -216,14 +232,8 @@ export async function checkLegacyApprovals(root = process.cwd()) {
     assert.equal(embeddedSaved.principal.source, undefined)
     assert.equal(embeddedSaved.principal.consent, undefined)
     await settings(true, 2)
-    await approve(cases.find(item => item.name === 'tagged-stopped'), 'refused', 'sponsor_unavailable')
-    await approve(cases.find(item => item.name === 'untagged-stopped'), 'refused', 'sponsor_unavailable')
     await approve(embedded, 'executed', null)
-    await db.prepare('DELETE FROM bs_settings WHERE singleton=1').run()
-    await approve(cases.find(item => item.name === 'untagged-missing-state'), 'refused', 'sponsor_unavailable')
-    await db.prepare('ALTER TABLE bs_settings RENAME TO unreadable_business_settings').run()
-    await approve(cases.find(item => item.name === 'untagged-unreadable-state'), 'refused', 'sponsor_unavailable')
-    console.log(`Pencil legacy approvals: historical producer ${predecessor}; actual 0077–0079 upgrade; tagged and untagged stopped Business refusal, missing and unreadable state refusal, running Business and embedded controls PASS`)
+    console.log(`Pencil legacy approvals: historical producer ${predecessor}; actual upgrade; old Business approvals closed unbound, a local approval made after the upgrade still runs PASS`)
   } finally {
     try { await runtime?.dispose() } finally { await rm(temporary, { recursive: true, force: true }) }
   }

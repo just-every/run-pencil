@@ -65,7 +65,7 @@ async function fetchPencil(request: Request, bindings: WorkerBindings, execution
     }
     const path = new URL(request.url).pathname
     // Shared agent credentials, signed policy and decision pulls are admitted before native app redirects.
-    if (path === '/mcp' || path.startsWith('/.well-known/oauth-protected-resource') || path === '/agents' || path.startsWith('/agents/') || path === '/api/rer/agent-policy' || path === '/api/rer/agent-decisions' || path === '/api/rer/business-settings' || path === '/rer-business-logo' || path === '/rer-business.css') {
+    if (path === '/mcp' || path.startsWith('/.well-known/oauth-protected-resource') || path === '/agents' || path.startsWith('/agents/') || path === '/api/rer/agent-policy' || path === '/api/rer/agent-decisions' || path === '/api/rer/agent-access/revoke' || path === '/api/rer/business-settings' || path === '/rer-business-logo' || path === '/rer-business.css') {
       const services = await initializePencil(platform)
       const response = await pencilAgentDoor(bindings, platform, services).handle(request)
       if (response) return response

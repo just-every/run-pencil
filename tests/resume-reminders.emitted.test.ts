@@ -273,11 +273,15 @@ contract(['PART-002', 'DIST-004', 'PAY-001'], 'requested reminders recover an in
     await api('/agents/api/pause', { paused: false })
     expect((await list(flowId)).at(-1)).toMatchObject({ delivery: 'cancelled', review: null })
     await save('revoked')
-    await queueLast()
+    const revokedArgs = await queueLast()
     await door.adopt(autonomousPolicy(), { revision: door.revision, revoked: { agents: [], consents: [door.consent] } })
     await tick()
+    // The withdrawn consent stays withdrawn: a new connection neither sees nor revives what it queued.
+    door.consent = randomUUID()
     await door.adopt(autonomousPolicy())
-    expect((await list(flowId)).at(-1)).toMatchObject({ delivery: 'cancelled', review: null })
+    expect((await list(flowId)).some((row: { requestId: string }) => row.requestId === revokedArgs.requestId)).toBe(false)
+    expect(await (await worker.runtime.getD1Database('DB')).prepare('SELECT delivery FROM resume_reminders WHERE id=?')
+      .bind(revokedArgs.requestId).first('delivery')).toBe('cancelled')
     expect(reminders().length).toBe(sent)
 
     await save('lost')

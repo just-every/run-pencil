@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { expect } from 'vitest'
 import { contract } from '../src/test/contract'
 import { accessToken, autonomousPolicy, heldPolicy } from '../src/base/agent-door/conformance/crypto.mjs'
@@ -122,6 +123,7 @@ contract(['PAY-005'], 'a delegated manager compares only linked orders and loses
       () => worker.link(2, true),
     ]) {
       await door.adopt(autonomousPolicy())
+      door.consent = randomUUID() // the consent withdrawn above stays withdrawn
       x.calls = []
       x.interrupt = async () => { await interrupt() }
       await refused()

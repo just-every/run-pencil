@@ -258,7 +258,10 @@ contract(['PART-002', 'DIST-004'], 'an invitation reference selects only its vol
     expect(await read(remaining)).toHaveLength(1)
     await door.adopt(heldPolicy(), { revision: door.revision, revoked: { agents: [], consents: [door.consent] } })
     expect(await read(remaining)).toBeUndefined()
+    // Still withdrawn under a later policy, and a new connection inherits nothing.
     await door.adopt(heldPolicy(), { revision: door.revision })
+    expect(await read(remaining)).toBeUndefined()
+    door.consent = randomUUID()
     expect(await read(remaining)).toEqual([])
     expect(attempts).toHaveLength(0)
   } finally { await worker.runtime.dispose() }

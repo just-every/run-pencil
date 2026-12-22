@@ -57,7 +57,8 @@ export async function signedWorker(outbound: (request: Request) => Promise<Respo
         const db = await runtime.getD1Database('DB')
         await db.prepare('DELETE FROM bs_settings').run()
         await link(1)
-        await door.adopt(autonomousPolicy(), { revision: door.revision })
+        // One revision number is one document: send again what the Business last sent.
+        await door.adopt(door.document, { revision: door.revision })
       },
       async restart(directory?: string) { runtime = await runtime.restart(undefined, directory) } }
   } catch (error) { await runtime.dispose(); throw error }

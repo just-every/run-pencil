@@ -188,7 +188,7 @@ contract(['AUD-006','DIST-004'], 'held invitations and their reminders check pub
     expect((await door.decideApproval(revoked)).body.approval.state).toBe('executed')
     const held = await invite(proposal('pending@example.test'))
     await door.adopt(heldPolicy(), { revision: door.revision, revoked: { agents: [], consents: [door.consent] } })
-    expect(await door.decideApproval(held)).toMatchObject({ status: 409, body: { code: 'approval_expired' } })
+    expect((await door.decideApproval(held)).body.approval).toMatchObject({ state: 'refused', code: 'approval_authority_lost' })
     await tick()
     expect(mail.length).toBe(4)
     door.consent = randomUUID()

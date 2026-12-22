@@ -1,5 +1,6 @@
 import type { D1Sql } from '../base/import-kit/src/d1/types'
-import { ToolRefusal, type ToolContext } from '../base/agent-door/index.ts'
+import type { ToolContext } from '../base/agent-door/index.ts'
+import { ToolRefusal } from './refusal'
 
 export const attemptScope = 'pencil.orders.read'
 
