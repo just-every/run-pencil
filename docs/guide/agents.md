@@ -271,7 +271,7 @@ Audit keeps the order ID and dollar amount without the address. A held request a
 
 ## Act on a message sent through a form
 
-People also write in through your own contact form. The agent can act on the message by its `responseId` without seeing the address. This needs a version after v0.7.36.
+People also write in through your own contact form. The agent can act on the message by its `responseId` without seeing the address. This starts with v0.7.37.
 
 1. Read the message with `pencil.flows.response_context`. Leave the email question out of `questionIds`. Keep the `responseId`.
 2. **A payment.** Pass `{ responseId }` to `pencil.flows.buyer_orders` instead of an address, then continue with [the refund](#find-a-buyers-order-and-refund-it). Anyone can type any address on a form. A match does not prove who wrote, so check that the message fits the order. Refunds return to the original payment method.
@@ -475,7 +475,7 @@ To reverse assignments or rule changes, restore the previous assignee (null for 
 
 Use this when an answer to a contact form or a survey needs a person and your company answers customers in a separate help desk. Pencil does not connect to it and does not check it. The agent carries the request across and records where it went. It works with any help desk that has its own agent tools or API.
 
-It needs the grants from [Find requests for help](#find-requests-for-help-in-a-cancellation-survey) and the separate sensitive `pencil.addresses.read` under the current owner. No earlier grant includes it.
+It needs the grants from [Find requests for help](#find-requests-for-help-in-a-cancellation-survey) and the separate sensitive `pencil.addresses.read` under the current owner. No earlier grant includes it. Both tools start with v0.7.37.
 
 1. **Find the request.** Read the words with `pencil.flows.response_context`. For a contact form select the message question. Leave the email question out, because contact fields are never returned there. Start the item with `pencil.flows.assign_follow_up`, assigned to `sponsorId`. For `target` use its `flowId`, `revisionId` and `responseId`.
 2. **Read the address.** Call `pencil.flows.reply_address(target)` and follow `permission`.

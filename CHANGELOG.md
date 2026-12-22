@@ -1,5 +1,23 @@
 # Release notes
 
+## 0.7.37 — 2026-12-22
+
+An agent can run a form from a first wish to a weekly report, and hand a request to the help desk once.
+
+Build: pencil.flows.publish refuses a draft that cannot be published at once, with each step and reason, before anyone is asked to approve it. pencil.flows.preview lists the same issues, the answers the path ignored or still needs, and whether Stripe is connected. An approval shows the public path, the questions and the price range. Refusals carry their reason. Number results include a total.
+
+Report: pencil.flows.results gives sessions totals for how many started, finished and stopped, and each question’s stoppedHere says where. Unfinished includes people who are still answering.
+
+Act on a message: pencil.flows.buyer_orders accepts the responseId of a message and finds the writer’s orders. pencil.flows.stop_email records “stop emailing me” from a message. Neither shows the address. Anyone can type any address on a form, so a match does not prove who wrote.
+
+Hand over: pencil.flows.reply_address reads the address for one open request assigned to the sponsor. pencil.flows.record_support_ticket records the one ticket that carries it, refuses a second and stops Pencil’s own follow-up email for that request.
+
+Grants: reply_address needs the new sensitive grant pencil.addresses.read. No existing grant includes it. Agents that already hold pencil.audience.write gain stop_email and record_support_ticket. A recorded ticket is what the agent reported. Pencil does not check it, and it is not proof of contact. People who answered before this version did not see the new privacy wording about reply addresses. No migration.
+
+Switch the Worker and client together on the same stores. Check the installed guide, OAuth resource metadata and fresh MCP tools/list. Review which agents hold pencil.audience.write, because they gain stop_email and record_support_ticket. Delegate pencil.addresses.read only to an agent that answers people in your help desk.
+
+For undo, stop agents. First finish or close every follow-up marked check_support_ticket, because v0.7.36 ignores the ticket and could offer its own email. Then restore the v0.7.36 Worker and client on the same stores. Recorded opt-outs stay in force.
+
 ## 0.7.36 — 2026-12-21
 
 A support agent can finish a refund or receipt request. pencil.flows.buyer_orders finds one buyer's orders by the exact address they gave or their support code, with items, dates, state and what can still be refunded. pencil.flows.refund_order asks for a full or partial refund through the same path the owner uses. It is in the money class: under the standard policy the owner approves each one at /agents, seeing the buyer, amount and reason first. An order that changed voids the request, and a lost Stripe reply can only repeat the same refund.

@@ -1,30 +1,66 @@
 {
-  "version": "0.7.36",
-  "previousVersion": "0.7.35",
-  "date": "2026-12-21",
+  "version": "0.7.37",
+  "previousVersion": "0.7.36",
+  "date": "2026-12-22",
   "contractChanges": {
+    "FLOW-006": {
+      "change": "changed",
+      "summary": "Agents get every publication issue before a person is asked.",
+      "was": "The agent door held an unpublishable draft for approval and then refused it with an error code only.",
+      "now": "The door refuses such a draft at once with each step and reason, and asks nobody."
+    },
+    "FLOW-007": {
+      "change": "changed",
+      "summary": "Preview says what is wrong.",
+      "was": "An agent preview hid ignored answers, publication issues and a missing Stripe connection.",
+      "now": "Preview lists answer issues and publication issues and reports the checkout state."
+    },
+    "RSLT-002": {
+      "change": "changed",
+      "summary": "Agents can read where unfinished sessions stopped.",
+      "was": "Drop-off counted a session only after it expired.",
+      "now": "The agent results read also counts retained unfinished sessions at the last step they reached."
+    },
+    "DIST-005": {
+      "change": "changed",
+      "summary": "An agent can record an opt-out asked for in a response.",
+      "was": "Only the respondent’s link or a person in the app recorded an opt-out.",
+      "now": "pencil.audience.write also permits stop_email, which records the opt-out without showing the address."
+    },
     "PAY-005": {
       "change": "changed",
-      "summary": "An agent can find a buyer’s orders and request a refund.",
-      "was": "Refunds were owner-only, and an agent could look up a payment only by its support code.",
-      "now": "The owner can delegate an exact order lookup and refund requests through two new grants. The signed money policy decides each refund, and the standard rule sends each one to the owner."
+      "summary": "A message leads to its writer’s orders.",
+      "was": "buyer_orders needed an address or a support code.",
+      "now": "It also accepts the responseId of a message that holds one address, and never shows that address."
+    },
+    "PROG-004": {
+      "change": "changed",
+      "summary": "An agent can hand one request to a help desk.",
+      "was": "An agent could not read a reply address or record a ticket.",
+      "now": "A new sensitive grant reads the address for one open assigned request. One reported ticket is recorded and Pencil’s own follow-up email stops for it."
+    },
+    "RESP-005": {
+      "change": "changed",
+      "summary": "The privacy note covers reply addresses.",
+      "was": "The note did not say an agent could read a reply address.",
+      "now": "It says when an authorized agent can read one for the support desk, and when it cannot."
     }
   },
   "proseChanges": [
     {
       "document": "README.md",
-      "section": "Payment reads and refund requests for managers",
-      "date": "2026-12-21",
+      "section": "Payment reads, refunds and help desk requests for managers",
+      "date": "2026-12-22",
       "change": "changed",
-      "summary": "Find a buyer’s order and refund it.",
-      "was": "The guide described payment reads only.",
-      "now": "The catalogue explains both tools, their grants, when they are listed and what to settle before undo.",
-      "ownerAction": "Check the money rule in the signed policy before granting pencil.refunds.write."
+      "summary": "Act on a message and hand a request to a help desk.",
+      "was": "The catalogue described order lookup by address or support code only.",
+      "now": "It explains the message lookup, the opt-out, the reply address grant, the recorded ticket and what to finish before undo.",
+      "ownerAction": "Review which agents hold pencil.audience.write before the switch."
     }
   ],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "publicReleaseNotes": "A support agent can finish a refund or receipt request. pencil.flows.buyer_orders finds one buyer's orders by the exact address they gave or their support code, with items, dates, state and what can still be refunded. pencil.flows.refund_order asks for a full or partial refund through the same path the owner uses. It is in the money class: under the standard policy the owner approves each one at /agents, seeing the buyer, amount and reason first. An order that changed voids the request, and a lost Stripe reply can only repeat the same refund. Both need new grants, pencil.orders.find (sensitive) and pencil.refunds.write (money). No existing grant gains anything. An address match is not proof of identity, because anyone can type any address on a form. Refunds do not cancel subscriptions or write to the customer. No migration.",
-  "agentUpdateInstructions": "Switch the Worker and client together on the same stores. Check the installed guide, OAuth resource metadata and fresh MCP tools/list. If the signed policy has no rule for all of money or for everything else, refund_order is not listed and answers policy_unset until the owner adds one. Other tools are unaffected. Keep money on approval unless the owner has chosen a limit. Then the owner can delegate either grant on its own. The Stripe key needs write access to Refunds. For undo, stop agents. First decide or reject every held refund request and finish due erasures, because v0.7.35 cannot clear an address kept in a decided request. Then restore the v0.7.35 Worker and client on the same stores. Refunds already made stay made. Never repeat a refund to undo a release."
+  "publicReleaseNotes": "An agent can run a form from a first wish to a weekly report, and hand a request to the help desk once. Build: pencil.flows.publish refuses a draft that cannot be published at once, with each step and reason, before anyone is asked to approve it. pencil.flows.preview lists the same issues, the answers the path ignored or still needs, and whether Stripe is connected. An approval shows the public path, the questions and the price range. Refusals carry their reason. Number results include a total. Report: pencil.flows.results gives sessions totals for how many started, finished and stopped, and each question’s stoppedHere says where. Unfinished includes people who are still answering. Act on a message: pencil.flows.buyer_orders accepts the responseId of a message and finds the writer’s orders. pencil.flows.stop_email records “stop emailing me” from a message. Neither shows the address. Anyone can type any address on a form, so a match does not prove who wrote. Hand over: pencil.flows.reply_address reads the address for one open request assigned to the sponsor. pencil.flows.record_support_ticket records the one ticket that carries it, refuses a second and stops Pencil’s own follow-up email for that request. Grants: reply_address needs the new sensitive grant pencil.addresses.read. No existing grant includes it. Agents that already hold pencil.audience.write gain stop_email and record_support_ticket. A recorded ticket is what the agent reported. Pencil does not check it, and it is not proof of contact. People who answered before this version did not see the new privacy wording about reply addresses. No migration.",
+  "agentUpdateInstructions": "Switch the Worker and client together on the same stores. Check the installed guide, OAuth resource metadata and fresh MCP tools/list. Review which agents hold pencil.audience.write, because they gain stop_email and record_support_ticket. Delegate pencil.addresses.read only to an agent that answers people in your help desk. For undo, stop agents. First finish or close every follow-up marked check_support_ticket, because v0.7.36 ignores the ticket and could offer its own email. Then restore the v0.7.36 Worker and client on the same stores. Recorded opt-outs stay in force."
 }
