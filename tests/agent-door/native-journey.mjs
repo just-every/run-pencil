@@ -86,7 +86,12 @@ export async function afterStep(context) {
   }
   if (step.id === 'list') return
   if (step.id === 'preview') {
-    ensure(result.preview === true && result.complete === true, 'The native preview must reach completion.')
+    const { steps, choices } = await nativeDraft(context, args.flowId)
+    const question = steps.find(item => item.kind === 'question' && item.required)
+    ensure(result.preview === true && result.complete === false && result.answerIssues[0]?.stepId === question.id && result.reason.includes(question.prompt),
+      'A preview without answers must name the required question.')
+    const answered = output(await context.tool('pencil.flows.preview', { flowId: args.flowId, answers: { [question.id]: choices.find(item => item.stepId === question.id).id } }))
+    ensure(answered.complete === true && answered.answerIssues.length === 0, 'The native preview must reach completion.')
     ensure(isDeepStrictEqual(previewBefore, await personJson(context, '/api/app/dashboard')), 'Preview changed native form or response counts.')
     return
   }
@@ -110,6 +115,12 @@ export async function afterStep(context) {
   const draft = await nativeDraft(context, flowId)
   if (verb === 'read') {
     ensure(isDeepStrictEqual(result.flow, draft.flow) && isDeepStrictEqual(result.steps, draft.steps), 'The tool read differs from the native builder.')
+    return
+  }
+  if (['answer_mail', 'set_answer_mail'].includes(verb)) {
+    const native = await personJson(context, `/api/app/flows/${flowId}/notifications`)
+    ensure(result.mode === native.mode && result.mode === (args.mode ?? 'immediately'), 'The answer mail setting differs from the owner’s Response notifications.')
+    if (verb === 'set_answer_mail') await nativeAttribution(context, flowId, args.idempotency_key, false)
     return
   }
   if (verb === 'history') {

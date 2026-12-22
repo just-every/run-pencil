@@ -1,5 +1,6 @@
 import { nextOpening } from '../../shared/civilTime'
 import { NotFoundError, ValidationError } from '../../shared/errors'
+import { agentAuditDetails, type NativeAgentAttribution } from '../audit'
 export type NotificationMode = 'immediately' | 'off' | 'daily'
 export type NotificationState = { localMail?: boolean; hostedDemo?: boolean; timerLastStartedAt?: string | null; mode: NotificationMode; daily?: {zone:string;opening:string;nextOpening:string}; failureReason: string | null; senderError: string | null; deliveries: Array<{ id: string; status: string; reason: string | null; attempts: number; updatedAt: string; recipient: string; day?:string; cutoffStart?:string; cutoffEnd?:string; replayEnabled?:number }> }
 export class NotificationRepository {
@@ -18,7 +19,12 @@ export class NotificationRepository {
     const timer = await this.db.prepare('SELECT last_started_at AS lastStartedAt FROM notification_timer WHERE id=1').first<{lastStartedAt:string}>()
     return { localMail: this.localMail, ...(this.hostedDemo ? { hostedDemo: true } : {}), timerLastStartedAt: timer?.lastStartedAt ?? null, ...(daily?.enabled ? {daily:{zone:daily.zone,opening:daily.opening,nextOpening:daily.nextOpening}} : {}), mode: daily?.enabled ? 'daily' : preference?.mode ?? 'off', failureReason: daily?.enabled ? daily.failureReason : preference?.failureReason ?? null, senderError: this.senderError, deliveries: deliveries.results }
   }
-  async set(workspaceId: string, flowId: string, operatorId: string, mode: NotificationMode, now = new Date().toISOString()) {
+  /** What this operator has on this form, or null while neither they nor a publication has set anything. */
+  async choice(workspaceId: string, flowId: string, operatorId: string) {
+    const { mode } = await this.read(workspaceId,flowId,operatorId)
+    return await this.db.prepare('SELECT 1 FROM notification_preferences WHERE flow_id=? AND operator_id=?').bind(flowId,operatorId).first() ? mode : null
+  }
+  async set(workspaceId: string, flowId: string, operatorId: string, mode: NotificationMode, now = new Date().toISOString(), agent?: NativeAgentAttribution) {
     await this.scope(workspaceId,flowId,operatorId)
     if (!['immediately','off','daily'].includes(mode)) throw new ValidationError('Choose Immediately, Daily or Off.')
     const settings=await this.db.prepare('SELECT time_zone AS zone,sending_window_start AS start FROM workspaces WHERE id=?').bind(workspaceId).first<{zone:string;start:string}>()
@@ -34,6 +40,8 @@ export class NotificationRepository {
       zone=CASE WHEN digest_preferences.enabled=1 AND excluded.enabled=1 THEN digest_preferences.zone ELSE excluded.zone END,
       window_start=CASE WHEN digest_preferences.enabled=1 AND excluded.enabled=1 THEN digest_preferences.window_start ELSE excluded.window_start END`).bind(flowId,operatorId,crypto.randomUUID(),mode==='daily'?1:0,now,next.at,next.day,settings!.zone,settings!.start)
     await this.db.batch([
+      ...(agent ? [this.db.prepare(`INSERT INTO audit_entries(id,workspace_id,kind,actor_operator_id,subject_type,subject_id,details_json,created_at) VALUES(?,?,'flow.answer-mail-changed',?,'flow',?,?,?)`)
+        .bind(crypto.randomUUID(),workspaceId,operatorId,flowId,agentAuditDetails(agent,'answer-mail'),now)] : []),
       daily,
       this.db.prepare(`UPDATE digest_deliveries SET status='cancelled',reason='Daily email turned off.',updated_at=? WHERE flow_id=? AND operator_id=? AND status='pending' AND ?<>'daily'`).bind(now,flowId,operatorId,mode),
       this.db.prepare(`INSERT INTO notification_preferences(flow_id,operator_id,mode,updated_at) VALUES(?,?,?,?) ON CONFLICT(flow_id,operator_id) DO UPDATE SET mode=excluded.mode,updated_at=excluded.updated_at`).bind(flowId,operatorId,mode==='daily'?'off':mode,now),

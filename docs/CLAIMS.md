@@ -179,7 +179,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | ACT-008 | Manual recommendation | published | done | `tests/e2e/actions.spec.ts` |
 | ACT-009 | Action owner reminders | target | done | `src/core/features/notifications/action-reminder-dispatcher.ts`; `src/core/features/actions/reminders.ts`; `migrations/core/0054_action_owner_reminders.sql`; `tests/runtime/actions-measurement.worker.test.ts`; `tests/e2e/actions.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs` |
 | NOTIFY-001 | Analysis attention | published | done | `tests/runtime/feedback-attention.worker.test.ts` |
-| NOTIFY-002 | New-response mail | published | done | `tests/e2e/notifications.spec.ts`; `tests/e2e/request-notifications.spec.ts`; `tests/managed-mail.test.ts` |
+| NOTIFY-002 | New-response mail | published | done | `tests/e2e/notifications.spec.ts`; `tests/e2e/request-notifications.spec.ts`; `tests/managed-mail.test.ts`; `tests/answer-mail.emitted.test.ts` |
 | NOTIFY-003 | Digest | published | done | `tests/managed-mail.test.ts`; `tests/runtime/calculations.worker.test.ts`; `tests/runtime/feedback-digest.worker.test.ts` |
 | NOTIFY-004 | No mail loops | published | done | `tests/e2e/notifications.spec.ts`; `tests/e2e/request-notifications.spec.ts`; `tests/managed-mail.test.ts` |
 | NOTIFY-005 | Answer-based alerts | target | partial | `tests/runtime/notifications.worker.test.ts`; `tests/runtime/answer-alert-proof.ts`; `tests/e2e/notifications.spec.ts`; `src/core/features/notifications/answer-alerts.ts`; `migrations/core/0068_answer_alerts.sql` |

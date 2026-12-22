@@ -2,6 +2,7 @@ import { issueIdentityLink, readIdentityLink } from './identity-link'
 import { answerAlertPublicationIssues, remapAnswerAlerts } from '../../shared/answerAlerts'
 import type { LedgerFilter } from '../reporting'
 import type { NativeAgentAttribution } from '../audit'
+import type { NotificationMode } from '../notifications/server'
 import { closedFlowFor } from '../../shared/closedFlow'
 import { marketingPublicationIssues } from '../../shared/marketingConsent'
 import { respondentTextPublicationIssues } from '../../shared/respondentText'
@@ -128,7 +129,7 @@ export class FlowService {
       const snapshot = publishedId ? await this.requireDraftSnapshot(workspaceId, listed.id) : null
       const flow = snapshot ? snapshot.flow : listed
       const publishedRevision = snapshot?.published
-      const result = publishedRevision ? await this.responseRepository.getDashboardCounts(publishedRevision.id) : undefined
+      const result = await this.responseRepository.getDashboardCounts(workspaceId, listed.id, publishedRevision?.id ?? null)
       return {
         id: flow.id,
         slug: flow.slug,
@@ -139,6 +140,7 @@ export class FlowService {
         lastActivityAt: flow.lastActivityAt,
         analysis: await this.repository.latestAnalysis(workspaceId, flow.id),
         completedResponses: result?.completedResponses ?? 0,
+        totalCompletedResponses: result?.totalCompletedResponses ?? 0,
         starts: result?.starts ?? 0,
         audience: publishedRevision ? await this.responseRepository.audience(publishedRevision.id) : { launchedParticipants: 0, eligibleParticipants: 0, completedParticipants: 0 },
       }
@@ -497,7 +499,7 @@ export class FlowService {
     return issues
   }
 
-  async publishDraft(input: { operatorId?: string; workspaceId: string; flowId: string; expectedVersion: number; deadlineAt?: string | null; targetCompletedResponses?: number | null }) {
+  async publishDraft(input: { operatorId?: string; workspaceId: string; flowId: string; expectedVersion: number; deadlineAt?: string | null; targetCompletedResponses?: number | null; answerMail?: NotificationMode }) {
     const snapshot = await this.requireDraftSnapshot(input.workspaceId, input.flowId)
     const draft = this.builderDraft(snapshot)
     if (input.expectedVersion !== draft.flow.draftVersion) return draftConflict(draft.flow.draftVersion)
@@ -521,7 +523,7 @@ export class FlowService {
       newSteps: rawSteps.map((step) => ({ ...step, id: newStepIdByOldId.get(step.id)!, revisionId: nextDraftId, createdAt: now, updatedAt: now })),
       newChoices: rawChoices.map((choice) => ({ ...choice, id: ulid(), stepId: newStepIdByOldId.get(choice.stepId)!, createdAt: now, updatedAt: now })),
       newRules: rawRules.map((rule) => ({ ...rule, id: ulid(), revisionId: nextDraftId, createdAt: now, updatedAt: now })),
-      policySnapshotJson: JSON.stringify({...evaluateFlowPolicies({...this.policyConfiguration,'response.review.v1':draft.formSettings.reviewBeforeSubmit === true,'response.identity.v1':(draft.formSettings.identityMode==='identified'||draft.formSettings.access?.mode==='email'||draft.formSettings.access?.mode==='signed')?'identified-public-link':'anonymous-public-link'}), linkPreview}), deadlineAt: input.deadlineAt ?? null, deadlineTimeZone: input.deadlineAt ? timeZone ?? 'UTC' : null, targetCompletedResponses: input.targetCompletedResponses ?? null,
+      policySnapshotJson: JSON.stringify({...evaluateFlowPolicies({...this.policyConfiguration,'response.review.v1':draft.formSettings.reviewBeforeSubmit === true,'response.identity.v1':(draft.formSettings.identityMode==='identified'||draft.formSettings.access?.mode==='email'||draft.formSettings.access?.mode==='signed')?'identified-public-link':'anonymous-public-link'}), linkPreview}), deadlineAt: input.deadlineAt ?? null, deadlineTimeZone: input.deadlineAt ? timeZone ?? 'UTC' : null, targetCompletedResponses: input.targetCompletedResponses ?? null, answerMail: input.answerMail,
     })
     if (!published) return draftConflict((await this.requireWorkspaceFlow(input.workspaceId, input.flowId)).draftVersion)
     return { kind: 'published' as const, revision: { id: draft.revision.id, number: draft.revision.number }, draftVersion: input.expectedVersion + 1 }

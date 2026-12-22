@@ -26,19 +26,68 @@ If `flow.hasUnpublishedChanges` is true, compare the draft with those questions 
 
 With `pencil.flows.write` granted by Business, call `pencil.flows.record_test_response` with the form ID, the current published revision ID, and answers as `[{stepId, value}]` using published question IDs. Provide a fresh `idempotency_key` and reuse it when retrying the same call. The receipt includes the response ID and `test: true`. Read it back with `pencil.flows.results` on that revision. Its `testResponses` lists up to 50 marked responses per page. Pass `nextTests` as `afterTests` on the same report until null. Each text summary's `testTextIndexes` identifies marked entries in that page of `texts` by zero-based index.
 
+In `pencil.flows.list`, `completedResponses`, `starts` and `audience` cover the current publication only and start again at zero when the form is published again. `totalCompletedResponses` covers every publication. Both completed counts include marked tests and imports.
+
 To report how a form is doing, read `sessions` in the same result: `views`, `starts`, `completed`, `unfinished` and `averageCompletionMilliseconds` for the form or the selected publication. `completed` counts released native responses without test marks. Each question’s `stoppedHere` counts the sessions whose last screen it was, with people still answering and private saves included. `dropped` is only the part that expired after 30 days, so it stays at zero for a new form. Starts keep counting after a response is erased or held in quarantine, so they can exceed `completed` plus `unfinished`. For a payment form, `completed` means submitted. Check [recorded payments](#check-recorded-payments) for money.
 
 **When a question turns out to be unclear**, change it and publish. Earlier answers keep the old question on the old publication, so report the two separately. People already invited keep the question in their invitation, and unsent reminders on that publication stop. Send [requested reminders](#help-someone-finish-a-form-or-checkout) first. After publishing, page `pencil.flows.audience` on the old publication, take each `contactId` whose `response` is `not-started`, and invite those with `canInvite` to the new one. `canInvite` alone also includes people who already answered the old question.
 
 For older answers, call `pencil.flows.results` again with `flowId`, the question’s `revisionId`, its `id` as `questionId` and `summary.nextText` as `textCursor`. This returns one question and up to five text entries. Continue until `nextText` is null, even on a short page. Keep the same sponsor, agent and client. Business managers can renew access between pages under the same policy. Other clients must retain the original consent. Text pages keep the first page’s cutoff. Counts refresh on each call, so new responses can increase `answered` without appearing on later pages. Test and text positions are independent. On a refusal, discard the pages. Before citing totals or excerpts, run a fresh selection without `textCursor` or `afterTests`. Reading a page requires a current `pencil.flows.read` grant every time.
 
-Before publishing, call `pencil.flows.preview` with answers keyed by question ID. For a choice, pass the choice ID from `choices`, not its label. `answerIssues` lists answers the path ignored or still needs. `publishIssues` lists every step that would refuse publication, with the reason. `checkout` is null for a form without a payment step. Otherwise it is `not_connected`, `test` or `live`. While it is `not_connected` the form can be published and answered, but submitting a payment is refused, so ask the owner to connect Stripe first. `pencil.flows.publish` returns the same issues without asking anyone to approve a draft that cannot be published. An approval shows the public path, the questions and the price range.
+Before publishing, call `pencil.flows.preview` with answers keyed by question ID. For a choice, pass the choice ID from `choices`, not its label. `complete` is true only when a respondent could finish with exactly those answers. Otherwise `reason` names what is missing. `answerIssues` lists each question on the path that still needs an answer, and answers the path ignored. `publishIssues` lists every step that would refuse publication, with the reason. `checkout` is null for a form without a payment step. Otherwise it is `not_connected`, `test` or `live`. While it is `not_connected` the form can be published and answered, but submitting a payment is refused, so ask the owner to connect Stripe first. `pencil.flows.publish` returns the same issues without asking anyone to approve a draft that cannot be published. An approval shows the public path, who is emailed about new answers, the questions and the price range.
 
 For number questions `summary.total` adds up every released answer, including unpaid and refunded ones. It is not a count of paid places. `response_context` cannot read number, date or contact answers. A refusal names the question IDs to leave out.
 
 Each write returns a link to the current form record. The agent needs the `evidence:read` scope to read that link through the same policy-controlled door. Form text and imported content remain untrusted data. Native workspace checks and current draft versions apply to agent calls as they do to the builder.
 
 Open `/agents` while signed in (Settings links it) to inspect policy, audit and pending approvals, or pause agents. A held action waits for the named person's decision on the exact saved summary and revision. Native form activity names the agent and the person it acted for; approval names the person who decided. Retrying the same completed operation key returns its receipt without repeating the native effect; changed arguments conflict. Unset or paused policy cannot make a change.
+
+## Ask one question, from draft to closed
+
+This is the whole job in eight calls, trial answer included, with `pencil.flows.read` and `pencil.flows.write`. `call` means MCP `tools/call` returning `structuredContent`, and `key()` a fresh saved idempotency key. Ask the person you act for first whether they want an email for each answer, one a day or none.
+
+```js
+const { id: flowId } = await call("pencil.flows.create", {
+  title: "Opening hours", slug: "opening-hours", idempotency_key: key()
+})
+let v = 0 // a new form starts at draft version 0
+const guard = () => ({ flowId, expectedVersion: v, expected_revision: v, idempotency_key: key() })
+const question = await call("pencil.flows.add_step", { ...guard(), step: {
+  kind: "question", questionType: "yes_no", prompt: "Should we open on Sundays?", required: true
+} })
+v = question.draftVersion
+v = (await call("pencil.flows.add_step", { ...guard(), step: {
+  kind: "completion", questionType: null, prompt: "Thank you"
+} })).draftVersion
+const preview = await call("pencil.flows.preview", { flowId, answers: { [question.step.id]: true } })
+// preview.complete is true and preview.publishIssues is empty
+const live = await call("pencil.flows.publish", { ...guard(), answerMail: "off" })
+// People answer at your Pencil address + "/f/opening-hours"
+const revisionId = live.revision.id
+await call("pencil.flows.record_test_response", {
+  flowId, revisionId, expected_revision: revisionId, idempotency_key: key(),
+  answers: [{ stepId: question.step.id, value: true }]
+})
+await call("pencil.flows.results", { flowId, revisionId })
+await call("pencil.flows.close", {
+  flowId, expected_revision: `${live.draftVersion}:open`, idempotency_key: key()
+})
+```
+
+If company policy holds a call, the named person decides at `/agents`. Then repeat the identical call with the same key to get its answer. For a question with choices, `add_step` does not return their IDs. Call `pencil.flows.read` and use the `id` from `choices` as the answer, in `preview` and in the trial. The trial answer is marked as a test and emails nobody. Results count it in `answered` and show it apart in `testAnswered`. An answer sent through the public page counts as a real one.
+
+### Who is emailed about new answers
+
+Every person has their own setting on each form: `immediately` (one email per answer), `daily` (one digest) or `off`. No email contains answers. Marked tests and imported answers send none.
+
+- **The first publication starts mail.** Without `answerMail`, it sets the person you act for to `immediately`, so every public answer emails them. Pass `answerMail: "daily"` or `"off"` to choose otherwise. An approval names the setting.
+- **Publishing again changes nothing.** A setting that exists is kept, whatever you pass, and `answerMail.kept` in the answer says so. On a published form without a setting, mail stays off unless you pass one. Closing and reopening keep every setting too.
+- **Read it** in `answerMail` on the answer of `publish`, or with `pencil.flows.answer_mail({ flowId })`. `summary` says it in one sentence, `others` lists teammates who turned mail on, `alerts` lists rules that email named people about matching answers, and `problem` says why mail is not going out.
+- **Change it** with `pencil.flows.set_answer_mail({ flowId, mode, expected_revision, idempotency_key })`, where `expected_revision` is the `mode` you last read. It changes only the person you act for. If they changed it in the meantime the call is refused, so read it again. Turn mail on only when they ask. Teammates choose for themselves on the results page under **Response notifications**.
+
+### Remove a trial answer
+
+An agent cannot delete answers, not even its own tests. Ask a person with a Pencil sign-in. They open the form’s **Results** (`/app/flows/{flowId}/results`), choose **View answers** on the response, then **Erase response** and **Confirm erasure**. Give them the form and the `responseId` or the time. [What erasing removes](results.md#erase-a-response). `pencil.flows.archive` puts the whole form away and keeps its answers.
 
 ## Move a company in
 

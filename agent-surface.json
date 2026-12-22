@@ -524,6 +524,30 @@
       ]
     },
     {
+      "name": "pencil.flows.answer_mail",
+      "scope": "pencil.flows.read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "NOTIFY-002",
+        "NOTIFY-005"
+      ]
+    },
+    {
+      "name": "pencil.flows.set_answer_mail",
+      "scope": "pencil.flows.write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "NOTIFY-002",
+        "NOTIFY-003"
+      ]
+    },
+    {
       "name": "pencil.flows.close",
       "scope": "pencil.flows.write",
       "readOnly": false,
@@ -1194,6 +1218,61 @@
           "facts": {
             "measure": 1,
             "service": "pencil.forms"
+          }
+        }
+      ],
+      "target": {
+        "kind": "flow",
+        "id": {
+          "$from": "create",
+          "pointer": "/id"
+        }
+      }
+    },
+    {
+      "id": "answer-mail",
+      "tool": "pencil.flows.answer_mail",
+      "args": {
+        "flowId": {
+          "$from": "create",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "flow",
+        "id": {
+          "$from": "create",
+          "pointer": "/id"
+        }
+      }
+    },
+    {
+      "id": "set-answer-mail",
+      "tool": "pencil.flows.set_answer_mail",
+      "args": {
+        "flowId": {
+          "$from": "create",
+          "pointer": "/id"
+        },
+        "mode": "off",
+        "expected_revision": {
+          "$from": "answer-mail",
+          "pointer": "/mode"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
           }
         }
       ],

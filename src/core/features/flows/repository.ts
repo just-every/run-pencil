@@ -1,6 +1,7 @@
 import { admittedResponseSql } from '../payments/admission'
 import { agentAuditDetails, type NativeAgentAttribution } from '../audit'
-import { createFlowStructure, type FlowStructure } from './structure'
+import { startingChoice, type NotificationMode } from '../notifications/server'
+import { createFlowStructure,type FlowStructure } from './structure'
 import { readCurrentPublicSnapshot } from './publicSnapshot'
 import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm'
 import type { PencilDatabase } from '../../platform/db/repository'
@@ -355,6 +356,7 @@ export class FlowRepository {
     deadlineAt: string | null
     deadlineTimeZone: string | null
     targetCompletedResponses: number | null
+    answerMail?: NotificationMode
   }) {
     const guarded = 'EXISTS (SELECT 1 FROM flows WHERE id = ? AND draft_version = ?)'
     const statements: D1PreparedStatement[] = [
@@ -384,7 +386,7 @@ export class FlowRepository {
             deadline_at = ?, deadline_time_zone = ?, target_completed_responses = ?, policy_snapshot_json = CASE WHEN json_type(policy_snapshot_json,'$.studio')='object' THEN json_set(?,'$.studio',json_extract(policy_snapshot_json,'$.studio')) ELSE ? END, updated_at = ?
         WHERE id = ? AND state = 'draft' AND ${guarded}
       `).bind(input.now, input.deadlineAt, input.deadlineTimeZone, input.targetCompletedResponses, input.policySnapshotJson, input.policySnapshotJson, input.now, input.currentRevisionId, input.flowId, input.expectedVersion),
-      this.binding.prepare(`INSERT OR IGNORE INTO notification_preferences(flow_id,operator_id,mode,updated_at) SELECT f.id,o.id,'immediately',? FROM flows f JOIN operators o ON o.workspace_id=f.workspace_id WHERE f.id=? AND f.draft_version=? AND o.id=?`).bind(input.now,input.flowId,input.expectedVersion,input.operatorId ?? null),
+      ...await startingChoice(this.binding, { flowId: input.flowId, operatorId: input.operatorId ?? null, expectedVersion: input.expectedVersion, mode: input.answerMail ?? 'immediately', now: input.now }),
       this.binding.prepare(`UPDATE flows SET status = 'open', draft_version = ?, last_activity_at = ?, updated_at = ? WHERE id = ? AND draft_version = ? RETURNING id`).bind(input.expectedVersion + 1, input.now, input.now, input.flowId, input.expectedVersion),
     ]
     const results = await this.auditedDraft(input, statements)
