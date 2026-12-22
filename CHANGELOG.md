@@ -1,5 +1,25 @@
 # Release notes
 
+## 0.7.38 — 2026-12-22
+
+A company’s agent can move its forms and submitted answers in from Typeform, Google Forms or SurveyMonkey, let the old links keep collecting for a while, then edit and publish the imported forms.
+
+Move in: pencil.imports.review checks a form definition and response export and stores nothing. pencil.imports.start prepares it privately, pencil.imports.continue brings the answers in, and pencil.imports.list and pencil.imports.undo show and take back an import. Imported answers keep their dates, stay marked as imported and send no email, webhook or payment.
+
+Keep collecting: a later Typeform export of the same form adds only the answers that are not here yet, to the same form. This needs Typeform’s # response ID column. Exports from Google Forms and SurveyMonkey can still overlap.
+
+After the move: the agent can edit and publish an imported form, and its history stays on its own closed publication. With pencil.responses.read it can find an earlier answer by its words or one exact email address. Hidden fields such as utm_source are kept when named, and Typeform tags stay on their answers.
+
+Erasure: someone erased here stays out of later Typeform exports, also after an undo. For an import made before this version, or an export without response IDs, remove their row from the file. If policy holds an import call for a person, its request holds the files until it is decided or runs out, and Pencil then removes them within a minute.
+
+Limits: Typeform’s file formats are only partly confirmed. They were checked against example files, never a real account export, so check the review’s counts against your own. Unfinished answers and uploaded files do not come across: only links to the files do. If company policy holds an import call, keep the files under 800 KB or use the import page.
+
+Only the owner can download the exports, form definitions and uploaded files from the old product, connect Stripe, sheets and webhooks, change links, embeds and printed codes, and close the old account. Each person chooses their own notifications. No migration.
+
+Switch the Worker and client together on the same stores. Check the installed guide, OAuth resource metadata and fresh MCP tools/list. Delegate the new pencil.imports.read and pencil.imports.write only to the agent doing the move. No existing grant includes them. Agents that can already edit and publish forms can now do so with imported forms too.
+
+For undo, stop agents, finish or undo every import, decide held import requests and wait a minute for their files to go. Then restore the v0.7.37 Worker and client on the same stores. Imported forms and answers keep working and published links stay open, but the agent can no longer import, or edit or publish imported forms. In v0.7.37 do not import a further export of the same form, because it makes a second form with every answer again, including anyone erased since. Do not undo an import there after a later export joined it or the form was published, because that stops part way. The conditions for undoing v0.7.37 itself still hold.
+
 ## 0.7.37 — 2026-12-22
 
 An agent can run a form from a first wish to a weekly report, and hand a request to the help desk once.

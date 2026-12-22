@@ -176,7 +176,7 @@ async function upgradeFrom(root, previous, release, run) {
   const upgradeDirectory = resolve(root, 'tests/runtime/upgrades')
   // These additive changes can load the same representative forms, responses
   // and workflows. In 0.7.12, older responses default to ordinary responses.
-  const fixtureVersion = ['0.7.3', '0.7.4', '0.7.5', '0.7.6', '0.7.7', '0.7.8', '0.7.9', '0.7.10', '0.7.11', '0.7.12', '0.7.13', '0.7.14', '0.7.15', '0.7.17', '0.7.19', '0.7.20', '0.7.21', '0.7.22', '0.7.23', '0.7.24', '0.7.25', '0.7.26', '0.7.27', '0.7.28', '0.7.29', '0.7.30', '0.7.31', '0.7.32', '0.7.33', '0.7.34', '0.7.35', '0.7.36'].includes(previous) ? '0.7.2' : previous
+  const fixtureVersion = ['0.7.3', '0.7.4', '0.7.5', '0.7.6', '0.7.7', '0.7.8', '0.7.9', '0.7.10', '0.7.11', '0.7.12', '0.7.13', '0.7.14', '0.7.15', '0.7.17', '0.7.19', '0.7.20', '0.7.21', '0.7.22', '0.7.23', '0.7.24', '0.7.25', '0.7.26', '0.7.27', '0.7.28', '0.7.29', '0.7.30', '0.7.31', '0.7.32', '0.7.33', '0.7.34', '0.7.35', '0.7.36', '0.7.37'].includes(previous) ? '0.7.2' : previous
   const fixture = join(upgradeDirectory, `${fixtureVersion}.sql`)
   const metadata = join(upgradeDirectory, `${fixtureVersion}.json`)
   const fixtureText = await readFile(fixture, 'utf8')

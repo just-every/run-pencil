@@ -1,66 +1,36 @@
 {
-  "version": "0.7.37",
-  "previousVersion": "0.7.36",
+  "version": "0.7.38",
+  "previousVersion": "0.7.37",
   "date": "2026-12-22",
   "contractChanges": {
-    "FLOW-006": {
+    "IMPORT-003": {
       "change": "changed",
-      "summary": "Agents get every publication issue before a person is asked.",
-      "was": "The agent door held an unpublishable draft for approval and then refused it with an error code only.",
-      "now": "The door refuses such a draft at once with each step and reason, and asks nobody."
+      "summary": "Named hidden fields can be kept.",
+      "was": "Every hidden value was discarded before planning.",
+      "now": "Values of declared Typeform hidden fields that the operator or their agent names are kept. All others and network details are still discarded."
     },
-    "FLOW-007": {
+    "IMPORT-004": {
       "change": "changed",
-      "summary": "Preview says what is wrong.",
-      "was": "An agent preview hid ignored answers, publication issues and a missing Stripe connection.",
-      "now": "Preview lists answer issues and publication issues and reports the checkout state."
-    },
-    "RSLT-002": {
-      "change": "changed",
-      "summary": "Agents can read where unfinished sessions stopped.",
-      "was": "Drop-off counted a session only after it expired.",
-      "now": "The agent results read also counts retained unfinished sessions at the last step they reached."
-    },
-    "DIST-005": {
-      "change": "changed",
-      "summary": "An agent can record an opt-out asked for in a response.",
-      "was": "Only the respondent’s link or a person in the app recorded an opt-out.",
-      "now": "pencil.audience.write also permits stop_email, which records the opt-out without showing the address."
-    },
-    "PAY-005": {
-      "change": "changed",
-      "summary": "A message leads to its writer’s orders.",
-      "was": "buyer_orders needed an address or a support code.",
-      "now": "It also accepts the responseId of a message that holds one address, and never shows that address."
-    },
-    "PROG-004": {
-      "change": "changed",
-      "summary": "An agent can hand one request to a help desk.",
-      "was": "An agent could not read a reply address or record a ticket.",
-      "now": "A new sensitive grant reads the address for one open assigned request. One reported ticket is recorded and Pencil’s own follow-up email stops for it."
-    },
-    "RESP-005": {
-      "change": "changed",
-      "summary": "The privacy note covers reply addresses.",
-      "was": "The note did not say an agent could read a reply address.",
-      "now": "It says when an authorized agent can read one for the support desk, and when it cannot."
+      "summary": "A later export adds only new answers, and erasure outlives an undo.",
+      "was": "Only identical files were recognized, and undone files could not be imported again.",
+      "now": "A later Typeform export of an unchanged form adds only responses not stored or erased here. Undone files can be imported again unless a response was erased. Files a held agent call carried go once it is decided or runs out."
     }
   },
   "proseChanges": [
     {
       "document": "README.md",
-      "section": "Payment reads, refunds and help desk requests for managers",
+      "section": "Pencil",
       "date": "2026-12-22",
       "change": "changed",
-      "summary": "Act on a message and hand a request to a help desk.",
-      "was": "The catalogue described order lookup by address or support code only.",
-      "now": "It explains the message lookup, the opt-out, the reply address grant, the recorded ticket and what to finish before undo.",
-      "ownerAction": "Review which agents hold pencil.audience.write before the switch."
+      "summary": "An agent can move a company in.",
+      "was": "The catalogue described the importer for a signed-in person only.",
+      "now": "It links to the agent guide for the same import through /mcp and to what v0.7.37 does with it.",
+      "ownerAction": "Delegate the new import grants only to the agent doing the move."
     }
   ],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "publicReleaseNotes": "An agent can run a form from a first wish to a weekly report, and hand a request to the help desk once. Build: pencil.flows.publish refuses a draft that cannot be published at once, with each step and reason, before anyone is asked to approve it. pencil.flows.preview lists the same issues, the answers the path ignored or still needs, and whether Stripe is connected. An approval shows the public path, the questions and the price range. Refusals carry their reason. Number results include a total. Report: pencil.flows.results gives sessions totals for how many started, finished and stopped, and each question’s stoppedHere says where. Unfinished includes people who are still answering. Act on a message: pencil.flows.buyer_orders accepts the responseId of a message and finds the writer’s orders. pencil.flows.stop_email records “stop emailing me” from a message. Neither shows the address. Anyone can type any address on a form, so a match does not prove who wrote. Hand over: pencil.flows.reply_address reads the address for one open request assigned to the sponsor. pencil.flows.record_support_ticket records the one ticket that carries it, refuses a second and stops Pencil’s own follow-up email for that request. Grants: reply_address needs the new sensitive grant pencil.addresses.read. No existing grant includes it. Agents that already hold pencil.audience.write gain stop_email and record_support_ticket. A recorded ticket is what the agent reported. Pencil does not check it, and it is not proof of contact. People who answered before this version did not see the new privacy wording about reply addresses. No migration.",
-  "agentUpdateInstructions": "Switch the Worker and client together on the same stores. Check the installed guide, OAuth resource metadata and fresh MCP tools/list. Review which agents hold pencil.audience.write, because they gain stop_email and record_support_ticket. Delegate pencil.addresses.read only to an agent that answers people in your help desk. For undo, stop agents. First finish or close every follow-up marked check_support_ticket, because v0.7.36 ignores the ticket and could offer its own email. Decide held publish requests too, because v0.7.36 refuses one held by this version. Then restore the v0.7.36 Worker and client on the same stores. Recorded opt-outs stay in force."
+  "publicReleaseNotes": "A company’s agent can move its forms and submitted answers in from Typeform, Google Forms or SurveyMonkey, let the old links keep collecting for a while, then edit and publish the imported forms. Move in: pencil.imports.review checks a form definition and response export and stores nothing. pencil.imports.start prepares it privately, pencil.imports.continue brings the answers in, and pencil.imports.list and pencil.imports.undo show and take back an import. Imported answers keep their dates, stay marked as imported and send no email, webhook or payment. Keep collecting: a later Typeform export of the same form adds only the answers that are not here yet, to the same form. This needs Typeform’s # response ID column. Exports from Google Forms and SurveyMonkey can still overlap. After the move: the agent can edit and publish an imported form, and its history stays on its own closed publication. With pencil.responses.read it can find an earlier answer by its words or one exact email address. Hidden fields such as utm_source are kept when named, and Typeform tags stay on their answers. Erasure: someone erased here stays out of later Typeform exports, also after an undo. For an import made before this version, or an export without response IDs, remove their row from the file. If policy holds an import call for a person, its request holds the files until it is decided or runs out, and Pencil then removes them within a minute. Limits: Typeform’s file formats are only partly confirmed. They were checked against example files, never a real account export, so check the review’s counts against your own. Unfinished answers and uploaded files do not come across: only links to the files do. If company policy holds an import call, keep the files under 800 KB or use the import page. Only the owner can download the exports, form definitions and uploaded files from the old product, connect Stripe, sheets and webhooks, change links, embeds and printed codes, and close the old account. Each person chooses their own notifications. No migration.",
+  "agentUpdateInstructions": "Switch the Worker and client together on the same stores. Check the installed guide, OAuth resource metadata and fresh MCP tools/list. Delegate the new pencil.imports.read and pencil.imports.write only to the agent doing the move. No existing grant includes them. Agents that can already edit and publish forms can now do so with imported forms too. For undo, stop agents, finish or undo every import, decide held import requests and wait a minute for their files to go. Then restore the v0.7.37 Worker and client on the same stores. Imported forms and answers keep working and published links stay open, but the agent can no longer import, or edit or publish imported forms. In v0.7.37 do not import a further export of the same form, because it makes a second form with every answer again, including anyone erased since. Do not undo an import there after a later export joined it or the form was published, because that stops part way. The conditions for undoing v0.7.37 itself still hold."
 }

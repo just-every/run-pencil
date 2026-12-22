@@ -809,7 +809,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "1b5ca85c40d5a3e41ba2cc6e3a271684009bbe581b7a277ccc600d5dcb54075e",
+      "sha256": "b6aebad212b5d4ebe71e408116abc708c3cfb79a44289b8c6981106a76bbadc3",
       "executable": false
     },
     ".gitignore": {
@@ -853,7 +853,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "6fe3d7d1e67edaaf70686c5ce4c0db179fbd2f0bee1ad0f2df947b21ce3c5bf5",
+      "sha256": "1ed60b0d2f7e42a021c5b1628e7a159b5a972e336c39dbafbf6cc4037418c865",
       "executable": false
     },
     "CLAIMS.md": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "c4a74f6fdfd4c583900e29f122b3652a536c7408e9ed8858963c1f857f1e92b7",
+      "sha256": "3b0d942f86dc17d5985327feda98f5592e9db495c803c3e00a13657c2578d8f9",
       "executable": false
     },
     "DEMO.md": {
@@ -1033,7 +1033,7 @@
       "executable": false
     },
     "docs/guide/agents.md": {
-      "sha256": "d7ddc43509aab1369658fc82425b0acc9b6cec8435e207c5713f65a7515bdd70",
+      "sha256": "4099f4cbea07ef8c7b37d45a753e9374388c1b3d15bacba0cc4874d559213949",
       "executable": false
     },
     "docs/guide/analysis.md": {
@@ -1069,7 +1069,7 @@
       "executable": false
     },
     "docs/guide/moving-in.md": {
-      "sha256": "d36a51fe845b4e1ab8f400ffd46e01165c420aebe3efb3fba3990db223669a41",
+      "sha256": "d9a9c4a3f949bbc13758765e00a881a0619d4682734d689c0e26d436c63b7875",
       "executable": false
     },
     "docs/guide/overview.md": {
@@ -1525,11 +1525,11 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "ef17e2f144f3b2bff69a6b1a6e5a31cf88952c2ee7b3c44e50a4f23204492474",
+      "sha256": "138f131dde6cc2905c5d4dfc5cec5d41bbba6e4dd4999a1318aacef4836dd195",
       "executable": false
     },
     "package.json": {
-      "sha256": "bfa3ee1ad60d066781e4bd0371a5e5b29f04d0dffc524a6e994f555f3730fd79",
+      "sha256": "13234213e9a9a0880e668646fe4072a2b19ba45b19fd3b7187f22281c1434501",
       "executable": false
     },
     "playwright.admission.config.ts": {
@@ -1585,11 +1585,11 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "aa311c3549b9acb9cf55e3316c7d7076d9e0cffb1cb69fe0df2a6ea877f08d47",
+      "sha256": "c4347fb00174e9150bd94dcb70c5c3255eeb6d4bc9a5aee34bced0f6c280fe9a",
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "828b72d94b832739d3ddb2c630c1c71ee8b3467424287da9e420e3ab132c6bed",
+      "sha256": "40f9e33405e7c21b8bba8b9cdb5024bd2ac461ec6e0e15b43f5985d8d93ddd85",
       "executable": false
     },
     "rer-project.json": {
@@ -2669,7 +2669,7 @@
       "executable": false
     },
     "scripts/release-upgrade-inputs.mjs": {
-      "sha256": "50a49a0d15e200626c0f42afc971f818ea4373eeccd13ec7a64c32569e791b01",
+      "sha256": "7e33b8de5409e29942b54d45dec3aaacff16fe88456b57037da01f4cf09f469f",
       "executable": false
     },
     "scripts/response-context-undo.check.mjs": {
@@ -2761,7 +2761,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "b1e85d263bcb86e1e425f039e0b23cea9ea0d7bbdc8fd6452fcee79de1f36313",
+      "sha256": "edff5770577bc617090fd802fe161a83769eedb71aeb6c46c675303322a49628",
       "executable": false
     },
     "src/agent-door/audience-tools.ts": {
@@ -5233,7 +5233,7 @@
       "executable": false
     },
     "src/core/app/maintenance.ts": {
-      "sha256": "ae4e0b4b1b07ef0021000208336584f87fa1476c3c280ded3f19b31bb898dc62",
+      "sha256": "11047b07ced186435ec46f0f9c6914c4db0f5bad2280df0d689a21f6530e7271",
       "executable": false
     },
     "src/core/app/mountExtensions.client.ts": {
@@ -6541,7 +6541,7 @@
       "executable": false
     },
     "src/core/features/importing/erasure.ts": {
-      "sha256": "df1ed2cf16be6134b2a5e74025751beaeaa9a37f477ec2991b729b62d72bec24",
+      "sha256": "2426a3162ea7d5e3fc7f0b9e1ae57f5b08c97081382fcddff650e1bcff0e4af7",
       "executable": false
     },
     "src/core/features/importing/fields.ts": {
@@ -6570,6 +6570,10 @@
     },
     "src/core/features/importing/graph-report.ts": {
       "sha256": "4bd8534009b152f12144d6594d978663145f8fa1a57770a86c55a7facd381cd1",
+      "executable": false
+    },
+    "src/core/features/importing/held-files.ts": {
+      "sha256": "f2151c772c71354542e59c64adfb6cb007c560fe87bec4291a94cd50eeb88975",
       "executable": false
     },
     "src/core/features/importing/index.ts": {
@@ -6617,7 +6621,7 @@
       "executable": false
     },
     "src/core/features/importing/prepare.ts": {
-      "sha256": "8e1ac14684dd7a0a6af6c1fb74d7dfe6d12389250138f6a6a804498f7ccd18ca",
+      "sha256": "4954206d24ce3e83dd25bcbbf8a9ef164ea73a34e74b69a68a9c4bc50d636a21",
       "executable": false
     },
     "src/core/features/importing/response-mapping.ts": {
@@ -6653,11 +6657,11 @@
       "executable": false
     },
     "src/core/features/importing/server/index.ts": {
-      "sha256": "04f3c4bc701b33aa1b2654a8865dd916652859374011c68114639edbab624f67",
+      "sha256": "4d1c8a31b7868edd4deb44dab12cd0a8cee6b8636b02f92a2e9d97fc43144984",
       "executable": false
     },
     "src/core/features/importing/service.ts": {
-      "sha256": "56044ca7e068dee9220be9f819e444e33c578ba88e8bc1fc42bb70c2ca58c4a3",
+      "sha256": "dad1a14827e8c570b99e20a6f06cd407b250cc416dcccc3a7df08815ae14c40e",
       "executable": false
     },
     "src/core/features/importing/signup-source.ts": {
@@ -6685,7 +6689,7 @@
       "executable": false
     },
     "src/core/features/importing/typeform-history.ts": {
-      "sha256": "3392a44b6d07b4652526d24e04bcb2cd780a55381a87728a0a209ab1de8ff4e0",
+      "sha256": "64f779db3709103a18bee2c220e450d25e1e613cfdafd50fa9991506ea2aecf6",
       "executable": false
     },
     "src/core/features/importing/typeform-image.ts": {
@@ -9801,7 +9805,7 @@
       "executable": false
     },
     "tests/moving-in.emitted.test.ts": {
-      "sha256": "02dac40e400ba1ef4cf354ac857671cc7c1dfe7d297b0b02ea32b860e252d4cc",
+      "sha256": "07f2470d657cec0395103acbf806d926d3301a4a53b6977bf0556d11e2df68e6",
       "executable": false
     },
     "tests/native/closure-recovery.mjs": {
