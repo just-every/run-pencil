@@ -5,6 +5,7 @@ import { contract } from '../src/test/contract'
 import { errorCode } from '../src/base/agent-door/conformance/protocol.mjs'
 import { accessToken, autonomousPolicy, heldPolicy } from '../src/base/agent-door/conformance/crypto.mjs'
 import { signedWorker } from './helpers/signed-worker'
+import { privacyLine } from './helpers/privacy-note'
 
 type Item = {
   responseId: string; responseVersion: string; permission: string
@@ -54,6 +55,22 @@ contract(['RESP-005', 'LEDG-001', 'WORK-001', 'PROG-004'], 'work a cancellation 
     const disclosure = new JSDOM(page).window.document.querySelector('aside details [data-disclosure="agent-access"]')
     expect(disclosure?.textContent?.trim()).toBeTruthy()
     expect(disclosure?.closest('details')?.querySelector('summary')).toBeTruthy()
+    // A plain link is anonymous only when nothing asked says who answered, and says nothing of payment or invitations.
+    expect(privacyLine(page)).toContain('email address')
+    expect(privacyLine(page)).not.toContain('anonymous')
+    expect(disclosure!.textContent).not.toMatch(/refund|test mode|invitation/)
+    const lineFor = async (questionType: string, prompt: string) => {
+      const slug = 'line-' + randomUUID()
+      const { id } = await api('/api/app/flows', { slug, title: 'Short form' })
+      const path = '/api/app/flows/' + id
+      const version = async () => (await api(path + '/draft')).flow.draftVersion
+      for (const step of [{ kind: 'question', questionType, prompt }, { kind: 'completion', questionType: null, prompt: 'Thank you' }])
+        await api(path + '/draft/steps', { expectedVersion: await version(), step })
+      await api(path + '/publish', { expectedVersion: await version() })
+      return privacyLine(await (await door.request('/f/' + slug)).text())
+    }
+    expect(await lineFor('long_text', 'What could be better?')).toContain('anonymous')
+    expect(await lineFor('short_text', 'What is your work email?')).not.toContain('anonymous')
     const clock = (offset: number) => new Date(Date.now() + offset * 3600000).toISOString().slice(11, 16)
     await api('/api/app/workspace', { timeZone: 'UTC', sendingWindowStart: clock(-2), sendingWindowEnd: clock(2) }, 'PUT')
     const address = (i: number) => 'participant-' + i + '@example.test'
@@ -66,6 +83,9 @@ contract(['RESP-005', 'LEDG-001', 'WORK-001', 'PROG-004'], 'work a cancellation 
       expect(Boolean(invitationToken)).toBe(true)
       sessions.push({ ...await api(publicPath + '/sessions', { source: 'direct', deviceClass: 'desktop', invitationToken }), invitationToken })
     }
+    const invitedPage = await (await door.request('/i/' + sessions[0].invitationToken, { headers: { Accept: 'text/html' } })).text()
+    expect(privacyLine(invitedPage)).toContain('invitation')
+    expect(new JSDOM(invitedPage).window.document.querySelector('[data-disclosure="agent-access"]')!.textContent).toContain('invitation')
     const start = () => api(publicPath + '/sessions', { source: 'direct', deviceClass: 'desktop' })
     const quarantined = await start()
     await start() // abandoned without an explicit save

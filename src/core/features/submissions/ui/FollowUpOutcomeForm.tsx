@@ -3,7 +3,7 @@ import { followUpMessage, type FollowUpDetail } from '../follow-up-model'
 import { submissionsApi } from './client'
 
 const permissionLabel = {
-  anonymous: 'Anonymous response. No contact route.',
+  anonymous: 'Not linked to a contact. Pencil sends no follow-up email.',
   'opted-out': 'Respondent opted out of contact.',
   'not-granted': 'Follow-up permission was not given.',
   'no-address': 'No confirmed email address is available.',

@@ -249,6 +249,8 @@ contract('PROG-004', 'one consented follow-up follows external policy from reque
     await approve(await propose('edited'))
     runtime = await runtime.restart()
     expect(await read('edited')).toMatchObject({ delivery: 'queued', permission: 'permitted' })
+    // An invited person's edit page does not call their response anonymous.
+    expect((await api(publicPath + '/edit?token=' + edits.get('edited@example.test'))).flow.identity).toBe('identified')
     await api(publicPath + '/edit', { token: edits.get('edited@example.test'),
       answers: [2, false].map((value, i) => ({ stepId: steps[i].id, value })) })
     // Independently suppress the original invitation address.

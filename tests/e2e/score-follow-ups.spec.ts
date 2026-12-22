@@ -43,7 +43,7 @@ contract('PROG-004', 'an operator sets a score rule, reviews anonymous feedback 
   await inbox.getByRole('button', { name: /^Open / }).click()
   const followUp = page.getByRole('region', { name: 'Score follow-up', exact: true })
   await expect(followUp.getByRole('heading', { name: 'CSAT follow-up · score 2' })).toBeVisible()
-  await expect(followUp).toContainText('Anonymous response. No contact route.')
+  await expect(followUp).toContainText('Not linked to a contact.')
   await expect(followUp.getByRole('checkbox')).toHaveCount(0)
   await followUp.getByLabel('Follow-up outcome').fill('Changed the appointment instructions.')
   await followUp.getByRole('button', { name: 'Record outcome and close' }).click()

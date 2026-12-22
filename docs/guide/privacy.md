@@ -22,7 +22,17 @@ It holds no answers, no contact details, no IP address and no browser identifica
 
 **Anonymous means anonymous.** A response from your public link records no link to a contact, no name or email taken from elsewhere, no raw IP address and nothing from the page it was embedded on. It gets a random ID that cannot be reversed to identify the person. If someone knowingly types their name or email into a question, that is stored as their answer and nothing more. It creates no contact. The note people see before the first answer says so.
 
-**People are told before they share.** The first screen says whether the response is anonymous or identified through an invitation. The **How your answers are used** link under it says that your team and authorized company agents can read answers. Personal details in written answers can identify the writer even on an anonymous form. Leaving checkout unpaid or getting a refund does not withdraw a submitted answer.
+**People are told before they share.** The first screen says who the person is to you:
+
+- **Identified**, when they use an invitation, an identified public link or verified form access.
+- **Anonymous**, on a public link when nothing on the form says who answered.
+- Otherwise it says that your team can see the answers, and names what they give that identifies them.
+
+A public link is not called anonymous when the form takes payment, declares a hidden field with the plain purpose, or asks for a name, email address, phone number, postal or web address, contact details or an account or reference number. Email, phone, full name, address and website questions always count. Short text, long text and number questions count when their wording, helper text or page heading mentions one of those details, in English. A choice list counts when it asks for the person’s own name. Every question counts, including one only some people reach. The wording test leans towards leaving “anonymous” out, so check the first screen after you publish.
+
+The note does not promise a reply or say what the details are for. To tell people, write it in that question’s helper text or on the welcome screen (agents: `helperText` on `pencil.flows.add_step` or `update_step`).
+
+The **How your answers are used** link under the note says that your team and authorized company agents can read answers, with payment and refund facts only on a payment form and invitation facts only for an invited person. Personal details in written answers can identify the writer even on an anonymous form. Leaving checkout unpaid or getting a refund does not withdraw a submitted answer.
 
 **Abandoned forms are not captured automatically.** Pencil counts that a session started and how far it got. Choosing **Save and finish later** explicitly keeps private answers for that respondent to resume; operators, completed results and ordinary response exports cannot read those saved answers. Without that choice, abandoned answers are not retained.
 

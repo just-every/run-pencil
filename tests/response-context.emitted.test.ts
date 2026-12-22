@@ -5,6 +5,7 @@ import { contract } from '../src/test/contract'
 import { accessToken, autonomousPolicy, heldPolicy, seconds } from '../src/base/agent-door/conformance/crypto.mjs'
 import { errorCode } from '../src/base/agent-door/conformance/protocol.mjs'
 import { signedWorker } from './helpers/signed-worker'
+import { privacyLine } from './helpers/privacy-note'
 import { workshop } from './helpers/checkout'
 
 const forms = 'pencil.flows.read', sensitive = 'pencil.responses.read', payments = 'pencil.payments.read'
@@ -70,6 +71,8 @@ contract(['RSLT-001', 'LEDG-001', 'RESP-005'], 'a same-count payment swap restar
     const disclosure = new JSDOM(html).window.document.querySelector('aside details [data-disclosure="agent-access"]')
     expect(disclosure?.textContent?.trim()).toBeTruthy()
     expect(disclosure?.closest('details')?.querySelector('summary')).toBeTruthy()
+    expect(privacyLine(html)).not.toContain('anonymous')
+    expect(disclosure!.textContent).toContain('refund')
     const tools = (await door.mcp('tools/list')).result.tools
     for (const verb of ['results', context, 'payment_outcomes']) {
       const tool = tools.find(tool => tool.name === 'pencil.flows.' + verb)
