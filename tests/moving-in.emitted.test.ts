@@ -4,6 +4,7 @@ import { expect } from 'vitest'
 import { contract } from '../src/test/contract'
 import { signedWorker } from './helpers/signed-worker'
 import { errorCode } from '../src/base/agent-door/conformance/protocol.mjs'
+import { heldPolicy } from '../src/base/agent-door/conformance/crypto.mjs'
 import { exported, forms } from './agent-door/typeform-company.mjs'
 
 // Move the whole company after a build. All nine forms take several minutes; MOVE_TRACE keeps every call:
@@ -28,6 +29,7 @@ function corrected(source: Source) {
 
 contract(['IMPORT-002', 'IMPORT-003', 'IMPORT-004'], 'an agent moves a company in while its old forms keep collecting: every answer once, none sent out, and undo takes it back', async () => {
   const sent: unknown[] = []
+  let reviewed: string | undefined
   const worker = await signedWorker(async request => { sent.push(request.url); return new Response(null, { status: 202 }) })
   try {
     const { door, api } = worker
@@ -95,9 +97,20 @@ contract(['IMPORT-002', 'IMPORT-003', 'IMPORT-004'], 'an agent moves a company i
       await api(`/api/app/responses/${items[0].responseId}`, undefined, 'DELETE')
       const next = await call('imports.review', { ...later, csv: `${later.csv.trimEnd()}\r\n\r\n` })
       expect(next.responses).toMatchObject({ new: 0, alreadyHere: sentIn + late })
+
+      // Undo takes the form away, but not the erasure: the same files are refused, and another export leaves that person out.
+      for (let state = (await call('imports.undo', { importId: again.importId }, true)).state; state !== 'undone';) state = (await call('imports.continue', { importId: again.importId }, true)).state
+      expect((await call('imports.review', later)).ready).toBe(false)
+      expect((await call('imports.review', files)).responses).toMatchObject({ new: sentIn - 1, alreadyHere: 1 })
+
+      // Under a policy that lists calls for review, the record keeps the decision and not everybody's answers.
+      await door.adopt(heldPolicy(), { revision: door.revision + 1 })
+      await call('imports.review', files)
+      reviewed = exported(source).records[0].token
     }
     expect((await (await worker.runtime.getWorker()).scheduled({ scheduledTime: new Date() })).outcome).toBe('ok')
     expect(sent).toEqual([])
+    if (reviewed) expect(await (await worker.runtime.getD1Database('DB')).prepare("SELECT count(*) calls,sum(instr(saved,?)) files FROM agent_door_reviews WHERE json_extract(saved,'$.tool')='pencil.imports.review'").bind(reviewed).first()).toEqual({ calls: 1, files: 0 })
   } finally {
     if (process.env.MOVE_TRACE) writeFileSync(process.env.MOVE_TRACE, JSON.stringify(trace, null, 1))
     await worker.runtime.dispose()

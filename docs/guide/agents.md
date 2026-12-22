@@ -42,7 +42,7 @@ Open `/agents` while signed in (Settings links it) to inspect policy, audit and 
 
 ## Move a company in
 
-Use this when the company already collects answers in Typeform, Google Forms or SurveyMonkey. Checking needs `pencil.imports.read`. Importing and undoing need `pencil.imports.write`. Company policy can hold any step, and undoing a finished import is a destructive action.
+Use this when the company already collects answers in Typeform, Google Forms or SurveyMonkey. Checking needs `pencil.imports.read`. Importing and undoing need `pencil.imports.write`. Company policy can hold any step, and undoing a finished import is a destructive action. While a check or a preparation waits for a person, its request holds a copy of the files, and that person can read it. Pencil removes the copy within a minute of the decision or the deadline. Such a request must stay small: keep the two files together under 800 KB, or let the owner use the import page, which takes up to 8 MiB.
 
 **Ask the owner for** each form's definition JSON and response export, the list of pages, emails and printed codes that point at each form, who receives its emails, and any webhook or connected sheet. [Where to download the files](moving-in.md#get-typeform-files). An export holds links to uploaded files, never the files.
 
@@ -81,6 +81,8 @@ if (review.ready) {
 **While the old form still collects.** Imported answers cause no email, follow-up, webhook or payment. Leave the old product's notifications on until its links are changed. Then import a fresh export with the same definition and `keepHidden`: only new answers are added, to the same form. The old product can be switched off once its links are changed, its form is closed, a last review shows `new: 0`, the owner expects nobody still counted in `unfinished`, and the owner has the uploaded files. Unfinished answers cannot be moved, and ones people abandoned long ago stay in that count. Typeform's responses API can leave out the most recent answers for a while, so wait half an hour after the last one.
 
 **Undo.** `pencil.imports.list` shows every import and its progress. `pencil.imports.undo` removes what one import created. Undo a later import of the same form first. Once the form was edited or published, Undo is refused, because the answers would go and the form would stay: archive the form instead.
+
+**Someone who was erased** stays out of every later Typeform export, also after an undo. This works by Typeform's response ID. For an import made before v0.7.38, or an export from Google Forms or SurveyMonkey, remove that person's row from the file first. Erasing an imported answer also ends any import request still waiting for approval, so ask again.
 
 **Look someone up from before the move.** Call `pencil.flows.response_context` with `imported: true`, the `importedRevisionId`, one to six `questionIds`, and `search`: words from a text answer, or one exact email address. Each item shows its original `submittedAt`. An imported answer gives no permission to write to anyone.
 

@@ -6,7 +6,7 @@ import manifest from '../../../../seed.json'
 import { importTargetsFor } from './native'
 import { mappingVersion, type ImportInput, type ImportReview } from './model'
 import { prepareImport } from './prepare'
-import { earlierImports, typeformScope } from './typeform-history'
+import { earlierImports, erasedSources, typeformScope } from './typeform-history'
 import { sha256 } from '../../../base/import-kit/src/provenance/identity'
 import { createCanonicalHasher } from '../../../base/import-kit/src/provenance/canonical-hash'
 import { firstPreparationPlan } from './preparation-plan'
@@ -39,7 +39,7 @@ export class FormImports {
         const earlier = await earlierImports(this.database, this.actor.workspaceId, input)
         const running = earlier.length && await this.database.prepare(`SELECT s.id FROM ik_d1_streams s JOIN ik_d1_stream_pages p ON p.stream_id=s.id JOIN ik_jobs j ON j.id=p.job_id WHERE s.destination=? AND s.state<>'undoing' AND j.state NOT IN ('completed','undoing','undone','rolling_back','rolled_back') AND s.namespace IN (SELECT value FROM json_each(?)) LIMIT 1`).bind(this.actor.workspaceId, JSON.stringify(earlier.map(item => typeformScope(item.digest)))).first<{ id: string }>()
         if (running) throw new ValidationError(`Import ${running.id} of this form has not finished. Continue or undo it before bringing in another export.`)
-        return { attempt, earlier }
+        return { attempt, earlier, erased: await erasedSources(this.database, this.actor.workspaceId, input) }
       }
       if (existing.principal_id !== this.actor.operatorId || !['undone', 'rolled_back'].includes((await this.status(existing.id)).state)) return { attempt }
       // An erased person is still in the files. Those files stay undone, so they cannot bring that person back.
@@ -105,7 +105,7 @@ export class FormImports {
     } } }
   }
   private existing(namespace: string, context: D1ImportContext) {
-    return context.storage.database.prepare(`SELECT s.id, CASE WHEN NOT EXISTS(SELECT 1 FROM ik_d1_stream_pages p JOIN ik_jobs j ON j.id=p.job_id WHERE p.stream_id=s.id AND j.state<>'completed') THEN 'completed' ELSE s.state END state,s.principal_id,1 stream FROM ik_d1_streams s WHERE s.destination=? AND s.namespace=? UNION ALL SELECT j.id,j.state,j.principal_id,0 stream FROM ik_jobs j WHERE j.destination=? AND j.namespace=? AND NOT EXISTS(SELECT 1 FROM ik_d1_stream_pages p WHERE p.job_id=j.id) UNION ALL SELECT id,CASE WHEN sealed_revision=revision AND EXISTS(SELECT 1 FROM ik_d1_preparation_receipts r WHERE r.stage_id=ik_d1_staging.id) THEN 'preparing' ELSE 'preparation-interrupted' END,principal_id,2 stream FROM ik_d1_staging WHERE destination=? AND namespace=? LIMIT 1`).bind(this.actor.workspaceId, namespace, this.actor.workspaceId, namespace, this.actor.workspaceId, namespace).first<{ id: string; state: string; principal_id: string; stream: number }>()
+    return context.storage.database.prepare(`SELECT s.id, CASE WHEN NOT EXISTS(SELECT 1 FROM ik_d1_stream_pages p JOIN ik_jobs j ON j.id=p.job_id WHERE p.stream_id=s.id AND j.state<>'completed') THEN 'completed' WHEN s.state='undoing' AND NOT EXISTS(SELECT 1 FROM ik_d1_stream_pages p JOIN ik_jobs j ON j.id=p.job_id WHERE p.stream_id=s.id AND j.state NOT IN ('undone','rolled_back')) THEN 'undone' ELSE s.state END state,s.principal_id,1 stream FROM ik_d1_streams s WHERE s.destination=? AND s.namespace=? UNION ALL SELECT j.id,j.state,j.principal_id,0 stream FROM ik_jobs j WHERE j.destination=? AND j.namespace=? AND NOT EXISTS(SELECT 1 FROM ik_d1_stream_pages p WHERE p.job_id=j.id) UNION ALL SELECT id,CASE WHEN sealed_revision=revision AND EXISTS(SELECT 1 FROM ik_d1_preparation_receipts r WHERE r.stage_id=ik_d1_staging.id) THEN 'preparing' ELSE 'preparation-interrupted' END,principal_id,2 stream FROM ik_d1_staging WHERE destination=? AND namespace=? LIMIT 1`).bind(this.actor.workspaceId, namespace, this.actor.workspaceId, namespace, this.actor.workspaceId, namespace).first<{ id: string; state: string; principal_id: string; stream: number }>()
   }
   private async context(id: string) {
     const row = await this.database.prepare(`SELECT namespace,1 stream,fingerprint,total,operation_key,NULL generation FROM ik_d1_streams WHERE id=? AND destination=? AND principal_id=? UNION ALL SELECT namespace,0 stream,fingerprint,total,operation_key,NULL generation FROM ik_jobs j WHERE id=? AND destination=? AND principal_id=? AND NOT EXISTS(SELECT 1 FROM ik_d1_stream_pages p WHERE p.job_id=j.id) UNION ALL SELECT namespace,2 stream,fingerprint,total,operation_key,generation FROM ik_d1_staging WHERE id=? AND destination=? AND principal_id=? LIMIT 1`).bind(id,this.actor.workspaceId,this.actor.operatorId,id,this.actor.workspaceId,this.actor.operatorId,id,this.actor.workspaceId,this.actor.operatorId).first<{ namespace: string; stream: number; fingerprint: string; total: number; operation_key: string; generation: string }>()

@@ -1,6 +1,7 @@
 import { retireD1ImportCustody, type D1ImportContext, type D1Sql } from '../../../base/import-kit/src/d1/index'
 import { ValidationError } from '../../shared/errors'
 import { restoreCheckpoint } from '../../platform/restore/checkpoint'
+import { dropHeldImportFiles } from './held-files'
 import { importContext } from './service'
 import { ordinaryErasureGuards } from './erasure-decision'
 
@@ -25,6 +26,6 @@ export async function eraseResponseAndImportCustody(database: D1Database, input:
   // any import labelled with exactly one of its identifiers, the erasure journal and the restore checkpoint commit in one batch.
   const { maxBatchBytes: _bounded, ...context } = input.retentionAuthority ?? importContext(database, { id: input.sessionId!, workspaceId: input.workspaceId, operatorId: input.operatorId }, 'response-erasure')
   const values = await responseIdentifiers(database, input.responseId)
-  const result = await retireD1ImportCustody({ target: { kind: 'response', id: input.responseId }, values }, statements, context, [restoreCheckpoint])
-  return result.nativeResults as D1Result<unknown>[]
+  const result = await retireD1ImportCustody({ target: { kind: 'response', id: input.responseId }, values }, [...dropHeldImportFiles, ...statements], context, [restoreCheckpoint])
+  return (result.nativeResults as D1Result<unknown>[]).slice(dropHeldImportFiles.length)
 }

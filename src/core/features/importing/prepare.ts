@@ -27,7 +27,7 @@ import { googleIdentity } from './google-fields'
 import { otherChoiceId } from './choice-response'
 import { importedStructure, responseId, typeformResponseColumn, typeformScope, type EarlierImport } from './typeform-history'
 import { canonicalHash } from '../../../base/import-kit/src/provenance/canonical-hash'
-export function prepareImport(input: ImportInput, workspaceId: string, hashPayload = canonicalHash, history: { earlier?: EarlierImport[]; attempt?: number } = {}) {
+export function prepareImport(input: ImportInput, workspaceId: string, hashPayload = canonicalHash, history: { earlier?: EarlierImport[]; erased?: Set<string>; attempt?: number } = {}) {
   const definitionBytes = Buffer.byteLength(input.definition), csvBytes = Buffer.byteLength(input.csv)
   if (definitionBytes + csvBytes > 8 * 1024 * 1024) throw new ValidationError('Import files exceed the 8 MiB combined upload limit. Nothing was written.')
   const signup = input.source === 'signup-csv'
@@ -116,7 +116,7 @@ export function prepareImport(input: ImportInput, workspaceId: string, hashPaylo
       if (sourceId && !row.errors.length) {
         // People who stopped part way never sent these answers. They are counted, not turned into finished responses.
         if (typeColumn >= 0 && submitColumn >= 0 && !row.cells[submitColumn] && /^(partial|started)$/i.test(row.cells[typeColumn] ?? '')) { unfinished++; continue }
-        if (history.earlier?.some(item => item.recognized.has(sourceId))) { alreadyHere++; continue }
+        if (history.erased?.has(sourceId) || history.earlier?.some(item => item.recognized.has(sourceId))) { alreadyHere++; continue }
         const first = sourceIds.get(sourceId)
         if (first !== undefined) { errors.push({ row: row.row, column: headers[idColumn], message: `This response ID is already on row ${first}. Keep one of the two rows.` }); continue }
         sourceIds.set(sourceId, row.row); names.set(row.row, joins?.returning.get(sourceId) ?? responseId(flowId, sourceId))

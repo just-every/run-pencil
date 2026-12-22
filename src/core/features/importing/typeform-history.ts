@@ -20,6 +20,45 @@ export const importedStructure = (form: ImportForm) => structure(form.title, for
  * `returning` holds those an undo removed: an ID never names a second record, so a returning answer gets a fresh one. */
 export type EarlierImport = { flowId: string; digest: string; title: string; hidden: string[]; structure: Structure; matchable: boolean; recognized: Set<string>; returning: Map<string, string> }
 
+/** What this workspace knows of each source ID in one form: here, erased, or removed by an undo. */
+async function identify(db: D1Database, workspaceId: string, flowId: string, sourceIds: string[]) {
+  const recognized = new Set<string>(), gone = new Set<string>(), returning = new Map<string, string>()
+  let open = sourceIds
+  for (let again = 0; open.length; again++) {
+    const left: string[] = []
+    for (let at = 0; at < open.length; at += 10_000) {
+      const sources = new Map(open.slice(at, at + 10_000).map(id => [responseId(flowId, id, again), id]))
+      // An erased answer stays erased, whether or not its ID is still noted here. Only an undo leaves an ID with neither a response nor an erasure.
+      const known = (await db.prepare('SELECT e.target_id id,EXISTS(SELECT 1 FROM responses r WHERE r.id=e.target_id) present FROM form_import_native_epochs e WHERE e.target_id IN (SELECT value FROM json_each(?))').bind(JSON.stringify([...sources.keys()])).all<{ id: string; present: number }>()).results
+      const identities = new Map([...sources.keys()].map(id => [targetIdentity(workspaceId, 'response', id), id]))
+      const erased = new Set((await db.prepare('SELECT identity FROM ik_d1_erased_targets WHERE destination=? AND identity IN (SELECT value FROM json_each(?))').bind(workspaceId, JSON.stringify([...identities.keys()])).all<{ identity: string }>()).results.map(item => identities.get(item.identity)!))
+      const found = new Set([...known.map(item => item.id), ...erased])
+      for (const id of erased) { recognized.add(sources.get(id)!); gone.add(sources.get(id)!) }
+      for (const item of known) if (!erased.has(item.id)) item.present ? recognized.add(sources.get(item.id)!) : left.push(sources.get(item.id)!)
+      if (again) for (const [id, source] of sources) if (!found.has(id)) returning.set(source, id)
+    }
+    open = left
+  }
+  return { recognized, returning, erased: gone }
+}
+function exportedIds(input: ImportInput) {
+  const rows = csvRows(input.csv), column = typeformResponseColumn(input, rows.next().value?.cells ?? []), ids: string[] = []
+  if (column >= 0) for (const row of rows) if (row.cells[column]) ids.push(row.cells[column])
+  return ids
+}
+/** People erased here before their import was undone. The undo took the form away, so no earlier import names them any more. */
+export async function erasedSources(db: D1Database, workspaceId: string, input: ImportInput): Promise<Set<string>> {
+  const erased = new Set<string>()
+  if ((input.source ?? 'typeform') !== 'typeform' || !input.csv) return erased
+  const scopes = (await db.prepare(`SELECT namespace FROM (SELECT namespace FROM ik_d1_streams WHERE destination=?1 UNION SELECT namespace FROM ik_jobs WHERE destination=?1)
+    WHERE namespace GLOB ?2 AND EXISTS(SELECT 1 FROM ik_d1_erased_targets WHERE destination=?1)`).bind(workspaceId, typeformScope('*')).all<{ namespace: string }>()).results
+  const flows = scopes.map(row => stableId(workspaceId, row.namespace.slice(typeformScope('').length)))
+  const removed = (await db.prepare('SELECT value id FROM json_each(?) WHERE value NOT IN (SELECT id FROM flows)').bind(JSON.stringify(flows)).all<{ id: string }>()).results
+  const ids = removed.length ? exportedIds(input) : []
+  for (const { id } of removed) for (const source of (await identify(db, workspaceId, id, ids)).erased) erased.add(source)
+  return erased
+}
+
 export async function earlierImports(db: D1Database, workspaceId: string, input: ImportInput): Promise<EarlierImport[]> {
   if ((input.source ?? 'typeform') !== 'typeform' || !input.csv) return []
   let fields: unknown
@@ -32,26 +71,9 @@ export async function earlierImports(db: D1Database, workspaceId: string, input:
   const related = new Set((await db.prepare('SELECT DISTINCT s.revision_id id FROM json_each(?) e JOIN json_each(e.value,\'$[1]\') r JOIN flow_steps s ON s.revision_id=json_extract(e.value,\'$[0]\') AND s.stable_id=r.value').bind(JSON.stringify([...stepIds])).all<{ id: string }>()).results.map(row => row.id))
   const found = revisions.filter(row => related.has(row.revisionId))
   if (!found.length) return []
-  const rows = csvRows(input.csv), headers = rows.next().value?.cells ?? [], column = typeformResponseColumn(input, headers), sourceIds: string[] = []
-  if (column >= 0) for (const row of rows) if (row.cells[column]) sourceIds.push(row.cells[column])
+  const sourceIds = exportedIds(input)
   return Promise.all(found.map(async row => {
-    const recognized = new Set<string>(), returning = new Map<string, string>()
-    let open = sourceIds
-    for (let again = 0; open.length; again++) {
-      const left: string[] = []
-      for (let at = 0; at < open.length; at += 10_000) {
-        const sources = new Map(open.slice(at, at + 10_000).map(id => [responseId(row.flowId, id, again), id]))
-        // An erased answer stays erased, whether or not its ID is still noted here. Only an undo leaves an ID with neither a response nor an erasure.
-        const known = (await db.prepare('SELECT e.target_id id,EXISTS(SELECT 1 FROM responses r WHERE r.id=e.target_id) present FROM form_import_native_epochs e WHERE e.target_id IN (SELECT value FROM json_each(?))').bind(JSON.stringify([...sources.keys()])).all<{ id: string; present: number }>()).results
-        const identities = new Map([...sources.keys()].map(id => [targetIdentity(workspaceId, 'response', id), id]))
-        const erased = new Set((await db.prepare('SELECT identity FROM ik_d1_erased_targets WHERE destination=? AND identity IN (SELECT value FROM json_each(?))').bind(workspaceId, JSON.stringify([...identities.keys()])).all<{ identity: string }>()).results.map(item => identities.get(item.identity)!))
-        const found = new Set([...known.map(item => item.id), ...erased])
-        for (const id of erased) recognized.add(sources.get(id)!)
-        for (const item of known) if (!erased.has(item.id)) item.present ? recognized.add(sources.get(item.id)!) : left.push(sources.get(item.id)!)
-        if (again) for (const [id, source] of sources) if (!found.has(id)) returning.set(source, id)
-      }
-      open = left
-    }
+    const { recognized, returning } = await identify(db, workspaceId, row.flowId, sourceIds)
     const steps = (await db.prepare("SELECT s.stable_id id,s.question_type type,s.prompt,s.question_settings_json settings,(SELECT json_group_array(json_object('id',c.stable_id,'label',c.label)) FROM (SELECT * FROM choice_options WHERE step_id=s.id ORDER BY position) c) choices FROM flow_steps s WHERE s.revision_id=? AND s.kind='question'").bind(row.revisionId).all<{ id: string; type: string; prompt: string; settings: string; choices: string }>()).results
     // Imports made before responses were matched by ID stored the row position instead.
     const byRow = await db.prepare('SELECT 1 FROM responses WHERE id=?').bind(responseId(row.flowId, '2')).first()

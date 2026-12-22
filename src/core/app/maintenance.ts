@@ -1,6 +1,7 @@
 import { createPencilServices } from './services'
 import { createScheduledPencilPlatform } from '../platform/runtime'
 import type { WorkerBindings } from './environment'
+import { dropDecidedImportFiles } from '../features/importing/server'
 import { configuredIntegrationPlatform } from '../platform/config/connections'
 
 const batchSize = 1000
@@ -14,6 +15,7 @@ export async function maintainPencil(environment: WorkerBindings, scheduledTime:
   await services.retention.run(now)
   await platform.databaseBinding.prepare('DELETE FROM google_oauth_states WHERE expires_at<=?').bind(now).run()
   await platform.databaseBinding.prepare('DELETE FROM access_challenges WHERE expires_at<=?').bind(now).run()
+  await platform.databaseBinding.batch(dropDecidedImportFiles(now).map(({ sql, params }) => platform.databaseBinding.prepare(sql).bind(...params ?? [])))
   const totals = { expiredRespondentSessions: 0, expiredOperatorSessions: 0, expiredRateWindows: 0, moreWorkMayRemain: false }
   for (let batch = 0; batch < maximumBatches; batch++) {
     const { sessions, saves } = await services.responses.expireSessionBatch(now, batchSize)
