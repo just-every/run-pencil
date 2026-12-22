@@ -40,7 +40,7 @@ const valid = `CASE s.question_type
  WHEN 'number' THEN ${kind} IN ('integer','real') AND abs(${value}) <= 1.7976931348623157e308 AND ${value} >= COALESCE(json_extract(${settings}, '$.min'), -1.7976931348623157e308) AND ${value} <= COALESCE(json_extract(${settings}, '$.max'), 1.7976931348623157e308) AND (json_extract(${settings}, '$.decimalPlaces') IS NULL OR round(${value},json_extract(${settings}, '$.decimalPlaces')) = ${value})
  WHEN 'date' THEN ${kind} = 'text' AND length(${value}) = 10 AND ${value} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND substr(${value},1,4) != '0000' AND date(${value}, '+0 days') = ${value} AND ${value} >= COALESCE(json_extract(${settings}, '$.earliest'), '0001-01-01') AND ${value} <= COALESCE(json_extract(${settings}, '$.latest'), '9999-12-31')
  ELSE 0 END`
-type Aggregate = { stepId: string; nativeToday?: number; answered: number; imported: number; tests: number; invalid: number; average: number; minimum: number; maximum: number; earliest: string; latest: string; promoters: number; detractors: number; satisfied: number; effortTotal: number }
+type Aggregate = { stepId: string; nativeToday?: number; answered: number; imported: number; tests: number; invalid: number; average: number; minimum: number; maximum: number; total: number; earliest: string; latest: string; promoters: number; detractors: number; satisfied: number; effortTotal: number }
 type Bucket = { stepId: string; nativeToday?: number; value: string | number; count: number; average: number; first: number }
 
 export async function aggregateRevision(db: D1Database, selection: { workspaceId: string; flowId: string; filter: LedgerFilter; cutoff: string; includeNativeToday: boolean }, steps: ReportStep[], choices: ReportChoice[]) {
@@ -61,6 +61,7 @@ export async function aggregateRevision(db: D1Database, selection: { workspaceId
       AVG(CASE WHEN s.question_type = 'rating' THEN ${value} END) AS average,
       MIN(CASE WHEN s.question_type = 'number' THEN ${value} END) AS minimum,
       MAX(CASE WHEN s.question_type = 'number' THEN ${value} END) AS maximum,
+      SUM(CASE WHEN s.question_type = 'number' THEN ${value} END) AS total,
       MIN(CASE WHEN s.question_type = 'date' THEN ${value} END) AS earliest,
       MAX(CASE WHEN s.question_type = 'date' THEN ${value} END) AS latest,
       SUM(s.question_type = 'nps' AND ${value} >= 9) AS promoters,
@@ -107,7 +108,7 @@ export async function aggregateRevision(db: D1Database, selection: { workspaceId
       if (type === 'rating') summary = { average: row.average }
       if (type === 'csat') summary = { csat: { satisfied: row.satisfied, answered, percentage: row.satisfied / answered * 100 } }
       if (type === 'ces') summary = { ces: { total: row.effortTotal, answered, mean: row.effortTotal / answered } }
-      if (type === 'number') summary = { minimum: row.minimum, median: median.get(step.id), maximum: row.maximum }
+      if (type === 'number') summary = { minimum: row.minimum, median: median.get(step.id), maximum: row.maximum, total: row.total }
       if (type === 'date') summary = { earliest: row.earliest, latest: row.latest }
       if (type === 'nps') summary = { score: (row.promoters-row.detractors)/answered*100, promoters: row.promoters, detractors: row.detractors, passives: answered-row.promoters-row.detractors }
     }

@@ -36,7 +36,7 @@ export async function proveResponseEdit(f:Awaited<ReturnType<typeof actionsHttp>
  vi.setSystemTime(new Date(Date.now()+2*86400000))
  try {expect((await call(`/api/public/flows/synthetic-pencil-edit/edit?token=${token}`)).status).toBe(404)} finally {vi.useRealTimers()}
  const report=async()=>okay<Array<{id:string;answered:number;summary:{minimum:number;median:number;maximum:number}}>>(await f.call(`/api/app/flows/${created.id}/questions?revisionId=${session.revisionId}`))
- expect((await report()).find(question=>question.id===quantity.id)).toMatchObject({answered:1,summary:{minimum:3,median:3,maximum:3}})
+ expect((await report()).find(question=>question.id===quantity.id)).toMatchObject({answered:1,summary:{minimum:3,median:3,maximum:3,total:3}})
  const analysis=await okay<{id:string;state:string;stale:boolean;staleResponses:number;evidenceCount:number;evidenceCutoff:string}>(await f.call('/api/app/analysis',{flowId:created.id,revisionId:session.revisionId}),201)
  expect(analysis).toMatchObject({state:'insufficient_evidence',stale:false,staleResponses:0,evidenceCount:1})
  const changing=await f.call(`/api/app/responses/${row.id}/versions/download`),changedReader=changing.body!.getReader()
@@ -48,7 +48,7 @@ export async function proveResponseEdit(f:Awaited<ReturnType<typeof actionsHttp>
  await expect(changedReader.read()).rejects.toThrow('response changed')
  const afterAnalysis=await okay<typeof analysis>(await f.call(`/api/app/analysis/${analysis.id}`))
  expect(afterAnalysis).toMatchObject({state:'insufficient_evidence',stale:true,staleResponses:1,evidenceCount:1,evidenceCutoff:analysis.evidenceCutoff})
- expect((await report()).find(question=>question.id===quantity.id)).toMatchObject({answered:1,summary:{minimum:7,median:7,maximum:7}})
+ expect((await report()).find(question=>question.id===quantity.id)).toMatchObject({answered:1,summary:{minimum:7,median:7,maximum:7,total:7}})
  expect(await okay(await f.call(`/api/app/flows/${created.id}/results`))).toMatchObject({completedResponses:1})
  expect(result.version).toBe(2)
  // Ordinary export doors expose one current response, never the retained versions.

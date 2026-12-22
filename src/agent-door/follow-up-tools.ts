@@ -1,5 +1,5 @@
 import type { JsonSchema, JsonSchemaObject, ToolContext, ToolDefinition } from '../base/agent-door/types.ts'
-import { ToolRefusal } from '../base/agent-door/index.ts'
+import { ToolRefusal } from './refusal'
 import type { PencilServices } from '../core/app/services'
 import { followUpMessage } from '../core/features/submissions'
 import { followUpClass } from '../core/features/distribution/follow-up-authority'

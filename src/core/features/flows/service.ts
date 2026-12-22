@@ -63,6 +63,8 @@ function draftConflict(latestVersion: number) {
   return { kind: 'conflict' as const, latestVersion }
 }
 
+export const publicationRefusal = 'This draft cannot be published until every listed issue is resolved.'
+
 export class FlowService {
   constructor(
     private readonly repository: FlowRepository,
@@ -442,7 +444,8 @@ export class FlowService {
   async previewDraft(input: { operatorId?: string; workspaceId: string; flowId: string; answers: Record<string, unknown>; hidden?:Record<string,unknown> }) {
     const { flow, revision, steps, choices, rules } = await this.repository.getWorkspaceDraftSnapshot(input.workspaceId, input.flowId)
     if (!flow || !revision) throw new NotFoundError('The requested flow has no editable draft.')
-    const receipt = { preview: true as const, draftVersion: flow.draftVersion }
+    const answerIssues = Object.keys(input.answers).filter(id => !steps.some(step => step.stableId === id)).map(stepId => ({ stepId, reason: 'This draft has no question with this ID.' }))
+    const receipt = { preview: true as const, draftVersion: flow.draftVersion, answerIssues }
     const byStableId = new Map(steps.map((step) => [step.stableId, step]))
     const first = steps[0]
     if (!first) return { ...receipt, screens: [], complete: false, reason: 'The draft has no first screen.' }
@@ -458,7 +461,11 @@ export class FlowService {
       const condition = visibilityCondition(publicSteps([step])[0])
       const visible = !condition || evaluateCondition(condition,values()).matched
       const answer = input.answers[step.stableId]
-      if (visible && step.kind === 'question' && !isUnanswered(answer) && !answerIssue(publicSteps([step])[0], choices.filter(choice => choice.stepId === step.id).map(choice => choice.stableId), answer)) accepted[step.stableId] = answer
+      if (visible && step.kind === 'question') {
+        const reason = answerIssue(publicSteps([step])[0], choices.filter(choice => choice.stepId === step.id).map(choice => choice.stableId), answer)
+        if (reason) answerIssues.push({ stepId: step.stableId, reason })
+        else if (!isUnanswered(answer)) accepted[step.stableId] = answer
+      }
       const selection = resolveNextStep({ selection: evaluateFlowPolicies(this.policyConfiguration)['flow.branch-selection.v1'], step, rules: rules.filter((rule) => rule.sourceStepStableId === step.stableId), answers: values() })
       screens.push({ stepId: step.stableId, evaluations: selection.evaluations, selectedRuleId: selection.selectedRuleId, nextStepId: selection.nextStepId })
       if (step.kind === 'completion') return { ...receipt, screens, complete: true }
@@ -467,25 +474,37 @@ export class FlowService {
     return { ...receipt, screens, complete: false, reason: current ? 'The draft branch graph cycles.' : 'The selected path does not reach a completion screen.' }
   }
 
-  async publishDraft(input: { operatorId?: string; workspaceId: string; flowId: string; expectedVersion: number; deadlineAt?: string | null; targetCompletedResponses?: number | null }) {
-    const snapshot = await this.requireDraftSnapshot(input.workspaceId, input.flowId)
-    const draft = this.builderDraft(snapshot)
-    if (input.expectedVersion !== draft.flow.draftVersion) return draftConflict(draft.flow.draftVersion)
-    if (draft.flow.status === 'archived') throw new ValidationError('An archived flow cannot be published or reopened. Duplicate it to create a separate draft.')
+  /** Everything that would refuse publication of the current draft, without publishing it. */
+  async publicationIssues(workspaceId: string, flowId: string) {
+    const snapshot = await this.requireDraftSnapshot(workspaceId, flowId)
+    return this.draftIssues(workspaceId, flowId, snapshot, this.builderDraft(snapshot))
+  }
+
+  private async draftIssues(workspaceId: string, flowId: string, snapshot: Awaited<ReturnType<FlowService['requireDraftSnapshot']>>, draft: ReturnType<FlowService['builderDraft']>) {
     const { steps: rawSteps, choices: rawChoices, rules: rawRules } = snapshot
     const issues = validateRevisionGraph(rawSteps, rawChoices, rawRules, evaluateFlowPolicies(this.policyConfiguration)['flow.branch-selection.v1'], formSettings(snapshot.revision.formSettingsJson))
     issues.push(...respondentTextPublicationIssues(draft.formSettings.text))
     issues.push(...marketingPublicationIssues(draft.formSettings.marketing,draft.steps))
     for(const rule of draft.formSettings.answerAlerts??[]) {
-      if(!await this.repository.validAlertRecipients(input.workspaceId,rule.recipientIds))issues.push({stepId:`alert:${rule.id}`,reason:`${rule.name}: choose active operators in this workspace.`})
-      if(!await this.repository.validAlertChatTargets(input.workspaceId,input.flowId,rule.chatPlatforms??[]))issues.push({stepId:`alert:${rule.id}`,reason:`${rule.name}: choose connected chat targets for this form. Reconnect paused targets first.`})
+      if(!await this.repository.validAlertRecipients(workspaceId,rule.recipientIds))issues.push({stepId:`alert:${rule.id}`,reason:`${rule.name}: choose active operators in this workspace.`})
+      if(!await this.repository.validAlertChatTargets(workspaceId,flowId,rule.chatPlatforms??[]))issues.push({stepId:`alert:${rule.id}`,reason:`${rule.name}: choose connected chat targets for this form. Reconnect paused targets first.`})
     }
     issues.push(...answerAlertPublicationIssues(draft.formSettings.answerAlerts,draft))
     issues.push(...confirmationPublicationIssues(draft.formSettings.confirmation,draft))
     issues.push(...prefillPublicationIssues(draft.formSettings.prefill ?? [],draft.steps))
     issues.push(...hiddenPublicationIssues(formSettings(snapshot.revision.formSettingsJson)))
     issues.push(...linkPreviewPublicationIssues(draft.formSettings))
-    if (issues.length > 0) throw new ValidationError('This draft cannot be published until every listed issue is resolved.', issues)
+    return issues
+  }
+
+  async publishDraft(input: { operatorId?: string; workspaceId: string; flowId: string; expectedVersion: number; deadlineAt?: string | null; targetCompletedResponses?: number | null }) {
+    const snapshot = await this.requireDraftSnapshot(input.workspaceId, input.flowId)
+    const draft = this.builderDraft(snapshot)
+    if (input.expectedVersion !== draft.flow.draftVersion) return draftConflict(draft.flow.draftVersion)
+    if (draft.flow.status === 'archived') throw new ValidationError('An archived flow cannot be published or reopened. Duplicate it to create a separate draft.')
+    const { steps: rawSteps, choices: rawChoices, rules: rawRules } = snapshot
+    const issues = await this.draftIssues(input.workspaceId, input.flowId, snapshot, draft)
+    if (issues.length > 0) throw new ValidationError(publicationRefusal, issues)
     if (input.targetCompletedResponses !== undefined && input.targetCompletedResponses !== null && (!Number.isInteger(input.targetCompletedResponses) || input.targetCompletedResponses <= 0)) throw new ValidationError('A completion target must be a positive whole number.')
     if (input.deadlineAt && Number.isNaN(Date.parse(input.deadlineAt))) throw new ValidationError('A revision deadline must be an ISO timestamp.')
     const now = new Date().toISOString()

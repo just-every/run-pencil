@@ -10,13 +10,15 @@ import { queueTools } from './queue-tools'
 import { resumeTools } from './resume-tools'
 import { followUpTools } from './follow-up-tools'
 import { audienceRead, inviteWrite, audience, inviteContact, scopedJob } from './audience-tools'
-import { ToolRefusal, type ClassId } from '../base/agent-door/index.ts'
+import { ToolRefusal } from './refusal'
+import type { ClassId } from '../base/agent-door/index.ts'
 import type { ClassAndFacts, JsonSchema, JsonSchemaObject, ResourceDefinition, ToolContext, ToolDefinition } from '../base/agent-door/types.ts'
 import type { PencilServices } from '../core/app/services'
-import { PencilError } from '../core/shared/errors'
+import { PencilError, ValidationError } from '../core/shared/errors'
 import { questionTypes } from '../core/shared/questionKinds'
 import { flowTemplates } from '../core/features/flows/templates'
-import { paymentLimits, paymentStateLabels, supportCodePattern, type PaymentSettings } from '../core/shared/payments'
+import { formatUsd, paymentLimits, paymentSettings, paymentStateLabels, supportCodePattern, type PaymentSettings } from '../core/shared/payments'
+import { publicationRefusal } from '../core/features/flows'
 import { formLimits } from '../core/shared/formLimits'
 import { testResponseAnswers } from '../core/features/responses/test-response-input'
 import { conditionShape } from '../core/shared/conditionValidation'
@@ -99,11 +101,13 @@ const payment = {
     promotionCodes: { type: 'boolean' }, couponId: text(200, 1), receipts: { type: 'boolean' },
   } satisfies Record<keyof PaymentSettings, JsonSchema>, ['products', 'options', 'minimum', 'maximum']),
 }
+// The same text on add_step and update_step: every setting an agent would otherwise have to guess.
+const settingsHelp = 'Settings by questionType. consent: statement (required, the exact wording) and optional purpose. Purpose feedback_follow_up on an optional question lets an agent request one follow-up email, only to someone who answered through an email invitation, never through the public link. number: min, max, decimalPlaces (0 for whole numbers). date: earliest, latest (YYYY-MM-DD). multiple_choice: minSelections, maxSelections. rating: min (0 or 1), max, lowLabel, middleLabel, highLabel. nps: lowLabel, highLabel. Other types need none.'
 const step = {
   ...object({
     kind: { enum: ['welcome', 'question', 'payment', 'completion'] }, questionType, prompt: text(1000),
     helperText: nullable(text(1000)), required: { type: 'boolean' }, nextStepId: nullable(id),
-    questionSettings: nullable({ type: 'object', properties: { payment }, additionalProperties: true }),
+    questionSettings: { anyOf: [{ type: 'object', properties: { payment }, additionalProperties: true }, { type: 'null' }], description: settingsHelp },
     choices: { type: 'array', maxItems: formLimits.questions.dropdownChoices, items: newChoice },
   }, ['kind', 'questionType', 'prompt']),
   description: 'On a blank draft add these examples in order, one call per step. Keep required consent on every purchase path. A payment needs questionType null and only payment in questionSettings to publish. It must lead directly to completion. Adding before an existing completion preserves earlier routes, so check nextStepId and preview.',
@@ -119,7 +123,7 @@ const step = {
 }
 const rule = object({ id, sourceStepId: id,
   predicateKind: { enum: ['equals', 'greater_than', 'greater_than_or_equal', 'less_than', 'less_than_or_equal', 'any_of', 'all_of'] },
-  expectedValue: true, condition: nullable({ type: 'object', additionalProperties: true }), destinationStepId: id,
+  expectedValue: { description: 'Choice ID from read.choices for single_choice and dropdown, an array of choice IDs with any_of or all_of for multiple_choice, true or false for yes_no and consent, otherwise a number or a YYYY-MM-DD date. Without a matching rule people follow nextStepId.' }, condition: nullable({ type: 'object', additionalProperties: true }), destinationStepId: id,
   position: { type: 'integer', minimum: 0 },
 }, ['sourceStepId', 'predicateKind', 'expectedValue', 'destinationStepId', 'position'])
 const resultObject: JsonSchema = { type: 'object', additionalProperties: true }
@@ -141,7 +145,7 @@ async function native<T>(call: () => Promise<T>): Promise<T> {
     if (result && typeof result === 'object' && 'kind' in result && result.kind === 'conflict') throw new ToolRefusal('conflict', 'The native draft changed.', { latestVersion: (result as { latestVersion?: number }).latestVersion })
     return result
   } catch (error) {
-    if (error instanceof PencilError) throw new ToolRefusal(error.code, error.message)
+    if (error instanceof PencilError) throw new ToolRefusal(error.code, error.message, error instanceof ValidationError && error.details ? { issues: error.details } : {})
     throw error
   }
 }
@@ -164,7 +168,8 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
   }
   type Spec = {
     verb: string; scope?: string; title: string; description: string; clauses: string[]; inputSchema: JsonSchemaObject; readOnly?: boolean
-    outputSchema?: JsonSchema; classes?: ClassId[]; classification?: (args: Args, ctx: ToolContext) => Promise<ClassAndFacts[]>
+    outputSchema?: JsonSchema; classes?: ClassId[]; classification?: (args: Args, ctx: ToolContext, completed?: boolean) => Promise<ClassAndFacts[]>
+    details?: (args: Args, ctx: ToolContext) => Promise<string[]>
     revision?: 'draft' | 'lifecycle' | 'published'; creates?: boolean
     run: (args: Args, flows: NativeFlows, person: Operator, ctx: ToolContext) => Promise<unknown>
   }
@@ -183,7 +188,7 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
           throw new ToolRefusal('NOT_FOUND', 'The requested draft step does not exist.')
         }
       }
-      return spec.classification ? spec.classification(args, ctx) : standard()
+      return spec.classification ? spec.classification(args, ctx, Boolean(completed)) : standard()
     },
     ...(!spec.readOnly ? { summary: async (args: Args, ctx: ToolContext) => {
       const record = typeof args.flowId === 'string' ? await draft(services, resolve, ctx.person.id, args.flowId) : null
@@ -207,6 +212,7 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
       }
       if ('deadlineAt' in args) items.push(`Deadline: ${String(args.deadlineAt ?? 'none')}`)
       if ('targetCompletedResponses' in args) items.push(`Completion target: ${String(args.targetCompletedResponses ?? 'none')}`)
+      if (spec.details) items.push(...await spec.details(args, ctx))
       return { target: { ...(target ? { id: target.id } : {}), name: target?.title ?? String(args.title ?? spec.title) }, items }
     } } : {}),
     ...(spec.revision ? {
@@ -321,7 +327,7 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
     make({ verb: 'duplicate', title: 'Duplicate a form', description: 'Copy native draft structure and settings to an unlinked draft without responses, audience, actions or delivery history.', clauses: ['FLOW-011'], inputSchema: object({ flowId: id, title: text(200, 1), slug: { type: 'string', maxLength: 120, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' } }), creates: true, revision: 'draft',
       outputSchema: object({ id, title: text(200), slug: text(120) }),
       run: async (args, flows, person) => flows.duplicateFlow(nativeInput(args, person) as unknown as Parameters<NativeFlows['duplicateFlow']>[0]) }),
-    make({ verb: 'update_step', title: 'Save a draft question', description: 'Save content, choices and paths in one native version-guarded builder transaction. Editing an open form changes its draft only.', clauses: ['FLOW-002', 'FLOW-003', 'FLOW-004', 'FLOW-009', 'FLOW-015'], inputSchema: object({ ...flowStepVersion, prompt: text(1000, 1), required: { type: 'boolean' }, helperText: nullable(text(1000)), nextStepId: nullable(id), questionSettings: nullable({ type: 'object', additionalProperties: true }), questionType, choices: { type: 'array', items: choice, maxItems: formLimits.questions.dropdownChoices }, rules: { type: 'array', items: rule, maxItems: 100 } }, ['flowId', 'stepId', 'expectedVersion', 'prompt', 'required']), revision: 'draft',
+    make({ verb: 'update_step', title: 'Save a draft question', description: 'Save content, choices and paths in one native version-guarded builder transaction. Editing an open form changes its draft only.', clauses: ['FLOW-002', 'FLOW-003', 'FLOW-004', 'FLOW-009', 'FLOW-015'], inputSchema: object({ ...flowStepVersion, prompt: text(1000, 1), required: { type: 'boolean' }, helperText: nullable(text(1000)), nextStepId: nullable(id), questionSettings: { anyOf: [{ type: 'object', additionalProperties: true }, { type: 'null' }], description: settingsHelp }, questionType, choices: { type: 'array', items: choice, maxItems: formLimits.questions.dropdownChoices }, rules: { type: 'array', items: rule, maxItems: 100 } }, ['flowId', 'stepId', 'expectedVersion', 'prompt', 'required']), revision: 'draft',
       run: async (args, flows, person) => flows.updateBuilderDraft(nativeInput(args, person) as unknown as Parameters<NativeFlows['updateBuilderDraft']>[0]) }),
     make({ verb: 'add_step', title: 'Add a draft step', description: 'Add a native draft question, welcome, payment or completion screen. For an existing fixed offer use step.questionSettings.payment (USD cents). See step.examples for required consent, payment and completion. Use flow.draftVersion for expectedVersion and expected_revision. Preview before separately authorized publication. Checkout requires owner Stripe setup. This write never contacts a provider or charges anyone.', clauses: ['FLOW-002', 'FLOW-003', 'FLOW-004', 'FLOW-015', 'PAY-001'], inputSchema: object({ ...flowVersion, step }), revision: 'draft',
       run: async (args, flows, person) => flows.addDraftStep(nativeInput(args, person) as unknown as Parameters<NativeFlows['addDraftStep']>[0]) }),
@@ -333,9 +339,32 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
       run: async (args, flows, person) => flows.reorderDraftSteps(nativeInput(args, person) as unknown as Parameters<NativeFlows['reorderDraftSteps']>[0]) }),
     make({ verb: 'replace_rules', title: 'Save draft branching', description: 'Replace native draft branch rules with server-validated references and predicates.', clauses: ['FLOW-004', 'FLOW-005', 'FLOW-012'], inputSchema: object({ ...flowVersion, rules: { type: 'array', items: rule, maxItems: 100 } }), revision: 'draft',
       run: async (args, flows, person) => flows.replaceDraftBranchRules(nativeInput(args, person) as unknown as Parameters<NativeFlows['replaceDraftBranchRules']>[0]) }),
-    make({ verb: 'preview', title: 'Preview a draft path', description: 'Run the native draft graph against test answers without responding, publishing, sending or changing counts.', clauses: ['FLOW-005', 'FLOW-007'], inputSchema: object({ flowId: id, answers: { type: 'object', additionalProperties: true }, hidden: { type: 'object', additionalProperties: true } }, ['flowId', 'answers']), readOnly: true,
-      run: async (args, flows, person) => flows.previewDraft(nativeInput(args, person) as unknown as Parameters<NativeFlows['previewDraft']>[0]) }),
-    make({ verb: 'publish', title: 'Publish a form revision', description: 'With owner authority, validate the reviewed draft and open it to the public at /f/{flow.slug}. Use the previewed draftVersion for expectedVersion and expected_revision. Wait for any required approval, then check status and currentPublishedRevisionId via pencil.flows.read. Publication does not collect payment.', clauses: ['FLOW-001', 'FLOW-006', 'FLOW-008', 'FLOW-009', 'FLOW-012', 'FLOW-013', 'FLOW-014', 'FLOW-016'], inputSchema: object({ ...flowVersion, deadlineAt: nullable({ type: 'string', format: 'date-time' }), targetCompletedResponses: nullable({ type: 'integer', minimum: 1 }) }, ['flowId', 'expectedVersion']), revision: 'draft', classes: ['external', 'live'], classification: async () => published(),
+    make({ verb: 'preview', title: 'Preview a draft path', description: 'Run the native draft graph against test answers without responding, publishing, sending or changing counts. Key answers by question ID: a choice ID from read.choices (an array for multiple_choice), a number, true or false, text, or {given, family} for full_name. answerIssues lists answers the path ignored or still needs, so an empty list means a respondent could finish it. publishIssues lists everything that would refuse publication. checkout is null without a payment step, otherwise not_connected (buyers are refused until the owner connects Stripe in Settings, Payments), test or live.', clauses: ['FLOW-005', 'FLOW-007'], inputSchema: object({ flowId: id, answers: { type: 'object', additionalProperties: true }, hidden: { type: 'object', additionalProperties: true } }, ['flowId', 'answers']), readOnly: true,
+      run: async (args, flows, person) => {
+        const input = nativeInput(args, person) as unknown as Parameters<NativeFlows['previewDraft']>[0]
+        const { steps } = await flows.getBuilderDraft(person.workspaceId, input.flowId)
+        const [preview, publishIssues, stripe] = await Promise.all([flows.previewDraft(input), flows.publicationIssues(person.workspaceId, input.flowId), services.connections.paymentStatus()])
+        return { ...preview, publishIssues, checkout: steps.some(item => item.kind === 'payment') ? stripe.mode ?? 'not_connected' : null }
+      } }),
+    make({ verb: 'publish', title: 'Publish a form revision', description: 'With owner authority, validate the reviewed draft and open it to the public at /f/{flow.slug}. Use the previewed draftVersion for expectedVersion and expected_revision. Wait for any required approval, then check status and currentPublishedRevisionId via pencil.flows.read. Publication does not collect payment.', clauses: ['FLOW-001', 'FLOW-006', 'FLOW-008', 'FLOW-009', 'FLOW-012', 'FLOW-013', 'FLOW-014', 'FLOW-016'], inputSchema: object({ ...flowVersion, deadlineAt: nullable({ type: 'string', format: 'date-time' }), targetCompletedResponses: nullable({ type: 'integer', minimum: 1 }) }, ['flowId', 'expectedVersion']), revision: 'draft', classes: ['external', 'live'],
+      // Refuse a draft that cannot be published before asking a person to approve it.
+      classification: async (args, ctx, completed) => {
+        if (!completed) {
+          const { workspaceId } = await operator(resolve, ctx.person.id)
+          const issues = await native(() => services.flows.publicationIssues(workspaceId, String(args.flowId)))
+          if (issues.length) throw new ToolRefusal('VALIDATION_ERROR', publicationRefusal, { issues })
+        }
+        return published()
+      },
+      details: async (args, ctx) => {
+        const { flow, steps } = await draft(services, resolve, ctx.person.id, String(args.flowId))
+        const charge = paymentSettings(steps.find(item => item.kind === 'payment') ?? { kind: 'question', questionSettings: null })
+        const { minimum, maximum } = charge ?? {}
+        const questions = steps.filter(item => item.kind === 'question')
+        return [`Opens to anyone at /f/${flow.slug}`, ...questions.slice(0, 20).map(item => `Asks: ${item.prompt}`),
+          ...(questions.length > 20 ? [`Asks ${questions.length - 20} more questions`] : []),
+          ...(charge ? [`Takes payment through Stripe: ${formatUsd(minimum!)}${maximum === minimum ? '' : ` to ${formatUsd(maximum!)}`}. Buyers are refused while Stripe is not connected in Settings, Payments.`] : [])]
+      },
       run: async (args, flows, person) => flows.publishDraft(nativeInput(args, person) as unknown as Parameters<NativeFlows['publishDraft']>[0]) }),
     make({ verb: 'close', title: 'Close form admissions', description: 'Close native published admission immediately while preserving existing responses.', clauses: ['FLOW-001', 'FLOW-010', 'FLOW-018'], inputSchema: object({ flowId: id }), revision: 'lifecycle', classes: ['live'], classification: async () => live(),
       run: async (args, flows, person) => { await flows.closeFlow(person.workspaceId, String(args.flowId), person.id); return { id: args.flowId, status: 'closed' } } }),

@@ -2,7 +2,7 @@ import { createHmac, randomUUID, webcrypto } from 'node:crypto'
 import { expect } from 'vitest'
 import { contract } from '../src/test/contract'
 import { emittedWorker } from './helpers/emitted-worker.mjs'
-import { createProtocol, errorCode } from '../src/base/agent-door/conformance/protocol.mjs'
+import { createProtocol, errorCode, ERROR } from '../src/base/agent-door/conformance/protocol.mjs'
 import { accessToken, heldPolicy, seconds, signJws } from '../src/base/agent-door/conformance/crypto.mjs'
 import surface from '../agent-surface.json'
 import manifest from '../seed.json'
@@ -118,6 +118,8 @@ contract(['PAY-001', 'FLOW-006'], 'a discovered fixed offer reaches the approved
     const preview = await call('preview', { flowId, answers: { [ids[0]]: true } })
     expect(preview).toMatchObject({ draftVersion: last.draftVersion, preview: true, complete: true })
     expect(preview.screens.map(screen => screen.stepId)).toEqual(ids)
+    expect(preview).toMatchObject({ answerIssues: [], publishIssues: [], checkout: 'not_connected' })
+    expect((await call('preview', { flowId, answers: {} })).answerIssues).toMatchObject([{ stepId: ids[0] }])
 
     const publish = flowName('publish')
     const pending = await door.tool(publish, versioned(preview.draftVersion))
@@ -187,9 +189,18 @@ contract(['PAY-001', 'FLOW-006'], 'a discovered fixed offer reaches the approved
     const changed = await read()
     const invalid = await call('update_step', { ...versioned(changed.flow.draftVersion), stepId: ids[1], required: false,
       prompt: offer.prompt, questionSettings: { payment: { ...payment, minimum: 2000, maximum: 2000 } } })
+    // No person is asked to approve it: the agent gets the step and the reason straight away.
+    const issues = [{ stepId: ids[1], reason: expect.stringMatching(/\S/) }]
+    expect((await call('preview', { flowId, answers: {} })).publishIssues).toMatchObject(issues)
+    const waiting = async () => (await door.personJson('/agents/api/approvals')).approvals.filter(item => item.state === 'pending')
     const refused = await door.tool(publish, versioned(invalid.draftVersion))
-    expect(refused.result?.resultType).toBe('input_required')
-    expect((await door.decideApproval(refused)).body.approval).toMatchObject({ state: 'refused', code: 'VALIDATION_ERROR' })
+    expect(errorCode(refused)).toBe('VALIDATION_ERROR')
+    expect(refused.result._meta[ERROR]).toMatchObject({ message: expect.stringMatching(/\S/), issues })
+    expect(await waiting()).toEqual([])
+    const byOwner = await door.personRequest('/api/app/flows/' + flowId + '/publish', { method: 'POST',
+      body: JSON.stringify({ expectedVersion: invalid.draftVersion }) })
+    expect(byOwner.status).toBe(400)
+    expect(await byOwner.json()).toMatchObject({ error: 'VALIDATION_ERROR', details: issues })
     expect((await read()).flow.currentPublishedRevisionId).toBe(revisionId)
     const close = await door.tool(flowName('close'), { flowId, expected_revision: invalid.draftVersion + ':open', idempotency_key: randomUUID() })
     expect(close.result?.resultType).toBe('input_required')

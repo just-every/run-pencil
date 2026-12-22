@@ -1,5 +1,5 @@
 import type { Recipient } from '../core/features/distribution/invitation-jobs'
-import { ToolRefusal } from '../base/agent-door/index.ts'
+import { ToolRefusal } from './refusal'
 import type { JsonSchema, JsonSchemaObject, ToolContext } from '../base/agent-door/types.ts'
 import type { PencilServices } from '../core/app/services'
 

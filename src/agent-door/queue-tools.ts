@@ -1,4 +1,5 @@
-import { ToolRefusal, type JsonSchema, type JsonSchemaObject, type ToolContext, type ToolDefinition } from '../base/agent-door/index.ts'
+import { ToolRefusal } from './refusal'
+import type { JsonSchema, JsonSchemaObject, ToolContext, ToolDefinition } from '../base/agent-door/index.ts'
 import { followUpRuleSchema, type FollowUpRule } from '../core/features/submissions/follow-up-model'
 import { saveFollowUpRule } from '../core/features/submissions/follow-ups'
 import { followUpAssignment, followUpQueue, requireSubmissionFlow, type QueueQuery } from '../core/features/submissions/read'

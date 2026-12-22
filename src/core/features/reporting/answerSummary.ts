@@ -4,7 +4,7 @@ import { retainedContactAnswer, isContactType } from './contactReports'
 
 export type SummaryType = 'short_text' | 'long_text' | 'email' | 'single_choice' | 'multiple_choice' | 'dropdown' | 'rating' | 'nps' | 'csat' | 'ces' | 'emoji_rating' | 'thumbs_rating' | 'phone' | 'postal_address' | 'full_name' | 'url' | 'currency' | 'number' | 'date' | 'yes_no' | 'consent' | 'priority' | 'matrix'
 export type AnswerSummary = {
-  average?: number; minimum?: number; median?: number; maximum?: number
+  average?: number; minimum?: number; median?: number; maximum?: number; total?: number
   earliest?: string; latest?: string; score?: number
   promoters?: number; passives?: number; detractors?: number
   csat?: { satisfied: number; answered: number; percentage: number }
@@ -54,7 +54,7 @@ export function summarizeAnswers(type: string | null, values: unknown[], choices
     }
     if (type === 'rating') return { average: values.reduce((sum, value) => sum + value, 0) / values.length }
     const middle = Math.floor(sorted.length / 2)
-    return { minimum: sorted[0], maximum: sorted.at(-1), median: sorted.length % 2 ? sorted[middle] : finiteMidpoint(sorted[middle - 1], sorted[middle]) }
+    return { minimum: sorted[0], maximum: sorted.at(-1), median: sorted.length % 2 ? sorted[middle] : finiteMidpoint(sorted[middle - 1], sorted[middle]), total: values.reduce((sum, value) => sum + value, 0) }
   }
   if (type === 'date') {
     if (!values.every((value): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value)) throw new Error('Invalid stored calendar date')

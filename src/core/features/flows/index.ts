@@ -3,5 +3,5 @@ export { branchMatches, questionSettings, resolveNextStep, validateRevisionGraph
 export { publicSteps, publicChoices, publicRules } from './serialization'
 export { flowTemplates, starterTemplateIds, templatePreview, type FlowTemplateId } from './templates'
 export { TeamTemplates } from './team-templates'
-export type { FlowService } from './service'
+export { publicationRefusal, type FlowService } from './service'
 export { identityContext, identitySessionToken, readIdentityLink, type IdentityInput } from './identity-link'

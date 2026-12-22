@@ -80,7 +80,9 @@ export async function responseContext(db: D1Database, secret: string, access: Ac
       FROM response_answers a WHERE a.response_id IN (${page}) AND a.step_id IN (SELECT s.stable_id ${questions})`)
       .bind(...params, limit, ...fields),
   ])
-  if (steps.results.length !== questionIds.length || (responseId && !rows.results.length)) {
+  const unreadable = questionIds.filter(id => !(steps.results as Question[]).some(step => step.id === id))
+  if (unreadable.length) throw new NotFoundError(`Leave out ${unreadable.join(', ')}. Only choice, yes/no, score and text questions without prefill, and feedback_follow_up consent, on this publication can be read together.`)
+  if (responseId && !rows.results.length) {
     throw new NotFoundError('Choose available questions and a released response on this publication.')
   }
   // Check the whole selection after reading the page. A swap can preserve

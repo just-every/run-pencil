@@ -1033,7 +1033,7 @@
       "executable": false
     },
     "docs/guide/agents.md": {
-      "sha256": "b87fcfcd7f02f28d25042ad4c5e2cf0529c874ae65f091fe4a89d5480f265bbf",
+      "sha256": "e1432d3f49653f418a96b6f11b8311db020a02469e69e324bd624328abdbec75",
       "executable": false
     },
     "docs/guide/analysis.md": {
@@ -2765,15 +2765,15 @@
       "executable": false
     },
     "src/agent-door/audience-tools.ts": {
-      "sha256": "457f51e03638028cdc0b5e8a36bd7254fb694a6a1fbaba9c35ead30ea61a8f07",
+      "sha256": "2c08878fa52f839a85519e0b88eabf44c4f4e874cafc06c7a34376ac5fe616d4",
       "executable": false
     },
     "src/agent-door/flow-tools.ts": {
-      "sha256": "8a5e36e08fb1f00373bef8f0564dd715994147fd768fdae0d593057961a6a0b4",
+      "sha256": "1f56641437d154299f7111b885f071e14461f63c14146cb5284c7d470ce6cac3",
       "executable": false
     },
     "src/agent-door/follow-up-tools.ts": {
-      "sha256": "b8c7d89ca2030ba0c54cb4bdedf9fea7c812c68b5fdcab51bf04f33cd7d939e3",
+      "sha256": "f0f9038231d0547bf2a71b4e6018120c0fe24d6f85da17f8666dec985d761bd7",
       "executable": false
     },
     "src/agent-door/index.ts": {
@@ -2797,7 +2797,11 @@
       "executable": false
     },
     "src/agent-door/queue-tools.ts": {
-      "sha256": "186c4d353a23da71157637765049c2902ac0d918b4e5a839292a3e4ee8285c72",
+      "sha256": "10a4767d8264a3b644fbbbd01677bacca58daba50b77cca55eac6a22c2d8174f",
+      "executable": false
+    },
+    "src/agent-door/refusal.ts": {
+      "sha256": "4f22b55cc188d9660c7b593e2ba5f8ca127910f1d4d6ee30c99ea4ae5d569154",
       "executable": false
     },
     "src/agent-door/report-session.ts": {
@@ -2809,7 +2813,7 @@
       "executable": false
     },
     "src/agent-door/resume-tools.ts": {
-      "sha256": "7d700bf210843d6d9ce5a381ff73ebe7799cc416c57643631263611d82d83f71",
+      "sha256": "e375e8707892f929db7aaf9b38c708650fb6c2e39632a93c716d9fa9dbc6f568",
       "executable": false
     },
     "src/agent-door/trust.ts": {
@@ -6245,7 +6249,7 @@
       "executable": false
     },
     "src/core/features/flows/index.ts": {
-      "sha256": "c973fd0ac81e05e6e32cec498bfa7ece12088fb327f431679722002adcfcae79",
+      "sha256": "d51fbd22074b29183959dfe49543a68f75ea27c04e842f88a167657215ee35eb",
       "executable": false
     },
     "src/core/features/flows/ordered-answer-domain.ts": {
@@ -6293,7 +6297,7 @@
       "executable": false
     },
     "src/core/features/flows/service.ts": {
-      "sha256": "e7765331f267600d52b0f5fda9406c6a15c89d5aa0621c795a01e942af9dc2a4",
+      "sha256": "77e43ee22ff6c95812262e5d80b63326ff839455bfb286ebceaaf1d8efb35ae3",
       "executable": false
     },
     "src/core/features/flows/structure.ts": {
@@ -7309,7 +7313,7 @@
       "executable": false
     },
     "src/core/features/reporting/aggregate.ts": {
-      "sha256": "09b5e4f81e3645616965e609bc1e8a14507727c91942d97e03d67d79c59e02b7",
+      "sha256": "b0802829185ce82419a18bc24f0ec25820c4dd42bbcad9e180514928ac8a92c8",
       "executable": false
     },
     "src/core/features/reporting/answerColumns.ts": {
@@ -7321,7 +7325,7 @@
       "executable": false
     },
     "src/core/features/reporting/answerSummary.ts": {
-      "sha256": "72c84ce660d44e5008824cdecf0df4e05538431fc575429ad0ad974e6ced331b",
+      "sha256": "c6585f6494dcffccc8db61b2fcc06c67a971e72158625d0296de21bad5511fc9",
       "executable": false
     },
     "src/core/features/reporting/choiceValidity.ts": {
@@ -7413,7 +7417,7 @@
       "executable": false
     },
     "src/core/features/reporting/response-context.ts": {
-      "sha256": "d291139cb464f1e630ac841ba0f81fb24a70dfda6520fdec18eeac0067a47ea5",
+      "sha256": "94cab53e1002ba39a4f815ceb4b87054e2fd8616c40e164af3a0194d1260b8d7",
       "executable": false
     },
     "src/core/features/reporting/retainedAnswer.ts": {
@@ -9501,7 +9505,7 @@
       "executable": false
     },
     "tests/fixed-offer.emitted.test.ts": {
-      "sha256": "40e91cf8170caf83d5b2406c08be3830930e3cb20d1418d33d00b34a0d0e9270",
+      "sha256": "643762fc578e5792db7660304a420e96e04743e3905dcee71331edcc810ca613",
       "executable": false
     },
     "tests/fixtures/completion-redirects.ts": {
@@ -10209,7 +10213,7 @@
       "executable": false
     },
     "tests/runtime/response-edit-proof.ts": {
-      "sha256": "7c07c0e9359c2dffdbc706c0d69e8db6a37a2396ab2e6bffa32983355cc82754",
+      "sha256": "a39ab387a45579adf95f7b8e19472f8df59c68e897e4de59ef5028d2f3b341fd",
       "executable": false
     },
     "tests/runtime/response-paid-edit-proof.ts": {
