@@ -1,5 +1,21 @@
 # Release notes
 
+## 0.7.40 — 2026-12-22
+
+A form no longer tells the person filling it in something untrue about who they are. Forms that are already published change by themselves when you update: nothing needs publishing again.
+
+What people now read on a public link: when a form asks for an email address, name, phone number, postal or web address, contact details or an account or reference number, the first line says who sees it, for example “The team at Acme can see your answers, including any email address you give.”, and no longer says anonymous. A payment form says that the details given to Stripe identify the person. A form with a plain-purpose hidden field says that values in the link may be kept. “Your response is anonymous.” stays where nothing asked says who answered. Invitations, identified links and verified access read as before.
+
+Under “How your answers are used”, refunds, payment and test mode appear only on a payment form, and invitation and reminder facts only for an invited person. That a company agent can read written answers stays.
+
+Also: the edit page of an invited response no longer calls it anonymous; a form no longer offers a public-link visitor a confirmation at an invitation address they do not have; and Results says “Not linked to a contact” where it said “Anonymous response”.
+
+Limits: email, phone, full name, address and website questions always count, on every path. Short text, long text and number questions count by the English words in their prompt, helper text or page heading, and a choice list only when it asks for the person’s own name. The test leans towards leaving “anonymous” out, so a question about, say, an email newsletter also removes it. A request for details made only on the welcome screen, or in another language, is not noticed. The note promises no reply and gives no purpose: write that in the question’s helper text or the welcome screen (agents: helperText).
+
+Switch the Worker and client together on the same stores. No migration, no new scope and no agent tool change. Then read the first screen of each open form. To say what the details are for, add helper text and publish.
+
+For undo, restore the v0.7.39 Worker and client on the same stores. Nothing else needs to run, and forms read as they did before, including “anonymous” where that is not true.
+
 ## 0.7.39 — 2026-12-22
 
 Before you update, decide what is waiting on /agents, or expect the agent to ask again. The update ends every request that is still waiting. Nothing runs from it, the page says the update ended it, and asking again works.

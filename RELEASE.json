@@ -1,44 +1,18 @@
 {
-  "version": "0.7.39",
-  "previousVersion": "0.7.38",
+  "version": "0.7.40",
+  "previousVersion": "0.7.39",
   "date": "2026-12-22",
   "contractChanges": {
-    "NOTIFY-002": {
+    "RESP-005": {
       "change": "changed",
-      "summary": "An agent can choose, read and change mail for the person it acts for, and publishing again starts none.",
-      "was": "Publication started its publisher on Immediately when no setting existed, and an agent could neither say so nor choose or change it.",
-      "now": "An agent can choose, read and change this setting for the person it acts for and nobody else. Publication never replaces a setting that exists, and an agent publishing a published form again starts no mail unless asked."
-    },
-    "BASE-AGENT-004": {
-      "change": "changed",
-      "summary": "Access tokens may last up to 24 hours, and a waiting request no longer depends on the token that asked.",
-      "was": "Access tokens had a lifetime of 15 minutes or less, 5 by default.",
-      "now": "Access tokens last 24 hours or less. Stop, unpairing and revocation refuse a live token on its next request, a newer policy ends a token older than it that lasts over 15 minutes, and a request that waits for a person does not depend on the token that asked.",
-      "migrationIds": [
-        "0093_agent_saved_authority.sql"
-      ]
+      "summary": "A public link is called anonymous only when nothing on the form says who answered.",
+      "was": "Every public link in anonymous mode read “Your response is anonymous”, whatever the form asked, and the folded text spoke of refunds and invitations on every form.",
+      "now": "A public link whose form asks for identifying details, takes payment or declares a plain hidden field says who sees the answers instead, and payment and invitation facts appear only where they apply."
     }
   },
-  "proseChanges": [
-    {
-      "document": "README.md",
-      "section": "Pencil",
-      "date": "2026-12-22",
-      "change": "changed",
-      "summary": "Publishing says who is emailed, and a held request waits 30 days.",
-      "was": "The catalogue said only that people review approvals and Pause at /agents.",
-      "now": "It also says that an agent names who is emailed about new answers and that a held request waits 30 days unless company policy says otherwise.",
-      "ownerAction": "Decide what is waiting before the update, and check any policy that should keep a shorter wait."
-    }
-  ],
   "extensionPointChanges": [],
-  "migrations": [
-    {
-      "id": "0093_agent_saved_authority.sql",
-      "buyerSteps": "Decide or reject waiting agent requests, because the update ends those left. Pause agents, stop the minute timer and writers, back up D1, apply 0093_agent_saved_authority.sql after 0092, then switch the Worker and client together. For undo keep 0093 and follow the undo steps in OPERATIONS.md, including its one statement."
-    }
-  ],
+  "migrations": [],
   "breaking": false,
-  "publicReleaseNotes": "Before you update, decide what is waiting on /agents, or expect the agent to ask again. The update ends every request that is still waiting. Nothing runs from it, the page says the update ended it, and asking again works.\n\nWho gets mail: publishing now says who is emailed about new answers. pencil.flows.publish takes answerMail (immediately, daily or off) for the person the agent acts for. Without it a first publication still starts them on immediately, and the result and the approval say so. A setting that exists is never replaced, and publishing a published form again starts no mail unless asked. pencil.flows.answer_mail reads that setting, the teammates who turned mail on and the alert rules, and pencil.flows.set_answer_mail changes only that person’s setting.\n\nAlso: a preview with a required answer missing now says it is not complete, the form list shows totalCompletedResponses across every publication, and the agent guide has an eight-call example.\n\nApprovals: a request now waits 30 days, or as long as company policy says, and no longer ends with the access token that asked. A yes is decided again under the present policy. A No, Stop and withdrawn consent still refuse, and Pause and Stop end the Business requests that are waiting. Access tokens last at most 24 hours, and a changed policy ends a long one early. Once a request is decided or can no longer run, Pencil drops its message text.\n\nLimits: Pencil’s money reads and email sends still need the policy they were asked under, and a new policy still cancels queued sends. A held call can carry at most about 1.8 MB of arguments. Migration 0093 records what authority each new request was made under.",
-  "agentUpdateInstructions": "First decide or reject what is waiting on /agents. Pause agents, stop the minute timer and other writers, let running sends finish and back up D1. Apply 0093_agent_saved_authority.sql after 0092 and switch the Worker and client together on the same stores, then resume. Check the installed guide, the OAuth resource metadata and a fresh MCP tools/list. No scope is new, but agents that hold pencil.flows.write gain set_answer_mail and those that hold pencil.flows.read gain answer_mail, which shows the names of teammates who get mail. For undo, in this order: (1) stop agents, decide or reject every waiting request and let approved sends go out. An approved send that still waits is cancelled by the undo, not sent. (2) Install v0.7.38 on the same stores, keeping 0093. (3) Wait until v0.7.38 is serving. (4) Run this once on its D1 database, with the command in OPERATIONS.md: UPDATE agent_door_state SET envelope=json_remove(envelope,'$.receipt_sha256') WHERE id=1; (5) Check with one agent read, such as pencil.flows.list. Without step 4 agents get policy_unavailable until the company policy changes; people are not affected. Requests made on v0.7.39 cannot run there, agents need new access tokens, closed requests stay closed and mail settings stay as they are."
+  "publicReleaseNotes": "A form no longer tells the person filling it in something untrue about who they are. Forms that are already published change by themselves when you update: nothing needs publishing again.\n\nWhat people now read on a public link: when a form asks for an email address, name, phone number, postal or web address, contact details or an account or reference number, the first line says who sees it, for example “The team at Acme can see your answers, including any email address you give.”, and no longer says anonymous. A payment form says that the details given to Stripe identify the person. A form with a plain-purpose hidden field says that values in the link may be kept. “Your response is anonymous.” stays where nothing asked says who answered. Invitations, identified links and verified access read as before.\n\nUnder “How your answers are used”, refunds, payment and test mode appear only on a payment form, and invitation and reminder facts only for an invited person. That a company agent can read written answers stays.\n\nAlso: the edit page of an invited response no longer calls it anonymous; a form no longer offers a public-link visitor a confirmation at an invitation address they do not have; and Results says “Not linked to a contact” where it said “Anonymous response”.\n\nLimits: email, phone, full name, address and website questions always count, on every path. Short text, long text and number questions count by the English words in their prompt, helper text or page heading, and a choice list only when it asks for the person’s own name. The test leans towards leaving “anonymous” out, so a question about, say, an email newsletter also removes it. A request for details made only on the welcome screen, or in another language, is not noticed. The note promises no reply and gives no purpose: write that in the question’s helper text or the welcome screen (agents: helperText).",
+  "agentUpdateInstructions": "Switch the Worker and client together on the same stores. No migration, no new scope and no agent tool change. Then read the first screen of each open form. To say what the details are for, add helper text and publish. For undo, restore the v0.7.39 Worker and client on the same stores. Nothing else needs to run, and forms read as they did before, including “anonymous” where that is not true."
 }
