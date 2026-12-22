@@ -1,5 +1,21 @@
 # Release notes
 
+## 0.7.39 — 2026-12-22
+
+Before you update, decide what is waiting on /agents, or expect the agent to ask again. The update ends every request that is still waiting. Nothing runs from it, the page says the update ended it, and asking again works.
+
+Who gets mail: publishing now says who is emailed about new answers. pencil.flows.publish takes answerMail (immediately, daily or off) for the person the agent acts for. Without it a first publication still starts them on immediately, and the result and the approval say so. A setting that exists is never replaced, and publishing a published form again starts no mail unless asked. pencil.flows.answer_mail reads that setting, the teammates who turned mail on and the alert rules, and pencil.flows.set_answer_mail changes only that person’s setting.
+
+Also: a preview with a required answer missing now says it is not complete, the form list shows totalCompletedResponses across every publication, and the agent guide has an eight-call example.
+
+Approvals: a request now waits 30 days, or as long as company policy says, and no longer ends with the access token that asked. A yes is decided again under the present policy. A No, Stop and withdrawn consent still refuse, and Pause and Stop end the Business requests that are waiting. Access tokens last at most 24 hours, and a changed policy ends a long one early. Once a request is decided or can no longer run, Pencil drops its message text.
+
+Limits: Pencil’s money reads and email sends still need the policy they were asked under, and a new policy still cancels queued sends. A held call can carry at most about 1.8 MB of arguments. Migration 0093 records what authority each new request was made under.
+
+First decide or reject what is waiting on /agents. Pause agents, stop the minute timer and other writers, let running sends finish and back up D1. Apply 0093_agent_saved_authority.sql after 0092 and switch the Worker and client together on the same stores, then resume. Check the installed guide, the OAuth resource metadata and a fresh MCP tools/list. No scope is new, but agents that hold pencil.flows.write gain set_answer_mail and those that hold pencil.flows.read gain answer_mail, which shows the names of teammates who get mail.
+
+For undo, stop agents, decide or reject every waiting request and let approved sends go out: an undo cancels approved sends that still wait. Restore the v0.7.38 Worker and client on the same stores and keep 0093. Once v0.7.38 is serving, run this once on the D1 database: UPDATE agent_door_state SET envelope=json_remove(envelope,'$.receipt_sha256') WHERE id=1. Without it v0.7.38 refuses every policy renewal and agents get policy_unavailable until the company policy changes. Requests made on v0.7.39 cannot run there, and agents need new access tokens. Closed requests stay closed and mail settings stay as they are.
+
 ## 0.7.38 — 2026-12-22
 
 A company’s agent can move its forms and submitted answers in from Typeform, Google Forms or SurveyMonkey, let the old links keep collecting for a while, then edit and publish the imported forms.

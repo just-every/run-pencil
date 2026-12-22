@@ -809,7 +809,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "b6aebad212b5d4ebe71e408116abc708c3cfb79a44289b8c6981106a76bbadc3",
+      "sha256": "642729f7c6a8c91027dbac8a9c9d9599974ac0e52a6d6e9b68e15d8ffb5c0690",
       "executable": false
     },
     ".gitignore": {
@@ -853,7 +853,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "1ed60b0d2f7e42a021c5b1628e7a159b5a972e336c39dbafbf6cc4037418c865",
+      "sha256": "5395d8e7c7077bc43bc87d6de6187d22e2b7e284b0caf84479d330f15c2209ef",
       "executable": false
     },
     "CLAIMS.md": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "56968628e8649bf2c7c68f29a5f027009220b8a15cc1f081ec9a1a942741fcbd",
+      "sha256": "9d588130770b63b9a9f96cd83e1d542e8dede20cc1be90202b3252237ad0d4bd",
       "executable": false
     },
     "DEMO.md": {
@@ -1529,11 +1529,11 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "138f131dde6cc2905c5d4dfc5cec5d41bbba6e4dd4999a1318aacef4836dd195",
+      "sha256": "a1029bcba98b35cf471bdf5ce8f1fc3fb9543dd4613533f9c2872e93574a488f",
       "executable": false
     },
     "package.json": {
-      "sha256": "93d333deea29c77fa858ec4a5cb079d34fac34896d40908c33d408bb69586cff",
+      "sha256": "59eeb7f8b1ffd4c533afde41df08640144fe6961ca6eb2c6e5380eebd53f0218",
       "executable": false
     },
     "playwright.admission.config.ts": {
@@ -1589,11 +1589,11 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "c4347fb00174e9150bd94dcb70c5c3255eeb6d4bc9a5aee34bced0f6c280fe9a",
+      "sha256": "ba70f9495065e7b2113faaea65e2ab99e6ecfb92d34188aaa92f11420776b02c",
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "40f9e33405e7c21b8bba8b9cdb5024bd2ac461ec6e0e15b43f5985d8d93ddd85",
+      "sha256": "cd5fe5ace54eaa393234bb8aeabde4471ddcefdb8821f351e5e4f0fd57c100ca",
       "executable": false
     },
     "rer-project.json": {
@@ -2673,7 +2673,7 @@
       "executable": false
     },
     "scripts/release-upgrade-inputs.mjs": {
-      "sha256": "7e33b8de5409e29942b54d45dec3aaacff16fe88456b57037da01f4cf09f469f",
+      "sha256": "4dbac34a40225f5e340ea0c4db2fee886c800a61fc49139a102e184f03de9bda",
       "executable": false
     },
     "scripts/response-context-undo.check.mjs": {
@@ -2765,7 +2765,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "edff5770577bc617090fd802fe161a83769eedb71aeb6c46c675303322a49628",
+      "sha256": "eb53e5b1b1026c130e3edf7dfdd44c9e1ca16e650b12abb697b008e966e4ae90",
       "executable": false
     },
     "src/agent-door/answer-mail.ts": {
