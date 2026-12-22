@@ -52,13 +52,30 @@ From v0.7.38 this applies migration 0093. Before you update, decide what is wait
 
 First decide or reject what is waiting on /agents. Pause agents, stop the minute timer and other writers, let running sends finish and back up D1. Apply 0093_agent_saved_authority.sql after 0092 and switch the Worker and client together on the same stores, then resume. Check the installed guide, the OAuth resource metadata and a fresh MCP tools/list. No scope is new, but agents that hold pencil.flows.write gain set_answer_mail and those that hold pencil.flows.read gain answer_mail, which shows the names of teammates who get mail.
 
-For undo, stop agents, decide or reject every waiting request and let approved sends go out: an undo cancels approved sends that still wait. Restore the v0.7.38 Worker and client on the same stores and keep 0093. Once v0.7.38 is serving, run this once on the D1 database:
+### Undo to v0.7.38
 
-```sql
-UPDATE agent_door_state SET envelope=json_remove(envelope,'$.receipt_sha256') WHERE id=1;
-```
+Follow this order.
 
-Without it v0.7.38 refuses every policy renewal and agents get policy_unavailable until the company policy changes. Requests made on v0.7.39 cannot run there, and agents need new access tokens. Closed requests stay closed and mail settings stay as they are. Updating again needs no further step.
+1. Stop agents. Decide or reject every waiting request, and let approved sends go out. **An approved send that still waits is cancelled by the undo, not sent.**
+2. Install v0.7.38, Worker and client together, on the same stores. Keep migration 0093.
+3. Wait until v0.7.38 is serving.
+4. Run this statement once on the installation’s own D1 database. For a hosted copy, set the `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` you deploy with. The deploy plan names the database on its `D1 database:` line, and `pnpm exec wrangler d1 list` lists the databases of the account.
+
+   ```sh
+   pnpm exec wrangler d1 execute YOUR-DATABASE-NAME --remote --command "UPDATE agent_door_state SET envelope=json_remove(envelope,'$.receipt_sha256') WHERE id=1;"
+   ```
+
+   For a local install, run it in the checkout:
+
+   ```sh
+   pnpm exec wrangler d1 execute DB --local --command "UPDATE agent_door_state SET envelope=json_remove(envelope,'$.receipt_sha256') WHERE id=1;"
+   ```
+
+5. Check with one agent read, such as `pencil.flows.list`.
+
+Without step 4, agents get `policy_unavailable` until the company policy changes. People are not affected: the pages and public forms work.
+
+Requests made on v0.7.39 cannot run on v0.7.38, and agents need new access tokens. Closed requests stay closed and mail settings stay as they are. Updating again needs no further step.
 
 After building run `pnpm exec vitest run tests/answer-mail.emitted.test.ts tests/cancellation.emitted.test.ts tests/follow-up.emitted.test.ts`.
 
