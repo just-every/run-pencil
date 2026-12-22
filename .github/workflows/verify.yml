@@ -134,7 +134,7 @@ jobs:
           # Group existing lanes to balance the push wall. Each original lane
           # retains its own fresh migrated state and evidence identity.
           - shard: 1
-            lanes: desktop-1 archive-graph
+            lanes: desktop-1 desktop-3 archive-graph
           - shard: 2
             lanes: mobile-1 mobile-5
           - shard: 3
@@ -144,7 +144,7 @@ jobs:
           - shard: 5
             lanes: desktop-4 mobile-7 desktop-5 admission
           - shard: 6
-            lanes: mobile-2 desktop-3 mobile-8 unit
+            lanes: mobile-2 mobile-8 unit
           - shard: 7
             lanes: mobile-4 desktop-6 mobile-3 archive-restore
           - shard: 8
