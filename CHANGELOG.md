@@ -16,7 +16,7 @@ Grants: reply_address needs the new sensitive grant pencil.addresses.read. No ex
 
 Switch the Worker and client together on the same stores. Check the installed guide, OAuth resource metadata and fresh MCP tools/list. Review which agents hold pencil.audience.write, because they gain stop_email and record_support_ticket. Delegate pencil.addresses.read only to an agent that answers people in your help desk.
 
-For undo, stop agents. First finish or close every follow-up marked check_support_ticket, because v0.7.36 ignores the ticket and could offer its own email. Then restore the v0.7.36 Worker and client on the same stores. Recorded opt-outs stay in force.
+For undo, stop agents. First finish or close every follow-up marked check_support_ticket, because v0.7.36 ignores the ticket and could offer its own email. Decide held publish requests too, because v0.7.36 refuses one held by this version. Then restore the v0.7.36 Worker and client on the same stores. Recorded opt-outs stay in force.
 
 ## 0.7.36 — 2026-12-21
 

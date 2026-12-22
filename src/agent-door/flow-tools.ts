@@ -161,6 +161,15 @@ const testPosition = object({ completedAt: { type: 'string', format: 'date-time'
 export type ReadTexts = (input: { workspaceId: string; flowId: string; revisionId: string; questionId: string; sessionId: string; cursor?: string }) => Promise<{ texts: string[]; testTextIndexes?: number[]; nextText: string | null }>
 
 /** Every operation calls the same workspace-scoped native service as Pencil's UI. */
+/** A publication held before v0.7.37 showed its person the form alone. Approval must match the summary they saw,
+ * so running it repeats that one. The saved draft revision still binds what is published. */
+async function heldWithoutDetails(ctx: ToolContext) {
+  return Boolean(await ctx.db.prepare(`SELECT 1 FROM agent_door_approvals WHERE json_extract(saved,'$.tool')='pencil.flows.publish'
+    AND COALESCE(json_extract(saved,'$.principal.operationId'),json_extract(saved,'$.decision_id'))=?
+    AND NOT EXISTS(SELECT 1 FROM json_each(saved,'$.summary.items') item WHERE item.value LIKE 'Opens to anyone at %')`)
+    .bind(ctx.operationId).first())
+}
+
 export function flowTools(services: PencilServices, resolve: ResolveFlowOperator, readTexts?: ReadTexts): ToolDefinition[] {
   const context = async (ctx: ToolContext) => {
     const person = await operator(resolve, ctx.person.id)
@@ -365,6 +374,7 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
         return published()
       },
       details: async (args, ctx) => {
+        if (ctx.approvers.length && await heldWithoutDetails(ctx)) return []
         const { flow, steps } = await draft(services, resolve, ctx.person.id, String(args.flowId))
         const charge = paymentSettings(steps.find(item => item.kind === 'payment') ?? { kind: 'question', questionSettings: null })
         const { minimum, maximum } = charge ?? {}

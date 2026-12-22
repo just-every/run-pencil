@@ -853,7 +853,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "0e08c8ff871662d024966981a5dc6517ef477d590233aa7cfb1aa9b567034be9",
+      "sha256": "6fe3d7d1e67edaaf70686c5ce4c0db179fbd2f0bee1ad0f2df947b21ce3c5bf5",
       "executable": false
     },
     "CLAIMS.md": {
@@ -1525,7 +1525,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "c33580ecef475d8467ca4bdcf661f22671ca3b5a8d3ce65c88fdf96ffbedabad",
+      "sha256": "ef17e2f144f3b2bff69a6b1a6e5a31cf88952c2ee7b3c44e50a4f23204492474",
       "executable": false
     },
     "package.json": {
@@ -1589,7 +1589,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "ed1fb09b0d7569bb68a9d3c8aa9f5ad5659f621ca57d1141523b1f92cb4a8c13",
+      "sha256": "828b72d94b832739d3ddb2c630c1c71ee8b3467424287da9e420e3ab132c6bed",
       "executable": false
     },
     "rer-project.json": {
@@ -2769,7 +2769,7 @@
       "executable": false
     },
     "src/agent-door/flow-tools.ts": {
-      "sha256": "662354de70a1c1549485a946918b0dc503a92246f63df25acb45edd530958fb4",
+      "sha256": "b5c22ddc24daa1829f524a7274b23b2f44115f3a2e79792df0f9bcbecfd030ab",
       "executable": false
     },
     "src/agent-door/follow-up-tools.ts": {
