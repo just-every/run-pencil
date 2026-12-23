@@ -65,7 +65,7 @@ export function choiceResponse(value: string, step: ImportStep, google: boolean)
     if (text && fixed.length === 1 && new Set(fixed[0]).size === fixed[0].length) return choiceValue(step, [...fixed[0], other], text)
     // A comma-space can belong to the write-in itself. Inferring its boundaries
     // would silently alter either the selected IDs or the respondent's text.
-    if ((parts.length || value.includes(', ')) && step.choices.some(choice => choice.id !== other && value.includes(choice.label))) throw new Error('This cell joins Other text with other selections and does not show where the text begins. Move the text to a column of its own, mapped to this question’s Other, and leave the fixed selections here.')
+    if ((parts.length || value.includes(', ')) && step.choices.some(choice => choice.id !== other && value.includes(choice.label))) throw new Error('This cell joins Other text with other selections and does not show where the text begins. In this row, put a semicolon without a space between the selections and before the text: First choice;Second choice;their own words. After a semicolon inside the text, leave a space.')
     return choiceValue(step, [other], value)
   }
   if (step.questionType === 'priority' || step.questionType === 'multiple_choice') {
