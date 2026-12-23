@@ -79,6 +79,8 @@ contract('FIELD-010', 'Other write-ins and exclusive None survive native collect
     const imports=new FormImports(env.DB,actor)
     const input={source,definition,csv:source==='typeform'?'Submit Date (UTC),Pick,Other\n2026-10-10T12:00:00Z,,false':'Timestamp,Pick\n10/10/2026 12:00:00,Evening service',...(source==='google-forms'?{google:{timeZone:'UTC',dateOrder:'MDY' as const}}:{})}
     const review=await imports.review(input); expect(review.rowErrors).toEqual([])
+    // Without a column of its own a write-in looks like a renamed option, so the review counts it.
+    expect(review.report.filter(item=>item.change==='Answers kept as Other text: 1').map(item=>item.label)).toEqual(source==='typeform'?[]:['Pick'])
     let job=await imports.commit({...input,plannedAt:review.plannedAt,columns:review.columns},review.fingerprint,true)
     while(job.state!=='completed') job=await imports.resume(job.id)
     const answer=await env.DB.prepare('SELECT a.value_json FROM response_answers a JOIN responses r ON r.id=a.response_id WHERE r.flow_id=?').bind(review.flowId).first<{value_json:string}>()
