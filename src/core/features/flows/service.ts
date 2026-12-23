@@ -236,7 +236,7 @@ export class FlowService {
   }
 
   private async publicationState(draft: Awaited<ReturnType<FlowService['requireDraftSnapshot']>> | null) {
-    if (!draft?.published) return { currentPublishedRevisionId: null, currentLimits: null, currentPrice: null, hasUnpublishedChanges: false }
+    if (!draft?.published) return { currentPublishedRevisionId: null, currentLimits: null, currentPrice: null, earlierTookPayment: false, hasUnpublishedChanges: false }
     const { flow, published } = draft
     const [steps, rules] = await Promise.all([
       this.repository.getSteps(published.id),
@@ -249,6 +249,7 @@ export class FlowService {
       currentPublishedRevisionId: flow.status === 'open' || flow.status === 'closed' ? published.id : null,
       currentLimits: await this.currentLimits(draft),
       currentPrice: charge ? { minimumCents: charge.minimum, maximumCents: charge.maximum } : null,
+      earlierTookPayment: await this.repository.earlierTookPayment(flow.id, published.id),
       hasUnpublishedChanges: draft.revision.formSettingsJson !== published.formSettingsJson || structureContent(draft.steps, draft.choices, draft.rules) !== structureContent(steps, choices, rules),
     }
   }
@@ -524,9 +525,9 @@ export class FlowService {
     if (input.targetCompletedResponses !== undefined && input.targetCompletedResponses !== null && (!Number.isInteger(input.targetCompletedResponses) || input.targetCompletedResponses <= 0)) throw new ValidationError('A completion target must be a positive whole number.')
     if (input.deadlineAt && Number.isNaN(Date.parse(input.deadlineAt))) throw new ValidationError('A revision deadline must be an ISO timestamp.')
     const now = new Date().toISOString()
-    const endedLimits = await this.currentLimits(snapshot)
     // One way of writing a moment: the store compares deadlines as text.
     const deadlineAt = input.deadlineAt ? new Date(input.deadlineAt).toISOString() : null
+    const endedLimits = await this.currentLimits(snapshot)
     const nextDraftId = ulid()
     const newStepIdByOldId = new Map(rawSteps.map((step) => [step.id, ulid()]))
     const newDraft = { formSettingsJson: snapshot.revision.formSettingsJson, id: nextDraftId, flowId: input.flowId, number: draft.revision.number + 1, state: 'draft' as const, title: draft.flow.title, publishedAt: null, isCurrent: false, admissionClosedAt: null, admissionCloseReason: null, deadlineAt: null, deadlineTimeZone: null, targetCompletedResponses: null, policySnapshotJson: null, createdAt: now, updatedAt: now }

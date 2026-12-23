@@ -133,5 +133,15 @@ contract(['PAY-001', 'PAY-005', 'RESP-009'], 'somebody who got part of the money
     await api(shop.path + '/publish', { expectedVersion: (await flow()).draftVersion, targetCompletedResponses: 5 })
     await api('/api/app/payments/' + omar.order + '/refund', { amount: 100, confirm: true })
     expect((await flow()).currentLimits).toMatchObject({ counted: 0, finishedOnEarlier: 0 })
+    // The next course is free. Whoever still pays on the earlier publication stays a paid order for an agent without that read.
+    const [pia] = await placeOrders(api, door.request, shop, [{ email: 'pia@buyer.example', seats: 1, paid: false }])
+    const { steps } = await api(shop.path + '/draft'), last = (kind: string) => steps.find((step: { kind: string }) => step.kind === kind).id
+    const { prompt, questionSettings } = shop.steps[1]
+    await api(shop.path + '/draft', { stepId: shop.steps[1].id, prompt, required: true, questionSettings, nextStepId: last('completion'), expectedVersion: (await flow()).draftVersion }, 'PUT')
+    await api(shop.path + '/draft/steps/' + last('payment'), { expectedVersion: (await flow()).draftVersion }, 'DELETE')
+    await api(shop.path + '/publish', { expectedVersion: (await flow()).draftVersion })
+    await payOrder(door.request, shop, pia)
+    expect(await seen('pencil.flows.read pencil.payments.read')).toMatchObject({ counted: 0, finishedOnEarlier: 1 })
+    expect(await seen('pencil.flows.read')).toMatchObject({ counted: 0, finishedOnEarlier: null })
   } finally { await worker.runtime.dispose() }
 }, 60_000)
