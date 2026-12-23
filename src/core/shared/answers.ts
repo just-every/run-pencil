@@ -1,4 +1,3 @@
-import { z } from 'zod'
 import { respondentString, type RespondentText } from './respondentText'
 import { matrixAnswerIssue } from './matrix'
 import { otherChoiceIssue } from './otherChoices'
@@ -21,12 +20,13 @@ export function isUnanswered(value: unknown) {
   }
   return value === undefined || value === null || (typeof value === 'string' && !value.trim()) || (Array.isArray(value) && value.length === 0)
 }
+/** Every sign mail allows before the @, no stray dot, and a real ending such as .com or .xn--p1ai. */
+const typedAddress = /^(?!\.)(?!.*\.[.@])[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:xn--[a-z0-9-]+|[a-z]{2,})$/i
 /** The check for an answer somebody gives now. A mistyped address no mail can be sent to is told to the person while they can
  * correct it. Letters outside ASCII are no typing mistake. answerIssue alone reads kept and imported answers, whatever their age. */
 export function newAnswerIssue(...given: Parameters<typeof answerIssue>): string | undefined {
   const [step, , value] = given
-  const mistyped = step.questionType === 'email' && typeof value === 'string' && !!value.trim() && !/[^\x00-\x7f]/.test(value) && !z.email().safeParse(value).success
-  return answerIssue(...given) ?? (mistyped ? 'Enter a valid email address.' : undefined)
+  return answerIssue(...given) ?? (step.questionType === 'email' && typeof value === 'string' && value.trim() && !/[^\x00-\x7f]/.test(value) && !typedAddress.test(value) ? 'Enter a valid email address.' : undefined)
 }
 export function answerIssue(step: AnswerQuestion, choiceIds: string[], value: unknown, text?: RespondentText): string | undefined {
   if (isUnanswered(value)) {
