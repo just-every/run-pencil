@@ -191,4 +191,10 @@ contract('WS-001', 'workspace zone changes cannot move an already published dead
   expect(before).toEqual({ deadline_at: deadline, deadline_time_zone: 'Australia/Brisbane' })
   await f.services.workspace.updateSettings({ ...f.scope, timeZone: 'America/New_York', sendingWindowStart: '10:00', sendingWindowEnd: '18:00' })
   expect(await env.DB.prepare('SELECT deadline_at, deadline_time_zone FROM flow_revisions WHERE id = ?').bind(published.revision.id).first()).toEqual(before)
+  // The list says closed within a minute of the deadline, also when nobody opens the form.
+  const listed = async () => (await f.services.flows.listDashboard(f.scope.workspaceId)).find(flow => flow.id === f.flow.flowId)?.status
+  await f.services.flows.closeExpired(new Date(Date.parse(deadline) - 1000).toISOString())
+  expect(await listed()).toBe('open')
+  await f.services.flows.closeExpired(new Date(Date.parse(deadline) + 1000).toISOString())
+  expect(await listed()).toBe('closed')
 })

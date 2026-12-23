@@ -416,6 +416,12 @@ export class FlowRepository {
     return changedRows(results[2]) === 1
   }
 
+  /** Open forms whose deadline has passed and that nobody has visited since. */
+  async listExpiredRevisions(now: string, limit: number) {
+    return (await this.binding.prepare(`SELECT r.id FROM flows f JOIN flow_revisions r ON r.flow_id = f.id AND r.is_current = 1 AND r.state = 'published'
+      WHERE f.status = 'open' AND r.admission_closed_at IS NULL AND r.deadline_at <= ? LIMIT ?`).bind(now, limit).all<{ id: string }>()).results.map(row => row.id)
+  }
+
   async closeExpiredRevision(revisionId: string, now: string) {
     const auditId = crypto.randomUUID()
     await this.binding.batch([
