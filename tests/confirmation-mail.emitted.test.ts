@@ -49,5 +49,7 @@ contract(['RESP-020', 'LANG-002'], 'an agent writes the form’s messages, and t
     const { closedFlow } = await (await door.request('/api/public/flows/places', {})).json()
     expect(closedFlow.message).toBe('This course is full.')
     expect(JSON.stringify(sent)).not.toContain('X-Pencil')
+    const read = await door.tool('pencil.flows.answer_mail', { flowId })
+    expect(read.result.structuredContent.confirmations).toEqual({ accepted: 1, waiting: 0, failed: 0, unknown: 0, cancelled: 0 })
   } finally { await runtime.dispose() }
 }, 60_000)
