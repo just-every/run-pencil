@@ -1,3 +1,10 @@
+/** Submissions kept out of every other count until a person releases or deletes them. */
+export async function heldResponses(db: D1Database, workspaceId: string, flowId: string, revisionId?: string) {
+  return (await db.prepare(`SELECT COUNT(*) AS held FROM responses WHERE workspace_id=? AND flow_id=? AND state='quarantined'
+    AND source!='imported' AND is_test=0 AND (? IS NULL OR revision_id=?)`)
+    .bind(workspaceId, flowId, revisionId ?? null, revisionId ?? null).first<{ held: number }>())!.held
+}
+
 /** Where sessions without a completed response stopped, by revision and step.
  * The drop-off counters only learn of a session when it expires after 30 days,
  * so this adds the retained sessions that are still unfinished now. Counts only. */

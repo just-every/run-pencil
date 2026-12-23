@@ -271,7 +271,11 @@ contract(['RESP-005', 'LEDG-001', 'WORK-001', 'PROG-004'], 'work a cancellation 
     for (const responseId of [save.sessionId, withheld.responseId]) {
       expect(errorCode(await call('assign_follow_up', { ...assign(eligible), responseId }))).toBe('NOT_FOUND')
     }
+    // The agent sees that one submission waits for a person, then that it no longer does.
+    const { completed } = (await read('results', { flowId })).sessions
+    expect((await read('results', { flowId })).sessions.held).toBe(1)
     await api('/api/app/responses/' + withheld.responseId + '/release', {})
+    expect((await read('results', { flowId })).sessions).toMatchObject({ held: 0, completed: completed + 1 })
     const [anonymous] = (await read('response_context', { ...query, responseId: withheld.responseId })).items
     expect(anonymous.permission).toBe('anonymous')
     await read('assign_follow_up', assign(anonymous))
