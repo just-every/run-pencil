@@ -13,8 +13,10 @@ export function googleSource(input:ImportInput,definition:Record<string,any>,sco
   const forbidden=parsed?.forbidden??new Set<string>(), hardNames=parsed?.hardNames??new Set<string>(), gridNames=parsed?.gridNames??new Set<string>()
   const hardColumns=new Set<number>(), hardReasons=new Map<number,string>(), counts=headers.map(()=>0), observations=headers.map(()=>new Set<string>()), onlyDriveFiles=headers.map(()=>true)
   const grid=(header:string)=>gridNames.has(header)||/\s\[[^\]]+\]$/.test(header)
-  const metadata=(header:string)=>googleIdentity(header)||googleOmission(header)||grid(header)||/^timestamp$/i.test(header)||forbiddenColumn(header)||forbidden.has(header.toLowerCase())||hardNames.has(header)
-  for(const [i,header] of headers.entries()) if(googleOmission(header)||hardNames.has(header)||forbiddenColumn(header)||forbidden.has(header.toLowerCase())) { hardColumns.add(i); hardReasons.set(i, hardNames.has(header)||/(?:file upload|uploaded files?)/i.test(header) ? 'File-upload answers and Drive links are never imported.' : googleOmission(header) ? 'Quiz Score, correct answers and feedback are never imported.' : 'Hidden and network/IP metadata is never imported.') }
+  // A title the definition declares is a question, whatever Google may call its own columns.
+  const declared=new Set(parsed?form.steps.filter(step=>step.kind==='question').map(step=>step.prompt):[]), omission=(header:string)=>googleOmission(header)&&!declared.has(header)
+  const metadata=(header:string)=>googleIdentity(header)||omission(header)||grid(header)||/^timestamp$/i.test(header)||forbiddenColumn(header)||forbidden.has(header.toLowerCase())||hardNames.has(header)
+  for(const [i,header] of headers.entries()) if(omission(header)||hardNames.has(header)||forbiddenColumn(header)||forbidden.has(header.toLowerCase())) { hardColumns.add(i); hardReasons.set(i, hardNames.has(header)||/(?:file upload|uploaded files?)/i.test(header) ? 'File-upload answers and Drive links are never imported.' : googleOmission(header) ? `Quiz Score, correct answers and feedback are never imported.${parsed?'':' If this is a question of the form, add the definition, which names it.'}` : 'Hidden and network/IP metadata is never imported.') }
   for(const row of csvRows(input.csv)) {
     if(row.row===1) continue
     if(row.row-1>manifest.limits.responses.perRevision) throw new ValidationError('CSV exceeds the configured responses-per-revision limit. Nothing was written.')
@@ -32,13 +34,16 @@ export function googleSource(input:ImportInput,definition:Record<string,any>,sco
   // operator may still choose a question type for it. With a definition, only its declared file questions are file uploads.
   const driveColumns=new Set(headers.flatMap((_,i)=>!parsed&&counts[i]>0&&onlyDriveFiles[i]&&!hardColumns.has(i)?[i]:[]))
   const skipReasons=new Map([...driveColumns].map(i=>[i,'Every answer is a Google Drive file link. File uploads are skipped unless you choose a question type for this column.']))
+  // A question deleted in Google keeps its column in the Sheet, but the definition no longer has it.
+  const unknown=(header:string)=>!!parsed&&!metadata(header)&&!form.steps.some(step=>step.kind==='question'&&[step.prompt,step.sourceId].includes(header))
+  for(const [i,header] of headers.entries()) if(unknown(header)) skipReasons.set(i,`No question in the definition has this heading: it may have been deleted or renamed in Google, or have no matching question type here. To keep its answers, map it to the question it became, or choose a question type for it: {"sourceId":"csv:${i}","type":"long_text"} in google.questions.`)
   const review:GoogleReview={mode:parsed?'definition':'csv-only',proposals:[]}
   for(const [column,title] of headers.entries()) {
     if(hardColumns.has(column)) continue
     const sourceId=`csv:${column}`, selected=overrides.find(q=>q.sourceId===sourceId), isMetadata=metadata(title)
     if(/^timestamp$/i.test(title)) { if(selected) throw new ValidationError('Timestamp columns cannot become answer questions.'); continue }
     const observedChoices=[...observations[column]]
-    if(!parsed||googleIdentity(title)||grid(title)) review.proposals.push({sourceId,column,title,observedChoices,...(driveColumns.has(column)?{driveFiles:true}:{}),...(observedChoices.length>1?{suggestedType:observedChoices.every(v=>/^(?:0|[1-9]\d*)$/.test(v)) && Math.max(...observedChoices.map(Number))-Math.min(...observedChoices.map(Number))<=10?'rating':'single_choice'}:{})})
+    if(!parsed||googleIdentity(title)||grid(title)||skipReasons.has(column)) review.proposals.push({sourceId,column,title,observedChoices,...(driveColumns.has(column)?{driveFiles:true}:{}),...(observedChoices.length>1?{suggestedType:observedChoices.every(v=>/^(?:0|[1-9]\d*)$/.test(v)) && Math.max(...observedChoices.map(Number))-Math.min(...observedChoices.map(Number))<=10?'rating':'single_choice'}:{})})
     if(parsed&&!selected) continue
     if((isMetadata||driveColumns.has(column))&&!selected) continue
     if(googleIdentity(title)&&selected?.type!=='email') throw new ValidationError('Collected identity may only map to an explicitly selected ordinary email question.')

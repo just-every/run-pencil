@@ -2,7 +2,7 @@ import manifest from '../../../../seed.json'
 import { ValidationError } from '../../shared/errors'
 import { hiddenSettingsIssue, hiddenValue, type HiddenField, type ResponseContext } from '../../shared/hiddenFields'
 import { textSettingsIssue } from '../../shared/textValidation'
-import { object, stableId } from './fields'
+import { networkQuestion, object, stableId } from './fields'
 import { forbiddenColumn, type ColumnMapping, type ImportForm, type ImportInput, type ImportStep, type ReportItem } from './model'
 import { plainText as plain } from './plain-text'
 
@@ -33,7 +33,7 @@ export function surveyMonkeySource(input: ImportInput, survey: Record<string, an
       seen.add(question.id); originalQuestions.set(question.id,question)
       const prompt = plain(question.headings[0]?.heading), family = String(question.family ?? ''), subtype = String(question.subtype ?? '')
       if (!prompt.trim()) invalid('SurveyMonkey questions need a nonempty heading.')
-      if (forbiddenColumn(prompt) || forbiddenColumn(question.id)) {report(location,'Private source field',family,'unsupported','Not imported','Network and IP identities are not retained.');continue}
+      if (forbiddenColumn(prompt) || forbiddenColumn(question.id)) {report(location,prompt,family,'unsupported','Not imported',networkQuestion);continue}
       const step: ImportStep = {id:stableId(scope,question.id),sourceId:question.id,sourceType:`${family}/${subtype}`,kind:'question',questionType:null,prompt,helperText:null,required:!!question.required,settings:{},choices:[],next:null}
       const answers = object(question.answers), choices = list(answers.choices), rows = list(answers.rows)
       if (family === 'presentation' && !form.steps.length) {step.kind='welcome';step.required=false}

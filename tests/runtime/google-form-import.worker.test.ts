@@ -90,6 +90,25 @@ contract(['IMPORT-002'], 'a Google checkbox cell keeps its selections and its wr
   expect(await read(['The teacher, of course'])).toEqual([expect.stringMatching(/does not show where the text begins/)])
   expect(await read(['The teacher;the tea;the cake'])).toEqual([expect.stringMatching(/does not show where the text begins/)])
 }, 90_000)
+contract(['IMPORT-002', 'IMPORT-003'], 'a question is not taken for quiz or network metadata because of its title, and one that stays behind is named', async () => {
+  const f = await googleHttp(), titles = ['Feedback', 'Score the venue', 'Which social network do you use?', 'Your IP address'], left = 'What would you do differently?'
+  const definition = JSON.stringify({ info: { title: 'Titles' }, items: titles.map((title, i) => ({ itemId: `item-${i}`, title, questionItem: { question: { questionId: `question-${i}`, textQuestion: {} } } })) })
+  const input: ImportInput = { source: 'google-forms', definition, csv: quoteCsv([['Timestamp', ...titles, left, 'Total score'], ['2027/01/10 10:00:00', 'Good', 'Nine', 'Photos', '192.0.2.7', 'More time', '7 / 10']]), google: { timeZone: 'UTC' } }
+  const answered = (review: Awaited<ReturnType<typeof f.review>>) => review.questions.filter(question => review.answered![question.id]).map(question => question.prompt)
+  const first = await f.review(input), item = (label: string) => first.report.find(entry => entry.label === label && entry.state === 'unsupported')
+  expect(answered(first)).toEqual(titles.slice(0, 3))
+  expect(item(titles[3])?.reason).toMatch(/never imported/)
+  expect(item('Total score')?.reason).toMatch(/Quiz Score/)
+  // Google keeps the column of a deleted question. Its answers come along once someone gives it a type.
+  expect(item(left)?.reason).toContain('"sourceId":"csv:5"')
+  expect(answered(await f.review({ ...input, google: { timeZone: 'UTC', questions: [{ sourceId: 'csv:5', type: 'long_text' }] } }))).toEqual([...titles.slice(0, 3), left])
+  // A Typeform question that shares its name with a hidden field is named too, and keeping the field brings both.
+  const typeform: ImportInput = { definition: JSON.stringify({ title: 'Hidden twin', hidden: ['email'], fields: [{ ref: 'mail', type: 'email', title: 'Email' }, { ref: 'name', type: 'short_text', title: 'Name' }] }), csv: quoteCsv([['#', 'Email', 'Name', 'email', 'Submit Date (UTC)'], ['response-1', 'ann@example.test', 'Ann', 'link@example.test', '2027-01-10 10:00:00']]) }
+  const twin = await f.review(typeform)
+  expect(answered(twin)).toEqual(['Name'])
+  expect(twin.report.find(entry => entry.label === 'Email')).toMatchObject({ state: 'unsupported', reason: expect.stringContaining('keepHidden') })
+  expect(answered(await f.review({ ...typeform, keepHidden: ['email'] }))).toEqual(['Email', 'Name'])
+})
 contract(['IMPORT-002', 'IMPORT-004'], 'CSV-only public route preserves whole labels, prepares privately and resumes custody; revoked sessions cannot continue', async () => {
   const f = await googleHttp(), input: ImportInput = { source: 'google-forms', definition: '', csv: quoteCsv([['Timestamp', 'Answer', 'Email Address'], ...Array.from({ length: 23 }, (_, i) => ['23/04/2026 ' + String(i).padStart(2, '0') + ':10:11', i === 0 ? answerCanary : `Historical answer ${i}`, skippedIdentity])]), google: { title: 'Flat historical form', timeZone: 'Australia/Brisbane', questions: [{ sourceId: 'csv:1', type: 'short_text' }] } }
   const checkbox: ImportInput = { ...input, csv: quoteCsv([['Timestamp', 'Colors', 'Workspace preference', 'Email address remarks'], ['23/04/2026 09:10:11', 'Red', 'Shared office', 'Work email preferred'], ['24/04/2026 09:10:11', 'Blue', 'Private office', 'Personal email preferred'], ['25/04/2026 09:10:11', 'Red, Blue', 'Remote', 'Either address']]), google: { ...input.google, questions: [{ sourceId: 'csv:1', type: 'multiple_choice', choices: ['Red', 'Blue'] }] } }
