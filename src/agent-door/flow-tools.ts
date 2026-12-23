@@ -353,7 +353,7 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
     ...signUpTools(services, ctx => operator(resolve, ctx.person.id), native),
     outsideTool('pencil', ['LEDG-001', 'PAY-001'], async (query, ctx) => services.outside((await operator(resolve, ctx.person.id)).workspaceId, query)),
     ...orderTools(services, ctx => operator(resolve, ctx.person.id)),
-    ...importTools(ctx => operator(resolve, ctx.person.id), native, importSetting),
+    ...importTools(ctx => operator(resolve, ctx.person.id), native, workspaceZone, importSetting),
     ...queueTools(ctx => operator(resolve, ctx.person.id), native),
     ...resumeTools(services, ctx => operator(resolve, ctx.person.id), native),
     ...followUpTools(services, ctx => operator(resolve, ctx.person.id), native),
