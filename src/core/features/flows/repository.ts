@@ -416,10 +416,16 @@ export class FlowRepository {
     return changedRows(results[2]) === 1
   }
 
-  /** Open forms whose deadline has passed and that nobody has visited since. */
+  /** Whether another publication of this form took payment, so that places taken on it are paid orders. */
+  async earlierTookPayment(flowId: string, revisionId: string) {
+    return !!await this.binding.prepare(`SELECT 1 FROM flow_revisions r JOIN flow_steps s ON s.revision_id = r.id AND s.kind = 'payment'
+      WHERE r.flow_id = ? AND r.id <> ? AND r.state = 'published' LIMIT 1`).bind(flowId, revisionId).first()
+  }
+
+  /** Open forms whose deadline has passed and that nobody has visited since. An earlier version kept a deadline's own offset. */
   async listExpiredRevisions(now: string, limit: number) {
     return (await this.binding.prepare(`SELECT r.id FROM flows f JOIN flow_revisions r ON r.flow_id = f.id AND r.is_current = 1 AND r.state = 'published'
-      WHERE f.status = 'open' AND r.admission_closed_at IS NULL AND r.deadline_at <= ? LIMIT ?`).bind(now, limit).all<{ id: string }>()).results.map(row => row.id)
+      WHERE f.status = 'open' AND r.admission_closed_at IS NULL AND julianday(r.deadline_at) <= julianday(?) LIMIT ?`).bind(now, limit).all<{ id: string }>()).results.map(row => row.id)
   }
 
   async closeExpiredRevision(revisionId: string, now: string) {
@@ -427,7 +433,7 @@ export class FlowRepository {
     await this.binding.batch([
       this.binding.prepare(`INSERT INTO audit_entries (id, workspace_id, kind, actor_operator_id, subject_type, subject_id, details_json, created_at)
         SELECT ?, f.workspace_id, 'flow.deadline-closed', NULL, 'flow-revision', r.id, '{"feature":"flow.deadline"}', ?
-        FROM flow_revisions r JOIN flows f ON f.id = r.flow_id WHERE r.id = ? AND r.state = 'published' AND r.admission_closed_at IS NULL AND r.deadline_at <= ?`).bind(auditId, now, revisionId, now),
+        FROM flow_revisions r JOIN flows f ON f.id = r.flow_id WHERE r.id = ? AND r.state = 'published' AND r.admission_closed_at IS NULL AND julianday(r.deadline_at) <= julianday(?)`).bind(auditId, now, revisionId, now),
       this.binding.prepare(`UPDATE flow_revisions SET admission_closed_at = deadline_at, admission_close_reason = 'deadline', updated_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM audit_entries WHERE id = ?)`).bind(now, revisionId, auditId),
       this.binding.prepare(`UPDATE flows SET status = 'closed', last_activity_at = ?, updated_at = ? WHERE status = 'open' AND EXISTS (SELECT 1 FROM flow_revisions WHERE id = ? AND flow_id = flows.id AND is_current = 1 AND admission_close_reason = 'deadline')`).bind(now, now, revisionId),
     ])
