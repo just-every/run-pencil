@@ -57,6 +57,17 @@ contract(['IMPORT-002'], 'a CSV downloaded in Google Forms itself is read as it 
   expect(job.state).toBe('completed')
   const stored = (await env.DB.prepare('SELECT r.completed_at at,a.value_json value FROM responses r JOIN response_answers a ON a.response_id=r.id WHERE r.flow_id=? ORDER BY r.completed_at').bind(reviewed.flowId).all<{ at: string; value: string }>()).results
   expect(stored.map(row => [row.at, JSON.parse(row.value)])).toEqual([['2026-07-09T00:18:06.000Z', [id('Red'), id('Blue')]], ['2026-11-01T06:30:00.000Z', [id('Green; dark')]], ['2027-02-17T20:32:00.000Z', [id('Red')]]])
+  // A later export holds the same rows again. The review says so before anything is stored, and the rest comes in without a warning.
+  const newRow = ['2027/02/19 9:00:00 AM GMT+1', 'Blue'], twice = (review: Awaited<ReturnType<typeof f.review>>) => review.report.filter(item => item.location === '/responses/overlap')
+  const whole = { ...input, csv: quoteCsv([['Timestamp', 'Colors'], ...rows, newRow]) }, overlapping = await f.review(whole)
+  expect(twice(overlapping)).toEqual([expect.objectContaining({ label: 'Colors', change: '3 answers may come in twice', reason: expect.stringContaining('up to 2027-02-17 20:32:00 (UTC)') })])
+  expect(twice(await f.review({ ...whole, csv: quoteCsv([['Timestamp', 'Colors'], newRow]) }))).toEqual([])
+  expect(twice(await f.review({ ...whole, definition: whole.definition.replace('"questionId":"colors"', '"questionId":"another"') }))).toEqual([])
+  const flat: ImportInput = { source: 'google-forms', definition: '', csv: input.csv, google: {} }
+  await f.commit(flat)
+  expect(twice(await f.review({ ...flat, csv: whole.csv }))).toHaveLength(1)
+  expect(twice(await f.review({ ...flat, csv: whole.csv.replace('Colors', 'Other colors') }))).toEqual([])
+  expect((await f.commit(whole, overlapping)).job.state).toBe('completed')
   // A Sheet's local times still name no zone, and none is assumed.
   expect((await f.review({ ...input, csv: quoteCsv([['Timestamp', 'Colors'], ['2026/07/08 8:18:06 PM', 'Red']]) })).rowErrors[0].message).toMatch(/no default zone is assumed/)
 })
