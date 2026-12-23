@@ -175,6 +175,7 @@ export function importTools(operator: (ctx: ToolContext) => Promise<Operator>, r
         return { target: { id, name: title }, items: [...(broughtInAt ? [
           createsForm ? `Removes this form and the ${count} it was brought in with.` : `Removes the ${count} this import added. The form stays.`,
           `Brought in on ${momentInWords(broughtInAt, await zone(ctx))}.`,
+          'Pencil’s record of this import keeps a copy of the answers. Erase an answer first if it must be gone there too.',
           ...(answers > 50 ? ['Your yes covers all of it. A large import goes step by step, so some answers stay in your list until the last step. If it stops, choose Continue undo in Import history.'] : []),
         ] : ['Drops a private preparation. No form or answer was brought in yet.']), 'Your original files are not affected.'] }
       }),
