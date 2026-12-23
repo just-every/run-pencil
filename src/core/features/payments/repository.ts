@@ -67,6 +67,16 @@ export class PaymentRepository {
       ORDER BY p.created_at LIMIT 20`).bind(responseId, responseId, new Date().toISOString()).all<PaymentRow>()).results
   }
 
+  /** Checkouts somebody could still pay on, for the responses or the contact an erasure is about to remove. */
+  async payable(workspaceId: string, erased: { responseIds: string[] } | { contactId: string }) {
+    const [chosen, value] = 'contactId' in erased
+      ? ['r.participant_id IN (SELECT id FROM invitation_participants WHERE contact_id=?)', erased.contactId]
+      : ['r.id IN (SELECT value FROM json_each(?))', JSON.stringify(erased.responseIds)]
+    return (await this.db.prepare(`SELECT p.checkout_session_id AS session, p.livemode FROM response_payments p JOIN responses r ON r.id=p.response_id
+      WHERE r.workspace_id=? AND ${chosen} AND p.state IN ('pending','failed') AND p.checkout_session_id IS NOT NULL AND p.checkout_expires_at>?`)
+      .bind(workspaceId, value, new Date().toISOString()).all<{ session: string; livemode: number }>()).results
+  }
+
   async ledger(workspaceId: string, state?: string) {
     return (await this.db.prepare(`SELECT ${columns}, r.flow_id AS flowId, r.completed_at AS submittedAt FROM ${table} JOIN responses r ON r.id=p.response_id WHERE r.workspace_id=? ${state ? 'AND p.state=?' : ''} ORDER BY p.created_at DESC LIMIT 1001`).bind(...(state ? [workspaceId,state] : [workspaceId])).all<PaymentRow & { flowId: string; submittedAt: string }>()).results
   }

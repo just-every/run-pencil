@@ -25,7 +25,8 @@ export function registerPrivacyRoutes(app: Hono<WorkerEnvironment>) {
       const selected = await selectPrivacyData(db, workspaceId, context.req.valid('json').identifier)
       const integrations = await privacyIntegrations(db, workspaceId, selected)
       if (action === 'erase') {
-        await erasePrivacyData(db, workspaceId, operatorId, sessionId, selected)
+        await context.get('services').payments.endErased(workspaceId, { responseIds: selected.responses.map(row => row.id) },
+          () => erasePrivacyData(db, workspaceId, operatorId, sessionId, selected))
         return context.json({ completed: true, counts: selected.counts, integrations })
       }
       if (action === 'export') {

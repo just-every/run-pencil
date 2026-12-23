@@ -82,9 +82,12 @@ contract(['PAY-001', 'RESP-009'], 'the paid last place ends the other open check
     // Closing the form by hand leaves whoever is already paying their chance, but only up to the last place.
     whileCreating = async () => {}
     await api(path + '/publish', { expectedVersion: (await api(path + '/draft')).flow.draftVersion, targetCompletedResponses: 1 })
-    const paying = await Promise.all([start(), start()])
+    const paying = await Promise.all([start(), start(), start()])
     await new Promise(resolve => setTimeout(resolve, 5100))
-    const [inTime, beaten] = await Promise.all(paying.map(guest => api(base + '/responses', guest)))
+    const [inTime, beaten, erased] = await Promise.all(paying.map(guest => api(base + '/responses', guest)))
+    // Erasing somebody ends the checkout they could still pay on.
+    await api('/api/app/responses/' + erased.responseId, undefined, 'DELETE')
+    expect(expired.at(-1)).toBe(erased.payment.checkoutSessionId)
     await api(path + '/close', {})
     expect(await pay(inTime.payment.checkoutSessionId)).toBe('applied')
     expect(await states()).toMatchObject({ [inTime.responseId]: 'paid', [beaten.responseId]: 'cancelled' })
@@ -92,15 +95,20 @@ contract(['PAY-001', 'RESP-009'], 'the paid last place ends the other open check
 }, 60_000)
 
 contract(['PAY-001', 'PAY-005', 'RESP-009'], 'somebody who got part of the money back keeps their place', async () => {
-  const worker = await signedWorker(stripe.fetch)
+  const asked: string[] = []
+  const worker = await signedWorker(request => { asked.push(new URL(request.url).pathname); return stripe.fetch(request) })
   try {
     const { api, door } = worker, shop = await orderForm(api)
     const flow = async () => (await api(shop.path + '/draft')).flow
     await api(shop.path + '/publish', { expectedVersion: (await flow()).draftVersion, targetCompletedResponses: 2 })
     const [first] = await placeOrders(api, door.request, shop, [{ email: 'priya@buyer.example', seats: 2 }])
     await api('/api/app/payments/' + first.order + '/refund', { amount: 4800, confirm: true })
-    await placeOrders(api, door.request, shop, [{ email: 'aria@buyer.example', seats: 1 }])
+    const [mia] = await placeOrders(api, door.request, shop, [{ email: 'mia@buyer.example', seats: 1, paid: false }, { email: 'aria@buyer.example', seats: 1 }])
     expect((await flow()).status).toBe('closed')
+    // A privacy request asks Stripe to end an open checkout, and is done even when Stripe refuses.
+    const ending = `/v1/checkout/sessions/cs_test_${mia.order}_1/expire`, before = asked.filter(path => path === ending).length
+    expect(await api('/api/app/privacy/erase', { identifier: 'mia@buyer.example', confirm: true })).toMatchObject({ completed: true, counts: { responses: 1 } })
+    expect(asked.filter(path => path === ending)).toHaveLength(before + 1)
     // The whole amount back gives the place back.
     expect((await door.personRequest(shop.path + '/reopen', { method: 'POST', body: '{}' })).status).toBe(400)
     await api('/api/app/payments/' + first.order + '/refund', { amount: 4800, confirm: true })

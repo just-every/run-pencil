@@ -380,12 +380,14 @@ export class ResponseService {
   }
 
   async deleteQuarantinedResponse(input: { workspaceId: string; responseId: string; operatorId: string }) {
-    const deleted = await this.repository.deleteQuarantinedResponse({ ...input, now: new Date().toISOString() })
+    const deleted = await this.payments.payments.endErased(input.workspaceId, { responseIds: [input.responseId] },
+      () => this.repository.deleteQuarantinedResponse({ ...input, now: new Date().toISOString() }))
     if (!deleted) throw new NotFoundError('The requested quarantined response does not exist.')
   }
 
   async eraseReleasedResponse(input: { workspaceId: string; responseId: string; operatorId: string; sessionId?: string }) {
-    const erased = await this.repository.eraseReleasedResponse({ ...input, now: new Date().toISOString() })
+    const erased = await this.payments.payments.endErased(input.workspaceId, { responseIds: [input.responseId] },
+      () => this.repository.eraseReleasedResponse({ ...input, now: new Date().toISOString() }))
     if (!erased) throw new NotFoundError('The requested released response does not exist.')
   }
 
