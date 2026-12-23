@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { expect } from 'vitest'
 import { contract } from '../src/test/contract'
+import { heldPolicy } from '../src/base/agent-door/conformance/crypto.mjs'
+import { errorCode } from '../src/base/agent-door/conformance/protocol.mjs'
 import { signedWorker } from './helpers/signed-worker'
 import manifest from '../seed.json'
 
-contract(['RESP-020'], 'the respondent’s confirmation leaves through the Managed mail relay and is recorded as sent', async () => {
+contract(['RESP-020', 'LANG-002'], 'an agent writes the form’s messages, and the respondent’s confirmation leaves through the Managed mail relay and is recorded as sent', async () => {
   const mail: Array<{ to: string; subject: string; text: string }> = []
   const { door, api, email, runtime } = await signedWorker(async request => {
     mail.push(await request.json() as typeof mail[number])
@@ -17,9 +19,22 @@ contract(['RESP-020'], 'the respondent’s confirmation leaves through the Manag
     const { step } = await add(0, { kind: 'question', questionType: 'email', prompt: 'Your email', required: true })
     await add(1, { kind: 'completion', questionType: null, prompt: 'Thank you' })
     const path = `/api/app/flows/${flowId}`
-    const { draftVersion } = await api(path + '/draft/settings', { expectedVersion: 2, settings: { identityMode: 'anonymous', hiddenFields: [], confirmation: { enabled: true,
-      includeAnswers: false, answerTypes: [], emailStepId: step.id, subject: 'Your place', body: 'We have your answers.' } } }, 'PUT')
-    await api(path + '/publish', { expectedVersion: draftVersion })
+    // The owner's own answer copy is a second choice. New wording from an agent keeps it.
+    const guard = (version: number) => ({ flowId, expectedVersion: version, expected_revision: version })
+    const own = await api(path + '/draft/settings', { expectedVersion: 2, settings: { identityMode: 'anonymous', hiddenFields: [], text: { closedMessage: 'See you next summer.' },
+      confirmation: { enabled: true, includeAnswers: true, answerTypes: ['email'], emailStepId: step.id, subject: 'First words', body: 'First words.' } } }, 'PUT')
+    const saved = await call('set_messages', { ...guard(own.draftVersion), text: { limitMessage: 'This course is full.' },
+      confirmation: { emailStepId: step.id, subject: 'Your place', message: 'We have your answers.' } })
+    expect(saved).toMatchObject({ text: { closedMessage: 'See you next summer.', limitMessage: 'This course is full.' }, confirmation: { subject: 'Your place', includesAnswers: true }, problem: null })
+    expect(errorCode(await door.tool('pencil.flows.set_messages', { ...guard(saved.draftVersion), idempotency_key: randomUUID(),
+      confirmation: { emailStepId: flowId, subject: 'Your place', message: 'We have your answers.' } }))).toBe('invalid_arguments')
+
+    // Whoever approves the publication sees that the form will write to the people who answer it.
+    await door.adopt(heldPolicy())
+    const pending = await door.tool('pencil.flows.publish', { ...guard(saved.draftVersion), targetCompletedResponses: 1, idempotency_key: randomUUID() })
+    const { approvals } = await door.personJson('/agents/api/approvals')
+    expect(JSON.stringify(approvals)).toContain('Emails each respondent: “Your place” to the address given in “Your email”, with a copy of answers')
+    expect((await door.decideApproval(pending)).body.approval.state).toBe('executed')
     const session = await api('/api/public/flows/places/sessions', { source: 'direct', deviceClass: 'desktop' })
     await new Promise(resolve => setTimeout(resolve, manifest.limits.abuse.minimumSecondsFromFormLoadToSubmit * 1000))
     await api('/api/public/flows/places/responses', { sessionId: session.sessionId, sessionToken: session.sessionToken,
@@ -31,6 +46,8 @@ contract(['RESP-020'], 'the respondent’s confirmation leaves through the Manag
     expect(mail.map(message => message.to).sort()).toEqual(['maya@example.test', email].sort())
     const sent = mail.find(message => message.to === 'maya@example.test')
     expect(sent).toMatchObject({ subject: 'Your place', text: expect.stringContaining('We have your answers.') })
+    const { closedFlow } = await (await door.request('/api/public/flows/places', {})).json()
+    expect(closedFlow.message).toBe('This course is full.')
     expect(JSON.stringify(sent)).not.toContain('X-Pencil')
   } finally { await runtime.dispose() }
 }, 60_000)

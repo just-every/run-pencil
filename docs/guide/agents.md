@@ -85,6 +85,16 @@ Every person has their own setting on each form: `immediately` (one email per an
 - **Read it** in `answerMail` on the answer of `publish`, or with `pencil.flows.answer_mail({ flowId })`. `summary` says it in one sentence, `others` lists teammates who turned mail on, `alerts` lists rules that email named people about matching answers, and `problem` says why mail is not going out.
 - **Change it** with `pencil.flows.set_answer_mail({ flowId, mode, expected_revision, idempotency_key })`, where `expected_revision` is the `mode` you last read. It changes only the person you act for. If they changed it in the meantime the call is refused, so read it again. Turn mail on only when they ask. Teammates choose for themselves on the results page under **Response notifications**.
 
+### What respondents read and receive
+
+Use `pencil.flows.set_messages({ flowId, expectedVersion, expected_revision, text, confirmation, idempotency_key })` on a draft. Only what you pass changes. `pencil.flows.read` shows the present wording in `formSettings`.
+
+- **A full form.** `text.limitMessage` is what people read once `targetCompletedResponses` closed the form. Say that the course is full and where the waiting list is. `text.closedMessage` is for a form a person or a deadline closed. `text` also takes the button labels.
+- **A confirmation email.** `confirmation: { emailStepId, subject, message }` sends one email after a completed answer, or after payment on a payment form, to the address given in that email question. `confirmation: null` turns it off. An answer copy stays the owner’s own choice in the builder.
+- **Nothing goes out before publish.** The approval of a publication names the confirmation email. Publishing starts a new count for `targetCompletedResponses`, so pass the places still free, not the original number.
+
+`problem` in the answer, and the approval, say why the email cannot reach respondents. That is so when mail is off, or when the installation may email only its owner. Tell the person before the form promises an email.
+
 ### Remove a trial answer
 
 An agent cannot delete answers, not even its own tests. Ask a person with a Pencil sign-in. They open the form’s **Results** (`/app/flows/{flowId}/results`), choose **View answers** on the response, then **Erase response** and **Confirm erasure**. Give them the form and the `responseId` or the time. [What erasing removes](results.md#erase-a-response). `pencil.flows.archive` puts the whole form away and keeps its answers.

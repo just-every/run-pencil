@@ -1,0 +1,65 @@
+import { nativeId as id } from './ids'
+import { ToolRefusal } from './refusal'
+import type { JsonSchema, JsonSchemaObject } from '../base/agent-door/types.ts'
+import type { PencilServices } from '../core/app/services'
+import { formSettings } from '../core/shared/hiddenFields'
+import { respondentTextDefaults, respondentTextLimits, type RespondentText, type RespondentTextKey } from '../core/shared/respondentText'
+import type { ConfirmationSettings } from '../core/shared/confirmationSettings'
+
+type Builder = PencilServices['flows']
+type Draft = Awaited<ReturnType<Builder['getBuilderDraft']>>
+type Confirmation = { emailStepId: string; subject: string; message: string }
+
+const object = (properties: Record<string, JsonSchema>, required = Object.keys(properties)): JsonSchemaObject => ({ type: 'object', properties, required, additionalProperties: false })
+const says: Record<RespondentTextKey, string> = {
+  startLabel: 'First button.', nextLabel: 'Next button.', submitLabel: 'Last button.', progressText: 'May use {remaining}.', requiredMessage: 'Shown when a required answer is missing.',
+  closedMessage: 'Shown when a person or a deadline closed the form.', limitMessage: 'Shown when the completion target closed the form, for example when a course is full.',
+}
+const texts = Object.fromEntries((Object.keys(respondentTextDefaults) as RespondentTextKey[]).map(key => [key, { type: 'string', description: `${says[key]} Default: ${respondentTextDefaults[key]}`,
+  maxLength: key.endsWith('Label') ? respondentTextLimits.labelCharacters : respondentTextLimits.messageCharacters }]))
+const confirmation = object({
+  emailStepId: { ...id as object, description: 'The email question whose answer receives it.' },
+  subject: { type: 'string', minLength: 1, maxLength: 200 }, message: { type: 'string', minLength: 1, maxLength: 4000 },
+})
+const mail = (settings: ConfirmationSettings | undefined) => settings?.enabled
+  ? { emailStepId: settings.emailStepId ?? null, subject: settings.subject, message: settings.body, includesAnswers: settings.includeAnswers } : null
+
+export const respondentMessagesWrite = {
+  verb: 'set_messages', title: 'Save what respondents read and receive', clauses: ['LANG-002', 'RESP-020'],
+  description: 'Change the draft’s closed-form and full-form messages, button labels, and the one confirmation email a respondent gets after completion (after payment on a payment form). Plain text. Only what you pass changes: an empty text returns to Pencil’s default and confirmation null turns the email off. Nothing is live or sent until publish. Publishing starts a new count for targetCompletedResponses.',
+  inputSchema: object({ flowId: id, expectedVersion: { type: 'integer', minimum: 0 }, text: object(texts, []),
+    confirmation: { anyOf: [confirmation, { type: 'null' }] } }, ['flowId', 'expectedVersion']),
+  outputSchema: object({ draftVersion: { type: 'integer', minimum: 0 }, text: object(texts, []),
+    confirmation: { anyOf: [object({ emailStepId: { anyOf: [id, { type: 'null' }] }, subject: { type: 'string' }, message: { type: 'string' }, includesAnswers: { type: 'boolean' } }), { type: 'null' }] },
+    problem: { anyOf: [{ type: 'string', description: 'Why the confirmation email cannot reach respondents. Do not promise it to anyone.' }, { type: 'null' }] } }),
+}
+
+export const confirmationLine = 'Emails each respondent: '
+/** What an approver of a publication must know: this form will write to the people who answer it. */
+export function describeConfirmation(draft: Pick<Draft, 'steps' | 'formSettings'>, problem: string | null) {
+  const settings = draft.formSettings?.confirmation
+  if (!settings?.enabled) return []
+  const question = draft.steps.find(step => step.id === settings.emailStepId)
+  return [`${confirmationLine}“${settings.subject}” to ${question ? `the address given in “${question.prompt}”` : 'the invited person'}${settings.includeAnswers ? ', with a copy of answers' : ''}`, ...(problem ? [`The confirmation will not arrive: ${problem}`] : [])]
+}
+
+export function proposedMessages(args: Record<string, unknown>) {
+  const next = args.confirmation as Confirmation | null | undefined
+  return [...Object.entries(args.text as RespondentText | undefined ?? {}).map(([key, value]) => `${key}: ${value || 'Pencil’s default'}`),
+    ...(next ? [`Confirmation email “${next.subject}”: ${next.message}`] : next === null ? ['Confirmation email off'] : [])]
+}
+
+export async function setRespondentMessages(flows: Builder, problem: string | null, person: { id: string; workspaceId: string }, args: Record<string, unknown>) {
+  const flowId = String(args.flowId), next = args.confirmation as Confirmation | null | undefined
+  if (args.text === undefined && next === undefined) throw new ToolRefusal('invalid_arguments', 'Pass text, confirmation or both.')
+  const draft = await flows.getBuilderDraft(person.workspaceId, flowId), current = draft.formSettings ?? formSettings()
+  if (next && !draft.steps.some(step => step.id === next.emailStepId && step.questionType === 'email')) throw new ToolRefusal('invalid_arguments', 'Choose an email question of this draft as emailStepId.')
+  const text = Object.fromEntries(Object.entries({ ...current.text, ...args.text as RespondentText | undefined }).filter(([, value]) => value))
+  // An answer copy is the owner's own second choice in the builder. Changing the wording keeps it.
+  const { includeAnswers = false, answerTypes = [] } = current.confirmation ?? {}
+  const { text: _text, confirmation: _confirmation, ...rest } = current
+  const saved = next === undefined ? current.confirmation : next ? { enabled: true, includeAnswers, answerTypes, emailStepId: next.emailStepId, subject: next.subject, body: next.message } : undefined
+  const result = await flows.updateFormSettings({ workspaceId: person.workspaceId, operatorId: person.id, flowId, expectedVersion: Number(args.expectedVersion),
+    settings: { ...rest, ...(Object.keys(text).length ? { text } : {}), ...(saved ? { confirmation: saved } : {}) } })
+  return result.kind === 'updated' ? { draftVersion: result.draftVersion, text, confirmation: mail(saved), problem: saved?.enabled ? problem : null } : result
+}

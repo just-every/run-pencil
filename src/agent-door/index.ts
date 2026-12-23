@@ -13,7 +13,7 @@ import manifest from '../../seed.json'
 
 export const capabilities = ['tools', 'policy', 'pause', 'audit', 'idempotency', 'resources'] as const
 export const notTools = [
-  { clauses: ['IMPORT-006', 'IMPORT-008'], reason: 'import-door' as const },
+  { clauses: ['IMPORT-008'], reason: 'import-door' as const },
   { clauses: ['BASE-AGENT-003'], reason: 'installation' as const },
   { clauses: ['BASE-AGENT-003'], reason: 'connector' as const },
   { clauses: ['BASE-AGENT-003'], reason: 'screen' as const },

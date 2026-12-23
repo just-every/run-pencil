@@ -215,6 +215,7 @@ export async function afterStep(context) {
   if (verb === 'delete_step') ensure(!draft.steps.some(item => item.id === args.stepId), 'The deleted native draft step is still present.')
   if (verb === 'reorder_steps') ensure(isDeepStrictEqual(draft.steps.map(item => item.id), args.orderedStepIds), 'The native order differs from the proposed order.')
   if (verb === 'replace_rules') ensure(draft.branchRules.length === args.rules.length, 'The native rule replacement did not persist.')
+  if (verb === 'set_messages') ensure(draft.formSettings.text.limitMessage === args.text.limitMessage && result.text.limitMessage === args.text.limitMessage, 'The native draft did not keep the message.')
   if (['publish', 'close', 'reopen', 'archive'].includes(verb)) {
     const expected = { publish: 'open', close: 'closed', reopen: 'open', archive: 'archived' }[verb]
     ensure(draft.flow.status === expected, 'The native form lifecycle did not change as proposed.')
