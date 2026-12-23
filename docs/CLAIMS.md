@@ -35,7 +35,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | FLOW-005 | Branching | published | done | `tests/e2e/journey.spec.ts`; `tests/e2e/publication-zone.spec.ts`; `tests/e2e/review-corrections.spec.ts` |
 | FLOW-006 | Publish validation | published | done | `tests/runtime/calculations.worker.test.ts`; `tests/runtime/foundation.worker.test.ts`; `tests/runtime/graph-reachability.worker.test.ts` |
 | FLOW-007 | Preview isolation | published | done | `tests/runtime/journey.worker.test.ts` |
-| FLOW-008 | Published revisions | published | done | `tests/runtime/distribution.worker.test.ts`; `tests/runtime/journey.worker.test.ts` |
+| FLOW-008 | Published revisions | published | done | `tests/training-week.emitted.test.ts`; `tests/runtime/distribution.worker.test.ts`; `tests/runtime/journey.worker.test.ts` |
 | FLOW-009 | Live edits | published | done | `tests/runtime/distribution.worker.test.ts`; `tests/runtime/journey.worker.test.ts` |
 | FLOW-010 | Closure | published | done | `tests/history.emitted.test.ts`; `migrations/core/0088_flow_admissions.sql`; `scripts/history-upgrade.check.mjs`; `tests/e2e/publication-zone.spec.ts` |
 | FLOW-011 | Duplication | published | done | `tests/runtime/foundation.worker.test.ts` |

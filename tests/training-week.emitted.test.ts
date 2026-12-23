@@ -58,9 +58,13 @@ contract(['RSLT-001', 'RSLT-002', 'PAY-005', 'DIST-005'], 'an agent runs a train
       return flowId
     }
     const publish = async (flowId: string) => {
-      const v = (await draft(flowId)).flow.draftVersion
-      await call('publish', { flowId, expectedVersion: v, expected_revision: v, idempotency_key: randomUUID() })
-      return (await draft(flowId)).flow.currentPublishedRevisionId as string
+      const { draftVersion: v, slug } = (await draft(flowId)).flow
+      const { publicUrl } = await call('publish', { flowId, expectedVersion: v, expected_revision: v, idempotency_key: randomUUID() })
+      const { flow } = await draft(flowId)
+      // The address the agent passes on is the page people really open.
+      expect([publicUrl, flow.publicUrl]).toEqual(Array(2).fill(`https://forms.example.test/f/${slug}`))
+      expect((await door.request('/f/' + slug)).status).toBe(200)
+      return flow.currentPublishedRevisionId as string
     }
     at('04T08:40')
     const booking = await build('First aid at work, 18 March', 'first-aid-18-march', [
