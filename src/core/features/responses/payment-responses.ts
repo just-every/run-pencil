@@ -114,7 +114,10 @@ export class PaymentResponses {
     const read = () => this.returnPayment(input.slug, input.token)
     const payment = await this.returnPayment(input.slug, input.token, true)
     if (payment.conflict || (!settled(payment) && !ended(payment))) {
-      return { state: 'unconfirmed' as const, canEnd: canEnd(payment), ...support(payment) }
+      // Stripe's signed event says the card was refused. The same open session can take only one payment, so the buyer may go back to it.
+      // After a success link, a newer payment may still be waiting for its event: stay with the caution.
+      const refused = input.outcome === 'cancel' && payment.state === 'failed' && !payment.conflict ? await this.payments.checkout(payment, input.slug).catch(() => undefined) : undefined
+      return { state: 'unconfirmed' as const, canEnd: canEnd(payment), ...support(payment), ...(refused?.checkoutUrl ? { checkoutUrl: refused.checkoutUrl } : {}) }
     }
     const response = await this.responses.findResponse(payment.responseId)
     if (!response) throw uncertainCheckout()

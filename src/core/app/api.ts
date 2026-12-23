@@ -53,7 +53,7 @@ export type SavedResponseState =
 
 /** PAY-001: where Stripe Checkout's success or cancel link leaves the respondent. */
 export type PaymentReturnView = { supportCode?: string } & (
-  | { state: 'unconfirmed'; canEnd: boolean }
+  | { state: 'unconfirmed'; canEnd: boolean; checkoutUrl?: string }
   | (Extract<SavedResponseState, { state: 'open' }> & { payment: { state: PaymentState } })
   | { state: 'completed'; payment: { state: PaymentState }; flow: PublicFlow; answers: Array<{ stepId: string; value: unknown }>; completionStepId: string; redirectUrl: string | null })
 

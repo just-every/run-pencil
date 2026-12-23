@@ -307,6 +307,13 @@ contract(['LOGIC-003', 'PAY-001', 'NOTIFY-003', 'DIST-017', 'GOV-003'], 'exclude
   const backToken = cancelLink.searchParams.get('payment-key')
   expect(await accepted(await p.call(`/api/public/flows/${p.slug}/payments/return`, { token: backToken, outcome: 'cancel' }, { auth: false }))).toEqual({ state: 'unconfirmed', canEnd: true, supportCode: cancelled.receipt.supportCode })
   expect((await stripe.state()).sessions[firstAttempt].status).toBe('open')
+  // A refused card leads back to the same open checkout, never to a second one.
+  expect(await deliver(await stripeEvent('payment_intent.payment_failed', { id: 'pi_refused_card', metadata: { pencil_response: cancelled.receipt.responseId, pencil_attempt: '1' } }))).toMatchObject({ outcome: 'applied' })
+  const attempts = (await sessionCreations()).length
+  expect(await accepted(await p.call(`/api/public/flows/${p.slug}/payments/return`, { token: backToken, outcome: 'cancel' }, { auth: false }))).toEqual({ state: 'unconfirmed', canEnd: true, supportCode: cancelled.receipt.supportCode, checkoutUrl: (await stripe.state()).sessions[firstAttempt].url })
+  expect(await sessionCreations()).toHaveLength(attempts)
+  // After a success link the refusal may be old news, so the page keeps its caution until the event arrives.
+  expect(await accepted(await p.call(`/api/public/flows/${p.slug}/payments/return`, { token: backToken, outcome: 'success' }, { auth: false }))).toEqual({ state: 'unconfirmed', canEnd: true, supportCode: cancelled.receipt.supportCode })
   expect(await accepted(await p.call(`/api/public/flows/${p.slug}/payments/end`, { kind: 'return', token: backToken }, { auth: false }))).toEqual({ state: 'cancelled' })
   const back = await accepted<PaymentReturnView>(await p.call(`/api/public/flows/${p.slug}/payments/return`, { token: cancelLink.searchParams.get('payment-key'), outcome: cancelLink.searchParams.get('payment-return') }, { auth: false }))
   expect(back).toMatchObject({ state: 'open', payment: { state: 'cancelled' }, currentStepId: standardPay.id, idempotencyKey: cancelled.input.idempotencyKey, answers: [{ stepId: p.quantity.id, value: 3 }, { stepId: p.discount.id, value: false }] })

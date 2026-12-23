@@ -22,8 +22,8 @@ export function CheckoutStatus({ config, slug, token, kind, canEnd, supportCode,
     setBusy(true)
     try {
       if (!end) {
-        const current = await api.resumeResponse(slug, token)
-        if (current.state !== 'checkout' || !current.checkoutUrl || current.checkoutUrl !== checkoutUrl) throw new Error()
+        const current = kind === 'return' ? await api.paymentReturn(slug, { token, outcome: 'cancel' }) : await api.resumeResponse(slug, token)
+        if (current.state !== 'checkout' && current.state !== 'unconfirmed' || !current.checkoutUrl || current.checkoutUrl !== checkoutUrl) throw new Error()
         window.location.assign(current.checkoutUrl)
         return
       }
@@ -42,7 +42,8 @@ export function CheckoutStatus({ config, slug, token, kind, canEnd, supportCode,
     <article className="respondent-card respondent-note-sheet respondent-checkout-return">
       <BrandIdentity config={config} />
       <h1 className="display" id="checkout-title" tabIndex={-1}>{checkoutUrl && !message ? 'Continue your checkout' : 'Your checkout'}</h1>
-      {message ? <p role="status">{message}</p> : checkoutUrl ?
+      {message ? <p role="status">{message}</p> : checkoutUrl && kind === 'return' ?
+        <p role="status">Stripe reports that your last payment did not go through. Your answers are saved. You can try again with the same or another card. This checkout can be paid only once.</p> : checkoutUrl ?
         <p>Your answers are saved. Check the original order and total on Stripe before paying. If you already tried to pay, check with the business first.</p> :
         <p role="status">Payment is unconfirmed. Do not pay again. Check with the business if you tried to pay.</p>}
       <SupportCode code={supportCode} />
