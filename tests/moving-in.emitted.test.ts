@@ -4,7 +4,7 @@ import { expect } from 'vitest'
 import { contract } from '../src/test/contract'
 import { signedWorker } from './helpers/signed-worker'
 import { errorCode } from '../src/base/agent-door/conformance/protocol.mjs'
-import { heldPolicy } from '../src/base/agent-door/conformance/crypto.mjs'
+import { autonomousPolicy, heldPolicy } from '../src/base/agent-door/conformance/crypto.mjs'
 import { exported, forms } from './agent-door/typeform-company.mjs'
 
 // Move the whole company after a build. All nine forms take several minutes; MOVE_TRACE keeps every call:
@@ -94,7 +94,17 @@ contract(['IMPORT-002', 'IMPORT-003', 'IMPORT-004'], 'an agent moves a company i
 
       // Someone asks to be erased. The next export still holds their answer, and it stays out.
       const { items } = await call('flows.response_context', { flowId: again.flowId, revisionId: again.importedRevisionId, questionIds: [third.questions.find((item: any) => item.questionType === 'short_text').id], imported: true, limit: 1 })
-      await api(`/api/app/responses/${items[0].responseId}`, undefined, 'DELETE')
+      const db = await worker.runtime.getD1Database('DB'), short = third.questions.find((item: any) => item.questionType === 'short_text').id
+      const said = (await db.prepare('SELECT step_id AS question,json_extract(value_json,\'$\') AS value FROM response_answers WHERE response_id=?').bind(items[0].responseId).all<{ question: string; value: string }>()).results
+      const email = said.find(answer => String(answer.value).includes('@'))!.value, name = said.find(answer => answer.question === short)!.value
+      // The agent looked them up under a policy that lists such reads for the owner. Those saved words go with them, and nobody else's.
+      const listed = autonomousPolicy()
+      await door.adopt({ ...listed, reviewers: ['sponsor'], rules: [{ id: 'answers', class: 'sensitive', do: 'review' }, ...listed.rules] }, { revision: door.revision + 1 })
+      for (const search of [email, name, 'nobody@mail.example']) await call('flows.response_context', { flowId: again.flowId, revisionId: again.importedRevisionId, questionIds: [short], imported: true, search })
+      await door.adopt(autonomousPolicy(), { revision: door.revision + 1 })
+      await api('/api/app/privacy/erase', { identifier: email, confirm: true })
+      const searches = await db.prepare("SELECT json_extract(saved,'$.summary.arguments.search') AS words FROM agent_door_reviews WHERE json_extract(saved,'$.tool')='pencil.flows.response_context' ORDER BY words").all<{ words: string }>()
+      expect(searches.results.map(row => row.words)).toEqual(['[erased]', '[erased]', 'nobody@mail.example'])
       const next = await call('imports.review', { ...later, csv: `${later.csv.trimEnd()}\r\n\r\n` })
       expect(next.responses).toMatchObject({ new: 0, alreadyHere: sentIn + late })
 
