@@ -84,7 +84,7 @@ contract(['BRAND-001', 'HOME-001', 'BASE-PUBLIC-003'], 'saved business branding 
     await checkBrand(page)
     expect((await page.request.post(`/api/app/flows/${flowId}/close`, { headers })).status()).toBe(204)
     await page.waitForTimeout(60_100)
-    for (const path of ['/', `/f/${created.slug}`, `/embed/${created.slug}`]) { await page.goto(path); await expect(page.getByRole('heading', { name: 'This feedback flow is closed.' })).toBeVisible(); await checkBrand(page) }
+    for (const path of ['/', `/f/${created.slug}`, `/embed/${created.slug}`]) { await page.goto(path); await expect(page.getByRole('heading', { name: 'This form is closed.' })).toBeVisible(); await checkBrand(page) }
     await page.goto('/app/settings')
     await page.getByRole('button', { name: 'Remove business logo' }).click()
     await expect(page.getByText('Business logo removed.', { exact: true })).toBeVisible()

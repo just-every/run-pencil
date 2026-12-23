@@ -14,7 +14,7 @@ export function PublicClosedPage({ config, flow, landing, embedded, recovery }: 
     {landing ? <header className="respondent-landing-header"><span className="eyebrow">{config.publicFlowBusinessName}</span><a className="secondary-button focus-ring" href="/signin">Operator sign in</a></header> : null}
     <article className="respondent-card respondent-note-sheet" aria-labelledby="closed-title">
       <BrandIdentity config={config} />
-      <h1 className="display" id="closed-title" tabIndex={-1}>{flow.collectionClosed ? 'This collection link is closed.' : 'This feedback flow is closed.'}</h1>
+      <h1 className="display" id="closed-title" tabIndex={-1}>{flow.collectionClosed ? 'This collection link is closed.' : 'This form is closed.'}</h1>
       <p className="respondent-helper">{flow.title}</p>
       <p>{flow.message ?? (flow.collectionClosed ? 'Thank you for your interest. This collection link is no longer accepting responses.' : respondentTextDefaults.closedMessage)}</p>
       {recovery ? <section aria-label={recovery.mode === 'submission' ? 'Pending submission' : 'Response recovery'}><p>Your answers are kept privately in this tab. {recovery.mode === 'submission' ? 'Retry to check this submission.' : 'Try again to answer the current form.'}</p>{recovery.error ? <p className="status-note" data-tone="error" role="alert">{recovery.error}</p> : null}<button className="primary-button focus-ring" disabled={recovery.busy} onClick={recovery.onRetry} type="button">{recovery.busy ? 'Checking…' : recovery.mode === 'submission' ? 'Retry submission' : 'Start again'}</button></section> : null}
