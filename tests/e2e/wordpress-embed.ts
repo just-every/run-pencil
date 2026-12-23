@@ -86,14 +86,16 @@ export async function proveWordpressEmbed(operator: Page, browser: Browser, info
     // A repeated native capture keeps its response; it cannot insert a second one.
     const submission = await submitted
     const replay = await visitor.request.post(submission.url(), { headers: { Origin: 'null' }, data: submission.postDataJSON() })
-    // Keep only a known error code. Proxy errors may have no JSON body.
-    const code: unknown = replay.status() === 201 ? undefined : (await replay.json().catch(() => null))?.error
+    const reply = await replay.text(), json = (() => { try { return JSON.parse(reply) } catch { return null } })()
+    const code: unknown = replay.status() === 201 ? undefined : json?.error
     const known = ['SESSION_UNAVAILABLE', 'CONFLICT', 'NOT_FOUND', 'FORBIDDEN', 'FLOW_CLOSED',
       'COLLECTOR_CLOSED', 'VALIDATION_ERROR', 'RATE_LIMITED', 'INTERNAL_ERROR']
     const category = replay.status() === 201 ? 'CREATED' : typeof code === 'string' && known.includes(code) ? code : 'OTHER'
-    info.annotations.push({ type: 'wordpress-replay', description: `http=${replay.status()} category=${category}` })
-    expect(replay.status()).toBe(201)
-    expect((await replay.json()).responseId).toBe(added[0])
+    // An answer without a known code did not come from Pencil's own handling. Its first words say who gave it.
+    const words = category === 'OTHER' ? ` words=${reply.replaceAll(canary, '[answer]').replace(/\s+/g, ' ').slice(0, 160)}` : ''
+    info.annotations.push({ type: 'wordpress-replay', description: `http=${replay.status()} category=${category}${words}` })
+    expect(replay.status(), `${category}${words}`).toBe(201)
+    expect(json.responseId).toBe(added[0])
     expect((await responseRows()).ids.sort()).toEqual(after.ids.sort())
     expect(await visitor.evaluate(() => (window as unknown as HostEvidence).pencilEvents.filter(event => event.type === 'pencil:completed'))).toHaveLength(1)
     expect(JSON.stringify(events)).not.toContain(added[0])
