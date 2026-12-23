@@ -112,7 +112,7 @@ export async function responseQualityScenario() {
     expect(await env.DB.prepare('SELECT count(*) AS n FROM responses WHERE session_id = ?').bind(live.sessionId).first()).toEqual({ n: 1 })
     expect(await outbox(held.responseId)).toEqual({ n: 0 })
     const quarantinePath = `/api/app/revisions/${enabledRevision}/quarantine`
-    expect(await call<Held[]>(quarantinePath)).toEqual([{ id: held.responseId, quarantineReason: 'matrix-straight-lining', completedAt: expect.any(String), answers: [{ stepId: matrix.id, value: same }] }])
+    expect(await call<Held[]>(quarantinePath)).toEqual([{ id: held.responseId, quarantineReason: 'matrix-straight-lining', completedAt: expect.any(String), paidAmount: null, answers: [{ stepId: matrix.id, value: same }] }])
     expect((await request(quarantinePath, undefined, 'GET', '')).status).toBe(401)
     expect(await (await request(quarantinePath, undefined, 'GET', foreignCookie)).json()).toEqual([])
     const releasePath = `/api/app/responses/${held.responseId}/release`
