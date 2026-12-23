@@ -100,5 +100,12 @@ contract(['PAY-001', 'PAY-005'], 'an authorized agent finds the orders behind a 
     expect(await kept()).toBeGreaterThan(1)
     await api('/api/app/privacy/erase', { identifier: 'priya@buyer.example', confirm: true })
     expect(await kept()).toBe(0)
+
+    // Whoever approves a form that takes money reads that an unpaid order sends them no email.
+    const { flow } = await api(form.path + '/draft')
+    const publish = await call('pencil.flows.publish', { flowId: form.flowId, expectedVersion: flow.draftVersion, expected_revision: flow.draftVersion, answerMail: 'immediately', idempotency_key: randomUUID() }, 'pencil.flows.write')
+    expect((await (await door.personRequest('/agents/api/approvals/' + publish.result._meta['com.runeditrun/approval'].id)).json()).approval.summary.items)
+      .toContain('Unpaid orders send no email. Find them on the Payments page.')
+    expect((await door.decideApproval(publish)).body.approval.state).toBe('executed')
   } finally { await worker.runtime.dispose() }
 }, 60_000)
