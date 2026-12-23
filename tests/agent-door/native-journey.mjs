@@ -78,6 +78,12 @@ export async function afterStep(context) {
       && result.items[0].payment.state === 'paid', 'A sign-up differs from the owner’s Payments ledger.')
     return
   }
+  if (step.id === 'outside') {
+    const { payments } = await personJson(context, '/api/app/payments'), seen = JSON.stringify(result)
+    ensure(payments.length > 0 && !result.more && payments.every(row => !seen.includes(row.responseId)) && !seen.includes('@'),
+      'A test-mode order wakes nobody, and no address leaves with an outside event.')
+    return
+  }
   if (step.id === 'buyer-orders' ||step.id === 'refund-order') {
     const { payments } = await personJson(context, '/api/app/payments')
     const id = args.order ?? result.orders[0]?.order, row = payments.find(item => item.responseId === id)

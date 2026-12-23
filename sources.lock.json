@@ -9201,7 +9201,7 @@
       "executable": false
     },
     "tests/agent-door/native-journey.mjs": {
-      "sha256": "f3f16bb90d06a3ad20fb4959d85bd3d5e1e704cf6627b28915f82d0cce299a18",
+      "sha256": "910d69c52a22a1a09eebe867d96569b3c99f72f7ee91f89a5a11ed913aa798a5",
       "executable": false
     },
     "tests/agent-door/order-fixture.mjs": {
