@@ -55,6 +55,8 @@ export async function emailSuffixRoutingProof() {
   const matchingReceipt = await submit([{ stepId: gate.id, value: true }, { stepId: email.id, value: address('GMAIL.COM') }, { stepId: note.id, value: 'Off-path note must not survive' }], matching.id)
   expect((await env.DB.prepare('SELECT step_id FROM response_answers WHERE response_id=? ORDER BY step_id').bind(matchingReceipt.responseId).all<{ step_id: string }>()).results.map(row => row.step_id)).toEqual([gate.id, email.id].sort())
   await submit([{ stepId: gate.id, value: true }, { stepId: email.id, value: address('gmail.co') }], fallback.id)
+  // Unusual but correct addresses are no typing mistake.
+  for (const value of [address('example.com', 'h&m'), address('example.com', 'a/b'), address('xn--80ak6aa92e.xn--p1ai')]) await submit([{ stepId: gate.id, value: true }, { stepId: email.id, value }], fallback.id)
   for (const value of [undefined, '', ' \t ']) await submit([{ stepId: gate.id, value: true }, ...(value === undefined ? [] : [{ stepId: email.id, value }])], fallback.id)
   const skipped = await submit([{ stepId: gate.id, value: false }, { stepId: email.id, value: address('GMAIL.COM') }, { stepId: note.id, value: 'Kept on-path note' }], fallback.id)
   expect((await env.DB.prepare('SELECT step_id FROM response_answers WHERE response_id=? ORDER BY step_id').bind(skipped.responseId).all<{ step_id: string }>()).results.map(row => row.step_id)).toEqual([gate.id, note.id].sort())
