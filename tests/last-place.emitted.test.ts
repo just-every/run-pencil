@@ -77,5 +77,14 @@ contract(['PAY-001', 'RESP-009'], 'the paid last place ends the other open check
     expect(await states()).toMatchObject({ [c]: 'cancelled', [d]: 'paid' })
     // None of these visits opened a checkout of its own.
     expect(references.size).toBe(6)
+    // Closing the form by hand leaves whoever is already paying their chance, but only up to the last place.
+    whileCreating = async () => {}
+    await api(path + '/publish', { expectedVersion: (await api(path + '/draft')).flow.draftVersion, targetCompletedResponses: 1 })
+    const paying = await Promise.all([start(), start()])
+    await new Promise(resolve => setTimeout(resolve, 5100))
+    const [inTime, beaten] = await Promise.all(paying.map(guest => api(base + '/responses', guest)))
+    await api(path + '/close', {})
+    expect(await pay(inTime.payment.checkoutSessionId)).toBe('applied')
+    expect(await states()).toMatchObject({ [inTime.responseId]: 'paid', [beaten.responseId]: 'cancelled' })
   } finally { await worker.runtime.dispose() }
 }, 60_000)
