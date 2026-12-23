@@ -59,7 +59,7 @@ export function prepareImport(input: ImportInput, workspaceId: string, hashPaylo
   })
   const flowId = joins?.flowId ?? ownFlowId
   const form = monkeyParsed?.form ?? googleParsed?.form ?? mapFields(definition, joins ? typeformScope(joins.digest) : namespace, forbidden, kept)
-  if (!google && !monkey) mapLogic(form, definition.logic)
+  if (!google && !monkey) mapLogic(form, definition.logic, definition.fields)
   reportGraph(form)
   const limits = manifest.limits
   if ((monkey ? definition.pages.reduce((n:number,page:any)=>n+page.questions.length,0) : google ? definition.items?.length ?? 0 : definition.fields.length) + (definition.welcome_screens?.length ?? 0) + (definition.thankyou_screens?.length ?? 0) > limits.steps.perRevision || form.steps.length > limits.steps.perRevision || form.title.length > 200 || limits.flowRevisions.perFlow < 2) throw new ValidationError('Form exceeds the configured flow, revision, step or title limits. Nothing was written.')
