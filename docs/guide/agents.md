@@ -93,6 +93,8 @@ Use `pencil.flows.set_messages({ flowId, expectedVersion, expected_revision, tex
 - **A confirmation email.** `confirmation: { emailStepId, subject, message }` sends one email after a completed answer, or after payment on a payment form, to the address given in that email question. `confirmation: null` turns it off. An answer copy stays the owner’s own choice in the builder.
 - **Nothing goes out before publish.** The approval of a publication names the confirmation email. Publishing starts a new count for `targetCompletedResponses`, so pass the places still free, not the original number.
 
+**Check that they went out.** `confirmations` in `pencil.flows.answer_mail({ flowId })` counts them by last known state. `accepted` means the mail service took the message, not that it arrived. Pencil does not send a `failed` or `unknown` one again, so tell the person, who can write to those people. Check after the first real answer.
+
 `problem` in the answer, and the approval, say why the email cannot reach respondents. That is so when mail is off, or when the installation may email only its owner. Tell the person before the form promises an email.
 
 ### Remove a trial answer
