@@ -115,7 +115,7 @@ contract('A11Y-001','completes every shipped type across standalone, classic and
   expect((await call<{total:number}>(`${base}/ledger`)).total).toBe(1)
   await call(`${base}/close`,{})
   await page.goto(`/f/${slug}`)
-  await expect(page.getByRole('heading',{name:'This feedback flow is closed.',exact:true})).toBeFocused()
+  await expect(page.getByRole('heading',{name:'This form is closed.',exact:true})).toBeFocused()
   await check();await page.screenshot({path:`test-results/${info.project.name}-accessible-closed.png`,fullPage:true})
   await page.goto(`/f/${slug}?resume=${'a'.repeat(64)}`)
   await expect(page.getByRole('heading',{name:'This resume link is no longer available.',exact:true})).toBeFocused()

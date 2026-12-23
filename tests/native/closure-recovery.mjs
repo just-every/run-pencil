@@ -72,7 +72,7 @@ try {
   }
   for (const document of [`/f/${slug}`, `/embed/${slug}`]) {
     const response = await request(document, undefined, { authenticated: false })
-    const html = await response.text(); assert.ok(html.includes('This feedback flow is closed.')); assert.ok(html.includes('Synthetic closure recovery')); privateAbsent(html, secrets)
+    const html = await response.text(); assert.ok(html.includes('This form is closed.')); assert.ok(html.includes('Synthetic closure recovery')); privateAbsent(html, secrets)
     assert.ok(!html.includes('Retry submission')); assert.equal(response.headers.get('set-cookie'), null)
   }
   await ok(`${path}/reopen`, {})
