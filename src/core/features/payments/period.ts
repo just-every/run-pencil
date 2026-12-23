@@ -36,13 +36,13 @@ const columns = `m.occurred_at AS at, m.id AS id, r.id AS responseId,
     EXISTS (SELECT 1 FROM payment_refund_attempts f WHERE f.response_id=m.response_id AND f.stripe_id IS NOT NULL AND f.status IN ('failed','canceled'))
     OR EXISTS (SELECT 1 FROM payment_other_refunds o WHERE o.response_id=m.response_id AND o.status IN ('failed','canceled')) END AS failedRefund
   FROM payment_movements m INDEXED BY payment_movements_order
-  LEFT JOIN responses r ON r.id=m.response_id AND r.workspace_id=? AND r.flow_id=? AND r.revision_id=?
+  LEFT JOIN responses r ON r.id=m.response_id AND r.workspace_id=? AND r.flow_id=? AND r.revision_id=COALESCE(?,r.revision_id)
   LEFT JOIN flow_revisions v ON v.id=r.revision_id AND v.flow_id=r.flow_id AND v.state='published'
   LEFT JOIN response_payments p ON p.response_id=r.id`
 
 /** Two index seeks from the last consumed position: the rest of its exact
  * timestamp by ID, then strictly later times before the end. */
-export function periodSlices(db: D1Database, scope: [string, string, string], start: string, end: string, at: string, id: string) {
+export function periodSlices(db: D1Database, scope: [string, string, string | null], start: string, end: string, at: string, id: string) {
   return [
     db.prepare(`SELECT ${columns} WHERE m.occurred_at=? AND m.id>? AND m.occurred_at<? ORDER BY m.id LIMIT ?`)
       .bind(start, ...scope, at, id, end, periodBudget + 1),
@@ -98,18 +98,19 @@ export async function readPeriod(db: D1Database, secret: string, input: {
     if (cursor.kind !== 'payment-period-v1' || cursor.workspaceId !== workspaceId || cursor.principal !== principal
       || cursor.selection !== bound || !(cursor.expires > Date.now())) throw new ValidationError(periodRestart)
   }
-  const scope: [string, string, string] = [workspaceId, selection.flowId, selection.revisionId]
+  const scope: [string, string, string | null] = [workspaceId, selection.flowId, selection.revisionId ?? null]
   const days = [window.start.slice(0, 10), window.end.slice(0, 10)]
   const results = await db.batch([
     db.prepare(input.access ? `SELECT disclose FROM (${input.access.sql}) LIMIT 1` : 'SELECT 1 AS disclose').bind(...(input.access?.params ?? [])),
     db.prepare(`SELECT 1 AS published FROM flow_revisions v JOIN flows f ON f.id=v.flow_id
-      WHERE f.workspace_id=? AND f.id=? AND v.id=? AND v.state='published'`).bind(...scope),
+      WHERE f.workspace_id=? AND f.id=? AND v.id=COALESCE(?,v.id) AND v.state='published' LIMIT 1`).bind(...scope),
     // Before the first change there is no clock row: generation 0, no epoch.
     db.prepare(`SELECT COALESCE((SELECT generation FROM payment_period_clock WHERE singleton=1),0) AS generation,
       COALESCE((SELECT epoch FROM payment_period_clock WHERE singleton=1),'') AS epoch,
-      EXISTS (SELECT 1 FROM payment_period_changes WHERE revision_id=? AND generation>?
+      EXISTS (SELECT 1 FROM payment_period_changes
+      WHERE revision_id IN (SELECT id FROM flow_revisions WHERE flow_id=? AND id=COALESCE(?,id)) AND generation>?
       AND (day='' OR (day>=? AND day<?))) AS changed`)
-      .bind(selection.revisionId, cursor?.generation ?? Number.MAX_SAFE_INTEGER, ...days),
+      .bind(selection.flowId, selection.revisionId ?? null, cursor?.generation ?? Number.MAX_SAFE_INTEGER, ...days),
     ...periodSlices(db, scope, window.start, window.end, cursor?.at ?? window.start, cursor?.id ?? ''),
   ])
   const admission = results[0].results[0] as { disclose: number } | undefined

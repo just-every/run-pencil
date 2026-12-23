@@ -13,11 +13,11 @@ const limit = 2000
 export function comparisonStore(db: D1Database, workspace: string, mode: number, window: { start: string; end: string }, delegation?: Delegation) {
   const { start, end } = window
   const { selection, access } = delegation ?? {}
-  const scope = selection ? [workspace, selection.flowId, selection.revisionId] : [workspace]
-  const orders = `r.workspace_id=?${selection ? " AND r.flow_id=? AND r.revision_id=? AND r.state='released' AND r.released_at IS NOT NULL AND r.source!='imported' AND r.is_test=0" : ''}`
+  const scope = selection ? [workspace, selection.flowId, selection.revisionId ?? null] : [workspace]
+  const orders = `r.workspace_id=?${selection ? " AND r.flow_id=? AND r.revision_id=COALESCE(?,r.revision_id) AND r.state='released' AND r.released_at IS NOT NULL AND r.source!='imported' AND r.is_test=0" : ''}`
   const guard = db.prepare(`SELECT disclose,
     ${selection ? `EXISTS (SELECT 1 FROM flow_revisions v JOIN flows f ON f.id=v.flow_id
-      WHERE f.workspace_id=? AND f.id=? AND v.id=? AND v.state='published')` : '1'} AS published,
+      WHERE f.workspace_id=? AND f.id=? AND v.id=COALESCE(?,v.id) AND v.state='published')` : '1'} AS published,
     (SELECT generation FROM payment_period_clock WHERE singleton=1) AS generation,
     (SELECT epoch FROM payment_period_clock WHERE singleton=1) AS epoch,
     (SELECT sealed FROM integration_connections WHERE kind='payment') AS connection
