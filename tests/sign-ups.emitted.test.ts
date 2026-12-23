@@ -31,6 +31,7 @@ contract(['LEDG-001', 'PAY-001'], 'one read gives an agent each person who signe
       { kind: 'question', questionType: 'single_choice', prompt: 'Which day?', required: true, choices: [{ label: '4 March', value: 'a' }, { label: '10 March', value: 'b' }, { label: 'Another day', value: 'other' }] },
       { kind: 'question', questionType: 'consent', prompt: 'News', required: false, questionSettings: { statement: 'Email me about later courses.' } },
       { kind: 'question', questionType: 'consent', prompt: 'May we write?', required: false, questionSettings: { purpose: 'feedback_follow_up', statement: 'Please email me about this.' } },
+      { kind: 'question', questionType: 'email', prompt: 'Who comes along?', required: false },
       { kind: 'completion', questionType: null, prompt: 'Thank you' },
     ]) await api(`/api/app/flows/${openDay}/draft/steps`, { step, expectedVersion: (await draft()).flow.draftVersion })
     const { steps, choices, flow } = await draft()
@@ -40,7 +41,7 @@ contract(['LEDG-001', 'PAY-001'], 'one read gives an agent each person who signe
     const submit = async (given: string, address: string, may: boolean, wait = 5100) => {
       const session = await api(base + '/sessions', { source: 'direct', deviceClass: 'desktop' })
       await new Promise(resolve => setTimeout(resolve, wait))
-      const answers = [{ given, family: 'Reed' }, address, may ? choices[1].id : { choiceIds: [choices[2].id], otherText: '4 March' }, true, may]
+      const answers = [{ given, family: 'Reed' }, address, may ? choices[1].id : { choiceIds: [choices[2].id], otherText: '4 March' }, true, may, ...(wait ? [] : ['guest-of-ed@guest.example'])]
       return (await api(base + '/responses', { ...session, idempotencyKey: randomUUID(), answers: answers.map((answer, i) => ({ stepId: steps[i].id, value: answer })) })).responseId as string
     }
     const [[paid, unpaid], mia, jo, quick] = await Promise.all([
@@ -78,6 +79,12 @@ contract(['LEDG-001', 'PAY-001'], 'one read gives an agent each person who signe
     expect([later.held, ...later.items.map(item => [item.responseId, item.optedOut, value(item, 'email')!.withheld])].sort())
       .toEqual([0, [mia, true, 'opted-out'], [quick, false, null]].sort())
     expect(JSON.stringify(later)).not.toContain('mia@guest')
+    // Ed gave two addresses. The refusal says how to go on: name the one that is his.
+    const stop = (who: object) => call('pencil.flows.stop_email', { ...who, idempotency_key: randomUUID() }, 'pencil.audience.write')
+    const unclear = await stop({ responseId: quick })
+    expect(errorCode(unclear)).toBe('ambiguous_address')
+    expect(JSON.stringify(unclear)).toContain('Call again with the exact email')
+    expect((await stop({ email: 'ed@guest.example' })).result?.structuredContent).toEqual({ _notice: expect.any(String), stopped: true })
     await api(`/api/app/payments/${paid.order}/refund`, { amount: 4800, confirm: true })
     expect((await read({ flowId: shop.flowId, changedSince: orders.readAt })).items).toMatchObject([{ responseId: paid.order, payment: { state: 'partially_refunded', capturedCents: 9600, refundedCents: 4800 } }])
 

@@ -87,7 +87,7 @@ export class SmsService {
     if(['STOP','STOPALL','UNSUBSCRIBE','CANCEL','END','QUIT'].includes(command)){
       const contacts=await this.db.prepare('SELECT id FROM distribution_contacts WHERE mobile=? AND workspace_id=?').bind(mobile,saved.workspaceId??null).all<{id:string}>()
       for(const contact of contacts.results)await this.consent(contact.id,mobile,false,'Recipient replied STOP.','recipient')
-      return '<Response><Message>You are unsubscribed. No more invitations or reminders will be sent.</Message></Response>'
+      return '<Response><Message>You are unsubscribed. No more text messages will be sent. To stop email too, use the link in the email.</Message></Response>'
     }
     if(['HELP','INFO'].includes(command)){
       const business=await this.db.prepare('SELECT name FROM workspaces WHERE id=?').bind(saved.workspaceId??null).first<{name:string}>()

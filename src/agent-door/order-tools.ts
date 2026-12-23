@@ -34,7 +34,7 @@ const ownerOnly = (ctx: ToolContext) => {
 export async function writerEmail(services: PencilServices, workspaceId: string, responseId: string) {
   const emails = await services.payments.responseEmails(workspaceId, responseId)
   if (!emails.length) throw new ToolRefusal('NOT_FOUND', 'This response is not available or gives no email address.')
-  if (emails.length > 1) throw new ToolRefusal('ambiguous_address', 'This response gives more than one email address. Leave it for the owner in Results.')
+  if (emails.length > 1) throw new ToolRefusal('ambiguous_address', 'This response gives more than one email address. Call again with the exact email of the person who wrote. pencil.flows.sign_ups shows the addresses they gave. If it is not clear which one is theirs, ask the owner, who sees them in the Submission inbox.')
   return emails[0]
 }
 const day = (at: string) => at.slice(0, 10)

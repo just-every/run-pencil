@@ -52,7 +52,9 @@ contract('DIST-011','SMS invitations require recorded consent, use sealed owner 
  expect((await webhook()).status).toBe(403);expect((await webhook('invalid')).status).toBe(403)
  expect((await env.DB.prepare('SELECT status FROM mail_deliveries WHERE id=?').bind(reminder!.id).first<{status:string}>())?.status).toBe('pending')
  const sign=async()=>{const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(token),{name:'HMAC',hash:'SHA-1'},false,['sign']);const bytes=await crypto.subtle.sign('HMAC',key,new TextEncoder().encode('http://localhost'+inbound+[...params.keys()].sort().map(k=>k+params.get(k)).join('')));return btoa(String.fromCharCode(...new Uint8Array(bytes)))}
- expect((await webhook(await sign())).status).toBe(200)
+ // STOP ends the text messages and nothing else, and the reply says so.
+ const stopped=await webhook(await sign());expect(stopped.status).toBe(200);expect(await stopped.text()).toContain('No more text messages will be sent. To stop email too, use the link in the email.')
+ expect(await env.DB.prepare('SELECT opted_out_at AS at FROM distribution_contacts WHERE id=?').bind(contact.id).first()).toEqual({at:null})
  expect((await env.DB.prepare('SELECT status FROM mail_deliveries WHERE id=?').bind(reminder!.id).first<{status:string}>())?.status).toBe('cancelled')
  expect(await env.DB.prepare("SELECT given,actor_kind AS kind,source,created_at AS at FROM sms_consent_events WHERE contact_id=? AND given=0").bind(contact.id).first()).toMatchObject({given:0,kind:'recipient',source:'recipient',at:expect.any(String)})
  await f.services.distribution.dispatcher.run(new Date(Date.now()+7*86400000).toISOString())
