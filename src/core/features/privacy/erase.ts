@@ -1,7 +1,7 @@
 import { eraseContact, excludeMailbox } from '../distribution/server'
 import { eraseResponseAndImportCustody } from '../importing/server'
 import { responseErasureStatements } from '../responses'
-import { eraseBuyerSearches } from '../payments'
+import { eraseAnswerSearches, eraseBuyerSearches } from '../payments'
 import { restoreCheckpoint } from '../../platform/restore/checkpoint'
 import { identifierCte, matchingValue } from './identity'
 import type { PrivacySelection } from './selection'
@@ -10,6 +10,9 @@ export async function erasePrivacyData(db: D1Database, workspaceId: string, oper
   const now = new Date().toISOString()
   // Also retire pending invitations when the request precedes enrollment.
   if (selected.identifier.kind === 'email') await db.batch(await excludeMailbox(db, workspaceId, selected.identifier.value))
+  // The answers tell which of an agent's saved searches were about this person, so these go first.
+  await db.batch(eraseAnswerSearches(selected.responses.map(row => row.id), selected.identifier.kind === 'email' ? selected.identifier.value : null)
+    .map(({ sql, params }) => db.prepare(sql).bind(...params)))
   // Each response keeps DATA-002's imported-capture tombstones and live authority predicates.
   for (const response of selected.responses) {
     const input = { workspaceId, operatorId, sessionId, responseId: response.id, state: response.state, now }
