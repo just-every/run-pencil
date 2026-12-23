@@ -16,7 +16,7 @@ import { sourceRecords } from './source-records'
 import { mapFields, object, stableId } from './fields'
 import { mapLogic } from './logic'
 import { reportGraph } from './graph-report'
-import { mapResponses, suggestColumns } from './response-mapping'
+import { mapResponses, suggestColumns, unanswered } from './response-mapping'
 import { mappingVersion, type ImportInput, type ParsedResponse } from './model'
 import { formEffect, responseEffect } from './effects'
 import { nativeValueStrings } from './effect-values'
@@ -52,9 +52,11 @@ export function prepareImport(input: ImportInput, workspaceId: string, hashPaylo
   const kept = !google && !monkey && !signup ? [...new Set(input.keepHidden ?? [])] : []
   const forbidden = googleParsed?.forbidden ?? forbiddenSources(definition, kept)
   // A later export of a form already here adds its new answers to the earlier ones, if every question still means the same.
+  const differing = new Set<string>()
   const joins = history.earlier?.find(item => {
     if (!item.matchable) return false
     const now = mapFields(definition, typeformScope(item.digest), forbidden, kept)
+    for (const step of importedStructure(now).steps) if (!item.structure.steps.includes(step)) differing.add(`“${JSON.parse(step).prompt}”`)
     return canonicalJson(importedStructure(now) as never) === canonicalJson(item.structure as never) && canonicalJson((now.settings?.hiddenFields ?? []).map(field => field.id)) === canonicalJson(item.hidden)
   })
   const flowId = joins?.flowId ?? ownFlowId
@@ -96,12 +98,14 @@ export function prepareImport(input: ImportInput, workspaceId: string, hashPaylo
       if (!['startedAt', 'submittedAt'].includes(c.target) && !form.steps.some(s => s.kind === 'question' && s.id === c.target)) throw new ValidationError('Unknown or unsupported mapped question.')
     }
   }
+  const headed = new Set(form.report.map(item => item.label)), aboutAnswer = /^(?:#|(?:response type|stage date|start date|submit date|ending|tags)(?: \(utc\))?)$/i
   for (const c of columns) {
     const prohibited = forbiddenColumns.includes(c.column)
     if (prohibited) { c.target = 'skip'; delete c.choice }
     if (google && googleIdentity(headers[c.column]) && c.target !== 'skip' && form.steps.find(s => s.id === c.target)?.questionType !== 'email') throw new ValidationError('Collected identity can only be explicitly mapped to an ordinary email question.')
-    form.report.push({ location: `/csv/columns/${c.column}`, label: prohibited && (!google || forbiddenSource(headers[c.column], forbidden)) ? 'Private source column' : headers[c.column], sourceType: 'CSV column', state: c.target === 'skip' ? 'unsupported' : 'imported', change: c.target === 'skip' ? 'Never imported' : c.target, reason: google ? `${googleParsed!.counts[c.column]} nonblank cells ${c.target === 'skip' ? 'skipped' : 'mapped'}. ${prohibited ? googleParsed!.hardReasons.get(c.column) ?? 'Private metadata is never imported.' : googleIdentity(headers[c.column]) && c.target !== 'skip' ? 'Explicitly retained as ordinary email answer data only; never contacts, invitations, sessions or notifications.' : c.target === 'skip' ? googleParsed!.skipReasons.get(c.column) ?? 'Skipped by the reviewed mapping.' : 'Blank cells stay unanswered; native limits apply.'}` : prohibited ? 'Hidden and network/IP source identities are discarded before storage and cannot be mapped.' : c.target === 'skip' ? 'Skipped by the reviewed column mapping.' : 'Column mapping reviewed by the operator; blank cells remain unanswered.' })
+    form.report.push({ location: `/csv/columns/${c.column}`, label: prohibited && (!google || forbiddenSource(headers[c.column], forbidden)) ? 'Private source column' : headers[c.column], sourceType: 'CSV column', state: c.target === 'skip' ? 'unsupported' : 'imported', change: c.target === 'skip' ? 'Never imported' : c.target, reason: google ? `${googleParsed!.counts[c.column]} nonblank cells ${c.target === 'skip' ? 'skipped' : 'mapped'}. ${prohibited ? googleParsed!.hardReasons.get(c.column) ?? 'Private metadata is never imported.' : googleIdentity(headers[c.column]) && c.target !== 'skip' ? 'Explicitly retained as ordinary email answer data only; never contacts, invitations, sessions or notifications.' : c.target === 'skip' ? googleParsed!.skipReasons.get(c.column) ?? 'Skipped by the reviewed mapping.' : 'Blank cells stay unanswered; native limits apply.'}` : prohibited ? 'Hidden and network/IP source identities are discarded before storage and cannot be mapped.' : c.target !== 'skip' ? 'Column mapping reviewed by the operator; blank cells remain unanswered.' : signup || monkey || headed.has(headers[c.column]) || aboutAnswer.test(headers[c.column].trim()) ? 'Skipped by the reviewed column mapping.' : 'This heading names no single question or option in the definition, so its answers are left out. If the old form renamed one, map this column to it before importing.' })
   }
+  if (headers.length && !signup && !monkey) for (const label of unanswered(form, columns)) form.report.push({ location: '/csv/unanswered', label, sourceType: 'question', state: 'unsupported', change: 'No column holds its answers', reason: 'If the old form renamed it, map the column with the new heading to it before importing. Answers brought in without it are not filled in by a later export.' })
   const responses = responseStore()
   const idColumn = typeformResponseColumn(input, headers), sourceIds = new Map<string, number>(), names = new Map<number, string>()
   const typeColumn = idColumn < 0 ? -1 : headers.findIndex((header, i) => /^response type$/i.test(header.trim()) && columns.some(c => c.column === i && c.target === 'skip'))
@@ -149,8 +153,8 @@ export function prepareImport(input: ImportInput, workspaceId: string, hashPaylo
   if (signup && !responses.length && !errors.length) throw new ValidationError('Include at least one signup after the CSV headings.')
   if (unfinished) form.report.push({ location: '/responses/unfinished', label: 'Unfinished answers', sourceType: 'CSV rows', state: 'unsupported', change: `${unfinished} left out`, reason: 'These people had not sent the form when it was exported. Keep the old form open until they finish, then import a later export.' })
   if (alreadyHere) form.report.push({ location: '/responses/already-here', label: 'Answers already here', sourceType: 'CSV rows', state: 'changed', change: `${alreadyHere} not imported again`, reason: 'Their response IDs match answers imported earlier, including any erased since.' })
-  if (joins) form.report.push({ location: '/responses/joins', label: joins.title, sourceType: 'earlier import', state: 'changed', change: 'New answers join the earlier import', reason: 'Every question is unchanged since then. No second form is created, and the current draft stays as it is.' })
-  else if (history.earlier?.length) form.report.push({ location: '/responses/separate', label: history.earlier[0].title, sourceType: 'earlier import', state: 'changed', change: 'New answers go to a separate form', reason: history.earlier.some(item => !item.matchable) ? 'The earlier import did not record response IDs. Answers in both exports would count twice: undo the earlier import first, or remove the overlap.' : 'A question, choice, title or kept hidden field differs from the earlier import. Use the same definition and keepHidden to add to it.' })
+  if (joins) form.report.push({ location: '/responses/joins', label: joins.title, sourceType: 'earlier import', state: 'changed', change: 'New answers join the earlier import', reason: 'This definition is the same as then. No second form is created, and the current draft stays as it is.' })
+  else if (history.earlier?.length) form.report.push({ location: '/responses/separate', label: history.earlier[0].title, sourceType: 'earlier import', state: 'changed', change: 'New answers go to a separate form', reason: history.earlier.some(item => !item.matchable) ? 'The earlier import did not record response IDs. Answers in both exports would count twice: undo the earlier import first, or remove the overlap.' : `${differing.size ? `Different from the earlier import: ${[...differing].slice(0, 10).join(', ')}.` : 'A question, choice, title or kept hidden field differs from the earlier import.'} To add to it, use that import’s definition and keepHidden, and map each renamed column to its question.` })
   form.report.push({ location: '/custody', label: 'Original files', sourceType: 'artifact', state: 'unsupported', change: 'Original bytes not retained', reason: 'Only source hashes, safe mapping records and imported answers are retained. Keep your original files privately; hidden and network/IP values are discarded.' })
   form.report.push({ location: '/responses/identity', label: 'Response identity', sourceType: 'CSV rows', state: 'changed', change: 'Anonymous imported responses', reason: idColumn < 0 ? 'File digest and row position recognize exact repeat files. Different exports are not deduplicated across files; no contacts, sessions or effects are created.' : 'Response IDs recognize answers across exports of the same form. No contacts, sessions or effects are created.' })
   const source: SourceBundle = { records: [], artifacts: [{ name: 'form.json', sha256: formHash, size: definitionBytes, original: { status: 'unavailable', reason: 'not-supplied' } }, ...(csvBytes ? [{ name: monkey ? 'responses-bulk.json' : 'responses.csv', sha256: csvHash, size: csvBytes, original: { status: 'unavailable' as const, reason: 'not-supplied' as const } }] : [])], diagnostics: [] }

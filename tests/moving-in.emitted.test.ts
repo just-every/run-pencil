@@ -77,6 +77,21 @@ contract(['IMPORT-002', 'IMPORT-003', 'IMPORT-004'], 'an agent moves a company i
       const later = { ...files, csv: exported(source, true).csv }
       const second = await call('imports.review', later)
       expect(second).toMatchObject({ flowId: moved.flowId, addsToEarlierImport: true, responses: { new: late, alreadyHere: sentIn } })
+      if (!company) {
+        // The old form renamed a question in between. The review names both ends, and mapping the column brings its answers.
+        const asked = second.questions.find((item: any) => item.answered && second.columns.some((column: any) => column.target === item.id && !column.choice)), heading = 'Asked in other words'
+        const renamed = { ...later, csv: later.csv.replace(asked.prompt, heading) }, unmapped = await call('imports.review', renamed)
+        const left = (review: any, change: string) => review.differences.filter((item: any) => item.change === change).flatMap((item: any) => item.items)
+        expect(left(unmapped, 'No column holds its answers')).toEqual([asked.prompt])
+        expect(left(unmapped, 'Never imported')).toContain(heading)
+        expect(unmapped.questions.find((item: any) => item.id === asked.id).answered).toBe(0)
+        const mapped = await call('imports.review', { ...renamed, columns: unmapped.columns.map(({ column, target, choice }: any) => ({ column, target: second.columns[column].target === asked.id ? asked.id : target, ...(choice ? { choice } : {}) })) })
+        expect(mapped).toMatchObject({ addsToEarlierImport: true, questions: second.questions })
+        expect(left(mapped, 'No column holds its answers')).toEqual([])
+        const reworded = await call('imports.review', { ...renamed, definition: renamed.definition.replace(JSON.stringify(asked.prompt), JSON.stringify(heading)) })
+        expect(reworded.addsToEarlierImport).toBe(false)
+        expect(reworded.differences.find((item: any) => item.change === 'New answers go to a separate form').reason).toContain(`“${heading}”`)
+      }
       const added = await bringIn(later, second)
       await compare(moved, [first, second])
       expect((await call('flows.list', {})).flows.filter((flow: any) => flow.title === source.definition.title)).toHaveLength(1)

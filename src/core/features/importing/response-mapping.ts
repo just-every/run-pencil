@@ -19,6 +19,7 @@ export function suggestColumns(headers: string[], form: ImportForm, forbiddenCol
     const same = form.steps.filter(other => other.questionType === 'multiple_choice' && other.choices.length === s.choices.length && other.choices.every((c, i) => c.label === s.choices[i].label))
     if (starts.length === 1 && same.length === 1) s.choices.forEach((c, i) => runs.set(starts[0] + i, { column: starts[0] + i, target: s.id, choice: c.id }))
   }
+  const taken = new Set([...runs.values()].map(run => run.choice))
   return headers.map((header, column) => {
     let target = 'skip'
     const kept = form.settings?.hiddenFields.find(field => field.name === header)
@@ -34,12 +35,20 @@ export function suggestColumns(headers: string[], form: ImportForm, forbiddenCol
           // The export splits a multiple-selection question into one column per option, headed by the option's label.
           if (runs.has(column)) return runs.get(column)!
           // Suggest it only when exactly one option of one such question carries that label; the operator reviews it.
-          const options = form.steps.flatMap(s => s.kind === 'question' ? s.choices.filter(c => c.label === header && (s.questionType === 'multiple_choice' || c.id === otherChoiceId(s))).map(c => ({ step: s.id, choice: c.id })) : [])
+          const options = form.steps.flatMap(s => s.kind === 'question' ? s.choices.filter(c => c.label === header && !taken.has(c.id) && (s.questionType === 'multiple_choice' || c.id === otherChoiceId(s))).map(c => ({ step: s.id, choice: c.id })) : [])
           if (options.length === 1) return { column, target: options[0].step, choice: options[0].choice }
         }
       }
     }
     return { column, target }
+  })
+}
+/** A question or option renamed in the old form keeps its answers under a heading the definition does not know. Name what no column answers. */
+export function unanswered(form: ImportForm, columns: ColumnMapping[]): string[] {
+  return form.steps.filter(step => step.kind === 'question').flatMap(step => {
+    const mapped = columns.filter(column => column.target === step.id)
+    if (!mapped.length) return [step.prompt]
+    return mapped.every(column => column.choice) ? step.choices.filter(choice => !mapped.some(column => column.choice === choice.id)).map(choice => `${step.prompt}: ${choice.label}`) : []
   })
 }
 function answer(value: string, step: ImportStep, google?: { dateOrder?: GoogleSettings['dateOrder'] }): unknown {
@@ -79,7 +88,7 @@ export function* mapResponses(rows: Iterable<CsvRow>, headers: string[], form: I
   const byId = new Map(form.steps.filter(s => s.kind === 'question').map(s => [s.id, s]))
   // Typeform keeps answers its current form would refuse. Say how to bring them instead of dropping them.
   const advice = (message: string) => headers[0]?.trim() !== '#' ? message
-    : /^Choice must match/.test(message) ? `${message} If the form no longer offers this option, add it to the question’s choices in the definition (options in a Jotform one), then remove it from the draft.`
+    : /^Choice must match/.test(message) ? `${message} If the option was renamed, write the definition’s label in these rows. If the form no longer offers this option, add it to the question’s choices in the definition (options in a Jotform one), then remove it from the draft.`
       : /^Enter no more than/.test(message) ? `${message} To keep longer answers, change this field’s type to long_text in the definition.` : message
   for (const parsed of rows) {
     errors.push(...parsed.errors)
