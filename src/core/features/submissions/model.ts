@@ -1,4 +1,5 @@
 import type { FollowUpDetail, FollowUpRule } from './follow-up-model'
+import type { Confirmation } from '../notifications/server'
 import { z } from 'zod'
 import { resourceId } from '../../shared/validation'
 
@@ -16,7 +17,7 @@ export type SubmissionMetadata = { responseId: string; followUpDueAt: string | n
 export type SubmissionNote = { id: string; text: string; author: SubmissionOperator | null; createdAt: string }
 export type SubmissionOptions = { followUpRule: FollowUpRule | null; statuses: SubmissionStatus[]; operators: SubmissionOperator[]; limits: typeof submissionLimits }
 export type SubmissionRead = { submissions: SubmissionMetadata[] }
-export type SubmissionDetail = { followUp: FollowUpDetail | null; submission: SubmissionMetadata; notes: SubmissionNote[]; notesOffset: number; nextNotesOffset?: number }
+export type SubmissionDetail = { followUp: FollowUpDetail | null; confirmation: Confirmation | null; submission: SubmissionMetadata; notes: SubmissionNote[]; notesOffset: number; nextNotesOffset?: number }
 const text = (max: number) => z.string().trim().min(1).max(max).refine(value => !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value))
 export const workflowTag = text(40).refine(value => !/[\r\n\t]/.test(value))
 export const submissionReadSchema = z.object({ responseIds: z.array(resourceId).min(1).max(50).refine(ids => new Set(ids).size === ids.length) }).strict()

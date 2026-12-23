@@ -1,6 +1,7 @@
 import { followUpCounts, followUpTotals, type DueWindow } from './follow-up-summary'
 import type { FollowUpRule } from './follow-up-model'
 import { followUpSource, readFollowUp } from './follow-ups'
+import { confirmationSql, type Confirmation } from '../notifications/server'
 import { supportTicket, supportTicketSql } from './support-ticket'
 import { NotFoundError } from '../../shared/errors'
 import { builtinStatuses, submissionLimits, type SubmissionDetail, type SubmissionMetadata, type SubmissionNote, type SubmissionOptions, type SubmissionOperator, type SubmissionStatus } from './model'
@@ -39,7 +40,8 @@ export async function submissionDetail(db: D1Database, workspaceId: string, flow
     JOIN responses r ON r.id=n.response_id LEFT JOIN operators o ON o.id=n.author_id AND o.workspace_id=r.workspace_id
     WHERE n.response_id=? AND r.workspace_id=? AND r.flow_id=? AND ${releasedSubmission} ORDER BY n.created_at,n.id LIMIT 50 OFFSET ?`).bind(responseId, workspaceId, flowId, notesOffset).all<{ id: string; text: string; createdAt: string; authorId: string | null; authorName: string | null }>()).results
   const notes: SubmissionNote[] = rows.map(({ authorId, authorName, ...note }) => ({ ...note, author: authorId ? { id: authorId, displayName: authorName! } : null }))
-  return { followUp: await readFollowUp(db, workspaceId, flowId, responseId, operatorId), submission, notes, notesOffset, ...(notesOffset + notes.length < submission.noteCount ? { nextNotesOffset: notesOffset + notes.length } : {}) }
+  const mail = await db.prepare(`SELECT ${confirmationSql} AS confirmation FROM responses r WHERE r.id=? AND r.workspace_id=? AND r.flow_id=?`).bind(responseId, workspaceId, flowId).first<{ confirmation: string | null }>()
+  return { followUp: await readFollowUp(db, workspaceId, flowId, responseId, operatorId), confirmation: mail?.confirmation ? JSON.parse(mail.confirmation) as Confirmation : null, submission, notes, notesOffset, ...(notesOffset + notes.length < submission.noteCount ? { nextNotesOffset: notesOffset + notes.length } : {}) }
 }
 
 export type QueuePosition = { dueAt: string; responseId: string }
