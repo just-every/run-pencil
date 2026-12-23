@@ -3,7 +3,7 @@ import { ulid } from 'ulid'
 import type { SmsService } from '../sms'
 import { NotFoundError, ValidationError, ConflictError } from '../../shared/errors'
 import { eraseContact } from './erasure'
-import { contactSchema, contactColumns, contactLimits, decodeContact, type ContactRow } from './contact-model'
+import { contactSchema, contactColumns, contactLimits, decodeContact, stoppedName, type ContactRow } from './contact-model'
 export class DistributionContacts {
   constructor(private readonly db: D1Database, private readonly sms?: SmsService) {}
   async save(workspaceId: string, input: unknown, actor?:string) { return this.write(workspaceId, input,undefined,actor) }
@@ -15,9 +15,15 @@ export class DistributionContacts {
     if(data.smsConsent && (!data.mobile || !this.sms || !actor))throw new ValidationError('SMS consent requires a mobile number.')
     const now=new Date().toISOString(), contactId=id ?? ulid()
     try {
-      if (id) await this.db.batch([...await excludeAddress(this.db, workspaceId, id, data.email),
-        this.db.prepare('UPDATE distribution_contacts SET name=?,email=?,fields_json=?,updated_at=? WHERE id=? AND workspace_id=?').bind(data.name,data.email,JSON.stringify(data.fields),now,id,workspaceId)])
-      else {
+      if (id) {
+        const before=await this.db.prepare('SELECT email FROM distribution_contacts WHERE id=? AND workspace_id=?').bind(id,workspaceId).first<{email:string}>()
+        await this.db.batch([...await excludeAddress(this.db, workspaceId, id, data.email),
+          this.db.prepare('UPDATE distribution_contacts SET name=?,email=?,fields_json=?,updated_at=? WHERE id=? AND workspace_id=?').bind(data.name,data.email,JSON.stringify(data.fields),now,id,workspaceId),
+          // The person asked from the earlier address, so it stays stopped as well.
+          this.db.prepare(`INSERT INTO distribution_contacts(id,workspace_id,name,email,opted_out_at,created_at,updated_at)
+            SELECT ?,workspace_id,?,?,opted_out_at,?,? FROM distribution_contacts WHERE id=? AND workspace_id=? AND opted_out_at IS NOT NULL
+            ON CONFLICT DO NOTHING`).bind(ulid(),stoppedName,before?.email??data.email,now,now,id,workspaceId)])
+      } else {
         const result=await this.db.prepare(`INSERT INTO distribution_contacts(id,workspace_id,name,email,fields_json,created_at,updated_at)
           SELECT ?,?,?,?,?,?,? WHERE (SELECT count(*) FROM distribution_contacts WHERE workspace_id=?) < ?`).bind(contactId,workspaceId,data.name,data.email,JSON.stringify(data.fields),now,now,workspaceId,contactLimits.total).run()
         if (!result.meta.changes) throw new ValidationError('Contact limit reached.')
@@ -55,8 +61,8 @@ export class DistributionContacts {
   async stop(workspaceId: string, email: string, actor: string, source: string) {
     const now = new Date().toISOString()
     await this.db.prepare(`INSERT INTO distribution_contacts(id,workspace_id,name,email,opted_out_at,created_at,updated_at)
-      SELECT ?1,?2,'Asked for no more email',?3,?4,?4,?4 WHERE NOT EXISTS(SELECT 1 FROM distribution_contacts WHERE workspace_id=?2 AND lower(trim(email))=?3)
-      ON CONFLICT DO NOTHING`).bind(ulid(), workspaceId, email, now).run()
+      SELECT ?1,?2,?5,?3,?4,?4,?4 WHERE NOT EXISTS(SELECT 1 FROM distribution_contacts WHERE workspace_id=?2 AND lower(trim(email))=?3)
+      ON CONFLICT DO NOTHING`).bind(ulid(), workspaceId, email, now, stoppedName).run()
     const { results } = await this.db.prepare('SELECT id FROM distribution_contacts WHERE workspace_id=? AND lower(trim(email))=?').bind(workspaceId, email).all<{ id: string }>()
     for (const { id } of results) await this.consent({ workspaceId, contactId: id, actor, source, renewed: false })
     return results.length > 0
