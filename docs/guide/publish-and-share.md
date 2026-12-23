@@ -36,7 +36,7 @@ A flow is always in one of four states, shown with a capital letter: **Draft**, 
 - A new flow is a **Draft**. Its public link returns a not-found page.
 - **Publish** makes it **Open**.
 - **Close responses** closes it by hand. Everyone who opens the link now sees a standard page saying **This form is closed.**
-- A deadline or target closes a revision automatically.
+- A deadline or target closes a revision automatically. The dashboard adds **Limit reached** when it was the target, for example when a course is full.
 - **Reopen current revision** opens a closed flow again, unless that revision's deadline has passed or its completed response target has been reached. A deadline still in the future, or a target not yet reached, does not stop it. If the deadline has passed or the target was reached, publish again to collect more.
 - **Archive flow** retires it. An archived flow's public link stops working, and it disappears from your default list. Its responses and results are kept, and an archived flow cannot be opened again.
 

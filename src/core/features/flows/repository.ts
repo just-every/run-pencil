@@ -208,7 +208,7 @@ export class FlowRepository {
     // Keep the two id columns in separate batch results. D1 names both "id" in a join.
     const [flowRows, publications, revisionRows, steps, choiceRows, rules] = await this.database.batch([
       this.database.select().from(flows).where(and(eq(flows.id, flowId), eq(flows.workspaceId, workspaceId))),
-      this.database.select({ id: flowRevisions.id, formSettingsJson: flowRevisions.formSettingsJson, deadlineAt: flowRevisions.deadlineAt, targetCompletedResponses: flowRevisions.targetCompletedResponses }).from(flowRevisions)
+      this.database.select({ id: flowRevisions.id, formSettingsJson: flowRevisions.formSettingsJson, deadlineAt: flowRevisions.deadlineAt, targetCompletedResponses: flowRevisions.targetCompletedResponses, admissionCloseReason: flowRevisions.admissionCloseReason }).from(flowRevisions)
         .innerJoin(flows, eq(flows.id, flowRevisions.flowId))
         .where(and(eq(flows.id, flowId), eq(flows.workspaceId, workspaceId), eq(flowRevisions.state, 'published'), eq(flowRevisions.isCurrent, true))),
       this.database.select().from(flowRevisions).where(inArray(flowRevisions.id, ownedDrafts)).orderBy(desc(flowRevisions.number)),

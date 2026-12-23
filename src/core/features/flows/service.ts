@@ -143,6 +143,7 @@ export class FlowService {
         unpaidResponses: result?.unpaidResponses ?? 0,
         totalCompletedResponses: result?.totalCompletedResponses ?? 0,
         heldResponses: result?.heldResponses ?? 0,
+        closedAtLimit: flow.status === 'closed' && publishedRevision?.admissionCloseReason === 'target',
         starts: result?.starts ?? 0,
         audience: publishedRevision ? await this.responseRepository.audience(publishedRevision.id) : { launchedParticipants: 0, eligibleParticipants: 0, completedParticipants: 0 },
       }
