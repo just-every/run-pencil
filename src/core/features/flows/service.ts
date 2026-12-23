@@ -149,6 +149,7 @@ export class FlowService {
         completedResponses: result?.completedResponses ?? 0,
         unpaidResponses: result?.unpaidResponses ?? 0,
         totalCompletedResponses: result?.totalCompletedResponses ?? 0,
+        heldResponses: result?.heldResponses ?? 0,
         starts: result?.starts ?? 0,
         audience: publishedRevision ? await this.responseRepository.audience(publishedRevision.id) : { launchedParticipants: 0, eligibleParticipants: 0, completedParticipants: 0 },
       }
