@@ -139,6 +139,8 @@ Set a **Minimum charge** and **Maximum charge**. Publishing refuses a payment st
 
 **Payment states.** A response is **Paid** only after Stripe’s signed webhook says so for that checkout. **Payment failed**, **Checkout expired** and **Refunded** also come from Stripe’s events. For new orders, **Checkout cancelled** records an unpaid end requested by the buyer and confirmed by Stripe. Earlier cancelled or expired records can lack this confirmation. Check **Payments** before relying on them. Each event is applied once. For responses with a payment step, only paid responses count toward a completion target, a collector’s response limit or an invitation’s one completion, and only paid responses send response emails and join daily digests.
 
+**The last place.** Someone on Stripe’s page does not hold a place yet. When a payment reaches the completion target, the form closes and Pencil asks Stripe to end the other checkouts still open on it, up to 20 at once. Two people who press **Pay** in the same seconds can still both be charged. Compare paid orders with your places when a form closes, and refund the one too many.
+
 An embedded payment form asks your page to open Checkout in the whole window; the respondent returns to the form’s own page.
 
 ## Preview your flow
