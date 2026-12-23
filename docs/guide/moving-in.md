@@ -121,8 +121,9 @@ Every field and logic jump is listed with its Typeform type, whether it was impo
 
 Choose a question, timestamp or **Skip** for every CSV column. Repeated headings require an explicit mapping for each column. Google checkbox cells with a supplied definition use the whole-label rule above. Typeform's export splits a multiple-selection question into one column per option, headed by the option's label. Pencil suggests the question and option when a label belongs to one question, or when the columns follow one question's whole option list. Otherwise you choose. Typeform's **Start Date (UTC)** and **Submit Date (UTC)** columns are suggested as the start and submission times; the `#` response ID, scores and hidden fields start as **Skip**. **Tags** stay on their answers in Submissions. Google columns named **Email Address**, **Respondent email**, **Verified**, **Workspace identity** or **username** are **Skip** by default. You may explicitly map an ordinary email question to keep that answer as response data; doing so creates no contact, invitation or mail.
 
-Every value Pencil cannot read is listed by row and column. No row is skipped silently. Two problems are common in older Typeform exports:
+Every value Pencil cannot read is listed by row and column. No row is skipped silently. Three problems are common in older Typeform exports:
 
+- **An option that was renamed.** Write the label the definition has in those rows.
 - **An option the form no longer offers.** Add it to the question's `choices` in the definition, import, then remove it from the draft.
 - **A short text answer over 200 characters.** Change that field's `type` to `long_text` in the definition.
 
@@ -153,6 +154,8 @@ To abandon a preparation before it creates anything, choose **Cancel preparation
 - **No reconstructed identity.** Imported responses are anonymous, and importing sends no email. An ordinary email question you explicitly map is kept only as answer data.
 
 Importing the same exact files again creates nothing new. A later Typeform export of the same form adds only the answers that are not here, to the form you already imported. Pencil recognizes them by the `#` response ID. Use the same definition and the same kept hidden fields; if a question, choice or title differs, the new answers go to a separate form and answers already here are still left out. An erased answer stays erased.
+
+If a question or option was renamed in Typeform since, its column has a new heading that the first definition does not know. The review then says **No column holds its answers** and names the heading it could not place. Choose that question for the column before you import: an answer brought in without it is not filled in later.
 
 A Jotform export works the same way, by submission ID. For Typeform this needs the `#` column, and an earlier import made by a version that recorded it. The review says when it cannot match. A different Google Forms or SurveyMonkey export is always a separate import and may overlap answers already brought in.
 
