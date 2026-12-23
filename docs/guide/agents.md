@@ -12,6 +12,7 @@ The agent can list and read forms, create and duplicate drafts, edit questions a
 | Sensitive `pencil.responses.read` · `pencil.flows.response_context` | Selected answers together on one publication. Only released native responses without a test mark qualify, and only with no payment record or a currently paid record. Provider test mode counts as paid if the record says paid. Unpaid responses, both refund states and marked tests stay out. Answers imported from an earlier product appear only when asked for with `imported: true`, each marked as imported. |
 | Current owner with sensitive `pencil.addresses.read` · `pencil.flows.reply_address` | [The address one person gave](#hand-a-request-to-your-help-desk) for one open request assigned to the sponsor. Nothing if they left the follow-up permission question unaccepted or opted out. No list or search. |
 | Current owner with sensitive `pencil.signups.read` · `pencil.flows.sign_ups` | [Everyone who signed up](#carry-sign-ups-to-your-other-tools) on one form that asks for an email address: each person’s own answers together, their address, and what Pencil recorded about their payment, including unpaid and refunded ones. The address is left out if they left the follow-up permission question unaccepted, opted out, or a link filled it in. |
+| Current owner with `events:read` · `pencil.outside.list` | [That people outside did something](#wake-your-agent-when-somebody-signs-up), by ids and times alone: signed up, paid or asked to stop. No name, address or answer. |
 | Current owner with `pencil.payments.read` · `pencil.flows.payment_outcomes` | [Payment aggregates](#check-recorded-payments) by offer, provider mode and state. No individual answers or payer identities. |
 | Current owner with sensitive `pencil.orders.read` · `pencil.flows.payment_attempt` | [One incoming checkout](#check-one-payment-attempt) by exact buyer support code. No payer identity, answers or contact permission. |
 | Current owner with sensitive `pencil.orders.find` · `pencil.flows.buyer_orders` | [One buyer’s orders](#find-a-buyers-order-and-refund-it) by the exact address they gave, their support code or the message they sent through a form: items, dates, amounts and state. No other answers, address, payment method or provider reference. |
@@ -416,6 +417,20 @@ Each item has the person’s answers in form order, across every publication of 
 5. **Keep a stop.** `optedOut` means the person asked for no more email. Write nothing they did not order, and record the stop in your other tools too. `withheld` says why an address is missing: `opted-out`, `not-granted` for an unaccepted follow-up question, or `prefilled` when a link filled it in. Do not look for the address elsewhere.
 
 Use an address only for what the person signed up for. A yes to a consent question covers its exact statement and nothing else. An address on a form proves nothing about who typed it. Marked tests, imports and private saves stay out, and a form that asks for no email address is refused. For a survey use [response_context](#which-answers-can-an-agent-read).
+
+## Wake your agent when somebody signs up
+
+`pencil.outside.list` with `{ since }` says what people outside your company did since then, oldest first. The program that starts your company's agent reads it every few minutes, so nobody waits for the next planned session. It needs the current owner and `events:read`.
+
+| `kind` | What happened | `waits` |
+| --- | --- | --- |
+| `signed_up` | Somebody completed a form that asks for an email address | true. False while a card payment is still open |
+| `paid` | A live card payment arrived | true |
+| `asked_to_stop` | Somebody used the link in your mail to stop it | false. Pencil has already stopped its own mail, and your other tools should too |
+
+`waits` is true when somebody in your company has to act. `open` is the read that shows the person, ready to call, and needs its own access. While `more` is true, read again with `since` set to the last `at`.
+
+Anonymous answers, marked tests, test-mode payments, imports and your own team's tries stay out. So does a sign-up that Pencil holds as suspicious, until a person [releases it](results.md#review-suspicious-submissions).
 
 ## Act on a message sent through a form
 

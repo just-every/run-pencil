@@ -150,6 +150,18 @@
       ]
     },
     {
+      "name": "pencil.outside.list",
+      "scope": "events:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "LEDG-001",
+        "PAY-001"
+      ]
+    },
+    {
       "name": "pencil.flows.buyer_orders",
       "scope": "pencil.orders.find",
       "readOnly": true,
@@ -1485,6 +1497,21 @@
           "facts": {
             "measure": 20,
             "kind": "sign_ups"
+          }
+        }
+      ]
+    },
+    {
+      "id": "outside",
+      "tool": "pencil.outside.list",
+      "args": {
+        "since": "2026-01-01T00:00:00.000Z"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
           }
         }
       ]

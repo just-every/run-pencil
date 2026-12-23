@@ -13,6 +13,7 @@ import { confirmationLine, describeConfirmation, proposedMessages, respondentMes
 import type { NotificationMode } from '../core/features/notifications/repository'
 import { orderTools } from './order-tools'
 import { signUpTools } from './sign-up-tools'
+import { outsideTool } from './outside'
 import { queueTools } from './queue-tools'
 import { resumeTools } from './resume-tools'
 import { followUpTools } from './follow-up-tools'
@@ -343,6 +344,7 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
     make({ ...audienceRead, run: (args, _flows, person, ctx) => audience(services, person.workspaceId, args, ctx) }),
     make({ ...stopWrite, run: (args, _flows, person, ctx) => stopEmail(services, person.workspaceId, args, ctx) }),
     ...signUpTools(services, ctx => operator(resolve, ctx.person.id), native),
+    outsideTool('pencil', ['LEDG-001', 'PAY-001'], async (query, ctx) => services.outside((await operator(resolve, ctx.person.id)).workspaceId, query)),
     ...orderTools(services, ctx => operator(resolve, ctx.person.id)),
     ...importTools(ctx => operator(resolve, ctx.person.id), native),
     ...queueTools(ctx => operator(resolve, ctx.person.id), native),

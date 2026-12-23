@@ -39,7 +39,7 @@ import { DistributionContacts } from '../features/distribution/contacts'
 import { InvitationLaunches } from '../features/distribution/launches'
 import { MailDeliveries } from '../features/distribution/deliveries'
 import { responseContext } from '../features/reporting/response-context'
-import { readSignUps } from '../features/submissions'
+import { outsideEvents, readSignUps } from '../features/submissions'
 import { ReportingRepository } from '../features/reporting/repository'
 import { ReportingService } from '../features/reporting/service'
 import { FlowRepository } from '../features/flows/repository'
@@ -131,6 +131,7 @@ export function createPencilServices(platform: PencilPlatform) {
     distribution: { segments: new DistributionSegments(platform.databaseBinding), importer: new ContactImport(platform.databaseBinding), contacts: new DistributionContacts(platform.databaseBinding,sms), launches: new InvitationLaunches(platform.databaseBinding, extensions.distributionPolicies, collectors, mailReachesRespondents(platform.configuration.mail), () => pencilTrust(platform)), deliveries, dispatcher },
     responseContext: responseContext.bind(null, platform.databaseBinding, platform.configuration.sessionSecret),
     signUps: readSignUps.bind(null, platform.databaseBinding),
+    outside: outsideEvents.bind(null, platform.databaseBinding),
     reporting: new ReportingService(new ReportingRepository(platform.databaseBinding)),
     audit,
     brand,
