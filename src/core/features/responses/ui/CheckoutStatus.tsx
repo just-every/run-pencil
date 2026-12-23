@@ -10,9 +10,10 @@ export function SupportCode({ code }: { code?: string }) {
     {' '}Save this code for this checkout. Share only the code with the business, never your private link.</p> : null
 }
 
-export function CheckoutStatus({ config, slug, token, kind, canEnd, supportCode, checkoutUrl, refresh }: {
+/** left: the buyer came back over Stripe's own cancel link, so the open checkout is theirs to end. */
+export function CheckoutStatus({ config, slug, token, kind, canEnd, left, supportCode, checkoutUrl, refresh }: {
   config: PublicSeedConfig; slug: string; token: string; kind: 'return' | 'reminder'
-  canEnd: boolean; supportCode?: string; checkoutUrl?: string; refresh?: () => void
+  canEnd: boolean; left?: boolean; supportCode?: string; checkoutUrl?: string; refresh?: () => void
 }) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -44,7 +45,9 @@ export function CheckoutStatus({ config, slug, token, kind, canEnd, supportCode,
       <h1 className="display" id="checkout-title" tabIndex={-1}>{checkoutUrl && !message ? 'Continue your checkout' : 'Your checkout'}</h1>
       {message ? <p role="status">{message}</p> : checkoutUrl ?
         <p>Your answers are saved. Check the original order and total on Stripe before paying. If you already tried to pay, check with the business first.</p> :
-        <p role="status">Payment is unconfirmed. Do not pay again. Check with the business if you tried to pay.</p>}
+        <p role="status">{left && canEnd
+          ? 'You left the payment page and no payment is recorded. If you already tried to pay, check with the business first. If you did not, end this checkout to go back to your saved answers. You can pay from there.'
+          : 'Payment is unconfirmed. Do not pay again. Check with the business if you tried to pay.'}</p>}
       <SupportCode code={supportCode} />
       {!done && canEnd ? <p>Ending this checkout closes only this unpaid Stripe session. Your submitted answers stay saved. This cannot reverse a payment, cancel a subscription or withdraw a reminder.</p> : null}
       <div className="respondent-actions">
