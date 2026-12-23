@@ -63,7 +63,7 @@ v = (await call("pencil.flows.add_step", { ...guard(), step: {
 const preview = await call("pencil.flows.preview", { flowId, answers: { [question.step.id]: true } })
 // preview.complete is true and preview.publishIssues is empty
 const live = await call("pencil.flows.publish", { ...guard(), answerMail: "off" })
-// People answer at your Pencil address + "/f/opening-hours"
+// People answer at live.publicUrl
 const revisionId = live.revision.id
 await call("pencil.flows.record_test_response", {
   flowId, revisionId, expected_revision: revisionId, idempotency_key: key(),
@@ -186,7 +186,7 @@ const preview = await call("pencil.flows.preview", {
 
 Leave the draft private unless the owner authorizes this revision and policy permits publication. Publishing is an external, live action. Save the reviewed `draft.revision.id` and call `pencil.flows.publish` with `guard(v)`. For `input_required`, wait for the named person to decide in `/agents`. Suspend work during Pause or Stop. [Verify the installation before Resume](#before-resume). A held or refused call gives no evidence of publication.
 
-After execution, get `const { flow } = await read()`. Verify `flow.status` is `open` and `flow.currentPublishedRevisionId` equals the reviewed revision ID. The returned `revision` now describes the next draft. The visitor URL is the Pencil origin plus `/f/` and `flow.slug`, here `/f/workshop`. Check [effective admission](#which-offer-could-someone-start) too. A deadline can pass while the stored status still says open. Check the statement, item and **$19.00** total there. Without Stripe setup the visitor can see the offer, but submission fails before saving a response or opening Checkout.
+After execution, get `const { flow } = await read()`. Verify `flow.status` is `open` and `flow.currentPublishedRevisionId` equals the reviewed revision ID. The returned `revision` now describes the next draft. `flow.publicUrl` is the address visitors open, here ending in `/f/workshop`. It is null for drafts and archives. Check [effective admission](#which-offer-could-someone-start) too. A deadline can pass while the stored status still says open. Check the statement, item and **$19.00** total there. Without Stripe setup the visitor can see the offer, but submission fails before saving a response or opening Checkout.
 
 Call `pencil.flows.results` with `{ flowId, revisionId: flow.currentPublishedRevisionId }`. Match the payment step by `offer.id` in `questions` and parse its `settingsJson` to verify the published `payment`. Check the consent question's counts separately. For a marked test, use `pencil.flows.record_test_response` with that published ID in both `revisionId` and `expected_revision`, `flowId`, a fresh `idempotency_key` and `answers: [{ stepId: terms.id, value: true }]`. Match the receipt in `testResponses`. This saves a test and skips payment.
 

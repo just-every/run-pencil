@@ -121,7 +121,9 @@ export async function afterStep(context) {
   const flowId = ['create', 'duplicate'].includes(verb) ? result.id : args.flowId
   const draft = await nativeDraft(context, flowId)
   if (verb === 'read') {
-    ensure(isDeepStrictEqual(result.flow, draft.flow) && isDeepStrictEqual(result.steps, draft.steps), 'The tool read differs from the native builder.')
+    const { publicUrl, ...flow } = result.flow
+    ensure(isDeepStrictEqual(flow, draft.flow) && isDeepStrictEqual(result.steps, draft.steps), 'The tool read differs from the native builder.')
+    ensure(publicUrl === (flow.currentPublishedRevisionId ? new URL(`/f/${flow.slug}`, context.origin).href : null), 'Only a published form has a public address.')
     return
   }
   if (['answer_mail', 'set_answer_mail'].includes(verb)) {
