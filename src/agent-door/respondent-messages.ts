@@ -19,7 +19,8 @@ const texts = Object.fromEntries((Object.keys(respondentTextDefaults) as Respond
   maxLength: key.endsWith('Label') ? respondentTextLimits.labelCharacters : respondentTextLimits.messageCharacters }]))
 const confirmation = object({
   emailStepId: { ...id as object, description: 'The email question whose answer receives it.' },
-  subject: { type: 'string', minLength: 1, maxLength: 200 }, message: { type: 'string', minLength: 1, maxLength: 4000 },
+  subject: { type: 'string', minLength: 1, maxLength: 200 }, message: { type: 'string', minLength: 1, maxLength: 4000,
+    description: 'Pencil adds below it that the mail is automated and that replies are not monitored, so say here how to reach the company, for example to give a place back.' },
 })
 const mail = (settings: ConfirmationSettings | undefined) => settings?.enabled
   ? { emailStepId: settings.emailStepId ?? null, subject: settings.subject, message: settings.body, includesAnswers: settings.includeAnswers } : null
