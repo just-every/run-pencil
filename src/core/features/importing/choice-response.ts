@@ -34,6 +34,9 @@ export function choiceResponse(value: string, step: ImportStep, google: boolean)
   if (google && step.questionType === 'multiple_choice') {
     // CSV-only reconstruction establishes whole-cell options, never checkbox tokens.
     if (step.sourceType !== 'choiceQuestion') return [find(value)]
+    // The CSV downloaded from Forms itself joins selections with a semicolon, the Sheet with a comma and space.
+    const selections = value.split(';')
+    if (selections.length > 1 && new Set(selections).size === selections.length && selections.every(label => matches(label).length === 1)) return choiceValue(step, selections.map(find))
     if (step.choices.some(c => c.label.includes(', ') && value.includes(c.label))) throw new Error('Checkbox cell contains a separator-bearing option label; the export is ambiguous and cannot be decoded.')
     const labels = value.split(', ')
     if (new Set(labels).size !== labels.length) throw new Error('Checkbox cell repeats an option.')

@@ -46,6 +46,20 @@ contract(['IMPORT-001', 'IMPORT-002', 'IMPORT-003', 'IMPORT-004'], 'Google publi
   expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM responses WHERE flow_id=?').bind(report.flowId).first()).toEqual({ n: 0 })
   expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM flows WHERE id=?').bind(report.flowId).first()).toEqual({ n: 0 })
 }, 90_000)
+contract(['IMPORT-002'], 'a CSV downloaded in Google Forms itself is read as it comes: its own offset per row and selections joined by a semicolon', async () => {
+  const f = await googleHttp(), definition = JSON.stringify({ info: { title: 'Colors' }, items: [{ itemId: 'colors-item', title: 'Colors', questionItem: { question: { questionId: 'colors', choiceQuestion: { type: 'CHECKBOX', options: [{ value: 'Red' }, { value: 'Blue' }, { value: 'Green; dark' }] } } } }] })
+  const rows = [['2026/07/08 8:18:06 PM GMT-4', 'Red;Blue'], ['2026/11/01 1:30:00 AM GMT-5', 'Green; dark'], ['2027/02/18 2:02:00 AM GMT+5:30', 'Red']]
+  const input: ImportInput = { source: 'google-forms', definition, csv: quoteCsv([['Timestamp', 'Colors'], ...rows]), google: {} }
+  const reviewed = await f.review(input)
+  expect(reviewed.rowErrors).toEqual([])
+  expect(reviewed.google).toMatchObject({ firstTimestamp: { utc: '2026-07-09T00:18:06.000Z' }, lastTimestamp: { local: '2027-02-18 02:02:00 GMT+5:30', utc: '2027-02-17T20:32:00.000Z' } })
+  const { job } = await f.commit(input, reviewed), [question] = reviewed.questions, id = (label: string) => question.choices.find(choice => choice.label === label)!.id
+  expect(job.state).toBe('completed')
+  const stored = (await env.DB.prepare('SELECT r.completed_at at,a.value_json value FROM responses r JOIN response_answers a ON a.response_id=r.id WHERE r.flow_id=? ORDER BY r.completed_at').bind(reviewed.flowId).all<{ at: string; value: string }>()).results
+  expect(stored.map(row => [row.at, JSON.parse(row.value)])).toEqual([['2026-07-09T00:18:06.000Z', [id('Red'), id('Blue')]], ['2026-11-01T06:30:00.000Z', [id('Green; dark')]], ['2027-02-17T20:32:00.000Z', [id('Red')]]])
+  // A Sheet's local times still name no zone, and none is assumed.
+  expect((await f.review({ ...input, csv: quoteCsv([['Timestamp', 'Colors'], ['2026/07/08 8:18:06 PM', 'Red']]) })).rowErrors[0].message).toMatch(/no default zone is assumed/)
+})
 contract(['IMPORT-002', 'IMPORT-004'], 'CSV-only public route preserves whole labels, prepares privately and resumes custody; revoked sessions cannot continue', async () => {
   const f = await googleHttp(), input: ImportInput = { source: 'google-forms', definition: '', csv: quoteCsv([['Timestamp', 'Answer', 'Email Address'], ...Array.from({ length: 23 }, (_, i) => ['23/04/2026 ' + String(i).padStart(2, '0') + ':10:11', i === 0 ? answerCanary : `Historical answer ${i}`, skippedIdentity])]), google: { title: 'Flat historical form', timeZone: 'Australia/Brisbane', questions: [{ sourceId: 'csv:1', type: 'short_text' }] } }
   const checkbox: ImportInput = { ...input, csv: quoteCsv([['Timestamp', 'Colors', 'Workspace preference', 'Email address remarks'], ['23/04/2026 09:10:11', 'Red', 'Shared office', 'Work email preferred'], ['24/04/2026 09:10:11', 'Blue', 'Private office', 'Personal email preferred'], ['25/04/2026 09:10:11', 'Red, Blue', 'Remote', 'Either address']]), google: { ...input.google, questions: [{ sourceId: 'csv:1', type: 'multiple_choice', choices: ['Red', 'Blue'] }] } }
