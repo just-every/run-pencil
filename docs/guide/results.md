@@ -76,10 +76,12 @@ Narrow the list with these filters. They combine with **Published revision** and
 
 ## Export responses
 
-Choose **Export JSON** or **Export CSV** to download the responses that match your current filters. Pencil fixes a cutoff time when you start, so the file holds exactly the matching responses committed by then. When it finishes it tells you how many were exported and how many quarantined responses were left out.
+Choose **Export JSON**, **Export CSV**, **Export XLSX** (for Excel and other spreadsheets) or **Export SPSS** to download the responses that match your current filters. Pencil fixes a cutoff time when you start, so the file holds exactly the matching responses committed by then. When it finishes it tells you how many were exported and how many quarantined responses were left out.
 
 - The file is named `pencil-responses-` followed by the cutoff time, ending in `.json` or `.csv`.
-- **CSV** has one row per response with these columns: `response_id`, `revision_id`, `revision_number`, `source`, `started_at`, `completed_at`, `released_at`, `participant_json`, `answers_json`, `cutoff`, `excluded_quarantined`, `omitted_questions_json`.
+- **CSV** has one row per response with these columns: `response_id`, `revision_id`, `revision_number`, `source`, `started_at`, `completed_at`, `released_at`, `participant_json`, `answers_json`, `cutoff`, `excluded_quarantined`, `omitted_questions_json`. More columns follow for the link used, hidden fields, calculations and payments. Then comes one column per question, headed with the question's words, so a spreadsheet or another service can use the file as it is.
+- **Payments** are `payment_subtotal`, `payment_discount`, `payment_tax`, `payment_total` and `payment_refunded`, in cents. They are empty when nothing was paid.
+- **XLSX** has the same columns on its first sheet and the questions on its second.
 - **JSON** has the cutoff, the filter you used, the number of quarantined responses excluded, and a `responses` list with the same information.
 - Answers are keyed by stable question IDs and include the question's label. Open-text answers are kept in full.
 - Quarantined responses are never included until you release them.
