@@ -11,11 +11,12 @@ export function productionMailSender(configuration: ProductionMail, dependencies
   const sender: MailSender = configuration.owner === null
     ? createMailSender({ provider: 'rer', mode: 'production', apiKey: configuration.apiKey, relayUrl: configuration.relayUrl }, dependencies)
     : createOwnerRelaySender({ ownerEmail: configuration.owner, relayUrl: configuration.relayUrl, apiKey: configuration.apiKey }, dependencies)
-  // Pencil's private queue claims stay local. Base validates and serializes
-  // Auto-Submitted and unsubscribe headers supported by the Managed relay.
+  // Every X-Pencil- header is a private queue claim and stays local. Base refuses
+  // a message with a header the relay does not take, and serializes the
+  // Auto-Submitted and unsubscribe headers it does.
   return { send(message) {
     const headers = Object.fromEntries(Object.entries(message.headers ?? {}).filter(([name]) =>
-      !/^X-Pencil-(?:Notification-(?:Attempt|Claim)|Digest-(?:Attempt|Claim|Count))$/i.test(name)))
+      !/^X-Pencil-/i.test(name)))
     return sender.send({ ...message, headers })
   } }
 }
