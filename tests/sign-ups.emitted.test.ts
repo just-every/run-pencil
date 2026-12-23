@@ -103,6 +103,9 @@ contract(['LEDG-001', 'PAY-001'], 'one read gives an agent each person who signe
     expect(replay.result.structuredContent.items).toHaveLength(2)
     expect((await db.prepare("SELECT count(*) AS n FROM agent_door_approvals WHERE saved LIKE '%buyer.example%' OR result LIKE '%buyer.example%'").first()).n).toBe(0)
     await door.adopt(autonomousPolicy())
+    // Two orders were sent in and one of them never paid: the forms list and the results say so beside the count.
+    expect((await api('/api/app/dashboard')).find((flow: { id: string }) => flow.id === shop.flowId)).toMatchObject({ completedResponses: 2, unpaidResponses: 1 })
+    expect(await api(`/api/app/flows/${shop.flowId}/results`)).toMatchObject({ completedResponses: 2, unpaidResponses: 1 })
     // Published again, the form’s results still say that Lee waits for review on the first publication.
     const path = `/api/app/flows/${shop.flowId}`
     await api(path + '/publish', { expectedVersion: (await api(path + '/draft')).flow.draftVersion })
