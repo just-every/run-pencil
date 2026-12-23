@@ -20,7 +20,7 @@ const answerMailOutput = object({
   others: list(object({ name: string, mode: modes })), alerts: list(object({ rule: string, recipients: list(string) })),
   problem: nullable({ type: 'string', description: 'Why mail is not going out at the moment.' }),
   confirmations: { ...object({ accepted: count, waiting: count, failed: count, unknown: count, cancelled: count }),
-    description: 'Confirmation emails to the people who answered, by last known state. accepted: the mail service took it, which does not prove it arrived. failed and unknown are not sent again. Tell your sponsor, who can write to them.' },
+    description: 'Confirmation emails to the people who answered, by last known state. accepted: the mail service took it, which does not prove it arrived. cancelled: Pencil held it back, because the person asked for no more email, earlier mail came back or the address cannot be used. failed, unknown and cancelled are not sent again. pencil.flows.sign_ups names each person and the reason. Tell your sponsor, who can write to them.' },
 })
 export const answerMailRead = {
   verb: 'answer_mail', title: 'Check who is emailed about new answers', readOnly: true, clauses: ['NOTIFY-002', 'NOTIFY-005'],

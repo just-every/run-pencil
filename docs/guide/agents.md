@@ -137,7 +137,7 @@ Publishing again ends the current `targetCompletedResponses` and `deadlineAt`, a
 
 People who were already answering the earlier publication, or hold an invitation to it, can still take a place there, on its own count. Compare paid orders with your places afterwards.
 
-**Check that they went out.** `confirmations` in `pencil.flows.answer_mail({ flowId })` counts them by last known state. `accepted` means the mail service took the message, not that it arrived. Pencil does not send a `failed` or `unknown` one again, so tell the person, who can write to those people. Check after the first real answer.
+**Check that they went out.** `confirmations` in `pencil.flows.answer_mail({ flowId })` counts them by last known state. `accepted` means the mail service took the message, not that it arrived. `cancelled` means Pencil held it back: the person asked for no more email, earlier mail to them came back, or no mail can be sent to the address. Pencil does not send a `failed`, `unknown` or `cancelled` one again. [Read who signed up](#carry-sign-ups-to-your-other-tools) to see which people heard nothing and why, and tell the owner, who can write to them. Check after the first real answer.
 
 `problem` in the answer, and the approval, say why the email cannot reach respondents. That is so when mail is off, or when the installation may email only its owner. Tell the person before the form promises an email.
 
@@ -455,8 +455,9 @@ Each item has the person’s answers in form order, across every publication of 
 1. **Look at `held` first.** It counts sign-ups that Pencil holds as suspicious. They are not listed, but those people saw the ordinary thank-you page and may have paid. Only a person can [release them in Results](results.md#review-suspicious-submissions).
 2. **Check the payment.** `payment` is null when the person was asked for none, as on a path your company bills. Count a card payment only when `state` is `paid`, `evidence` is `recorded` and `environment` is `live`. A null amount is unknown, never zero. Do not keep a place for a `pending`, `expired` or `cancelled` order without asking the owner.
 3. **Carry each person once.** Use the `responseId` as the idempotency key or outside reference in the other tool. Reading again then adds nobody twice.
-4. **Come back for changes.** With `changedSince`, the read returns only sign-ups that are new, edited, released, paid, refunded or stopped since then.
-5. **Keep a stop.** `optedOut` means the person asked for no more email. Write nothing they did not order, and record the stop in your other tools too. `withheld` says why an address is missing: `opted-out`, `not-granted` for an unaccepted follow-up question, or `prefilled` when a link filled it in. Do not look for the address elsewhere.
+4. **Look who heard nothing.** `confirmation` is what became of the form’s email to that person, by its `state`, with a `reason` when it did not go out. Tell the owner about each `failed`, `unknown` and `cancelled` one, first of all when the person paid. It is null when the form sends none, a payment is still open, or an invited person asked for no more email.
+5. **Come back for changes.** With `changedSince`, the read returns only sign-ups that are new, edited, released, paid, refunded or stopped since then, and those whose confirmation did not go out.
+6. **Keep a stop.** `optedOut` means the person asked for no more email. Write nothing they did not order, and record the stop in your other tools too. `withheld` says why an address is missing: `opted-out`, `not-granted` for an unaccepted follow-up question, or `prefilled` when a link filled it in. Do not look for the address elsewhere.
 
 Use an address only for what the person signed up for. A yes to a consent question covers its exact statement and nothing else. An address on a form proves nothing about who typed it. Marked tests, imports and private saves stay out, and a form that asks for no email address is refused. For a survey use [response_context](#which-answers-can-an-agent-read).
 

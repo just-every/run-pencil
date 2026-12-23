@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { expect } from 'vitest'
 import { contract } from '../src/test/contract'
-import { heldPolicy } from '../src/base/agent-door/conformance/crypto.mjs'
+import { accessToken, autonomousPolicy, heldPolicy } from '../src/base/agent-door/conformance/crypto.mjs'
 import { errorCode } from '../src/base/agent-door/conformance/protocol.mjs'
 import { signedWorker } from './helpers/signed-worker'
 import manifest from '../seed.json'
@@ -61,5 +61,21 @@ contract(['RESP-020', 'LANG-002'], 'an agent writes the form’s messages, and t
     expect(JSON.stringify(sent)).not.toContain('X-Pencil')
     const read = await door.tool('pencil.flows.answer_mail', { flowId })
     expect(read.result.structuredContent.confirmations).toEqual({ accepted: 1, waiting: 0, failed: 0, unknown: 0, cancelled: 0 })
+
+    // Noor asked for no more email, so she hears nothing. The owner and the agent see that it was her, and why.
+    await api('/api/app/distribution/contacts/import', { csv: 'name,email,unsubscribed\n,noor@example.test,yes', commit: true })
+    await door.adopt(autonomousPolicy())
+    const { draftVersion } = (await api(path + '/draft')).flow
+    const next = await call('update_step', { ...guard(draftVersion), stepId: step.id, prompt: 'Your email address', required: true })
+    await call('publish', guard(next.draftVersion))
+    const second = await api('/api/public/flows/places/sessions', { source: 'direct', deviceClass: 'desktop' })
+    await new Promise(resolve => setTimeout(resolve, manifest.limits.abuse.minimumSecondsFromFormLoadToSubmit * 1000))
+    const { responseId } = await api('/api/public/flows/places/responses', { sessionId: second.sessionId, sessionToken: second.sessionToken,
+      loadTime: second.loadTime, idempotencyKey: randomUUID(), answers: [{ stepId: step.id, value: 'noor@example.test' }] })
+    const withheld = { state: 'cancelled', reason: 'This person asked for no more email.' }
+    await expect.poll(async () => (await api(`${path}/submissions/${responseId}`)).confirmation, { timeout: 5000 }).toEqual(withheld)
+    const people = await door.tool('pencil.flows.sign_ups', { flowId }, { token: await accessToken(door, { scope: 'pencil.signups.read' }) })
+    expect(people.result.structuredContent.items.map((item: { confirmation: object }) => item.confirmation)).toEqual([{ state: 'accepted', reason: null }, withheld])
+    expect(mail.map(message => message.to)).not.toContain('noor@example.test')
   } finally { await runtime.dispose() }
 }, 60_000)

@@ -1,11 +1,12 @@
 import type { D1Sql } from '../../../base/import-kit/src/d1/types'
 import { ForbiddenError, NotFoundError } from '../../shared/errors'
 import { isOtherAnswer, selectedChoiceIds } from '../../shared/otherChoices'
+import { confirmationSql, type Confirmation } from '../notifications/server'
 import { consent } from './follow-ups'
 
 export type SignUpSelection = { flowId: string; changedSince?: string; after?: string; limit?: number }
 export type Withheld = 'opted-out' | 'not-granted' | 'prefilled'
-type Row = { responseId: string; revisionId: string; submittedAt: string; changedAt: string; optedOut: number; refused: number }
+type Row = { responseId: string; revisionId: string; submittedAt: string; changedAt: string; optedOut: number; refused: number; confirmation: string | null }
 type Question = { revisionId: string; id: string; prompt: string; type: string; statement: string | null; prefilled: number }
 type Answer = { responseId: string; questionId: string; value: string }
 
@@ -20,7 +21,9 @@ const page = `SELECT r.id AS responseId,r.revision_id AS revisionId,r.completed_
     ${stopped} IS NOT NULL AS optedOut,
     EXISTS(SELECT 1 FROM flow_steps s WHERE s.revision_id=r.revision_id AND s.question_type='consent'
       AND json_extract(s.question_settings_json,'$.purpose')='feedback_follow_up') AND COALESCE((${consent}),0)!=1 AS refused,
-    max(r.updated_at,r.released_at,COALESCE((SELECT p.updated_at FROM response_payments p WHERE p.response_id=r.id),''),COALESCE(${stopped},'')) AS changedAt
+    ${confirmationSql} AS confirmation,
+    max(r.updated_at,r.released_at,COALESCE((SELECT p.updated_at FROM response_payments p WHERE p.response_id=r.id),''),COALESCE(${stopped},''),
+      COALESCE((SELECT d.updated_at FROM confirmation_deliveries d WHERE d.response_id=r.id AND d.status IN ('failed','unknown','cancelled')),'')) AS changedAt
   FROM responses r WHERE ${eligible} AND r.state='released' AND r.released_at IS NOT NULL AND r.id>?`
 const chosen = `SELECT responseId FROM (${page}) WHERE changedAt>=? ORDER BY responseId LIMIT ?`
 
@@ -53,8 +56,8 @@ export async function readSignUps(db: D1Database, workspaceId: string, query: Si
   const found = (form.results as { asks: number; held: number }[])[0]
   if (!found?.asks) throw new NotFoundError('Choose a form whose published questions include an email address. For other answers use response_context.')
   const labels = new Map((choices.results as { id: string; label: string }[]).map(row => [row.id, row.label]))
-  const items = (rows.results as Row[]).slice(0, limit).map(({ optedOut, refused, ...row }) => ({
-    ...row, optedOut: !!optedOut,
+  const items = (rows.results as Row[]).slice(0, limit).map(({ optedOut, refused, confirmation, ...row }) => ({
+    ...row, optedOut: !!optedOut, confirmation: confirmation ? JSON.parse(confirmation) as Confirmation : null,
     answers: (questions.results as Question[]).filter(question => question.revisionId === row.revisionId).map(({ id, prompt, type, statement, prefilled }) => {
       const stored = (answers.results as Answer[]).find(item => item.responseId === row.responseId && item.questionId === id)
       const value = stored ? JSON.parse(stored.value) : null

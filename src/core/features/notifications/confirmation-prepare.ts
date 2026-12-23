@@ -12,7 +12,8 @@ import { readNotificationBrand } from './brand'
 import { composeRespondentConfirmation } from './confirmation-compose'
 import { serializeConfirmation } from './confirmation-message'
 export type ConfirmationCandidate={id:string;workspaceId:string;revisionId:string;contextJson:string;settingsJson:string;policyJson:string|null;participantEmail:string|null}
-export async function prepareConfirmation(db:D1Database,row:ConfirmationCandidate,origin='http://localhost') {
+/** The mail to send, or why this person gets none. The reason is shown to the team and their agents, so it never names an address. */
+export async function prepareConfirmation(db:D1Database,row:ConfirmationCandidate,origin='http://localhost'):Promise<{recipient:string;messageJson:string}|{withheld:string}> {
  const repository=new FlowRepository(createDatabase(db),db)
  const [graph,revision,answers,brand]=await Promise.all([
   repository.getRevisionGraph(row.revisionId),repository.findRevisionById(row.revisionId),
@@ -31,16 +32,16 @@ export async function prepareConfirmation(db:D1Database,row:ConfirmationCandidat
  let recipient:unknown=row.participantEmail
  if(confirmation.emailStepId) {
   const step=path.find(step=>step.id===confirmation.emailStepId && step.kind==='question' && step.questionType==='email')
-  if(!step || answerIssue(step,[],values[step.id])) return null
+  if(!step || answerIssue(step,[],values[step.id])) return {withheld:'No email address was given for it.'}
   recipient=values[step.id]
-  if(['unchanged','locked'].includes(context.prefill?.[step.id]??'') && recipient!==row.participantEmail)return null
+  if(['unchanged','locked'].includes(context.prefill?.[step.id]??'') && recipient!==row.participantEmail)return {withheld:'A link filled the address in, and it is not the address that was invited.'}
  }
  const mailbox=z.email().safeParse(recipient)
- if(!mailbox.success) return null
- const suppressed=await db.prepare(`SELECT 1 FROM distribution_contacts WHERE workspace_id=? AND lower(email)=lower(?) AND opted_out_at IS NOT NULL
- UNION ALL SELECT 1 FROM invitation_participants WHERE workspace_id=? AND lower(email_snapshot)=lower(?) AND delivery_status='bounced' LIMIT 1`)
-  .bind(row.workspaceId,mailbox.data,row.workspaceId,mailbox.data).first()
- if(suppressed)return null
+ if(!mailbox.success) return {withheld:recipient?'No mail can be sent to the address given.':'No email address was given for it.'}
+ const suppressed=await db.prepare(`SELECT 'This person asked for no more email.' AS reason FROM distribution_contacts WHERE workspace_id=? AND lower(email)=lower(?) AND opted_out_at IS NOT NULL
+ UNION ALL SELECT 'Earlier mail to this address came back.' FROM invitation_participants WHERE workspace_id=? AND lower(email_snapshot)=lower(?) AND delivery_status='bounced' LIMIT 1`)
+  .bind(row.workspaceId,mailbox.data,row.workspaceId,mailbox.data).first<{reason:string}>()
+ if(suppressed)return {withheld:suppressed.reason}
  const accepted=Object.fromEntries(path.filter(step=>step.kind==='question' && Object.hasOwn(values,step.id) && !answerIssue(step,flow.choices.filter(choice=>choice.stepId===step.id).map(choice=>choice.id),values[step.id])).map(step=>[step.id,values[step.id]]))
  const message=composeRespondentConfirmation({brand,flow,answers:accepted,completionStepId:completion.id,settings:confirmation})
  const editLink=settings.responseEdits?.enabled?await confirmationEditLink(db,row.id,settings.responseEdits.deadline):undefined

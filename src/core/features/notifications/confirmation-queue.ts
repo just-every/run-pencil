@@ -4,7 +4,8 @@ export const confirmationLive=`r.state='released' AND r.notification_eligible=1 
  AND json_extract(v.form_settings_json,'$.confirmation.enabled')=1
  AND (r.participant_id IS NULL OR EXISTS(SELECT 1 FROM invitation_participants p JOIN distribution_contacts c ON c.id=p.contact_id
   WHERE p.id=r.participant_id AND p.workspace_id=r.workspace_id AND p.revision_id=r.revision_id AND c.workspace_id=r.workspace_id AND c.opted_out_at IS NULL))`
-/** Recheck the selected mailbox; no hidden, verified-public or arbitrary answer fallback. */
+export const confirmationLapsed='Before it went out the person asked for no more email, the address came back or was changed, or the answer was held.'
+/** Recheck the selected mailbox;no hidden, verified-public or arbitrary answer fallback. */
 export const confirmationRecipient=`NOT EXISTS(SELECT 1 FROM distribution_contacts c WHERE c.workspace_id=r.workspace_id AND lower(c.email)=lower(d.recipient) AND c.opted_out_at IS NOT NULL)
  AND NOT EXISTS(SELECT 1 FROM invitation_participants p WHERE p.workspace_id=r.workspace_id AND lower(p.email_snapshot)=lower(d.recipient) AND p.delivery_status='bounced')
  AND CASE WHEN json_extract(v.form_settings_json,'$.confirmation.emailStepId') IS NOT NULL THEN EXISTS(
@@ -24,11 +25,11 @@ export async function materializeConfirmations(db:D1Database,now:string,origin='
  FROM responses r JOIN flow_revisions v ON v.id=r.revision_id WHERE ${confirmationLive}
  AND NOT EXISTS(SELECT 1 FROM confirmation_deliveries d WHERE d.response_id=r.id) ORDER BY r.completed_at,r.id LIMIT 50`).all<ConfirmationCandidate>()
  for(const row of rows.results) {
-  let prepared:Awaited<ReturnType<typeof prepareConfirmation>>=null,reason:string|null=null
-  try { prepared=await prepareConfirmation(db,row,origin) }
-  catch { reason='Confirmation preparation failed: retained questions, answers, settings or business branding could not be read or validated.' }
-  reason ??= prepared ? null : 'Confirmation cancelled: no valid consented mailbox was selected on the completed path.'
-  const status=prepared?'pending':reason?.startsWith('Confirmation preparation')?'failed':'cancelled'
+  let prepared:{recipient:string;messageJson:string}|null=null,reason:string|null=null,status='pending'
+  try {
+   const result=await prepareConfirmation(db,row,origin)
+   if('withheld' in result) { status='cancelled';reason=result.withheld } else prepared=result
+  } catch { status='failed';reason='Confirmation preparation failed: retained questions, answers, settings or business branding could not be read or validated.' }
   // Async graph/brand preparation cannot recreate erased work. SQLite serializes this guard and insert.
   const inserted=await db.prepare(`INSERT OR IGNORE INTO confirmation_deliveries(id,response_id,recipient,message_json,status,available_at,reason,armed,created_at,updated_at)
  SELECT 'confirmation:'||r.id,r.id,?,?,?, ?,?,1,?,? FROM responses r JOIN flow_revisions v ON v.id=r.revision_id

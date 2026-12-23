@@ -2,7 +2,7 @@ import type { MailSender } from '../../../base/operator-auth/index.mjs'
 import { retryInstant } from '../distribution'
 import { safeNotificationReceipt } from './failure'
 import { deserializeConfirmation } from './confirmation-message'
-import { auditConfirmation, confirmationLive, confirmationRecipient, materializeConfirmations } from './confirmation-queue'
+import { auditConfirmation, confirmationLapsed, confirmationLive, confirmationRecipient, materializeConfirmations } from './confirmation-queue'
 type Due={id:string;workspaceId:string;recipient:string;messageJson:string;attempts:number;firstAttempt:string|null}
 export class RespondentConfirmationDispatcher {
  constructor(private db:D1Database,private sender:MailSender,private from:string,private configurationFailure:string|null=null,private origin='http://localhost') {}
@@ -32,7 +32,7 @@ export class RespondentConfirmationDispatcher {
    ])
    if(!claimed[1].meta.changes) {
     // Do not cancel another worker's claim; a pending row with lost consent is terminal.
-    await this.finishPending(row,'cancelled','Response or selected mailbox is no longer eligible.',now);continue
+    await this.finishPending(row,'cancelled',confirmationLapsed,now);continue
    }
    attempted++
    await this.deliver({...row,attempts:row.attempts+1,firstAttempt:row.firstAttempt??now},claim,now)
@@ -52,7 +52,7 @@ export class RespondentConfirmationDispatcher {
    const live=await this.db.prepare(`SELECT d.id FROM confirmation_deliveries d JOIN responses r ON r.id=d.response_id JOIN flow_revisions v ON v.id=r.revision_id
     WHERE d.id=? AND d.status='sending' AND d.armed=1 AND d.attempts=? AND ${confirmationLive} AND ${confirmationRecipient}
     AND EXISTS(SELECT 1 FROM confirmation_attempts t WHERE t.id=? AND t.delivery_id=d.id AND t.ordinal=d.attempts AND t.event='started')`).bind(row.id,row.attempts,claim).first()
-   if(!live) { outcome='cancelled';reason='Response or selected mailbox is no longer eligible.' }
+   if(!live) { outcome='cancelled';reason=confirmationLapsed }
    else {
     outcome='unknown'
     try {
