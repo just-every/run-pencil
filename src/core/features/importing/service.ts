@@ -7,7 +7,7 @@ import { importTargetsFor } from './native'
 import { mappingVersion, type ImportInput, type ImportReview } from './model'
 import { jotformSource } from './jotform-source'
 import { prepareImport } from './prepare'
-import { earlierImports, erasedSources, typeformScope } from './typeform-history'
+import { earlierImports, erasedSources, overlaps, typeformScope } from './typeform-history'
 import { sha256 } from '../../../base/import-kit/src/provenance/identity'
 import { createCanonicalHasher } from '../../../base/import-kit/src/provenance/canonical-hash'
 import { firstPreparationPlan } from './preparation-plan'
@@ -62,6 +62,8 @@ export class FormImports {
     const existing = await this.existing(prepared.namespace, context)
     const count = await context.storage.database.prepare('SELECT COUNT(*) AS count FROM flows WHERE workspace_id = ?').bind(this.actor.workspaceId).first<{ count: number }>()
     if (!existing && !prepared.joins && Number(count?.count) >= manifest.limits.flows.total) throw new ValidationError('Workspace flow limit reached. Nothing was written.')
+    // This tells the reader about earlier imports only. It is no part of the reviewed plan, so it never changes the fingerprint.
+    if (existing?.state !== 'completed' && (prepared.sourceName === 'google-forms' || prepared.sourceName === 'surveymonkey')) prepared.form.report.push(...await overlaps(context.storage.database, this.actor.workspaceId, prepared.sourceName, prepared.form, prepared.flowId, function* () { for (const record of prepared.source.records) if (record.kind === 'response') yield (record.payload as { submittedAt: string }).submittedAt }, prepared.google?.timeZone))
     const { source: _source, mapping: _mapping, effects: _effects, previewUpload: _previewUpload, ...review } = prepared
     return { ...review, context, plan, existing }
   }

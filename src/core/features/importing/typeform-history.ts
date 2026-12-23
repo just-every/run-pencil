@@ -3,7 +3,7 @@ import type { D1Database } from '../../../base/import-kit/src/d1/index'
 import { targetIdentity } from '../../../base/import-kit/src/d1/erasure-index'
 import { csvRows } from './csv'
 import { object, stableId } from './fields'
-import type { ImportForm, ImportInput } from './model'
+import type { ImportForm, ImportInput, ReportItem } from './model'
 
 /** Typeform's export starts with "#", its own ID for each response. The same form exported again carries the same IDs. */
 export const typeformResponseColumn = (input: Pick<ImportInput, 'source'>, headers: string[]) => (input.source ?? 'typeform') === 'typeform' && headers[0]?.trim() === '#' ? 0 : -1
@@ -57,6 +57,22 @@ export async function erasedSources(db: D1Database, workspaceId: string, input: 
   const ids = removed.length ? exportedIds(input) : []
   for (const { id } of removed) for (const source of (await identify(db, workspaceId, id, ids)).erased) erased.add(source)
   return erased
+}
+
+/** Google Forms and SurveyMonkey exports carry no ID Pencil matches, so a later one brings every answer again. Say so by its time, before anything is stored. */
+export async function overlaps(db: D1Database, workspaceId: string, source: 'google-forms' | 'surveymonkey', form: ImportForm, flowId: string, submitted: () => Iterable<string>, timeZone = 'UTC'): Promise<ReportItem[]> {
+  const imports = (await db.prepare("SELECT v.title,i.source_digest digest,(SELECT max(completed_at) FROM responses r WHERE r.revision_id=i.revision_id AND r.source='imported') last,(SELECT json_group_object(s.stable_id,s.prompt) FROM flow_steps s WHERE s.revision_id=i.revision_id) prompts FROM form_import_revisions i JOIN flow_revisions v ON v.id=i.revision_id JOIN flows f ON f.id=i.flow_id WHERE f.workspace_id=? AND f.id<>?").bind(workspaceId, flowId).all<{ title: string; digest: string; last: string | null; prompts: string }>()).results
+  const asked = form.steps.filter(step => step.kind === 'question')
+  // A file whose rows carry their own offset may come with a zone that names no clock.
+  const local = (time: string) => { try { return `${new Date(time).toLocaleString('sv-SE', { timeZone })} (${timeZone})` } catch { return time } }
+  return imports.flatMap(({ title, digest, last, prompts }) => {
+    const known = JSON.parse(prompts) as Record<string, string>, prompt = (step: typeof asked[number]) => known[stableId(`${source}:${digest}`, source === 'google-forms' ? JSON.stringify(['question', step.sourceId]) : step.sourceId)]
+    // A CSV alone numbers its columns, so there every heading must match too.
+    if (!last || !asked.some(step => prompt(step) !== undefined) || asked.every(step => step.sourceId.startsWith('csv:')) && asked.some(step => prompt(step) !== step.prompt)) return []
+    let twice = 0
+    for (const time of submitted()) if (time <= last) twice++
+    return twice ? [{ location: '/responses/overlap', label: title, sourceType: 'earlier import', state: 'changed' as const, change: `${twice} answers may come in twice`, reason: `“${title}” already holds imported answers up to ${local(last)}. These files give no response ID Pencil can match, so every row here goes to a separate form. If this is a later export of that form, remove the answers up to and including that time and review again.` }] : []
+  })
 }
 
 export async function earlierImports(db: D1Database, workspaceId: string, input: ImportInput): Promise<EarlierImport[]> {

@@ -16,8 +16,8 @@ The old form keeps collecting until you change its links, so move in this order:
 
 1. Import and publish each form here. Keep the old forms open.
 2. Change every link and embed.
-3. Wait until nobody is part way through an old form. Then close it there, download a fresh export and import it with the same definition. Pencil adds only the answers that are not here yet.
-4. Import one last export. When its review says **0 new**, nobody you still expect is part way through, and you have your uploaded files, you can switch the old product off. An unfinished answer stays in the old product and is lost with it.
+3. Wait until nobody is part way through an old form. Then close it there, download a fresh export and import it with the same definition. From Typeform and Jotform, Pencil adds only the answers that are not here yet. From Google Forms and SurveyMonkey, first [remove the rows you already brought in](#what-you-get).
+4. Import one last export. When its review says **0 new**, or for Google Forms and SurveyMonkey no row is later than the last one here, nobody you still expect is part way through, and you have your uploaded files, you can switch the old product off. An unfinished answer stays in the old product and is lost with it.
 
 **The address people see.** An imported form starts with a long address, `/f/imported-…`. Before you share it, open the form, choose a thank-you screen, then **Form address**, and give it a short one. Links to the earlier address keep working.
 
@@ -157,7 +157,7 @@ Importing the same exact files again creates nothing new. A later Typeform expor
 
 If a question or option was renamed in Typeform since, its column has a new heading that the first definition does not know. The review then says **No column holds its answers** and names the heading it could not place. Choose that question for the column before you import: an answer brought in without it is not filled in later.
 
-A Jotform export works the same way, by submission ID. For Typeform this needs the `#` column, and an earlier import made by a version that recorded it. The review says when it cannot match. A different Google Forms or SurveyMonkey export is always a separate import and may overlap answers already brought in.
+A Jotform export works the same way, by submission ID. For Typeform this needs the `#` column, and an earlier import made by a version that recorded it. The review says when it cannot match. A different Google Forms or SurveyMonkey export is always a separate form with every row of its file. If it is a later export of a form you imported before, the review says how many answers **may come in twice** and the time of the last one here. Remove the rows up to and including that time from a copy of the file, and import only the rest. Those answers then stand in a second form.
 
 ## Undo an import
 
