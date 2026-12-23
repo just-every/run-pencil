@@ -36,7 +36,7 @@ export function registerPrivacyRoutes(app: Hono<WorkerEnvironment>) {
         context.header('Content-Disposition', 'attachment; filename="privacy-request.json"')
         return context.json(bundle)
       }
-      return context.json({ counts: selected.counts, forms: selected.forms, integrations })
+      return context.json({ counts: selected.counts, forms: selected.forms, mentionedBy: selected.mentionedBy, integrations })
     })
   }
 }

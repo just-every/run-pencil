@@ -109,7 +109,9 @@ To remove an invited person and everything they gave, use **Erase contact and re
 
 ## Handle a privacy request
 
-In **Settings**, open **Privacy requests**. An Admin or the installation owner can find linked data across forms using an exact email address or a complete phone number. Matching contacts connect their email and phone; anonymous answers are matched only when they contain that exact contact value, never a name or a substring.
+In **Settings**, open **Privacy requests**. An Admin or the installation owner can find linked data across forms using an exact email address or a complete phone number. Matching contacts connect their email and phone; anonymous answers are matched only when they contain that exact contact value, never a name or a substring. An answer that gives somebody else’s address, such as a friend’s, matches too, so open the forms listed when the count surprises you.
+
+A contact whose custom field holds the address is somebody else until you say otherwise. Pencil names them under **Mentioned by other contacts** and leaves them out of the download and the erasure. If it is the same person, look up that address too. Otherwise edit the field in **Audience**.
 
 Review the forms and counts, then choose **Download portable JSON** for the person's access bundle. It includes linked answers, saved responses, contact and consent records, and local payment references. It excludes sign-in credentials, resume links, edit links and connection secrets. File-upload answers and signatures are not collected yet.
 

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 
 type Counts = { responses: number; partials: number; contacts: number; paymentReferences: number }
 type Integration = { name: string; flowId: string | null; supportsDeletion: boolean; detail: string }
-type Lookup = { counts: Counts; forms: Array<{ id: string; title: string }>; integrations: Integration[] }
+type Lookup = { counts: Counts; forms: Array<{ id: string; title: string }>; mentionedBy: Array<{ name: string; email: string }>; integrations: Integration[] }
 type Receipt = { completed: true; counts: Counts; integrations: Integration[] }
 type Operation = 'lookup' | 'export' | 'erase'
 
@@ -103,6 +103,11 @@ export function PrivacyRequests() {
         <DataCounts counts={result.counts} />
         <h3>Forms</h3>
         {result.forms.length ? <ul>{result.forms.map(form => <li key={form.id}>{form.title}</li>)}</ul> : <p>No linked forms found.</p>}
+        {result.mentionedBy.length ? <>
+          <h3>Mentioned by other contacts</h3>
+          <p>A custom field of these contacts holds this email or phone. They are left out of the download and the erasure. If one is the same person, look up that address too. Otherwise edit the field in Audience.</p>
+          <ul>{result.mentionedBy.map(contact => <li key={contact.email}>{contact.name} ({contact.email})</li>)}</ul>
+        </> : null}
         <h3>Integrations</h3>
         {result.integrations.length ? <IntegrationList integrations={result.integrations} /> : <p>No linked integrations found.</p>}
         <button className="secondary-button focus-ring" type="button" disabled={!!busy} onClick={() => void run('export')}>{busy === 'export' ? 'Preparing download…' : 'Download portable JSON'}</button>
