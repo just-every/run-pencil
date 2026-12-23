@@ -73,7 +73,7 @@ contract(['IMPORT-002'], 'a CSV downloaded in Google Forms itself is read as it 
 })
 contract(['IMPORT-002'], 'a Google checkbox cell keeps its selections and its write-in, also where an option’s label holds a comma', async () => {
   const f = await googleHttp(), title = 'What did you enjoy?'
-  const definition = JSON.stringify({ info: { title: 'Workshop' }, items: [{ itemId: 'liked-item', title, questionItem: { question: { questionId: 'liked', choiceQuestion: { type: 'CHECKBOX', options: [{ value: 'The teacher' }, { value: 'Pace, and time to practice' }, { value: 'The studio' }, { value: 'Other', isOther: true }] } } } }] })
+  const definition = JSON.stringify({ info: { title: 'Workshop' }, items: [{ itemId: 'liked-item', title, questionItem: { question: { questionId: 'liked', choiceQuestion: { type: 'CHECKBOX', options: [{ value: 'The teacher' }, { value: 'Pace, and time to practice' }, { value: 'The studio' }, { isOther: true }] } } } }] })
   const read = async (cells: string[], extra: string[] = []) => {
     const input: ImportInput = { source: 'google-forms', definition, csv: quoteCsv([['Timestamp', title, 'Write-in'], ...cells.map((cell, i) => [`2027/01/${10 + i} 10:00:00`, cell, extra[i] ?? ''])]), google: { timeZone: 'UTC' } }
     const first = await f.review(input), question = first.questions[0], names = new Map(question.choices.map(choice => [choice.id, choice.label]))

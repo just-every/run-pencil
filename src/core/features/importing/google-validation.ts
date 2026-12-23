@@ -21,7 +21,8 @@ export function validateGoogleDefinition(definition:Record<string,any>) {
       if(value.shuffle!==undefined&&typeof value.shuffle!=='boolean') invalid()
       if(value.options.filter((option:unknown)=>record(option)&&option.isOther===true).length>1 || value.type==='DROP_DOWN'&&value.options.some((option:unknown)=>record(option)&&option.isOther===true)) invalid()
       for(const option of value.options) {
-        if(!record(option)||typeof option.value!=='string'||option.goToAction!==undefined&&typeof option.goToAction!=='string'||option.goToSectionId!==undefined&&(typeof option.goToSectionId!=='string'||!option.goToSectionId)||option.isOther!==undefined&&typeof option.isOther!=='boolean') invalid()
+        // forms.get returns the Other option without a label of its own.
+        if(!record(option)||typeof option.value!=='string'&&!(option.isOther===true&&option.value===undefined)||option.goToAction!==undefined&&typeof option.goToAction!=='string'||option.goToSectionId!==undefined&&(typeof option.goToSectionId!=='string'||!option.goToSectionId)||option.isOther!==undefined&&typeof option.isOther!=='boolean') invalid()
       }
     }
     if(kind==='textQuestion'&&value.paragraph!==undefined&&typeof value.paragraph!=='boolean') invalid()

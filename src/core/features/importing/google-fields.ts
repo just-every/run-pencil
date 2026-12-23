@@ -64,7 +64,7 @@ export function mapGoogleFields(definition: Record<string, any>, scope: string, 
         const labels=options.map((o:any)=>o.value)
         if (labels.length!==2 || options.some((o:any)=>o.isOther===true) || !labels.includes(selected.yesLabel) || !labels.includes(selected.noLabel)) throw new ValidationError('Yes/No requires exactly two fixed original options, with explicit Yes and No meanings.')
       } else {
-        step.choices=options.map((o:any,i:number)=>({id:stableId(scope,`${id}:choice:${i}`),sourceId:String(i),label:o.value}))
+        step.choices=options.map((o:any,i:number)=>({id:stableId(scope,`${id}:choice:${i}`),sourceId:String(i),label:o.value??'Other'}))
         const other=options.findIndex((o:any)=>o.isOther===true)
         if (other!==-1) step.settings.otherChoiceId=step.choices[other].id
       }
