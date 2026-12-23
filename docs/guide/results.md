@@ -101,7 +101,11 @@ Quarantined responses appear in **Quarantined responses**, under **Human review*
 
 ## Erase a response
 
-Open a response in the ledger with **View answers**, choose **Erase response**, then **Confirm erasure**. Pencil removes the response and all its answers, and updates your totals and answer reports. Anonymous start and device counts remain, because they cannot be traced to anyone. Only an anonymous record that an erasure happened is kept. To remove an invited person and everything they gave, use **Erase contact and responses** in [Invitations, reminders and consent](invitations.md#opt-outs-and-consent).
+Open a response in the ledger with **View answers**, choose **Erase response**, then **Confirm erasure**. Pencil removes the response and all its answers, and updates your totals and answer reports. Anonymous start and device counts remain, because they cannot be traced to anyone. Only an anonymous record that an erasure happened is kept.
+
+**Erasing an order** also removes its payment record. The money leaves the payment totals of the day it came in, and the place counts as free again, so a form with a place limit can sell it once more. Nothing is refunded. If the person still comes, or your books are not closed, export the payments first and publish the form again with one place fewer. If they are still on Stripe's page, Pencil asks Stripe to end that checkout. If Stripe does not answer they can still pay, and the payment then shows only in Stripe.
+
+To remove an invited person and everything they gave, use **Erase contact and responses** in [Invitations, reminders and consent](invitations.md#opt-outs-and-consent).
 
 ## Handle a privacy request
 
@@ -109,7 +113,7 @@ In **Settings**, open **Privacy requests**. An Admin or the installation owner c
 
 Review the forms and counts, then choose **Download portable JSON** for the person's access bundle. It includes linked answers, saved responses, contact and consent records, and local payment references. It excludes sign-in credentials, resume links, edit links and connection secrets. File-upload answers and signatures are not collected yet.
 
-To delete the linked data, check **I confirm erasure of all linked data** and choose **Confirm privacy erasure**. Local erasure also revokes saved-response and invitation capabilities, redacts affected analysis and updates reports. Google Sheets row clears and supported response-webhook deletion notices enter the durable integration queues; check delivery status and retry failures in the integration ledger. The result lists destinations needing separate follow-up. Local erasure does not refund payments, cancel subscriptions, recall delivered messages, erase financial provider records or remove earlier downloaded copies.
+To delete the linked data, check **I confirm erasure of all linked data** and choose **Confirm privacy erasure**. Local erasure also revokes saved-response and invitation capabilities, redacts affected analysis and updates reports. Google Sheets row clears and supported response-webhook deletion notices enter the durable integration queues; check delivery status and retry failures in the integration ledger. The result lists destinations needing separate follow-up. Orders leave your payment totals and their places count as free again, as when you [erase one response](#erase-a-response). Local erasure does not refund payments, cancel subscriptions, recall delivered messages, erase financial provider records or remove earlier downloaded copies.
 
 ## Get an email for new responses
 

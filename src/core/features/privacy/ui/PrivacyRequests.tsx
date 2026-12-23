@@ -107,7 +107,7 @@ export function PrivacyRequests() {
         {result.integrations.length ? <IntegrationList integrations={result.integrations} /> : <p>No linked integrations found.</p>}
         <button className="secondary-button focus-ring" type="button" disabled={!!busy} onClick={() => void run('export')}>{busy === 'export' ? 'Preparing download…' : 'Download portable JSON'}</button>
         <h3>Erase linked data</h3>
-        <p>Erasure permanently removes linked responses, partial responses, contacts and local payment references. It cannot be undone. External copies need follow-up where an integration cannot delete them; deleting local payment references does not erase provider records.</p>
+        <p>Erasure permanently removes linked responses, partial responses, contacts and local payment references. It cannot be undone. External copies need follow-up where an integration cannot delete them; deleting local payment references does not erase provider records.{result.counts.paymentReferences ? ' Orders leave your payment totals and their places count as free again. Nothing is refunded.' : ''}</p>
         <label className="inspector-field">
           <span><input type="checkbox" checked={confirmed} disabled={!!busy} onChange={event => setConfirmed(event.target.checked)} /> I confirm erasure of all linked data</span>
         </label>

@@ -32,7 +32,9 @@ export function registerDistributionRoutes(app: Hono<WorkerEnvironment>, service
   app.delete('/api/app/distribution/segments/:id',validateInput('param',z.object({id:resourceId})),async c=>{const op=c.get('operatorSession');await services(c).distribution.segments.erase(op.workspaceId,c.req.param('id'),op.operatorId);return c.body(null,204)})
   app.post('/api/app/distribution/contacts/:id/erase', validateInput('param', z.object({ id: resourceId })), validateInput('json', z.object({ confirm: z.literal(true) })), async c => {
     const operator = c.get('operatorSession')
-    return c.json(await services(c).distribution.contacts.erase(operator.workspaceId, c.req.param('id'), operator.operatorId))
+    const { distribution, payments } = services(c), contactId = c.req.param('id')
+    return c.json(await payments.endErased(operator.workspaceId, { contactId },
+      () => distribution.contacts.erase(operator.workspaceId, contactId, operator.operatorId)))
   })
   app.post('/api/app/distribution/contacts/:id/consent', validateInput('param', z.object({ id: resourceId })), validateInput('json', z.object({ renewed: z.boolean(), source: z.string().trim().min(1).max(200) })), async c => {
     const operator = c.get('operatorSession')

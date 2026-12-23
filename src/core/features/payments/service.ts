@@ -209,6 +209,19 @@ export class PaymentService {
     return { state: latest.state }
   }
 
+  /** An erased order leaves nothing a later payment could be matched to, so a checkout still open on it ends as well.
+   * The erasure comes first and never waits for a yes from Stripe. */
+  async endErased<T>(workspaceId: string, erased: Parameters<PaymentRepository['payable']>[1], erase: () => Promise<T>): Promise<T> {
+    const open = await this.repository.payable(workspaceId, erased)
+    const result = await erase()
+    const connection = open.length && result !== false ? await this.connections.payment().catch(() => undefined) : undefined
+    if (connection) {
+      const stripe = stripeClient(this.options.apiOrigin, connection.secretKey), live = connection.secretKey.includes('_live_')
+      await Promise.allSettled(open.filter(row => Boolean(row.livemode) === live).map(row => stripe.expireCheckoutSession(row.session)))
+    }
+    return result
+  }
+
   /** Stripe webhook: the signature is verified over the raw body before anything is parsed. */
   async webhook(payload: string, signature: string | undefined): Promise<{ status: 200 | 400; outcome: string }> {
     const connection = await this.connections.payment().catch(() => undefined)
