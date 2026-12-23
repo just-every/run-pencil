@@ -79,7 +79,7 @@ export function* mapResponses(rows: Iterable<CsvRow>, headers: string[], form: I
   const byId = new Map(form.steps.filter(s => s.kind === 'question').map(s => [s.id, s]))
   // Typeform keeps answers its current form would refuse. Say how to bring them instead of dropping them.
   const advice = (message: string) => headers[0]?.trim() !== '#' ? message
-    : /^Choice must match/.test(message) ? `${message} If the form no longer offers this option, add it to the question’s choices in the definition, then remove it from the draft.`
+    : /^Choice must match/.test(message) ? `${message} If the form no longer offers this option, add it to the question’s choices in the definition (options in a Jotform one), then remove it from the draft.`
       : /^Enter no more than/.test(message) ? `${message} To keep longer answers, change this field’s type to long_text in the definition.` : message
   for (const parsed of rows) {
     errors.push(...parsed.errors)

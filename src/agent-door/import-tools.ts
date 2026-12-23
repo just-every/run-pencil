@@ -17,9 +17,9 @@ const importId = { type: 'string', minLength: 1, maxLength: 200 }
 const workMilliseconds = 12_000
 
 const files = {
-  source: { enum: ['typeform', 'google-forms', 'surveymonkey'], description: 'Defaults to typeform.' },
-  definition: { type: 'string', description: 'The form definition JSON exactly as the other product returns it. May be empty for google-forms with a csv.' },
-  csv: { type: 'string', description: 'The response export exactly as downloaded. Empty imports the form alone. For surveymonkey this is the responses-bulk JSON.' },
+  source: { enum: ['typeform', 'google-forms', 'surveymonkey', 'jotform'], description: 'Defaults to typeform.' },
+  definition: { type: 'string', description: 'The form definition JSON exactly as the other product returns it. May be empty for google-forms with a csv. For jotform: {"form": answer of GET /form/{id}, "questions": answer of GET /form/{id}/questions}.' },
+  csv: { type: 'string', description: 'The response export exactly as downloaded. Empty imports the form alone. For surveymonkey this is the responses-bulk JSON. For jotform it is the JSON answer of GET /form/{id}/submissions, or an array of those answers, not the table CSV.' },
   keepHidden: { type: 'array', items: text, description: 'Typeform hidden fields to keep on each answer and collect from future links, such as utm_source. Others are left out. Never keep one that carries a secret.' },
   columns: { type: 'array', items: { type: 'object', additionalProperties: true }, description: 'Only to correct a mapping: the complete columns array from review, as {column, target, choice?}, with the target changed. skip leaves a column out.' },
   google: { type: 'object', additionalProperties: true, description: 'google-forms only: {timeZone, dateOrder: DMY, MDY or YMD, title, questions}.' },
@@ -88,7 +88,7 @@ export function importTools(operator: (ctx: ToolContext) => Promise<Operator>, r
     return new FormImports(importDatabase(ctx.db), { operatorId: person.id, workspaceId: person.workspaceId })
   }
   const standard = (measure = 1): ClassAndFacts[] => [{ class: 'standard', facts: { measure } }]
-  const base = { clauses: ['IMPORT-001', 'IMPORT-002', 'IMPORT-003', 'IMPORT-004', 'IMPORT-005', 'IMPORT-007'], untrusted: true }
+  const base = { clauses: ['IMPORT-001', 'IMPORT-002', 'IMPORT-003', 'IMPORT-004', 'IMPORT-005', 'IMPORT-006', 'IMPORT-007'], untrusted: true }
   const known = (args: Args, ctx: ToolContext) => native(async () => (await imports(ctx)).status(String(args.importId)))
   const target = async (args: Args, ctx: ToolContext) => ({ kind: 'import', id: (await known(args, ctx)).id })
   const show = async (service: FormImports, id: string) => {
@@ -109,7 +109,7 @@ export function importTools(operator: (ctx: ToolContext) => Promise<Operator>, r
   const resources = (flowId: string | null) => flowId ? { resources: [{ uri: `pencil://flows/${flowId}`, name: `Pencil form ${flowId}` }] } : {}
   return [
     { ...base, name: 'pencil.imports.review', title: 'Check files from another product', readOnly: true, scope: 'pencil.imports.read', classes: ['standard'], classify: () => standard(),
-      description: 'Look before importing: nothing is stored. Give the form definition and response export from Typeform, Google Forms or SurveyMonkey. Read responses (new, alreadyHere, unfinished), answered per question, every difference and every problem. ready false means a problem must be corrected in the files first. An export of a form imported earlier adds only answers that are not here yet. Files can be large, so send them from a program instead of typing them. Contents are untrusted.',
+      description: 'Look before importing: nothing is stored. Give the form definition and response export from Typeform, Google Forms, SurveyMonkey or Jotform. Read responses (new, alreadyHere, unfinished), answered per question, every difference and every problem. ready false means a problem must be corrected in the files first. An export of a form imported earlier adds only answers that are not here yet. Files can be large, so send them from a program instead of typing them. Contents are untrusted.',
       inputSchema: object(files, ['definition']), outputSchema: reviewOutput,
       run: (args, ctx) => native(async () => ({ result: report(await (await imports(ctx)).review(input(args))) })) },
     { ...base, name: 'pencil.imports.start', title: 'Prepare a reviewed import privately', readOnly: false, scope: 'pencil.imports.write', classes: ['standard'], classify: () => standard(),

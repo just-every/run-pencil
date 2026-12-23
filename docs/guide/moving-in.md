@@ -1,6 +1,6 @@
 # Moving in
 
-Bring Google Forms response history into an editable Pencil draft from a CSV, with an optional Google Forms definition JSON. You can also bring in a Typeform definition JSON with an optional response CSV. The same review, import, resume and undo process handles both sources.
+Bring Google Forms response history into an editable Pencil draft from a CSV, with an optional Google Forms definition JSON. You can also bring in a Typeform definition JSON with an optional response CSV, a [SurveyMonkey file pair](#leaving-pencil) and, through your agent, [Jotform forms and submissions](#get-jotform-files). The same review, import, resume and undo process handles every source.
 
 ## Hand the move to your agent
 
@@ -69,6 +69,26 @@ You can also call the Forms REST API from an Apps Script project in your own acc
 
 If you already have a JSON definition from Typeform's [Retrieve form API](https://www.typeform.com/developers/create/reference/retrieve-form/), you can choose that file instead. File review never retrieves an external image; the report names an image reference that needs the connection action or a separate upload in the share panel. Fetching a definition and image creates no import history, form or responses; normal review and acknowledgement still come first.
 
+## Get Jotform files
+
+Jotform moves in through [your agent](agents.md#move-a-company-in). The import page has no Jotform choice yet. The table you can download as CSV is not enough: it does not say what kind of question each column is, and it shows a day without a time. The agent needs three answers from [Jotform's API](https://api.jotform.com/docs/) for each form:
+
+1. The form: `GET /form/{id}`
+2. Its questions: `GET /form/{id}/questions`
+3. Its submissions: `GET /form/{id}/submissions?limit=1000`
+
+Create an API key in your Jotform account under **Settings → API** with read access only. Whoever fetches the files uses it. Never give the key to Pencil, and delete it after the last export. An account in Europe uses `eu-api.jotform.com`.
+
+What to expect:
+
+- **Comes along:** names, email, phone, address, dates, numbers, scales, single and multiple choice with **Other** write-ins, dropdowns and text, with each submission's original time.
+- **Stays at Jotform:** uploaded files, signatures, payments, tables, widgets, conditions, calculations, emails and your own notes on submissions. The review names each one and counts its answers. Download the files before you close the account.
+- **Payments can come along as text.** Change the payment question's `type` to `long_text` in the questions file. That tells you later who had paid. It is only text: it is never a Pencil payment record, and money already taken stays where it was taken. Delete the question from the draft before publishing.
+- **Times** are read as US Eastern, the clock Jotform's API uses. Compare one answer with the time Jotform shows you.
+- **Trash** is left out and counted. A submission someone never finished paying looks like any other, so check for a missing payment.
+
+Pencil recognizes each submission by its Jotform ID. Import a later export with the same form and questions, and only new ones are added. This importer was written from published descriptions of Jotform's API and checked with example files, never with a real account.
+
 ## Import and review
 
 1. On **Your flows**, choose **Import a form**.
@@ -126,7 +146,7 @@ To abandon a preparation before it creates anything, choose **Cancel preparation
 
 Importing the same exact files again creates nothing new. A later Typeform export of the same form adds only the answers that are not here, to the form you already imported. Pencil recognizes them by the `#` response ID. Use the same definition and the same kept hidden fields; if a question, choice or title differs, the new answers go to a separate form and answers already here are still left out. An erased answer stays erased.
 
-This needs the `#` column, and an earlier import made by a version that recorded it. The review says when it cannot match. A different Google Forms or SurveyMonkey export is always a separate import and may overlap answers already brought in.
+A Jotform export works the same way, by submission ID. For Typeform this needs the `#` column, and an earlier import made by a version that recorded it. The review says when it cannot match. A different Google Forms or SurveyMonkey export is always a separate import and may overlap answers already brought in.
 
 ## Undo an import
 
