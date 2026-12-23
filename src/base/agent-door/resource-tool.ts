@@ -1,6 +1,7 @@
 import type { ResourceContext, ResourceDefinition, Runtime, ToolContext, ToolDefinition } from './types.ts'
 import { templateMatches } from './registry.ts'
 import { refused } from './answers.ts'
+import { ToolRefusal } from './errors.ts'
 import { policyState } from './policy-store.ts'
 
 const resourceContext = (ctx: ToolContext): ResourceContext => ({ person: ctx.person, agent: ctx.agent, scopes: [...ctx.scopes], clientId: ctx.clientId, db: ctx.db,
@@ -32,7 +33,8 @@ export function resourceTool(rt: Runtime, uri: string): ToolDefinition | undefin
       try { record = await resource.read(uri, resourceContext(ctx)) } catch { record = null }
       if (!record) throw refused('resource_unavailable')
       classified = projection(record)
-      return resource.classify(record, resourceContext(ctx))
+      try { return await resource.classify(record, resourceContext(ctx)) }
+      catch (cause) { if (cause instanceof ToolRefusal) cause.untrusted ??= classified.untrusted; throw cause }
     },
     async run(_args, ctx) {
       const current = classified

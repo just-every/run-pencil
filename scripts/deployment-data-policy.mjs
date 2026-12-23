@@ -19,6 +19,8 @@ const retained = {
   agent_door_relay: 'sequence decision_id business',
   agent_door_retired_refs: 'digest marker',
   agent_door_reviews: 'id state saved marked_by marked_at version',
+  // The owner's word on imports. It names no customer and travels, as in Base.
+  agent_door_standing_approvals: 'id business installation owner native_owner surface rule classes granted_at granted_by_approval revoked_at revoked_by',
   agent_door_state: 'id envelope local_document local_revision local_paused decision_lock decision_until',
   agent_door_usage: 'decision_id at seed specialist agent classes',
   bs_assert: 'value',
@@ -147,6 +149,8 @@ const retained = {
   local_mail_outbox: 'delivery_id created_at',
   mail_deliveries: 'sms_mobile refusal_code id participant_id kind status idempotency_key available_at first_attempt_at last_attempt_at attempts provider_id reason created_at updated_at',
   mail_delivery_attempts: 'id delivery_id ordinal event actor_operator_id reason provider_id created_at',
+  // One-time Opens from the Business: sign-in authorization, never archived.
+  oa_business_opens: 'id token_hash operator_id operator_version created_at expires_at consumed_at issuer_origin tool_origin',
   oa_bootstrap: 'singleton claim_id claimed_at',
   // Local dev identity bookkeeping: its rows never travel (deployment-data-dev.mjs).
   oa_dev_credentials: 'credential id created_at',
@@ -312,7 +316,7 @@ const excludedCaptureTables = new Set(['notification_timer', 'local_mail_outbox'
 // Sign-in authorization never travels: sessions (native, dev, review, provider), sign-in and invitation links, step-up
 // challenges, minted API credentials and the provider bindings of those sessions. A restore cannot revive a session that
 // was signed out or revoked after the backup, so everyone signs in again. Operators, roles and the audit history stay.
-export const authorizationTables = new Set(['invitation_pairing', 'agent_door_agents', 'agent_door_approvals', 'agent_door_calls', 'agent_door_installer_grants', 'agent_door_relay', 'agent_door_retired_refs', 'agent_door_reviews', 'agent_door_state', 'bs_settings', 'bs_team', 'bs_assert', 'saved_report_shares','access_challenges','session_access','oa_sessions', 'oa_tokens', 'oa_owner_signins', 'oa_credentials', 'oa_step_up_challenges', 'oa_provider_sessions', 'oa_provider_session_pins', 'operator_sessions', 'auth_magic_links']);
+export const authorizationTables = new Set(['invitation_pairing', 'agent_door_agents', 'agent_door_approvals', 'agent_door_calls', 'agent_door_installer_grants', 'agent_door_relay', 'agent_door_retired_refs', 'agent_door_reviews', 'agent_door_state', 'bs_settings', 'bs_team', 'bs_assert', 'saved_report_shares','access_challenges','session_access','oa_sessions', 'oa_tokens', 'oa_owner_signins', 'oa_business_opens', 'oa_credentials', 'oa_step_up_challenges', 'oa_provider_sessions', 'oa_provider_session_pins', 'operator_sessions', 'auth_magic_links']);
 export const rowsNeverTravel = name => excludedCaptureTables.has(name) || authorizationTables.has(name);
 export function refuseAuthorization(table, rows) {
   if (authorizationTables.has(table.name) && rows.length) throw failure('LIVE_AUTHORIZATION', 'Archive holds sign-in authorization (sessions, sign-in or invitation links, or credentials). Export again from the source; sign-in authorization never travels.');

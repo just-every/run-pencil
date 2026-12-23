@@ -221,7 +221,7 @@ contract(['DIST-005'], 'a stop told to another tool reaches Pencil before Pencil
   try {
     const stop = (args: object) => door.tool(name('stop_email'), { ...args, idempotency_key: randomUUID() })
     const stopped = await stop({ email: ' Cleo@Example.test ' })
-    expect(stopped.result?.structuredContent, errorCode(stopped)).toEqual({ stopped: true })
+    expect(stopped.result?.structuredContent, errorCode(stopped)).toEqual({ _notice: expect.any(String), stopped: true })
     // The owner's own list and invitation, and the agent's invitation, all leave the person alone.
     const [cleo] = await api(contacts)
     expect(cleo).toMatchObject({ email: 'cleo@example.test' })

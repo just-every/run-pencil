@@ -98,14 +98,15 @@ contract(['IMPORT-002', 'IMPORT-003', 'IMPORT-004'], 'an agent moves a company i
       const db = await worker.runtime.getD1Database('DB'), short = third.questions.find((item: any) => item.questionType === 'short_text').id
       const said = (await db.prepare('SELECT step_id AS question,json_extract(value_json,\'$\') AS value FROM response_answers WHERE response_id=?').bind(asked.responseId).all<{ question: string; value: string }>()).results
       const email = said.find(answer => String(answer.value).includes('@'))!.value, name = said.find(answer => answer.question === short)!.value
-      // The agent looked them up under a policy that lists such reads for the owner. Those saved words go with them, and nobody else's.
+      // The agent looked them up under a policy that lists such reads for the owner. The list keeps none of the words it looked for.
       const listed = autonomousPolicy()
       await door.adopt({ ...listed, reviewers: ['sponsor'], rules: [{ id: 'answers', class: 'sensitive', do: 'review' }, ...listed.rules] }, { revision: door.revision + 1 })
       for (const search of [email, name, name.toUpperCase(), 'nobody@mail.example']) await call('flows.response_context', { flowId: again.flowId, revisionId: again.importedRevisionId, questionIds: [short], imported: true, search })
       await door.adopt(autonomousPolicy(), { revision: door.revision + 1 })
       await api('/api/app/privacy/erase', { identifier: email, confirm: true })
-      const searches = await db.prepare("SELECT json_extract(saved,'$.summary.arguments.search') AS words FROM agent_door_reviews WHERE json_extract(saved,'$.tool')='pencil.flows.response_context' ORDER BY words").all<{ words: string }>()
-      expect(searches.results.map(row => row.words)).toEqual(['[erased]', '[erased]', '[erased]', 'nobody@mail.example'])
+      const listedReads = (await db.prepare("SELECT saved FROM agent_door_reviews WHERE json_extract(saved,'$.tool')='pencil.flows.response_context'").all<{ saved: string }>()).results
+      expect(listedReads).toHaveLength(4)
+      for (const words of [email, name, 'nobody@mail.example']) expect(JSON.stringify(listedReads).toLowerCase()).not.toContain(String(words).toLowerCase())
       const next = await call('imports.review', { ...later, csv: `${later.csv.trimEnd()}\r\n\r\n` })
       expect(next.responses).toMatchObject({ new: 0, alreadyHere: sentIn + late })
 
@@ -118,6 +119,24 @@ contract(['IMPORT-002', 'IMPORT-003', 'IMPORT-004'], 'an agent moves a company i
       await door.adopt(heldPolicy(), { revision: door.revision + 1 })
       await call('imports.review', files)
       reviewed = exported(source).records[0].token
+
+      // The owner lets an agent of their own in. It is shown its key once, reads, and is refused a write. Stop ends it at once.
+      const owner = (path: string, body: object = {}) => door.personRequest('/agents/api/' + path, { method: 'POST', body: JSON.stringify(body) })
+      const { key } = await (await owner('keys', { name: 'My reader', access: 'look', days: 7 })).json() as any
+      const mine = (name: string, args: object = {}) => door.tool(name, args, { token: key.token })
+      expect(await (await door.personRequest('/agents/api/keys')).text()).not.toContain(key.token)
+      expect(errorCode(await mine('pencil.flows.list'))).toBeNull()
+      expect((await mine('pencil.flows.create', { title: 'Mine', slug: 'mine', idempotency_key: randomUUID() })).status).toBe(403)
+      expect((await owner(`agents/${encodeURIComponent(key.agent)}/revoke`)).status).toBe(200)
+      expect((await mine('pencil.flows.list')).status).toBe(401)
+
+      // The owner turns imports off and on again.
+      await door.adopt(autonomousPolicy(), { revision: door.revision + 1 })
+      const fresh = await call('imports.review', files), start = { ...files, fingerprint: fresh.fingerprint, plannedAt: fresh.plannedAt, acceptDifferences: true }
+      await owner('imports/off')
+      expect((await ask('imports.start', start, true)).refused).toBe('imports_closed')
+      await owner('imports/on')
+      await call('imports.start', start, true)
     }
     expect((await (await worker.runtime.getWorker()).scheduled({ scheduledTime: new Date() })).outcome).toBe('ok')
     expect(sent).toEqual([])

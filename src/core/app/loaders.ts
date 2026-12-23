@@ -68,18 +68,19 @@ export const requireOperator = createServerFn({ method: 'GET' }).handler(async (
   return { ...session, editorEnabled: Boolean(platform.management.editor.managementOrigin || platform.management.editor.installationId) }
 })
 
-export const loadSignIn = createServerFn({ method: 'GET' }).handler(async () => {
+export const loadSignIn = createServerFn({ method: 'GET' }).inputValidator((value: { confirming: boolean }) => value).handler(async ({ data: { confirming } }) => {
   const { requestServices } = await import('../platform/request.server')
   const { services, platform, request } = await requestServices()
   const { mountServerExtensions } = await import('./mountExtensions.server')
   if (await services.auth.needsBootstrap()) throw redirect({ to: '/setup' })
   const session = await services.auth.getSession(request)
-  if (session) {
+  // Who asked for a confirmation link is signed in already and reads here where it went.
+  if (session && !confirming) {
     const { unfinishedOwnerSetup } = await import('../features/workspace/setup')
     throw redirect({ to: await unfinishedOwnerSetup(services, request) ? '/setup' : '/app' })
   }
   // Never read an operator's email here: the form is prefilled only from a link's login_hint (routes/signin.tsx).
-  return { config: mountServerExtensions().publicSeedConfig, local: platform.configuration.isLocalDevelopment }
+  return { config: mountServerExtensions().publicSeedConfig, local: platform.configuration.isLocalDevelopment, signedIn: !!session }
 })
 
 export const loadSetup = createServerFn({ method: 'GET' }).handler(async () => {

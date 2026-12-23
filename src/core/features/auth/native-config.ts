@@ -8,7 +8,8 @@ export function nativeAuthConfiguration(config: RuntimeConfiguration): AuthConfi
   return {
     origin: config.appOrigin, OWNER_EMAIL: config.bootstrapAdminEmail ?? 'owner@aurora-coffee.test',
     SESSION_SECRET: config.sessionSecret, SETUP_TOKEN: config.setupToken,
-    MAIL_FROM: config.mail.kind === 'local-development' ? 'no-reply@pencil.test' : config.mail.from,
+    // Without a sender no page offers a mailed confirmation, even where MAIL_FROM is still set.
+    MAIL_FROM: config.mail.kind === 'local-development' ? 'no-reply@pencil.test' : config.mail.kind === 'none' ? '' : config.mail.from,
     // The confirmation page wears Pencil's landing look: the same public/rer-theme.css the installer declares.
     branding: { productName, accentColor: '#c89cf5', signInPath: '/signin', theme: '/rer-theme.css' },
     local: config.isLocalDevelopment, sessionSeconds: 30 * 86400,

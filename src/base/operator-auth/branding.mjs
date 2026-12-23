@@ -9,9 +9,10 @@ const VIRAMA = '\\u{94d}\\u{9cd}\\u{a4d}\\u{acd}\\u{b4d}\\u{bcd}\\u{c4d}\\u{ccd}
   + '\\u{1193d}-\\u{1193e}\\u{119e0}\\u{11a34}\\u{11a47}\\u{11a99}\\u{11c3f}\\u{11d44}-\\u{11d45}\\u{11d97}\\u{11f41}-\\u{11f42}\\u{1612f}';
 const ZWJ_AFTER_VIRAMA = new RegExp(`(?<=\\p{L}\\p{M}*[${VIRAMA}])\\u200d`, 'gu');
 
-function validProductName(name) {
+/** One visible line of text, without control, invisible or direction-changing characters. */
+export function validProductName(name, longest = 80) {
   // Lone surrogates are not text; U+FFFC is a placeholder for an absent object.
-  if (typeof name !== 'string' || name.length > 80 || !name.isWellFormed()) return false;
+  if (typeof name !== 'string' || name.length > longest || !name.isWellFormed()) return false;
   // Braille blank is a symbol by category, but cannot make a name visible.
   if (!/(?!\u2800)[\p{L}\p{N}\p{P}\p{S}]/u.test(name)) return false;
   // Inspect a copy: retain script shaping and emoji presentation in the name
@@ -29,10 +30,41 @@ function validProductName(name) {
   return !/[\u0000-\u001f\u007f-\u009f\u2028\u2029\ufffc\p{Default_Ignorable_Code_Point}]/u.test(inspected);
 }
 
+// Customer-facing wording an installation sets in its branding (src/branding.json
+// `wording`): `signIn` is one line under the sign-in heading, `mail` closes every
+// sign-in and invitation mail. Other keys (the Lobby's `lobby`) belong to other
+// surfaces and are ignored here, so a seed passes its whole wording object.
+const WORDING = ['signIn', 'mail'];
+export const validWordingLine = (line) => typeof line === 'string' && line.isWellFormed() && line.trim().length > 0 && line.trim().length <= 280
+  && !/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(line);
+
+function configureWording(wording, invalid) {
+  if (wording === undefined) return undefined;
+  if (!wording || typeof wording !== 'object' || Array.isArray(wording)) invalid();
+  const lines = {};
+  for (const key of WORDING) {
+    if (wording[key] === undefined) continue;
+    if (!validWordingLine(wording[key])) invalid();
+    lines[key] = wording[key].trim();
+  }
+  return Object.keys(lines).length ? Object.freeze(lines) : undefined;
+}
+
+export function publicLogoUrl(value) {
+  if (typeof value !== 'string' || !value.startsWith('https://') || value.length > 2048) return;
+  try {
+    const url = new URL(value);
+    if (url.protocol === 'https:' && /^[a-z0-9.-]+$/.test(url.hostname) && !url.username && !url.password) return url.href;
+  } catch {}
+}
+
 export function configureBranding(input = {}) {
   const invalid = () => { throw new AuthError('invalid_configuration', 503); };
   if (!input || typeof input !== 'object' || Array.isArray(input)) invalid();
   const { productName = 'your workspace', accentColor = '#334155', signInPath = '/signin', theme, mark } = input;
+  const logoUrl = publicLogoUrl(input.logoUrl);
+  if (input.logoUrl !== undefined && !logoUrl) invalid();
+  const wording = configureWording(input.wording, invalid);
   if (!validProductName(productName)) invalid();
   if (typeof accentColor !== 'string' || !/^#[0-9a-f]{6}$/i.test(accentColor)) invalid();
   if (typeof signInPath !== 'string' || !signInPath.startsWith('/') || signInPath.startsWith('//') || /[\\\u0000-\u0020\u007f-\u009f]/u.test(signInPath)) invalid();
@@ -57,7 +89,10 @@ export function configureBranding(input = {}) {
   // A served image pathname, never a remote URL or an encoded URL reference.
   if (mark !== undefined && (typeof mark !== 'string' || mark.length < 2 || mark.length > 2048 || !mark.startsWith('/')
     || /[^A-Za-z0-9._~/-]/.test(mark) || mark.includes('//') || /\/\.{1,2}(?:\/|$)/.test(mark))) invalid();
-  return Object.freeze({ productName: productName.trim(), accentColor, signInPath, ...(theme ? { theme } : {}), ...(mark !== undefined ? { mark } : {}) });
+  // A supplied accent is the installation's own (setup's colour): it wins over a
+  // theme's --rer-accent, which only colours pages of a seed that supplies none.
+  return Object.freeze({ productName: productName.trim(), accentColor, signInPath, ...(input.accentColor !== undefined ? { accentChosen: true } : {}),
+    ...(theme ? { theme } : {}), ...(mark !== undefined ? { mark } : {}), ...(logoUrl ? { logoUrl } : {}), ...(wording ? { wording } : {}) });
 }
 
 /** WCAG relative luminance chooses readable text for any permitted brand color. */

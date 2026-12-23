@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { unstable_splitSqlQuery } from 'wrangler'
+import { navigated, openFromBusiness } from '../helpers/business-open.mjs'
 import { createBackupManifest } from '../../scripts/deployment-data-browser-manifest.mjs'
 import { accessToken, autonomousPolicy, heldPolicy, policyEnvelope, seconds, signJws } from '@runeditrun/rer/internal/modules/agent-door/conformance/crypto.mjs'
 
@@ -31,7 +32,9 @@ async function bundle(root, dependencies) {
       import { pencilTrust } from './src/agent-door/trust.ts';
       import { flowTools, flowResources } from './src/agent-door/flow-tools.ts';
       import { createAgentDoor } from './src/base/agent-door/index.ts';
-      export default { async fetch(request, env, execution) {
+      const navigated = ${navigated};
+      export default { async fetch(received, env, execution) {
+        const request = navigated(received);
         const platform = createPencilPlatform(request.url, env);
         const services = await initializePencil(platform);
         // A harness adapter for the public embedded invocation API. It is not a
@@ -39,7 +42,7 @@ async function bundle(root, dependencies) {
         if (new URL(request.url).pathname === '/__probe/embedded') {
           const session = await services.auth.getSession(request);
           if (!session) return new Response(null, { status: 401 });
-          const { people, nativeOperator } = pencilPeople(env.DB, services);
+          const { people, nativeOperator } = pencilPeople(env.DB, services, pencilTrust(platform) !== null);
           const door = createAgentDoor({ seed: 'pencil', name: 'Pencil', specialist: 'form-design',
             db: env.DB, origin: platform.configuration.appOrigin, trust: pencilTrust(platform), capabilities,
             people, tools: flowTools(services, nativeOperator), resources: flowResources(services, nativeOperator), notTools });
@@ -94,7 +97,7 @@ export async function checkLegacyApprovals(root = process.cwd()) {
       RER_OWNER_CLAIM_ISSUER: issuer, RER_OWNER_CLAIM_INSTALLATION_ID: installationId,
       RER_OWNER_CLAIM_APP_ORIGIN: origin, RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify(keys),
       RER_BUSINESS_TRUST: JSON.stringify({ v: 1, issuer, audience: origin, subject: installationId, email, keys }) }
-    const assets = join(temporary, 'assets')
+    const assets = join(temporary, 'assets'), mail = []
     await mkdir(assets)
     const options = contents => ({ cf: false, upstream: origin, resourcePersistencePath: join(temporary, 'state'), workers: [{
       config: { type: 'worker', name: 'legacy-approvals', compatibilityDate: '2026-09-08', compatibilityFlags: ['nodejs_compat'],
@@ -102,7 +105,7 @@ export async function checkLegacyApprovals(root = process.cwd()) {
         env: { ...Object.fromEntries(Object.entries(bindings).map(([name, value]) => [name, { type: 'text', value }])),
           DB: { type: 'd1', id: 'legacy-approvals' }, FORM_ASSETS: { type: 'r2', name: 'legacy-approval-assets' }, ASSETS: { type: 'assets' } },
         assets: { directory: assets, runWorkerFirst: true, hasUserWorker: true } },
-      dev: { outboundService: { type: 'fetcher', handler: () => new Response(null, { status: 503 }) } },
+      dev: { outboundService: { type: 'fetcher', handler: async request => { mail.push(await request.text()); return new Response(null, { status: 202, headers: { 'x-message-id': randomUUID() } }) } } },
     }] })
     runtime = new Miniflare(options(oldBundle))
     let db = await runtime.getD1Database('DB')
@@ -179,6 +182,9 @@ export async function checkLegacyApprovals(root = process.cwd()) {
     await runtime.setOptions(options(await bundle(root, root)))
     db = await runtime.getD1Database('DB')
     console.log('Pencil legacy approvals: same D1 upgraded to candidate native worker')
+    const claimed = cookie
+    cookie = await openFromBusiness({ database: name => runtime.getD1Database(name), origin, signer: context.signer, ownerId: sub,
+      fetch: (url, init) => runtime.dispatchFetch(url, init) })
     for (const item of cases.filter(item => item.approval)) {
       const upgraded = JSON.parse(await db.prepare('SELECT saved FROM agent_door_approvals WHERE id=?').bind(item.approval.id).first('saved'))
       assert.equal(upgraded.principal.source, 'business', '0079 tags every historical pending Business principal')
@@ -220,6 +226,10 @@ export async function checkLegacyApprovals(root = process.cwd()) {
     assert.match(again.content[0].text, /the update ended it.*new idempotency_key/)
     const fresh = await call('pencil.flows.publish', { ...asked, idempotency_key: randomUUID() })
     ended.approval = (await json(`/agents/api/approvals/${fresh._meta['com.runeditrun/approval'].id}`)).approval
+    // The owner's claim session from before the upgrade still reads. A yes needs the Open from the Business.
+    const early = await request(`/agents/api/approvals/${ended.approval.id}/approve`, { revision: ended.approval.revision, summary_sha256: ended.approval.summary_sha256 }, 'POST', { Cookie: claimed })
+    assert.equal(early.status, 403)
+    assert.equal((await early.json()).code, 'person_proof_required')
     await approve(ended, 'executed', null)
     const embedded = cases.find(item => item.name === 'embedded')
     const embeddedResult = await json('/__probe/embedded', { name: 'pencil.flows.publish', args: {
@@ -232,6 +242,13 @@ export async function checkLegacyApprovals(root = process.cwd()) {
     assert.equal(embeddedSaved.principal.source, undefined)
     assert.equal(embeddedSaved.principal.consent, undefined)
     await settings(true, 2)
+    // A disconnected Business opens nothing any more. The owner shows who they are with an emailed link.
+    assert.equal((await request(`/agents/api/approvals/${embedded.approval.id}/approve`, { revision: embedded.approval.revision, summary_sha256: embedded.approval.summary_sha256 })).status, 403)
+    assert.equal((await request('/auth/magic-link', { email })).status, 202)
+    for (let wait = 0; !mail.length && wait < 50; wait++) await new Promise(done => setTimeout(done, 100))
+    const linked = await request('/auth/confirm', { token: mail.at(-1).match(/confirm\?token=([\w-]+)/)[1] })
+    assert.equal(linked.status, 303)
+    cookie = linked.headers.getSetCookie().map(value => value.split(';', 1)[0]).join('; ')
     await approve(embedded, 'executed', null)
     console.log(`Pencil legacy approvals: historical producer ${predecessor}; actual upgrade; old Business approvals closed unbound, a local approval made after the upgrade still runs PASS`)
   } finally {

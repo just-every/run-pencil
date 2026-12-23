@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { contractUrl, creditUrl, docsUrl, licenseUrl, sourceUrl } from './links'
+import { contractUrl, creditUrl, docsUrl, familyUrl, licenseUrl, sourceUrl } from './links'
 import { Lockup } from './Lockup'
 import { useSiteVariant } from './variant'
 
@@ -22,6 +22,7 @@ export function SiteFooter() {
           </nav>
           <p className="site-footer__credit">
             Powered by Pencil · <a href={creditUrl}>runeditrun.com</a>
+            {site && <> · <a href={familyUrl}>Part of JustEvery</a></>}
           </p>
         </div>
       </div>

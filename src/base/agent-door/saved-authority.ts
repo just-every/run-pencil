@@ -48,26 +48,31 @@ function credentialGuard(rt: Runtime, a: BusinessAuthority, principal: Pick<Prin
   }
 }
 
+/** A held request is withdrawn by triggers, so it needs every one of them. A store with the Business settings table
+ * needs its Stop trigger too; an adapter with another settings store withdraws in its own Stop transaction.
+ * No index serves sqlite_schema: this reads the whole schema, so ask once per call. */
+const withdrawalTriggers = `(SELECT total(type='trigger')=3+total(type='table') FROM sqlite_schema
+  WHERE type='table' AND name='bs_settings' OR type='trigger' AND name IN
+    ('agent_door_approval_withdrawn','agent_door_approval_retired','agent_door_approval_policy','agent_door_approval_stop'))`
+
 /** Shared by insertion, pre-run checks and the first write in the native batch. `revision` is the policy in force now. */
-export function authorityGuard(rt: Runtime, saved: SavedApproval, seq: number | null, revision: number | null, deadline = Date.parse(saved.expires_at)): SqlGuard {
+export function authorityGuard(rt: Runtime, saved: SavedApproval, seq: number | null, revision: number | null, deadline = Date.parse(saved.expires_at), triggersSeen = false): SqlGuard {
   if (!saved.businessAuthority || unbound(saved)) return { sql: '0', bindings: [] }
   const guard = credentialGuard(rt, saved.businessAuthority, saved.principal, seq, revision, deadline)
-  return {
-    sql: `${guard.sql} AND (SELECT count(*) FROM sqlite_schema WHERE type='trigger'
-      AND name IN ('agent_door_approval_withdrawn','agent_door_approval_retired','agent_door_approval_policy'))=3`,
-    bindings: guard.bindings,
-  }
+  return triggersSeen ? guard : { sql: `${guard.sql} AND ${withdrawalTriggers}`, bindings: guard.bindings }
 }
 
 export interface ApprovalExecution {
   id: string; saved: SavedApproval; seq: number | null; revision: number | null; reread?: boolean; dispatched?: boolean; committed?: boolean
+  /** The first check of this call found the withdrawal triggers. Only a migration changes them; what they withdraw is read every time. */
+  triggersSeen?: boolean
   readExecutionId?: string
-  runner?: { id: string; audit: string; marks: string; recheck(): Promise<void> }
+  runner?: { id: string; audit: string; marks: string; revision?: string | number | null; recheck(): Promise<void> }
 }
 
 function executionGuard(rt: Runtime, execution: ApprovalExecution): SqlGuard {
   const { id, saved, seq, revision, reread } = execution
-  const guard = authorityGuard(rt, saved, seq, revision)
+  const guard = authorityGuard(rt, saved, seq, revision, undefined, execution.triggersSeen)
   return {
     sql: `EXISTS(SELECT 1 FROM agent_door_approvals WHERE id=? AND state=?
       AND json_extract(saved,'$.decision_id')=? AND json_extract(saved,'$.businessAuthority')=json(?)
@@ -93,6 +98,7 @@ export async function checkApproval(rt: Runtime, execution: ApprovalExecution) {
   await currentSponsor(rt, saved.businessAuthority!, saved.principal)
   const guard = executionGuard(rt, execution)
   if (!await rt.options.db.prepare(`SELECT 1 WHERE ${guard.sql}`).bind(...guard.bindings).first()) throw refused('approval_authority_lost')
+  execution.triggersSeen = true
 }
 
 /** A read can outlive its admission. The person deciding a hold has no

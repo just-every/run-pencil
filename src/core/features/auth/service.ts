@@ -7,6 +7,8 @@ import { baseMailSender } from '../../platform/mail/base.server'
 import type { PencilPlatform } from '../../platform/runtime'
 import { sendAuthMail } from './mailDelivery'
 import { nativeAuthConfiguration } from './native-config'
+import { businessOpenProof } from '../../../base/owner-claim/business-open.mjs'
+import { pencilTrust } from '../../../agent-door/trust'
 import { productAdmission } from './product-admission'
 
 export type AuthRuntimeConfiguration = { readonly appOrigin: string }
@@ -30,11 +32,12 @@ export class AuthService {
     sender: MailSender = baseMailSender(platform.configuration.mail, platform.databaseBinding),
   ) {
     this.binding = platform.databaseBinding
-    const config = platform.configuration
+    const config = platform.configuration, { mail } = config, trust = pencilTrust(platform)
     const native = createOperatorAuth({ db: this.binding,
       config: nativeAuthConfiguration(config),
       mailSender: { send: async message => {
-        await this.attachTokenOperator(message.deliveryId)
+        // A confirmation link and a notice about the owner key go to somebody who is signed in already: they admit nobody.
+        if (!await this.attachTokenOperator(message.deliveryId)) return sendAuthMail(sender, message, { audit: this.audit, configuration: config })
         const target = await this.repository.findOperatorByEmail(message.to[0])
         if (target) await this.audit.record({ workspaceId: target.workspaceId, kind: 'auth.magic_link_prepared', subjectType: 'operator', subjectId: target.id, details: { feature: 'operator-auth' } })
         const result = await sendAuthMail(sender, message, { audit: this.audit, operator: target, configuration: config })
@@ -44,6 +47,11 @@ export class AuthService {
         }
         return result
       } },
+      // An owner-only relay delivers to one address. Who it cannot reach is not asked for a mailed proof.
+      hooks: { mailReaches: ({ email }) => mail.kind !== 'rer' || !mail.owner || email === mail.owner },
+      ...(trust ? { businessOpenProof: businessOpenProof({ db: this.binding, trust }) } : {}),
+      // The answer to a sign-in request takes as long for an unknown address as for an operator's.
+      waitUntil: mail.kind === 'local-development' ? undefined : platform.waitUntil,
       clientIp: request => config.isLocalDevelopment ? 'loopback' : request.headers.get('CF-Connecting-IP') ?? '',
       rolePolicy: ({ action, role }) => action !== 'operators:role' && (action !== 'operators:invite' || role === 'owner'),
     })
@@ -54,11 +62,13 @@ export class AuthService {
     } }
   }
 
+  /** Whether this mail carries a sign-in or invitation link. */
   private async attachTokenOperator(tokenId: string) {
     const token = await this.binding.prepare('SELECT operator_id,issuer_id FROM oa_tokens WHERE id=?').bind(tokenId).first<{ operator_id: string; issuer_id: string | null }>()
-    if (!token) throw new Error('The authentication token is missing.')
+    if (!token) return false
     const created = await this.attachOperator(token.operator_id, !token.issuer_id)
     if (token.issuer_id && created) this.deliveredInvitations.add(created)
+    return true
   }
 
   private async attachOperator(authId: string, setup: boolean) {

@@ -4,6 +4,38 @@ A linked company agent can work on Pencil forms for the installation's current o
 
 The agent can list and read forms, create and duplicate drafts, edit questions and choices, add, duplicate, delete and reorder draft steps, replace branching rules, preview answer paths, and read Results. Company policy can also permit publishing, closing, reopening and archiving. Publishing exposes the form to respondents; closing, reopening and archiving change collection availability. Deleting a draft step discards its draft content. There is no agent Undo for these operations. Editing a published form edits its draft until it is published again.
 
+## Let your own agent in
+
+You can let in an agent you run yourself, such as Claude Code or Codex. It needs no Business and no account anywhere else.
+
+1. Sign in as the owner. Open **Settings**, then **Let your own agent in** on the **Agents** card. The page is `/agents/keys`.
+2. Give the agent a name. You see that name beside everything it does.
+3. Choose **Look only** or **Look and work**, and 7, 30 or 90 days.
+4. Choose **Make key**. The key is shown this one time, with lines ready to paste for Claude Code and Codex. Pencil keeps only a fingerprint of it, so a lost key cannot be shown again. Stop it and make another.
+
+| Key | What it opens |
+| --- | --- |
+| **Look only** | Forms and their history, results, selected answers, the feedback queue, invitations and their state, past imports, and that somebody outside signed up or paid. It is refused every change. |
+| **Look and work** | The same, and: draft, publish, close, reopen and archive forms, write what respondents read, assign follow-ups, bring answers in and take an import back. |
+
+The key works under the same rules as every other agent. Your agent policy decides what waits for your yes, and a key never gives that yes. The page names what your policy lets it do without asking. **In a Pencil that is not linked to a Business, that includes publishing.** Choose **Look only** if you do not want that.
+
+A key never opens refunds and other money reads, the list of who signed up with their addresses, a buyer's orders, a reply address, or sending mail to anyone. Those need an agent that your linked Business lets in.
+
+**Pause agents** on `/agents` holds back every agent, this one included. **Stop** on `/agents/keys` ends one key at once: its next call is refused, and what it had asked for can no longer run. A key also ends on its date, and when the role or status of the person who made it changes.
+
+If you signed in more than ten minutes ago, the page first mails you a link, to be sure it is you. In a linked Pencil you can press **Open** in your Business instead. Where Pencil has no mail and no Business, it does not ask.
+
+## Say yes without mail
+
+In a Pencil linked to a Business, a request that waits for you needs you, not just somebody who can reach the installation. Open Pencil from your Business: **Open** there carries a signed statement that you are its owner, and you can decide at once. A sign-in link from your email does the same.
+
+Someone who came in while setting Pencil up, with `rer signin` or with the owner key has shown only that they hold the installation. They can read everything and pause agents. To say yes, turn agents back on, make a key or change the import switch, they first press **Open** or use an emailed link. In a Pencil without a Business every signed-in owner decides, as before. If you disconnect the Business later, use an emailed link. Your own agents' keys go on working after that, so stop them if you do not want it.
+
+## Turn imports off and on
+
+In a Pencil linked to a Business, agents can bring answers in when they have access and your policy allows it. To stop that, choose **Turn off** under **Records coming in** on `/agents`. An agent that tries to start or go on with an import is told that you turned imports off. It can still finish one that is being taken back. **Turn on** lets it go on where it stopped. The switch is about agents: your own import page keeps working. If you disconnect the Business, imports by agents close too, until you turn them on again for your own agents.
+
 ## Which answers can an agent read?
 
 | Grant and tool | What the agent can read |
@@ -105,7 +137,7 @@ An agent cannot delete answers, not even its own tests. Ask a person with a Penc
 
 ## Move a company in
 
-Use this when the company already collects answers in Typeform, Google Forms, SurveyMonkey or Jotform. Checking needs `pencil.imports.read`. Importing and undoing need `pencil.imports.write`. Company policy can hold any step, and undoing a finished import is a destructive action. While a check or a preparation waits for a person, its request holds a copy of the files, and that person can read it. Pencil removes the copy within a minute of the decision or the deadline. Such a request must stay small: keep the two files together under 800 KB, or let the owner use the import page, which takes up to 8 MiB.
+Use this when the company already collects answers in Typeform, Google Forms, SurveyMonkey or Jotform. Checking needs `pencil.imports.read`. Importing and undoing need `pencil.imports.write`. Company policy can hold any step, and undoing a finished import is a destructive action. The owner can [turn imports by agents off](#turn-imports-off-and-on). While a check or a preparation waits for a person, its request holds a copy of the files, and that person can read it. Pencil removes the copy within a minute of the decision or the deadline. Such a request must stay small: keep the two files together under 800 KB, or let the owner use the import page, which takes up to 8 MiB.
 
 **Ask the owner for** each form's definition JSON and response export, the list of pages, emails and printed codes that point at each form, who receives its emails, and any webhook or connected sheet. [Where to download the files](moving-in.md#get-typeform-files). An export holds links to uploaded files, never the files.
 
@@ -661,6 +693,6 @@ To correct a wrong ticket, the assignee closes the item in the submission inbox 
 
 ## Access and limits
 
-Apart from the one new invitation above, contacts are configured in Pencil. Apart from the [sign-up read](#carry-sign-ups-to-your-other-tools) and the [reply address for one assigned request](#hand-a-request-to-your-help-desk), this door does not offer structured private contact fields, renewed consent, unrestricted ledger exports, analysis generation, tasks, taking payments, connection credentials, device operations or installation management. Those features keep their existing native interfaces. Team reconciliation and local agent credentials are not offered. Unknown or inactive native sponsors are refused; promoting someone locally does not make them a company policy editor.
+Apart from the one new invitation above, contacts are configured in Pencil. Apart from the [sign-up read](#carry-sign-ups-to-your-other-tools) and the [reply address for one assigned request](#hand-a-request-to-your-help-desk), this door does not offer structured private contact fields, renewed consent, unrestricted ledger exports, analysis generation, tasks, taking payments, connection credentials, device operations or installation management. Those features keep their existing native interfaces. Team reconciliation is not offered. Unknown or inactive native sponsors are refused; promoting someone locally does not make them a company policy editor.
 
-The declared capabilities are tools, policy, pause, audit, idempotency and form resources. MCP events, resource subscriptions and specialist prompt retrieval are undeclared and refused. Invitations and follow-ups use the configured mail adapter and may incur the provider’s usual charges. The tool registers no cost estimate and reserves no spend. Backups retain private activity history but exclude signed bindings, live policy, pending approvals and executable receipts; a restored installation must be linked and authorized again.
+The declared capabilities are tools, policy, pause, audit, idempotency and form resources. MCP events, resource subscriptions and specialist prompt retrieval are undeclared and refused. Invitations and follow-ups use the configured mail adapter and may incur the provider’s usual charges. The tool registers no cost estimate and reserves no spend. Backups retain private activity history but exclude signed bindings, live policy, pending approvals and executable receipts; a restored installation must be linked and authorized again. Your own agents' keys are not in a backup either: make new ones after a restore. Imports you had turned off are still off.

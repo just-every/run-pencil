@@ -26,11 +26,18 @@ export function registry(options: AgentDoorOptions): ToolDefinition[] {
     if ('cost' in tool) throw new TypeError(`Provider cost is not enforced: ${tool.name}`)
     if (!tool.readOnly && typeof tool.summary !== 'function') throw new TypeError(`Missing approval summary: ${tool.name}`)
     if (tool.target !== undefined && typeof tool.target !== 'function') throw new TypeError(`Invalid target resolver: ${tool.name}`)
+    if (tool.reads !== undefined && typeof tool.reads !== 'function') throw new TypeError(`Invalid reads resolver: ${tool.name}`)
     if (tool.fixedRead !== undefined && (!tool.readOnly || !tool.target || typeof tool.fixedRead !== 'function')) throw new TypeError(`Invalid fixed read: ${tool.name}`)
     if (tool.continuationItem !== undefined && (tool.readOnly || typeof tool.continuationItem !== 'function')) throw new TypeError(`Invalid continuation item resolver: ${tool.name}`)
     if (tool.authority === 'none' && !recordOnlyAuthority(tool)) throw new TypeError(`Invalid no-subject authority: ${tool.name}`)
     if (tool.classes.some(cls => cls === 'access' || cls === 'security') && tool.authority !== 'none' && typeof tool.authority !== 'function') throw new TypeError(`Missing authority: ${tool.name}`)
     if ((tool.widens !== undefined || tool.narrowing !== undefined) && (!tool.classes.some(cls => cls === 'access' || cls === 'security') || tool.readOnly || !narrowingContract(tool))) throw new TypeError(`Invalid narrowing-only contract: ${tool.name}`)
+    if (tool.imports !== undefined && (tool.readOnly || tool.imports !== true && typeof tool.imports !== 'function')) throw new TypeError(`Invalid imports mark: ${tool.name}`)
+    if (tool.standing !== undefined) {
+      const kinds = Object.entries(tool.standing?.words ?? {})
+      if (tool.readOnly || typeof tool.standing?.kind !== 'function' || !kinds.length || kinds.some(([kind, words]) =>
+        !kind.startsWith(`${options.seed}.`) || kind.length > 200 || typeof words !== 'string' || !words.trim() || words.length > 400)) throw new TypeError(`Invalid standing approval kinds: ${tool.name}`)
+    }
     const properties = { ...tool.inputSchema.properties }
     if ('idempotency_key' in properties || 'expected_revision' in properties) throw new TypeError(`Reserved argument: ${tool.name}`)
     const required = [...tool.inputSchema.required ?? []]

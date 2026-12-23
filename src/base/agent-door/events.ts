@@ -44,6 +44,8 @@ export async function eventVisible(rt: Runtime, principal: Principal, event: Age
     const saved = JSON.parse(row.saved)
     return (await matchingRefs(rt, person, saved.principal.person.id, saved.reviewers)).length > 0
   }
+  if (event.uri.startsWith(`${rt.options.origin}/agents/standing/`))
+    return !!await rt.options.db.prepare('SELECT 1 FROM agent_door_standing_approvals WHERE id=? AND native_owner=?').bind(event.uri.split('/').pop(), person.id).first()
   if (event.uri.startsWith(`${rt.options.origin}/agents/policy/`)) return !!businessRole(rt.options.people, person)
   return false
 }
@@ -97,7 +99,7 @@ export async function checkpointAt(db: D1Database, id: string): Promise<string |
   return row ? `checkpoint:${row.sequence}` : null
 }
 export const eventsTool = (rt: Runtime): ToolDefinition => ({
-  name: `${rt.options.seed}.events.list`, title: 'List events', description: 'Read retained changes visible to the sponsoring person, oldest first. A call does a bounded amount of work, so it can return fewer than limit, or none, while cursor moves on: pass cursor as after and read on until a call returns no events and the same cursor.', scope: 'events:read', readOnly: true,
+  name: `${rt.options.seed}.events.list`, title: 'List events', description: 'Read retained changes visible to the sponsoring person, oldest first. A call does a bounded amount of work, so it can return fewer than limit, or none, while cursor moves on: pass cursor as after and read on until a call returns no events and the same cursor.', scope: 'events:read', readOnly: true, untrusted: true,
   inputSchema: { type: 'object', properties: { after: { type: 'string' }, limit: { type: 'integer', minimum: 1, maximum: 200 } }, additionalProperties: false },
   outputSchema: { type: 'object', properties: { events: { type: 'array', items: { type: 'object' } }, cursor: { type: ['string', 'null'] } }, required: ['events', 'cursor'], additionalProperties: false },
   classes: ['standard'], clauses: ['BASE-AGENT-010'], classify: () => [{ class: 'standard', facts: { measure: 1 } }],

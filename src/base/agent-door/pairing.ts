@@ -1,6 +1,8 @@
 // The two signed documents have independent revision and expiry rules. Only
-// their installation identity is shared. Stop retains the last settings.
-const fields = ['iss', 'aud', 'sub', 'business'] as const
+// their installation identity is shared. Stop retains the last settings. After
+// a move to another address either can arrive first, and each receiver checks
+// the audience against the tool's own address, so it is not compared here.
+const fields = ['iss', 'sub', 'business'] as const
 const settings = (field: string) => `json_extract(b.document,'$.${field}')`
 
 export const runningPair = `EXISTS(SELECT 1 FROM bs_settings b JOIN agent_door_state d ON d.id=1

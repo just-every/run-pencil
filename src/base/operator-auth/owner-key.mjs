@@ -1,6 +1,3 @@
-// From Base modules/operator-auth/owner-key.mjs at 1147913ef (rer 0.2.217), its imports
-// pointed at this seed's Base operator-auth copy. Import it from @runeditrun/rer/modules/operator-auth instead once the
-// rer pin is 0.2.217 or later, and delete this file.
 // The owner's own way in that does not depend on mail or on whoever deployed the
 // app: an owner key. The signed-in owner makes it once (shown once, kept in their
 // password manager) and later pastes it on the sign-in page. A key never opens a
@@ -11,19 +8,25 @@
 // Storage: the key's digest is a row of oa_owner_signins whose id starts with
 // "owner-key:" and whose expiry is years away. Every owner-signin consumer accepts
 // only grants that expire within OWNER_SIGNIN_SECONDS and hashes tokens under its
-// own domain, so a key row can never be used as a link. Making a new key ends the
-// owner's earlier one (consumed_at). A key admits only while its operator is an
-// active owner in oa_operators (a table, or the view a native seed projects).
-import { escapeHtml, securityHeaders, requireOrigin, requirePost } from '../../../base/operator-auth/http.mjs';
-import { pageResponse } from '../../../base/operator-auth/page.mjs';
-import { readInput } from '../../../base/operator-auth/input.mjs';
-import { opaqueToken } from '../../../base/operator-auth/crypto.mjs';
-import { confirmationResponse } from '../../../base/operator-auth/identity/email-link/confirmation.mjs';
-import { OWNER_SIGNIN_PATH, OWNER_SIGNIN_SECONDS, ownerSigninDigest } from '../../../base/operator-auth/owner-signin-grant.mjs';
+// own domain, so a key row can never be used as a link. A key admits only while its
+// operator is an active owner in oa_operators (a table, or the view a native seed
+// projects).
+//
+// A key is worth what it was made with. The first one needs only the owner's
+// session, so an owner without mail is never locked out; it signs in and proves
+// nothing more. Replacing a live key needs a fresh proof of the owner, and only a
+// key made with that proof (id "owner-key:proven:") counts as one when used.
+import { escapeHtml, securityHeaders, requireOrigin, requirePost } from './http.mjs';
+import { pageResponse } from './page.mjs';
+import { readInput } from './input.mjs';
+import { opaqueToken } from './crypto.mjs';
+import { confirmationResponse } from './identity/email-link/confirmation.mjs';
+import { OWNER_KEY_GRANT, OWNER_SIGNIN_PATH, OWNER_SIGNIN_SECONDS, ownerSigninDigest } from './owner-signin-grant.mjs';
 
 export const OWNER_KEY_PATH = '/auth/owner-key';
 export const OWNER_KEY_SIGNIN_PATH = '/auth/owner-key/signin';
 const KEY_YEARS = 10;
+const PROVEN = 'owner-key:proven:';
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
 // 160 random bits in Crockford base32: eight groups of four, easy to read back.
@@ -66,11 +69,16 @@ export function ownerSigninRequest(request, token) {
  * - db: the D1 database holding oa_owner_signins and oa_operators.
  * - config: the operator-auth configuration (configure()): origin, local, branding.
  * - owner(request): the signed-in active owner's operator id, or null.
+ * - freshProof(request): whether this session holds a fresh proof of the owner. Without it a
+ *   first key can still be made and a live one is never replaced.
+ * - mailedProof: the owner can ask for a confirmation link by mail (POST /auth/step-up).
+ * - record({ id, action, now }): optional; a D1 statement that audits the key in the same transaction.
+ * - made({ operatorId, id, replaced, at }): optional; tells the owner, after the key is stored.
  * - signIn(request, token): optional; completes the minted one-time grant through the seed's
  *   own owner sign-in and returns its response. Without it the owner presses Confirm on the
  *   same confirmation page a `rer signin` link shows.
  */
-export function createOwnerKeyHandler({ db, config, owner, signIn, clock = Date.now }) {
+export function createOwnerKeyHandler({ db, config, owner, freshProof = async () => false, mailedProof = false, record, made: tell, signIn, clock = Date.now }) {
   const branding = config.branding;
   // Its forms post natively: keep the Origin header they need (no-referrer would send Origin: null).
   const page = (request, heading, content, status = 200) => pageResponse({ branding, heading, content, status, method: request.method, referrer: 'strict-origin' });
@@ -78,30 +86,42 @@ export function createOwnerKeyHandler({ db, config, owner, signIn, clock = Date.
 <form method="post" action="${OWNER_KEY_SIGNIN_PATH}"><label for="owner-key">Owner key</label><input id="owner-key" name="key" type="password" autocomplete="current-password" required maxlength="80" spellcheck="false"><button type="submit">Sign in</button></form>
 <p class="secondary-link"><a href="${escapeHtml(branding.signInPath)}">Other ways to sign in</a></p>`, status);
 
+  const LIVE = "id LIKE 'owner-key:%' AND operator_id=? AND consumed_at IS NULL AND expires_at>?";
   async function current(operatorId) {
-    return db.prepare("SELECT created_at AS createdAt FROM oa_owner_signins WHERE id LIKE 'owner-key:%' AND operator_id=? AND consumed_at IS NULL AND expires_at>? ORDER BY created_at DESC LIMIT 1")
+    return db.prepare(`SELECT id,created_at AS createdAt FROM oa_owner_signins WHERE ${LIVE} ORDER BY created_at DESC LIMIT 1`)
       .bind(operatorId, clock()).first();
   }
-  async function make(operatorId) {
-    const key = newKey(), id = `owner-key:${crypto.randomUUID()}`, now = clock();
+  // Without a proof the insert itself requires that no key is live, so two presses at once make one key.
+  async function make(operatorId, proven, replaced) {
+    const key = newKey(), id = `${proven ? PROVEN : 'owner-key:'}${crypto.randomUUID()}`, now = clock();
     await db.batch([
-      db.prepare("UPDATE oa_owner_signins SET consumed_at=? WHERE id LIKE 'owner-key:%' AND operator_id=? AND consumed_at IS NULL").bind(now, operatorId),
+      ...(proven ? [db.prepare("UPDATE oa_owner_signins SET consumed_at=? WHERE id LIKE 'owner-key:%' AND operator_id=? AND consumed_at IS NULL").bind(now, operatorId)] : []),
       db.prepare(`INSERT INTO oa_owner_signins(id,token_hash,operator_id,operator_version,created_at,expires_at)
-        SELECT ?,?,o.id,o.version,?,? FROM oa_operators o WHERE o.id=? AND o.role='owner' AND o.status='active'`)
-        .bind(id, await keyDigest(normalizeOwnerKey(key)), now, now + KEY_YEARS * 365 * 86400000, operatorId),
+        SELECT ?,?,o.id,o.version,?,? FROM oa_operators o WHERE o.id=? AND o.role='owner' AND o.status='active'
+        AND NOT EXISTS(SELECT 1 FROM oa_owner_signins WHERE ${LIVE})`)
+        .bind(id, await keyDigest(normalizeOwnerKey(key)), now, now + KEY_YEARS * 365 * 86400000, operatorId, operatorId, now),
+      ...(record ? [record({ id, action: replaced ? 'owner:key-replaced' : 'owner:key-made', now })] : []),
     ]);
-    const made = await db.prepare('SELECT id FROM oa_owner_signins WHERE id=?').bind(id).first();
-    return made ? { key, createdAt: now } : null;
+    const stored = await db.prepare('SELECT id FROM oa_owner_signins WHERE id=?').bind(id).first();
+    if (!stored) return null;
+    // The key stands whether or not the notice can be sent.
+    try { await tell?.({ operatorId, id, replaced, at: now }); } catch { console.error('Owner key notice not sent'); }
+    return { key, createdAt: now };
   }
   // The key's owner, still an active owner, gets one fresh one-time grant at their current version.
+  // The grant's id says when the key itself was made without a proof, so its use is not one either.
   async function mint(key) {
     const now = clock(), token = opaqueToken(), id = crypto.randomUUID();
     const row = await db.prepare(`INSERT INTO oa_owner_signins(id,token_hash,operator_id,operator_version,created_at,expires_at)
-      SELECT ?,?,o.id,o.version,?,? FROM oa_owner_signins k JOIN oa_operators o ON o.id=k.operator_id
+      SELECT CASE WHEN k.id LIKE '${PROVEN}%' THEN '' ELSE '${OWNER_KEY_GRANT}' END||?,?,o.id,o.version,?,? FROM oa_owner_signins k JOIN oa_operators o ON o.id=k.operator_id
       WHERE k.token_hash=? AND k.id LIKE 'owner-key:%' AND k.consumed_at IS NULL AND k.expires_at>? AND o.role='owner' AND o.status='active' LIMIT 1
       RETURNING id`).bind(id, await ownerSigninDigest(token), now, now + OWNER_SIGNIN_SECONDS * 1000, await keyDigest(key), now).first();
-    return row?.id === id ? token : null;
+    return row ? token : null;
   }
+  const terminal = 'sign in with a one-time link from <code>rer signin</code>, on the computer that deployed this app, and come back here within 10 minutes.';
+  const confirmFirst = `<h2>To make a new key, confirm it is you</h2><p>${mailedProof ? `Open the link we mail you in this browser, then come back here within 10 minutes. Or ${terminal}` : `This app cannot mail you a link. Instead, ${terminal}`}</p>
+${mailedProof ? `<form method="post" action="/auth/step-up"><input type="hidden" name="action" value="owner-key:replace"><input type="hidden" name="returnTo" value="${OWNER_KEY_PATH}"><button type="submit">Mail me a link</button></form>` : ''}`;
+  const back = '<p class="secondary-link"><a href="/app">Back to the app</a></p>';
 
   return async function ownerKey(request) {
     const path = new URL(request.url).pathname;
@@ -126,19 +146,28 @@ export function createOwnerKeyHandler({ db, config, owner, signIn, clock = Date.
       signin.searchParams.set('returnTo', OWNER_KEY_PATH);
       return seeOther(signin.pathname + signin.search);
     }
-    if (request.method === 'POST') {
-      requirePost(request, config);
-      const made = await make(operatorId);
-      if (!made) return isForm(request) ? page(request, 'No owner key was made', '<p>Only an active owner can make an owner key.</p><a class="action" href="/app">Back to the app</a>', 403) : json({ error: 'owner_required' }, 403);
-      if (!isForm(request)) return json(made, 201);
-      return page(request, 'Save your owner key', `<p>This is the only time it is shown. Keep it in your password manager. Any earlier owner key no longer works.</p>
+    if (request.method === 'POST') requirePost(request, config);
+    let held = await current(operatorId);
+    const proven = await freshProof(request);
+    if (request.method === 'POST' && (!held || proven)) {
+      const made = await make(operatorId, proven, !!held);
+      if (made) {
+        if (!isForm(request)) return json(made, 201);
+        return page(request, 'Save your owner key', `<p>This is the only time it is shown. Keep it in your password manager. Any earlier owner key no longer works.</p>
 <label for="made-key">Owner key</label><input id="made-key" type="text" readonly value="${escapeHtml(made.key)}" spellcheck="false" autocomplete="off">
 <p>To sign in on any device, with or without email: open ${escapeHtml(new URL(branding.signInPath, config.origin).href)}, choose <strong>Sign in with your owner key</strong> and paste it.</p>
 <a class="action" href="/app">Done</a>`, 201);
+      }
+      held = await current(operatorId);
+      if (!held) return isForm(request) ? page(request, 'No owner key was made', '<p>Only an active owner can make an owner key.</p><a class="action" href="/app">Back to the app</a>', 403) : json({ error: 'owner_required' }, 403);
     }
-    const held = await current(operatorId);
-    return page(request, 'Your owner key', `<p>${held ? `You made your owner key on ${day(held.createdAt)}. It signs you in from the sign-in page, with or without email.` : 'An owner key lets you sign in without email and without anyone else. It is shown once: keep it in your password manager.'}</p>
-<form method="post" action="${OWNER_KEY_PATH}"><button type="submit">${held ? 'Make a new owner key' : 'Make an owner key'}</button></form>
-${held ? '<p class="secondary-link">A new key replaces this one: the old key stops working.</p>' : ''}<p class="secondary-link"><a href="/app">Back to the app</a></p>`);
+    if (request.method === 'POST' && !isForm(request)) return json({ error: 'step_up_required' }, 403);
+    const makeForm = label => `<form method="post" action="${OWNER_KEY_PATH}"><button type="submit">${label}</button></form>`;
+    if (!held) return page(request, 'Your owner key', `<p>An owner key lets you sign in without email and without anyone else. It is shown once: keep it in your password manager.</p>
+${makeForm('Make an owner key')}${back}`);
+    return page(request, 'Your owner key', `<p>You made your owner key on ${day(held.createdAt)}. It signs you in from the sign-in page, with or without email.</p>
+<p>Signing out, or ending your sessions, does not end this key. A new key does: the old one stops working at once. If you did not make this key, make a new one, then end the sessions you do not know.</p>
+${proven ? makeForm('Make a new owner key') : confirmFirst}${held.id.startsWith(PROVEN) ? '' : '<p class="secondary-link">This key was made without a confirmation, so signing in with it does not confirm a sensitive change. A new key made after one does.</p>'}${back}`,
+    request.method === 'POST' ? 403 : 200);
   };
 }

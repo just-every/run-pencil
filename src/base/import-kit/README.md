@@ -555,6 +555,56 @@ conversion migration, a complete native adapter and proof through the seed's own
 public door. Updating Base alone does not adopt or release the capability in a
 seed.
 
+### Erasing a person, however much was imported
+
+One call erases a person from the tool and from everything it ever imported. It
+is the same call for thirty people and for the largest import, it needs no
+staging adapter, and it either erases the whole person or nothing. Keep the
+request in a table of your own, so that a request that was cut off is finished
+later:
+
+```sql
+CREATE TABLE erasures(person_id TEXT PRIMARY KEY, email TEXT, done INTEGER NOT NULL DEFAULT 0 CHECK(done<2));
+```
+
+```ts
+export async function finishErasure(db: D1Database, personId: string, context: D1ImportContext) {
+  const open = await db.prepare('SELECT email FROM erasures WHERE person_id=? AND done=0').bind(personId).first<{ email: string }>();
+  if (!open) return; // Finished before.
+  await retireD1ImportCustody(
+    { target: { kind: 'person', id: personId }, values: [open.email], related: { source: record => record.kind === 'incident' && record.payload.personId === personId } },
+    [
+      { sql: 'DELETE FROM people WHERE id=?', params: [personId] },
+      { sql: "UPDATE incidents SET person_id=NULL,reporter=NULL,body='Removed.' WHERE person_id=?", params: [personId] },
+      { sql: 'UPDATE erasures SET email=NULL,done=done+1 WHERE person_id=?', params: [personId] },
+    ], context, checkpoint);
+}
+```
+
+- **Remove** writes the row, calls `finishErasure`, and says "erased" only when the
+  row says `done=1`. When the call throws, read the row before you answer: another
+  call may have finished it.
+- **The scheduled job** calls `finishErasure` for every row with `done=0`, with an
+  `erase` authority of its own. It may differ from the one that began.
+- From the moment the row exists, leave that person out of your own lists, answers
+  and exports. Until the call has returned, the imports still hold them.
+
+The tool's statements, its checkpoint and the kit's changes are one transaction, so
+they are written once and together; the `CHECK` stops a second one. A large erasure
+first stores its rewritten plans privately, without the person, in calls of at most
+4 MiB. A call that is cut off there has erased nothing, and the next one sends only
+what is missing. An import, an undo or somebody else's erasure that comes in between
+is read again within the same call, up to six times; after that the error is yours
+and the scheduled job tries again.
+
+The one thing that must fit a single 32 MiB call is what the tool adds itself. An
+erasure that cannot fit is refused with `IMPORT_D1_REQUEST_LIMIT` before anything is
+written, and the error's `cause` names what to change. Two other forms of the same
+call exist for special needs: `{ resumable: true }` for
+[fields in records that stay](#erasing-fields-in-retained-shared-records), and an
+[`operationKey`](src/d1/README.md#resuming-bounded-retirement-and-erasure) for a
+context with `maxBatchBytes`.
+
 ### Erasing fields in retained shared records
 
 Use `retireD1ImportCustody` from `src/d1/index.ts` to erase a person and journal
@@ -625,7 +675,8 @@ Public peer jobs remain usable; cancelled preparations must be reviewed again
 from sanitized input. Preserve the journal and portability checkpoint in exports:
 a pre-erasure archive is refused when the current or supplied later journal
 fences it. This does not authorize importing new unsanitized source exports;
-the product must filter erased identities when accepting new input.
+the product must filter erased identities when accepting new input, as the
+import door does for a [later file](src/door/README.md#somebody-erased-is-still-in-a-later-file).
 
 A selector with `optional: true` is an alternate identifier the person may not
 have: a path whose selectors are all optional may match nothing. Pass optional
@@ -658,9 +709,12 @@ native rows rewritten for those entries), and a job changed between its pages
 starts again. A step that would not fit writes nothing and is sized from what
 it would have cost: it is tried again in the same request while there is room,
 otherwise the call returns `redacting` with no rows written (`jobsRedacted: 0`)
-and the next request takes the smaller step. Only a single entry larger than a
-request, or a final batch larger than one (an adapter without `redaction` reads
-and fences every native row there), still refuses with `D1RequestLimitError`.
+and the next request takes the smaller step. One job's rewritten plan that is
+larger than a call is stored privately first, so its size does not stop a step.
+Only a single entry that needs more statements than a request, or a final batch
+whose native rows exceed one call (an adapter without `redaction` reads
+and fences every native row there), still refuses with `D1RequestLimitError`;
+its `cause` names the second.
 The continuation holds job ids, revisions, match counts, step sizes and a salted
 digest of the selectors, never a selected value; keep it server-side
 (default-seed queues it with the operator id). `related.snapshot` cannot span

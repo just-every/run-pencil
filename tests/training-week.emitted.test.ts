@@ -233,7 +233,7 @@ contract(['RSLT-001', 'RSLT-002', 'PAY-005', 'DIST-005'], 'an agent runs a train
 
     await until('07T09:05')
     const enough = await message('stop emailing')
-    expect(await call('stop_email', { responseId: enough.responseId, idempotency_key: randomUUID() })).toEqual({ responseId: enough.responseId, stopped: true })
+    expect(await call('stop_email', { responseId: enough.responseId, idempotency_key: randomUUID() })).toEqual({ _notice: expect.any(String), responseId: enough.responseId, stopped: true })
     const afterStop = mail.length
     await refund(await message('refund one place'), [72000], 24000, 'One of three attendees cannot come.')
     await until('07T12:00')

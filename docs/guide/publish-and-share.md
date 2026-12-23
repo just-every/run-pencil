@@ -25,6 +25,8 @@ Changing a published flow edits a new draft only. The card shows **Unpublished c
 
 Publishing a new revision affects only people who start afterwards. Someone partway through the older revision finishes that one, and an invitation keeps the revision it was sent for.
 
+After you publish a change, look at it the way a new visitor will. Open the public link in a private window, which knows nothing of your earlier visits, and answer until you reach the question you changed. Do not judge by a tab where you had already begun: like anyone who started before you published, it still shows the old question. Stop before you submit, or your trial counts among the results.
+
 ## The life of a flow
 
 A flow is always in one of four states, shown with a capital letter: **Draft**, **Open**, **Closed** or **Archived**. The dashboard has filter buttons for each, plus **All flows**.

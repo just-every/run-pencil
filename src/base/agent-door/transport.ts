@@ -6,6 +6,7 @@ import { narrowPrincipal } from './principal.ts'
 import { admit } from './admission.ts'
 import { policyRefusal, policyState, setupUrl } from './policy-store.ts'
 import { explain, said } from './explain.ts'
+import { noticeOf } from './arguments.ts'
 import { toolList } from './tool-list.ts'
 import { decide } from './policy/decide.ts'
 import { callTool } from './pipeline.ts'
@@ -88,9 +89,12 @@ export async function mcp(rt: Runtime, request: Request): Promise<Response> {
     const words = await explain(rt, answer.result)
     if (answer.status === 403) return rpcError(rpc.id, -32000, { ...words!, ...answer.result.fields }, 403, challenge(rt, answer.scope))
     if (['resource_unavailable', 'tool_not_found'].includes(answer.result.code ?? '')) return rpcError(rpc.id, -32602, words!, 200)
-    const resourceMeta = { 'com.runeditrun/decision': agentDecision(answer.result) }
-    if (answer.result.outcome === 'pending') return rpcError(rpc.id, -32000, { ...words!, approval: answer.result.approval, requestState: answer.result.requestState, _meta: resourceMeta }, 200)
-    if (answer.result.outcome !== 'done') return rpcError(rpc.id, -32000, { ...words!, ...answer.result.fields, _meta: resourceMeta }, answer.status ?? 200)
+    const notice = noticeOf(answer.result)
+    const resourceMeta = { 'com.runeditrun/decision': agentDecision(answer.result), ...(answer.result.untrusted ? { 'com.runeditrun/untrusted': true } : {}) }
+    const { business_request } = answer.result
+    if (answer.result.outcome === 'pending') return rpcError(rpc.id, -32000, { ...words!, approval: answer.result.approval, requestState: answer.result.requestState,
+      ...(business_request ? { business_request } : {}), _meta: { ...resourceMeta, ...(business_request ? { 'com.runeditrun/business-request': business_request } : {}) } }, 200)
+    if (answer.result.outcome !== 'done') return rpcError(rpc.id, -32000, { ...words!, ...answer.result.fields, ...(notice ? { notice } : {}), _meta: resourceMeta }, answer.status ?? 200)
     return rpcResult(rpc, { ...cache, ...answer.result.result as object, _meta: { ...resourceMeta, ...(answer.result.review ? { 'com.runeditrun/review': answer.result.review } : {}) } })
   }
   const optional = rpc.method === 'prompts/get' ? 'prompts' : rpc.method === 'subscriptions/listen' ? 'subscriptions' : null

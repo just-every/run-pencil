@@ -142,7 +142,7 @@ export function createWorkerApp(services?: PencilServices, platform?: PencilPlat
   registerPrivacyRoutes(app)
   registerBackupRoutes(app)
   registerManagementRoutes(app)
-  registerAuthRoutes(app, context => context.get('services'), context => context.get('platform').configuration)
+  registerAuthRoutes(app, context => context.get('services'))
   registerEmbeddingRoutes(app, context => context.get('services'))
   registerPreviewRoutes(app)
   registerBrandRoutes(app, context => context.get('services'))

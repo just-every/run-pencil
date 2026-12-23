@@ -8,6 +8,8 @@ export interface WorkerBindings {
   readonly RER_OWNER_CLAIM_INSTALLATION_ID?: string
   readonly RER_OWNER_CLAIM_APP_ORIGIN?: string
   readonly RER_OWNER_CLAIM_PUBLIC_KEYS?: string
+  /** `off` closes agent imports here whatever the owner chose under Agents. */
+  readonly RER_IMPORT_DOOR?: string
   readonly ASSETS: Fetcher
   // The deploy identity rer deploy binds and checks on /health (Base deployment-health).
   readonly RER_DEPLOY_SOURCE?: string

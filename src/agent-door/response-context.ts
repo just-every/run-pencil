@@ -50,10 +50,10 @@ export async function readContext(services: PencilServices, workspaceId: string,
       AND json_extract(saved,'$.principal.agent.specialist') IS ?
       AND json_extract(saved,'$.expires_at')>?
       AND json_extract(saved,'$.revision')=json_extract(s.envelope,'$.revision')
-      AND (json_extract(saved,'$.principal.consent')=? OR ?='rer-business')
+      AND (json_extract(saved,'$.principal.consent') IS ? OR ?='rer-business')
       AND NOT EXISTS (SELECT 1 FROM json_each(s.envelope,'$.revoked.consents')
         WHERE value=json_extract(a.saved,'$.principal.consent'))`)
-      .bind(ctx.operationId, ctx.clientId, ctx.agent.specialist ?? null, new Date(ctx.now()).toISOString(), ctx.consent, ctx.clientId).first<{ state: string; scopes: string }>()
+      .bind(ctx.operationId, ctx.clientId, ctx.agent.specialist ?? null, new Date(ctx.now()).toISOString(), ctx.consent ?? null, ctx.clientId).first<{ state: string; scopes: string }>()
     if (!approved) throw new ToolRefusal('insufficient_scope')
     if (approved.state === 'executing') return { flowId: query.flowId, revisionId: query.revisionId, items: [], next: null }
     const scopes: string[] = JSON.parse(approved.scopes)

@@ -95,9 +95,9 @@ stay) and its URLs' (any scheme's)
 user names, passwords and credential query and fragment parameters, with one
 `CREDENTIAL_REMOVED` warning per removal naming the record,
 the field pointer and its kind. The original bytes are then withheld
-(`reason: 'credentials-removed'`). A record still repeating a removed value
-fails with `CREDENTIAL_IN_SOURCE_DATA`; forms it cannot remove still fail as
-above. A field holding `[removed]`, the marker rer's vendor exports leave, is
+(`reason: 'credentials-removed'`). A record still repeating a removed value,
+or holding one in a form that cannot be removed, is left out and named by a
+`CREDENTIAL_RECORD_LEFT_OUT` warning; the other records come in. A field holding `[removed]`, the marker rer's vendor exports leave, is
 reported as removed before upload. A URL's `removed@` user name and a
 `=removed` parameter, rer's URL markers, are removed and withhold the original
 too (refuse mode refuses them), but are not live values: `readFileSourceRemovals`

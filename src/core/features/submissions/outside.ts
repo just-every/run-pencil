@@ -1,4 +1,4 @@
-import type { OutsideEvent } from '../../../agent-door/outside'
+import type { OutsideEvent } from '../../../base/agent-door/index.ts'
 
 type Row = { id: string; at: string; flowId: string; revisionId: string; asks: number; unpaid: number }
 

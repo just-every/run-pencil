@@ -3,6 +3,7 @@ import { expect, vi } from 'vitest'
 import { emittedWorker } from './emitted-worker.mjs'
 import { createProtocol } from '../../src/base/agent-door/conformance/protocol.mjs'
 import { autonomousPolicy, seconds, signJws } from '../../src/base/agent-door/conformance/crypto.mjs'
+import { openFromBusiness } from './business-open.mjs'
 import surface from '../../agent-surface.json' with { type: 'json' }
 
 const origin = 'https://forms.example.test', email = 'owner@example.test'
@@ -31,8 +32,9 @@ export async function signedWorker(outbound: (request: Request) => Promise<Respo
       body: JSON.stringify({ token: bindings.SETUP_TOKEN, displayName: 'Synthetic owner' }) })
     expect(boot.status).toBe(303)
     const cookie = boot.headers.get('set-cookie')!.split(';')[0]
+    const signer = { privateKey: pair.privateKey, issuer, installationId, kid }
     const door = createProtocol({ origin, fetch, surface: prior?.surface ?? surface, business, consent: randomUUID(), agentId: randomUUID(),
-      signer: { privateKey: pair.privateKey, issuer, installationId, kid }, person: { email, sub, cookie },
+      signer, person: { email, sub, cookie },
       points: [], seq: 0, revision: 0 })
     const api = async (path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST') => {
       const init = { method, body: JSON.stringify(body) }
@@ -49,9 +51,13 @@ export async function signedWorker(outbound: (request: Request) => Promise<Respo
         jti: randomUUID(), iat, exp: iat + 300, rev, values: {}, logo: null, team: null, ...(detached && { detached }),
       }) })
     }
+    /** The owner presses Open in the Business: from then on their session can say yes. */
+    const open = async () => { door.person.cookie = await openFromBusiness({ database: name => runtime.getD1Database(name), origin, fetch, signer, ownerId: sub }) }
     await link(1)
     await door.adopt(autonomousPolicy())
-    return { door, api, link, email, get runtime() { return runtime },
+    // An older build cannot take a signed Open. Its first session decides there, as it did then.
+    if (!prior) await open()
+    return { door, api, link, open, email, get runtime() { return runtime },
       async repair() {
         // Simulate provisioning a fresh pairing over the retained stores.
         const db = await runtime.getD1Database('DB')

@@ -110,17 +110,17 @@ contract(['BASE-ACCESS-001','BASE-INPUT-001','BASE-ACCESS-004'], 'real missing a
     expect(await env.DB.prepare('SELECT count(*) n FROM oa_operators').first()).toEqual({ n: 1 })
   } finally { send.mockRestore() }
 })
-contract(['DIST-007','OPER-003','BASE-ACCESS-001','BASE-SECRET-001'], 'an uncertain Base SendGrid send revokes its link, leaks no provider error and leaves existing sessions usable', async () => {
+contract(['DIST-007','OPER-003','BASE-ACCESS-001','BASE-SECRET-001'], 'an uncertain Base SendGrid send keeps its one-time link, leaks no provider error and leaves existing sessions usable', async () => {
   const cookie = await bootstrap()
   const send = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('synthetic-private-provider-secret'))
   try {
     const response = await run('/auth/magic-link', { email: 'first@example.test' })
-    // Public acceptance is address-independent; native delivery still fails and
-    // revokes the link (asserted independently in base-auth-privacy.worker.test).
+    // Public acceptance is address-independent. The provider may still deliver
+    // this mail, so the link stays good, once and for its usual 15 minutes.
     expect(response.status).toBe(202)
     expect(await response.text()).not.toContain('synthetic-private-provider-secret')
     expect(send).toHaveBeenCalledTimes(1)
-    expect(await env.DB.prepare('SELECT count(*) n FROM oa_tokens WHERE revoked_at IS NOT NULL').first()).toEqual({ n: 1 })
+    expect(await env.DB.prepare('SELECT count(*) n FROM oa_tokens WHERE revoked_at IS NULL AND consumed_at IS NULL').first()).toEqual({ n: 1 })
     expect((await run('/api/app/dashboard', undefined, cookie)).status).toBe(200)
     expect((await run('/health')).status).toBe(200)
     expect(await env.DB.prepare('SELECT count(*) n FROM local_dev_inbox').first()).toEqual({ n: 0 })

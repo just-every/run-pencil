@@ -6,7 +6,15 @@ import { api } from '../../../app/api'
 import type { PublicSeedConfig } from '../../../shared/config'
 import { HydrationUnit } from '../../../../base/hydration/unit'
 
-export function SignInPage({ config, local, emailHint, invalid, notice }: { local?: boolean; config: Pick<PublicSeedConfig, 'productName'>; emailHint?: string; invalid?: string; notice?: 'access-removed' }) {
+export type SignInNotice = 'access-removed' | 'step_up_sent' | 'rate_limited' | 'mail_unavailable'
+const notes: Record<SignInNotice, string> = {
+  'access-removed': 'Your operator access was removed. Use another operator email to sign in.',
+  step_up_sent: 'A confirmation link is on its way to your email address. Open it in this browser. It brings you back to where you were.',
+  rate_limited: 'Too many attempts. Wait a few minutes and try again.',
+  mail_unavailable: 'Email is not available right now, so no link was sent. Check the mail settings of this installation.',
+}
+
+export function SignInPage({ config, local, signedIn, emailHint, invalid, notice }: { local?: boolean; signedIn?: boolean; config: Pick<PublicSeedConfig, 'productName'>; emailHint?: string; invalid?: string; notice?: SignInNotice }) {
   const [email, setEmail] = useState(emailHint ?? '')
   const [hydrated, setHydrated] = useState(false)
   useEffect(() => { setHydrated(true) }, [])
@@ -30,9 +38,9 @@ export function SignInPage({ config, local, emailHint, invalid, notice }: { loca
     <HydrationUnit><section className="panel access-card" aria-labelledby="sign-in-title">
       <BrandMark name={config.productName} />
       <p className="eyebrow">Operator access</p>
-      <h1 id="sign-in-title" className="display">Sign in</h1>
-      {notice === 'access-removed' ? <p className="status-note" role="status">Your operator access was removed. Use another operator email to sign in.</p> : null}
-      {status === 'sent' ? <>
+      <h1 id="sign-in-title" className="display">{signedIn ? 'Confirm it is you' : 'Sign in'}</h1>
+      {notice ? <p className="status-note" role="status">{notes[notice]}</p> : null}
+      {signedIn ? <div className="access-actions"><a className="secondary-button focus-ring" href="/agents">Back to Agents</a></div> : status === 'sent' ? <>
         <p className="muted">Check your email. If this address is an operator, a sign-in link is on its way. The link works once and expires in 15 minutes.</p>
         <div className="access-actions">
           <button className="quiet-button focus-ring" onClick={() => setStatus('form')} type="button"><ArrowLeft aria-hidden="true" size={17} /> Use another email</button>
@@ -43,7 +51,7 @@ export function SignInPage({ config, local, emailHint, invalid, notice }: { loca
         {error ? <p className="status-note" data-tone="error" role="alert">{error}</p> : null}
         <button className="primary-button focus-ring" disabled={!hydrated || status === 'sending'} type="submit">{status === 'sending' ? 'Requesting…' : 'Send magic link'} <ArrowRight aria-hidden="true" size={17} /></button>
       </form>}
-      <p className="access-docs"><a href="/auth/owner-key/signin">Sign in with your owner key</a></p>
+      {signedIn ? null : <p className="access-docs"><a href="/auth/owner-key/signin">Sign in with your owner key</a></p>}
       <p className="access-docs"><a href="/docs">Read the docs</a></p>
     </section></HydrationUnit>
     <NoteIllustration className="access-art" variant="question" />

@@ -62,4 +62,8 @@ The owner's 11 October 2026 instruction replaces HOME-001's unconfigured root 40
 
 ## Owner sign-in (15 October 2026)
 
-Pencil's owner-signin.server.mjs imports rer 0.2.20's owner grant consumer and confirmation page in place, through its pinned package exports. Its thin route adapter uses the native keyed IP/token rate-limit policy and existing session configuration. The copied operator-auth foundation remains byte-exact at Base 8981bc2c4d9e61feca5787c83b4ed44056659dd9; no unrelated provider, settings or dev UI is adopted. Additive migration 0036 comes from Base e17843562355e1b6e5068289c8e037951fbc8d3d, independently pinned as historical SQL. Owner grant rows never travel in archives.
+From 0.7.42 Base's own sign-in handler answers `/auth/owner-signin`, the owner key, the confirmation mail and the signed Open from a Business. Pencil's earlier route adapters are gone. Migration 0036 stays as applied. Owner grants, signed Opens and confirmation links never travel in archives.
+
+## Approved sensitive reads answer with an acknowledgement (23 December 2026)
+
+Pencil's sensitive reads keep no private data in an approval: at the yes they save only that the read may happen, and the agent's next call reads the records. Base holds a later read to the records named at the yes, which needs a saved answer. `src/base/agent-door/types.ts` and `pipeline.ts` therefore carry one addition: a tool may declare `acknowledges`, and its fresh read then completes the saved acknowledgement. Every other tool keeps Base's rule. The change is recorded in `base-copies.json` and is worth taking into Base.

@@ -1,5 +1,6 @@
 import { retiredMarker, retire } from './retired-refs.ts'
 import { installHead, type PolicyHead } from './policy-head.ts'
+import { BodyTooLarge } from './body.ts'
 import { policyBody, verifiedPolicy } from './policy-input.ts'
 import { offers } from './capabilities.mjs'
 import { SCHEMA, type PolicyDocument, answered, completeness, document_sha256, validateDocument, DocumentInvalid } from './policy/document.ts'
@@ -54,7 +55,7 @@ export async function adoptPolicy(rt: Runtime, request: Request): Promise<Respon
   if (!trust) return error('not_found', 404)
   if (request.method !== 'POST') return error('method_not_allowed', 405)
   let body
-  try { body = await policyBody(request) } catch { return error('policy_invalid') }
+  try { body = await policyBody(request) } catch (cause) { return cause instanceof BodyTooLarge ? cause.response : error('policy_invalid') }
   if (Object.keys(body).join() !== 'policy' || typeof body.policy !== 'string') return error('policy_invalid')
   const compact = body.policy
   let value
@@ -105,7 +106,7 @@ export async function localPolicy(rt: Runtime, request: Request): Promise<Respon
   if (request.method !== 'PUT') return error('method_not_allowed', 405)
   let document
   try { document = validateDocument((await policyBody(request)).document) }
-  catch (cause) { return error('policy_document_invalid', 400, { path: cause instanceof DocumentInvalid ? cause.path : '$' }) }
+  catch (cause) { return cause instanceof BodyTooLarge ? cause.response : error('policy_document_invalid', 400, { path: cause instanceof DocumentInvalid ? cause.path : '$' }) }
   if (document.spend && 'caps' in document.spend) return error('spend_caps_not_enforced', 409)
   const problems = completeness(document, declaredClasses(rt))
   if (problems.length) return error('policy_incomplete', 409, { problems })

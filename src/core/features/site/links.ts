@@ -5,4 +5,6 @@ export const docsUrl = '/docs'
 export const contractUrl = '/contract'
 export const sourceUrl = 'https://github.com/just-every/run-pencil'
 export const licenseUrl = 'https://github.com/just-every/run-pencil/blob/main/LICENSE'
+/** Pencil among the company's other tools. On the product site only, never in an installation. */
+export const familyUrl = 'https://justevery.com/pencil/'
 export const creditUrl = 'https://runeditrun.com'

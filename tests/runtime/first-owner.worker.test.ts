@@ -60,7 +60,7 @@ contract(['BASE-ACCESS-001', 'BASE-SECRET-001', 'DASH-001', 'OPER-002'], 'local 
   expect(invitation.status).toBe(201)
   const invite = (await developmentInbox(path => request(path), 'invited-owner@example.test')).messages[0]
   const invitedMail = JSON.parse((await env.DB.prepare('SELECT message FROM rer_mail_development_outbox WHERE id=?').bind(invite.id).first<{ message: string }>())!.message)
-  checkMail(invitedMail, { kind: 'invite', productName: 'Pencil', token: invite.magicLinkToken })
+  checkMail(invitedMail, { kind: 'invite', productName: 'Pencil', inviter: 'Owner', token: invite.magicLinkToken })
   await checkConfirmation(await request('/auth/confirm?token=' + invite.magicLinkToken), { kind: 'invite', productName: 'Pencil', token: invite.magicLinkToken, theme: '/rer-theme.css' })
   const joined = await request('/auth/confirm', { token: invite.magicLinkToken })
   expect(joined.status).toBe(303)

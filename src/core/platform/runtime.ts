@@ -18,6 +18,8 @@ export type PencilPlatform = {
   fetchAsset(request: Request): Promise<Response>
   /** ai.provider.v1 for analysis: off until configured (WS-003); a local runtime uses the dev client server.dev.ts supplies. */
   readonly ai: AiProvider
+  /** Lets a request answer before work that goes on, such as sign-in mail. Absent where nothing outlives the request. */
+  readonly waitUntil?: (work: Promise<unknown>) => void
 }
 
 export function createPencilPlatform(requestUrl: string, environment: WorkerBindings): PencilPlatform {
@@ -35,8 +37,9 @@ export function createPencilPlatform(requestUrl: string, environment: WorkerBind
   }
 }
 
-export function createRequestPlatform(context: { req: { url: string }; env: WorkerBindings }) {
-  return createPencilPlatform(context.req.url, context.env)
+export function createRequestPlatform(context: { req: { url: string }; env: WorkerBindings; executionCtx?: Pick<ExecutionContext, 'waitUntil'> }): PencilPlatform {
+  const execution = context.executionCtx
+  return { ...createPencilPlatform(context.req.url, context.env), ...(execution?.waitUntil ? { waitUntil: work => execution.waitUntil(work) } : {}) }
 }
 
 export function createScheduledPencilPlatform(environment: WorkerBindings): PencilPlatform {

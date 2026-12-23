@@ -1,6 +1,7 @@
 import { createHmac, randomUUID, webcrypto } from 'node:crypto'
 import { expect } from 'vitest'
 import { contract } from '../src/test/contract'
+import { openFromBusiness } from './helpers/business-open.mjs'
 import { emittedWorker } from './helpers/emitted-worker.mjs'
 import { createProtocol, errorCode, ERROR } from '../src/base/agent-door/conformance/protocol.mjs'
 import { accessToken, heldPolicy, seconds, signJws } from '../src/base/agent-door/conformance/crypto.mjs'
@@ -55,6 +56,7 @@ async function withOfferDoor(outbound: (request: Request) => Promise<Response>, 
     }
     await link(1)
     await door.adopt(heldPolicy())
+    door.person.cookie = await openFromBusiness({ database: name => runtime.getD1Database(name), origin, fetch, signer: door.signer, ownerId: sub })
     const call = async (verb: string, args: object) => {
       const answer = await door.tool(flowName(verb), args)
       expect(errorCode(answer), verb).toBeNull()
@@ -319,7 +321,7 @@ contract(['PAY-001', 'PAY-003', 'PAY-005'], 'payment outcomes use released Resul
       return response.result.structuredContent
     }
     const outcomes = async () => (await read()).offers[0].outcomes
-    expect(await read()).toEqual({ ...target, cutoff: expect.any(String), testResponses: 0, importedResponses: 0, withoutPayment: 0,
+    expect(await read()).toEqual({ _notice: expect.any(String), ...target, cutoff: expect.any(String), testResponses: 0, importedResponses: 0, withoutPayment: 0,
       offers: [{ stepId, mode: 'subscription', interval: 'month', outcomes: [] }] })
     expect(requests).toBe(0)
     expect(errorCode(await door.tool(tool, { flowId }, { token }))).toBe('invalid_arguments')
@@ -437,7 +439,7 @@ contract(['PAY-001', 'PAY-003', 'PAY-005'], 'payment outcomes use released Resul
     expect(importedReport.result.structuredContent.questions.find(q => q.prompt === 'Company'))
       .toMatchObject({ importedAnswered: 1, summary: { texts: ['Harbor, Inc.'] } })
     expect(JSON.stringify(importedReport.result.structuredContent)).not.toContain('ava@example.test')
-    expect(await read(imported)).toEqual({ ...imported, cutoff: expect.any(String), importedResponses: 2,
+    expect(await read(imported)).toEqual({ _notice: expect.any(String), ...imported, cutoff: expect.any(String), importedResponses: 2,
       testResponses: 0, withoutPayment: 0, offers: [] })
     for (const mixed of [{ flowId, revisionId: imported.revisionId }, { flowId: imported.flowId, revisionId }]) {
       expect(errorCode(await door.tool(tool, mixed, { token }))).toBe('NOT_FOUND')

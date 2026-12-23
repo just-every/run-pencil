@@ -248,7 +248,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | BASE-AGENT-001 | One MCP door per seed | target | partial | `agent-surface.json`; `tests/agent-door/native-journey.mjs`; `src/agent-door/flow-tools.ts` |
 | BASE-AGENT-002 | The seed's jobs are tools, through the UI's own actions | target | partial | `tests/payment-support.emitted.test.ts`; `src/agent-door/payment-attempt.ts`; `agent-surface.json`; `tests/agent-door/native-journey.mjs`; `src/agent-door/flow-tools.ts` |
 | BASE-AGENT-003 | Records are resources | target | partial | `agent-surface.json`; `tests/agent-door/native-journey.mjs`; `src/agent-door/flow-tools.ts`; `tests/agent-door/resources.mjs` |
-| BASE-AGENT-004 | Business identity and short-lived, audience-bound tokens | target | partial | `agent-surface.json`; `tests/agent-door/native-journey.mjs`; `src/agent-door/flow-tools.ts` |
+| BASE-AGENT-004 | Business identity and short-lived, audience-bound tokens | target | partial | `agent-surface.json`; `tests/agent-door/native-journey.mjs`; `src/agent-door/flow-tools.ts`; `tests/moving-in.emitted.test.ts` |
 | BASE-AGENT-005 | An agent acts as a person in a role, never more | target | partial | `agent-surface.json`; `tests/agent-door/native-journey.mjs`; `src/agent-door/flow-tools.ts` |
 | BASE-AGENT-006 | Every action declares its risk class | target | partial | `agent-surface.json`; `tests/agent-door/native-journey.mjs`; `src/agent-door/flow-tools.ts` |
 | BASE-AGENT-007 | The company's policy decides, at one chokepoint | target | partial | `agent-surface.json`; `tests/agent-door/native-journey.mjs`; `src/agent-door/flow-tools.ts` |

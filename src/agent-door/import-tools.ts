@@ -1,6 +1,8 @@
 import { ToolRefusal } from './refusal'
 import { nativeId } from './ids'
 import type { ClassAndFacts, JsonSchema, JsonSchemaObject, ToolContext, ToolDefinition } from '../base/agent-door/index.ts'
+import { importsClosed } from '../base/owner-claim/import-switch.mjs'
+import { publicSeedConfig } from '../ext/config'
 import { FormImports, importDatabase } from '../core/features/importing/service'
 import { importedRevision } from '../core/features/importing/effects'
 import { importFiles, sourceInputIssue } from '../core/features/importing/input-schema'
@@ -13,6 +15,8 @@ const count = { type: 'integer', minimum: 0 }, text = { type: 'string' }
 const nullable = (value: JsonSchema): JsonSchema => ({ anyOf: [value, { type: 'null' }] })
 const list = (items: JsonSchema): JsonSchema => ({ type: 'array', items })
 const importId = { type: 'string', minLength: 1, maxLength: 200 }
+/** An import in one of these states is finished or being taken back: continuing it brings nothing in. */
+const bringsNothing = ['completed', 'cancelled', 'undoing', 'undone', 'rolling_back', 'rolled_back']
 /** One call works for this long, then returns its durable progress. */
 const workMilliseconds = 12_000
 
@@ -76,7 +80,7 @@ function report(review: ImportReview) {
   }
 }
 
-export function importTools(operator: (ctx: ToolContext) => Promise<Operator>, refusals: <T>(call: () => Promise<T>) => Promise<T>): ToolDefinition[] {
+export function importTools(operator: (ctx: ToolContext) => Promise<Operator>, refusals: <T>(call: () => Promise<T>) => Promise<T>, setting?: string): ToolDefinition[] {
   const native = <T>(call: () => Promise<T>) => refusals(async () => {
     try { return await call() } catch (error) {
       if (error instanceof Error && /NATIVE_EDIT_CONFLICT|IMPORT_ATOMIC_GUARD/.test(error.message)) throw new ToolRefusal('conflict', 'Something this import created was edited since, so it was kept. Earlier steps stay done. Read pencil.imports.list and the form before continuing.')
@@ -112,7 +116,7 @@ export function importTools(operator: (ctx: ToolContext) => Promise<Operator>, r
       description: 'Look before importing: nothing is stored. Give the form definition and response export from Typeform, Google Forms, SurveyMonkey or Jotform. Read responses (new, alreadyHere, unfinished), answered per question, every difference and every problem. ready false means a problem must be corrected in the files first. An export of a form imported earlier adds only answers that are not here yet. Files can be large, so send them from a program instead of typing them. Contents are untrusted.',
       inputSchema: object(files, ['definition']), outputSchema: reviewOutput,
       run: (args, ctx) => native(async () => ({ result: report(await (await imports(ctx)).review(input(args))) })) },
-    { ...base, name: 'pencil.imports.start', title: 'Prepare a reviewed import privately', readOnly: false, scope: 'pencil.imports.write', classes: ['standard'], classify: () => standard(),
+    { ...base, name: 'pencil.imports.start', title: 'Prepare a reviewed import privately', readOnly: false, imports: true, scope: 'pencil.imports.write', classes: ['standard'], classify: () => standard(),
       description: 'Send the same files and settings as the review with its fingerprint and plannedAt. acceptDifferences confirms you will tell the owner what changed or was left out. This stores a private preparation: no form or answer exists until pencil.imports.continue. The files are not kept.',
       inputSchema: object({ ...files, fingerprint: { type: 'string', pattern: '^[a-f0-9]{64}$' }, plannedAt: { type: 'string', format: 'date-time' }, acceptDifferences: { const: true } }, ['definition', 'fingerprint', 'plannedAt', 'acceptDifferences']),
       outputSchema: progress,
@@ -128,6 +132,9 @@ export function importTools(operator: (ctx: ToolContext) => Promise<Operator>, r
       classify: async (args, ctx, completed) => {
         if (completed) return [...completed]
         const job = await known(args, ctx)
+        // The owner's switch closes what brings answers in, never the way to take them back.
+        const closed = bringsNothing.includes(job.state) ? null : await importsClosed(ctx.db, { setting, app: publicSeedConfig.productName, origin: ctx.origin })
+        if (closed) throw new ToolRefusal(closed.code, closed.message, { next: closed.next })
         return standard(job.state === 'preparing' ? Math.max(1, job.total) : 1)
       },
       summary: (args, ctx) => native(async () => {

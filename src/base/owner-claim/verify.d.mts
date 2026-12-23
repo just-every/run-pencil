@@ -3,6 +3,8 @@ import type { OwnerClaimConfig } from './index.mjs';
 export type { OwnerClaim, OwnerClaimConfig } from './index.mjs';
 export { OwnerClaimError, verifyOwnerClaim } from './index.mjs';
 export function configureClaim(input: OwnerClaimConfig): Readonly<OwnerClaimConfig>;
+/** The payload and key id of a compact ES256 token of this type signed under the ring, else null. Its members are unchecked. */
+export function signedBy(token: unknown, typ: string, publicKeys: Readonly<Record<string, JsonWebKey>>): Promise<{ payload: Record<string, unknown>; kid: string } | null>;
 
 /** The configuration a RER grant is checked against: the claim's, with an optional clock in epoch seconds. */
 export type RerGrantConfig = OwnerClaimConfig & { now?: number };

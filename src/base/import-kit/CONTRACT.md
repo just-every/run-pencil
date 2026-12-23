@@ -81,6 +81,10 @@ compare identities, values, provenance and attachment hashes, not totals.
 `batchSize` defaults 100 source records, max 1000; at most 1000 target effects
 are published in one batch, and a source mapping over 1000 effects is rejected.
 Sources/effects are processed in plan order and reversed in exact reverse order. `maxBatches` allows bounded work per invocation.
+Leave it unset in an app: one D1 call then applies batches until the import is done
+or the request's budget of 1,000 D1 queries is nearly used, and a batch counts as one
+query. With `maxBatches: 1` an agent moving years of history needs a call for every
+100 records.
 Lease duration defaults 30s and can be set shorter for offline crash tests. Each
 batch is one event-loop yield, allowing other workers to claim expired work.
 No automatic retry hides conflict or storage failure. The caller retries after
@@ -296,8 +300,11 @@ credential query and fragment parameters, keeping booleans. It reports each
 per record as a `CREDENTIAL_REMOVED` warning diagnostic (field pointer and kind,
 never the value), and withholds the file's original bytes as
 `{ status: 'unavailable', reason: 'credentials-removed' }`. A record that still
-repeats a removed value, or a credential in a form it cannot remove (encoded or
-nested in a query value), still fails.
+repeats a removed value, or holds a credential in a form it cannot remove
+(encoded or nested in a query value), is left out and named by a
+`CREDENTIAL_RECORD_LEFT_OUT` warning, and the other records come in. In both
+modes a bare query name (`?token`, no value) and words behind two slashes
+(`// agree @sam`) are text, not credentials.
 
 Public D1 planning is SELECT-only and checks the current SQL `plan` grant before
 mapping and before returning. A different `read` grant cannot substitute for it.

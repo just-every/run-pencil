@@ -3,6 +3,7 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { unstable_splitSqlQuery } from 'wrangler'
+import { navigated } from './business-open.mjs'
 
 const require = createRequire(import.meta.url)
 const { Miniflare } = createRequire(require.resolve('wrangler/package.json'))('miniflare')
@@ -18,6 +19,7 @@ async function loadBuild(directory) {
   }
   modules['mail-observer.mjs'] = { type: 'esm', contents: `
     import worker from './${config.main}';
+    const navigated = ${navigated};
     const realFetch = globalThis.fetch.bind(globalThis), redirects = [];
     globalThis.fetch = (input, init) => {
       redirects.push(init?.redirect ?? null);
@@ -47,7 +49,7 @@ async function loadBuild(directory) {
       // Let each request's real background dispatch finish before the caller
       // changes the relay response for the next scenario.
       const pending = [];
-      const response = await worker.fetch(request, env, {
+      const response = await worker.fetch(navigated(request), env, {
         waitUntil(promise) { pending.push(promise); execution.waitUntil(promise); },
         passThroughOnException() { execution.passThroughOnException(); },
         props: execution.props,

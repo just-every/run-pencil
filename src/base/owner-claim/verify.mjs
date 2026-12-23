@@ -66,23 +66,28 @@ function json(segment) {
     return value;
   } catch { fail(); }
 }
+/** What everything the Business signs for an installation shares: ES256 under a key of the configured ring, header
+ * exactly `{alg: 'ES256', typ, kid}`. The payload's members are still unchecked. Null when it is not signed so. */
+export async function signedBy(token, typ, publicKeys) {
+  try {
+    if (typeof token !== 'string' || token.length > 8192) return null;
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    const header = json(parts[0]);
+    if (!exactKeys(header, ['alg', 'typ', 'kid']) || header.alg !== 'ES256' || header.typ !== typ
+      || typeof header.kid !== 'string' || !Object.hasOwn(publicKeys, header.kid)) return null;
+    const signature = decode(parts[2]);
+    if (signature.length !== 64) return null;
+    const key = await crypto.subtle.importKey('jwk', publicKeys[header.kid], { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    if (!await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, signature, new TextEncoder().encode(`${parts[0]}.${parts[1]}`))) return null;
+    return { payload: json(parts[1]), kid: header.kid };
+  } catch { return null; }
+}
 export async function verifyOwnerClaim(token, input) {
   const config = configureClaim(input);
   const now = input.now ?? Math.floor(Date.now() / 1000);
   if (!Number.isSafeInteger(now) || now < 0) throw new OwnerClaimError('invalid_configuration', 503);
-  if (typeof token !== 'string' || token.length > 8192) fail();
-  const parts = token.split('.');
-  if (parts.length !== 3) fail();
-  const header = json(parts[0]);
-  if (!exactKeys(header, ['alg', 'typ', 'kid']) || header.alg !== 'ES256' || header.typ !== 'rer-owner-claim+jwt'
-    || typeof header.kid !== 'string' || !Object.hasOwn(config.publicKeys, header.kid)) fail();
-  const signature = decode(parts[2]);
-  if (signature.length !== 64) fail();
-  try {
-    const key = await crypto.subtle.importKey('jwk', config.publicKeys[header.kid], { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
-    if (!await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, signature, new TextEncoder().encode(`${parts[0]}.${parts[1]}`))) fail();
-  } catch { fail(); }
-  const claim = json(parts[1]);
+  const claim = (await signedBy(token, 'rer-owner-claim+jwt', config.publicKeys))?.payload;
   if (!exactKeys(claim, ['v', 'iss', 'aud', 'installationId', 'email', 'jti', 'iat', 'exp'])
     || claim.v !== 1 || claim.iss !== config.issuer || claim.aud !== config.appOrigin || claim.installationId !== config.installationId
     || claim.email !== config.expectedEmail || typeof claim.jti !== 'string'
@@ -119,19 +124,9 @@ export async function signedGrant(token, input) {
   try { config = configureClaim(input); } catch { throw new OwnerClaimError('invalid_configuration', 503); }
   const now = input.now === undefined ? Math.floor(Date.now() / 1000) : input.now;
   if (!Number.isSafeInteger(now) || now < 0) throw new OwnerClaimError('invalid_configuration', 503);
-  try {
-    if (typeof token !== 'string' || token.length > 8192) fail();
-    const parts = token.split('.');
-    if (parts.length !== 3) fail();
-    const header = json(parts[0]);
-    if (!exactKeys(header, ['alg', 'typ', 'kid']) || header.alg !== 'ES256' || header.typ !== 'rer-import-grant+jwt'
-      || typeof header.kid !== 'string' || !Object.hasOwn(config.publicKeys, header.kid)) fail();
-    const signature = decode(parts[2]);
-    if (signature.length !== 64) fail();
-    const key = await crypto.subtle.importKey('jwk', config.publicKeys[header.kid], { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
-    if (!await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, signature, new TextEncoder().encode(`${parts[0]}.${parts[1]}`))) fail();
-    return { payload: json(parts[1]), kid: header.kid, config, now };
-  } catch { throw new OwnerClaimError('invalid_grant'); }
+  const signed = await signedBy(token, 'rer-import-grant+jwt', config.publicKeys);
+  if (!signed) throw new OwnerClaimError('invalid_grant');
+  return { ...signed, config, now };
 }
 
 /** An RER-signed read on a seed route: `Authorization: Bearer <grant>` whose payload is exactly

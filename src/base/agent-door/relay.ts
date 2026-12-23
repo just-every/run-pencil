@@ -1,4 +1,5 @@
 import { approvalState } from './approvals.ts'
+import { REQUEST_BYTES, boundedText } from './body.ts'
 import { businessRunning } from './business-state.ts'
 import { verifyJws } from './credentials.ts'
 import { error, json } from './errors.ts'
@@ -13,27 +14,13 @@ interface FeedRow {
   approval_state: string | null; expires_at: string | null; review_state: string | null
 }
 
-async function pullBody(request: Request): Promise<string | null> {
-  const reader = request.body?.getReader()
-  if (!reader) return null
-  const chunks: Uint8Array[] = []
-  let size = 0
+export async function pullBody(request: Request): Promise<string | null> {
   try {
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      size += value.byteLength
-      if (size > 8192) { await reader.cancel(); return null }
-      chunks.push(value)
-    }
-    const bytes = new Uint8Array(size)
-    let offset = 0
-    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength }
-    const body: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+    const body: unknown = JSON.parse(await boundedText(request, REQUEST_BYTES))
     if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).join() !== 'pull') return null
     const pull = (body as { pull: unknown }).pull
     return typeof pull === 'string' ? pull : null
-  } catch { return null } finally { reader.releaseLock() }
+  } catch { return null }
 }
 
 function project(record: FeedRow, now: number) {

@@ -8,6 +8,7 @@ import { signJws, seconds, policyEnvelope, autonomousPolicy, accessToken } from 
 import { proveRelayPrivacy } from './relay-privacy.mjs'
 import { proveResourceWriteReadback } from './resource-write-readback.mjs'
 import { checkLegacyApprovals } from './legacy-approvals.mjs'
+import { businessOpenSession } from '@runeditrun/rer/internal/cli/hosted-business-open.mjs'
 
 // Extend the hosted door check with resource scope and exact native-projection
 // proof. Only this disposable installation's signing ring and sessions are used.
@@ -17,7 +18,7 @@ export async function checkPencilResources(root, declaration) {
   const email = 'synthetic-pencil-1@example.invalid', sub = randomUUID(), business = 'synthetic-pencil-1'
   const { kty, crv, x, y } = await webcrypto.subtle.exportKey('jwk', pair.publicKey)
   const keys = { [kid]: { kty, crv, x, y, kid, alg: 'ES256', use: 'sig' } }
-  const hosted = await serveHosted(root, { declaration, outboundService: () => new Response(null, { status: 503 }), bindings: {
+  const hosted = await serveHosted(root, { declaration, fixturePreparation: true, outboundService: () => new Response(null, { status: 503 }), bindings: {
     RER_OWNER_CLAIM_ISSUER: issuer, RER_OWNER_CLAIM_INSTALLATION_ID: installationId,
     RER_OWNER_CLAIM_APP_ORIGIN: HOSTED_ORIGIN, RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify(keys),
     RER_BUSINESS_TRUST: JSON.stringify({ v: 1, issuer, audience: HOSTED_ORIGIN, subject: installationId, email, keys }),
@@ -104,7 +105,9 @@ export async function checkPencilResources(root, declaration) {
     await checkPublishedFeedback({ mcp, post, reader: await accessToken(context, { scope: 'pencil.flows.read' }) })
     const current = await hosted.fetch(`api/app/flows/${record.id}/draft`, { headers: { Cookie: cookie } })
     assert.equal(current.status, 200)
-    await proveRelayPrivacy({ hosted, post, sign, cookie, context, mcp, draft: await current.json() })
+    // The claim's session reads and pauses. The yes and no below need the owner, shown by a signed Open.
+    const decider = await businessOpenSession(hosted, { signer: context.signer, ownerId: sub })
+    await proveRelayPrivacy({ hosted, post, sign, cookie: decider, context, mcp, draft: await current.json() })
     console.log('Pencil resources: write link, updated readback, native projection, untrusted text, evidence scope and sponsor authority PASS')
   } finally { await hosted.close() }
   await checkLegacyApprovals(root)

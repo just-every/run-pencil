@@ -143,9 +143,351 @@ Run the focused proof from Base with the pinned workspace installed. The
 node --test --test-concurrency=1 --test-name-pattern='deltas plus relay' modules/agent-door/tests/schema-upgrade.test.ts
 ```
 
+## Show people what they decide
+
+The approval page puts the words a request sends or publishes first, with
+their line breaks. Give them as `text` in the tool's `summary`:
+
+```ts
+summary: args => ({ target: { id: args.chat, name: args.customer }, text: args.body, items: ['Channel: website'] })
+```
+
+- Without `text`, an item with a line break or more than 160 characters is
+  shown as the words. Tools that already pass the words as an item keep working.
+- Name the record in `target.name`. The page and the activity list use it.
+  Record ids in brackets after a label move to Details.
+- To link the result, return a resource whose `uri` is `https` or on the
+  app's own origin. Other schemes are not linked.
+- Waiting requests with the same tool and agent are offered on one page. Each
+  tick is a separate approval with its own revision and summary hash.
+- One approval releases one request. Nothing stands afterwards, except a lasting
+  yes to a kind of [customer send](#ask-before-the-first-customer-send).
+
+To take this into an existing copy, refresh the whole `agent-door` module and
+then add `text` in the tools that send words. There is no migration. A request
+that was already waiting when its tool's summary changed answers
+`approval_evidence_changed` and the agent has to ask again, so decide waiting
+requests first. To undo, restore the previous files. A decline reason stays in
+the saved request and older doors ignore it.
+
+## Let a request wait while other work goes on
+
+A person can answer an hour later. A request that carried `expected_revision` is
+compared with `revision` again before it runs. Where the app keeps one revision
+for its whole book, any other change ends every waiting request. Name the
+records the call rests on, and only those can end it:
+
+```ts
+revision: async (_args, ctx) => (await book(ctx.db)).revision,
+reads: async (args, ctx) => ({
+  [`invoice ${args.invoice}`]: await invoice(ctx.db, args.invoice),
+  'the payee': await payeeOf(ctx.db, args.invoice),
+}),
+```
+
+- The key is a name a person understands. The approval page, the agent and the
+  saved refusal show it, so leave personal details out. The value is the record,
+  or its own revision, as plain data. Give `null` where there is no record.
+- Name everything `run` relies on, above all what `summary` does not show. The
+  door cannot know about a record you leave out: a change to it does not end
+  the request.
+- The door saves only a digest of each record, and only while the request can
+  still run. A record that changed ends the request with `revision_conflict`, and
+  `changed` names it. The words, amount, facts and policy are still compared too.
+- `expected_revision` keeps its meaning on the call itself: an agent that sends
+  an old one is refused at once, and nobody is asked.
+- A tool whose `revision(args, ctx)` already answers for the record of these
+  arguments needs no `reads`. Without `reads` every tool keeps the rule it had.
+- The door looks just before the call starts. Bind the write itself to what
+  `run` reads, as before. Do not bind it to the revision the agent sent. In
+  [stages](#queue-claim-and-settle-in-one-saved-execution) `version` is the
+  revision in force when the yes was carried out.
+
+A request that can no longer be carried out closes as soon as its agent repeats
+the call, or asks again for the same call or the same record with a new key. The
+owner's page and the agent read the same reason, `approval.decided` goes out with
+`state: "refused"`, and only the new request waits. An earlier request that a yes
+can still carry out stays: the person decides which of the two they want.
+
+To take this into an existing copy, refresh the whole `agent-door` module and add
+`reads` to the tools that share a revision. There is no migration. Requests that
+already wait keep the old rule. To undo, restore the previous files: waiting
+requests then follow the whole revision again. If you only remove `reads` from a
+tool, the requests asked with it close and the agent asks again.
+
+## Say when a refusal ends by itself
+
+A person can say yes at a time when the tool may not act: outside the
+recipient's sending hours, or with the tool's own limit for the day used up.
+Such a yes is not used up when the tool says that the reason ends by itself.
+Put `again_from` in the refusal's details:
+
+```ts
+throw new ToolRefusal('outside_sending_hours', 'It is 18:00 where Ada is. Letters go out from 9:00.',
+  { again_from: '2026-12-23T08:00:00Z' })
+```
+
+- `again_from` is the time from which a yes can work, in ISO form with its zone,
+  or `null` where the tool does not know it.
+- The request goes back to waiting, bound to the same words, with no approval and
+  no lasting yes. The page shows the message and the time. The agent reads them
+  in `approval.returned` when it repeats the call. `approval.decided` goes out
+  with `state: "pending"` and the code. Nothing is sent later by itself: a person
+  says yes again.
+- Leave it out when the refusal is about the request itself: the person may not be
+  written to, the record changed. That ends the request, in the tool's words.
+- Throw it only while nothing has been done. It counts from `authority`,
+  `target`, `revision`, `reads`, `classify`, `summary` and `standing.kind`, and from `run`
+  before its first write or outside request. After an `approvalBatch` has
+  committed it has no effect.
+- `message` is shown to the person who decides and to the agent. Other details
+  reach the agent. With a call that waits for nobody, `again_from` tells the
+  agent when to make the same call again.
+- A refusal in `classify` also stops an agent from asking at that time. To let it
+  ask at any hour, check the hours in `run`.
+
+Once a person has said yes, a `ToolRefusal` thrown before the call starts keeps
+its code, message and details. Any other error keeps its text in the app: before
+the start the answer is `execution_failed` with `started: false` and nothing ran,
+after it the effect is unknown. A `max_per_day` that is used up needs no code:
+where the policy then blocks the act, the request waits for the next day (UTC).
+
+To take this from rer 0.2.278, refresh the whole `agent-door` module and add
+`again_from` to the refusals it fits. There is no migration, and waiting requests
+stay as they are. Without `again_from` such a refusal ends the request, now with
+its own code and message. If your `answers` tell the agent to resend the same
+call after such a refusal, that is right only with `again_from`. To undo, restore
+the previous files: requests given back keep waiting, without the reason. If the
+older files then close one, its reason stays in the saved record. After the next
+update, erasing a person the reason names removes it.
+
+## Say what an approved call did
+
+After a yes the page says "Approved. The action ran", because only the tool knows
+what its result means. The tool can say it in one sentence, returned by `run`
+beside `result`:
+
+```ts
+return { result: { id }, did: 'Sent to the client at 14:02.' }
+```
+
+- The person reads "Approved. Sent to the client at 14:02." on the approval page
+  and in the activity list. The agent reads the sentence after the result, also
+  when it repeats the call.
+- Say only what the tool knows at that moment. "Leaves tomorrow at 9:00" or
+  "Handed to the mail provider" is right where delivery is not known yet.
+- One line, at most 300 characters. A longer one is cut. A call that ran without
+  an approval ignores it.
+- It is kept with the call's result, so erasing the person takes it away too.
+
+No migration. Without `did`, and on the previous files, the words are as before.
+
+## Ask before the first customer send
+
+A tool can declare that some of its calls write to a company's customers in a
+new way. The first call of each kind then waits for the owner, also where
+company policy lets it run. The owner chooses a lasting yes, or a yes to this
+one only. A tool that declares nothing is never held this way.
+
+```ts
+standing: {
+  words: {
+    'outreach.email.first': 'Agents may send a first email to somebody who never wrote to us.',
+    'outreach.email.reply': 'Agents may answer somebody who wrote to us first.',
+  },
+  async kind({ thread, campaign }) {
+    if (await campaignApproved(campaign)) return null
+    return await customerWroteFirst(thread) ? 'outreach.email.reply' : 'outreach.email.first'
+  },
+},
+```
+
+- `words` holds one sentence per kind. The owner reads it beside the button,
+  and it says all that a lasting yes allows. Name a kind once in the app. A
+  lasting yes stands for the name, so give a kind a new name when what it
+  allows grows. Rewording a sentence also closes the requests that wait on it
+  (`approval_evidence_changed`).
+- `kind` names the kind of this call from the tool's own records. Never take the
+  answer from an argument the agent sets. Give an answer to somebody who wrote
+  first its own kind, or return `null` to let policy alone decide it. Return
+  `null` for a step in something the owner already approved, and for a call that
+  sends nothing. A name missing from `words` fails the call.
+- Classify the send as `external`. Only silence keeps the first ask: the door
+  asks where the call would run and no rule names `external` and lets it. A `*`
+  rule names no customer sends, whatever limit, counterparty or direction it
+  carries, and also when it says `review`. A rule that names `external` and says
+  `autonomous` or `review` is the owner's yes already, for every kind: nothing is
+  held and no lasting yes is written. Such a rule for one seed, specialist or
+  agent answers for that one alone. Without the rule the door asks again, unless
+  a lasting yes stands. Look at the `external` rules already in place: the policy
+  form and per-class Business settings write them.
+- Policy still decides first: an approval rule, block or company policy hold
+  keeps deciding, and the door does not add its own question. Under a `*` rule
+  that says `review`, calls on a lasting yes are still reviewed afterwards.
+- A lasting yes begins with the send it was given for. Where the door or the tool
+  then refuses that send, the lasting yes ends with it.
+- Add `once: true` when a yes to these kinds must never last.
+- Put `ctx.standing` in the write that sends, when it is set:
+  `... WHERE ${ctx.standing.sql}` with `ctx.standing.values`. A take-back that
+  lands first then stops that write. The door checks once itself, as the call starts.
+
+The owner sees what stands on `/agents` and takes it back there. The row counts
+for one Business and installation, while the person who gave it is the owner.
+Under a new owner it no longer counts and the next one asks them.
+Agents read `_meta["com.runeditrun/standing"]` in `tools/list` before they call:
+`needed`, `standing`, `not_needed` (policy names it), `each_time` or `policy` per
+kind. Afterwards the receipt's `yes` is `once` or `standing`.
+
+To take this into an existing copy, refresh the whole `agent-door` module and
+apply [`schema/standing-approvals.sql`](schema/standing-approvals.sql) (reference
+migration `0053_agent_standing_approvals.sql`) in a new numbered migration
+**before** the new files run. It only adds one table, one index and one trigger,
+and can run again. A copy that already has this table keeps its rows. Add
+`agent_door_standing_approvals` to the erasure map as in
+`default-seed/src/agent-door/erasure.ts`. Where the map retires operator
+references, erasing the owner deletes the rows they gave.
+Archives carry the rows, so restoring an older one brings back the yeses it
+held. Look at `/agents` after a restore. Then declare `standing`.
+
+Without the table, a tool that declares `standing` sends nothing: those sends
+fail, and so do `tools/list` and `/agents`.
+
+A request that already waits when the app is updated is approved as before,
+unless the update changes what its summary says, for example by moving the words
+from `items` to `text`. That one answers `approval_evidence_changed` and the
+agent asks again.
+
+Conformance (`rer verify`) answers the first ask once, as the person, and checks
+that nothing changed before the yes. Its other phases then state a rule that
+names `external`. An earlier rer fails a tool that declares kinds at its first
+send, so pin rer 0.2.277 or later with the declaration.
+
+To undo, remove `standing` from the tools: policy alone decides again and saved
+rows have no effect. Keep the new migration and the erasure map entry. If you
+restore the older door files instead, on the same store: a first send that waits
+answers `approval_evidence_changed`; new sends run as policy says, with no first
+ask; lasting yes rows stay, unseen, and count again after the next update; and
+the audit counts the calls that were held as differing from policy.
+
+## Imports in an app linked to a Business
+
+The signed Business link opens imports. The owner does nothing more, and nobody
+sets a variable or deploys again. The owner can turn imports off, and on again,
+under “Records coming in” on Agents. `modules/owner-claim/import-switch.mjs`
+holds the one rule. The status answer, the signed import door and the agent door
+all read it. An app without a link keeps what it does today.
+
+| While | Import work | Undo of an import |
+| --- | --- | --- |
+| The link is in force | Open | Open |
+| The owner turned imports off | Refused | Open |
+| Agents are paused, here or by the Business | Refused | Open to the signed import door and the owner |
+| The link ended | Refused. The owner can turn it on for the app's own agents. | The owner only |
+| `RER_IMPORT_DOOR=off` | Refused, whatever the owner chose | The owner only |
+
+A refusal is `imports_closed`, with `message` and `next` saying who can open
+imports and where. Company policy still decides each import that is let in.
+
+An app without import-kit, where records come in through ordinary calls, passes
+the setting and marks each call that brings records in:
+
+```ts
+createAgentDoor({ /* … */ imports: { setting: env.RER_IMPORT_DOOR } })
+
+defineTool({ name: 'shop.orders.import', imports: true, /* … */ })
+// A call that only sometimes imports answers for its own arguments:
+defineTool({ name: 'shop.orders.create', imports: args => args.source !== undefined, /* … */ })
+```
+
+The door refuses a marked call before anybody is asked and again when an approved
+one is about to run. A finished call still answers its retry. Mark every step
+that brings records in. Do not mark a call that undoes an import or reads its
+progress. An app's own import route asks the same rule:
+
+```ts
+const closed = await importsClosed(env.DB, { setting: env.RER_IMPORT_DOOR, app: 'Shop', origin: env.AUTH_ORIGIN })
+if (closed) return Response.json(closed, { status: 403 })
+```
+
+An app with import-kit passes the same `imports` option, and the setting to its
+grant mount. A mount that answered 404 for `RER_IMPORT_DOOR=off` itself drops
+that check. An unlinked app still answers 404 there:
+
+```ts
+createImportDoorHandler({ /* … */ setting: env.RER_IMPORT_DOOR })
+```
+
+`withDemo` needs no change. An `importDoor.enabled` it is given now answers only
+while there is no link. An app with its own status door
+(`foundation/runtime/owner-claim-status.ts`) passes
+`importDoor: (await importSwitch(env.DB, { key: DOOR_KEY, setting: env.RER_IMPORT_DOOR, unpaired })).open`,
+where `unpaired` is the SQL it passed before.
+
+The owner's “off” is an active row of `agent_door_standing_approvals`, so apply
+migration `0053` first. A saved `enabled=0` in `ik_door_settings` counts as well:
+only the owner's settings action writes a 0. A saved 1 can be a default and is
+not read as a choice. A later link, a new policy or an update changes neither.
+
+To undo, restore the earlier files. The rows stay without effect, except that an
+“on” saved on Agents has set `ik_door_settings` to 1.
+
+## Show waiting requests in the Business
+
+A copy paired with a Business can put a request that waits for the owner on
+their Today, and list the lasting yeses they gave. The door does it for every
+tool: a tool adds no code. The owner still answers and takes back here.
+
+1. The held answer carries `business_request`, also under
+   `_meta["com.runeditrun/business-request"]`: `tool` names the Business tool and
+   `arguments` are ids, digests and classes, never the words. The agent passes
+   them on unchanged. The same call with the same key returns them again. The
+   field is absent when somebody other than the owner has to answer, or when no
+   Business asked. It is not only for customer sends: every held call that only
+   the owner can answer has it, also in a tool that declares no kinds, and a held
+   `resources/read` has it in the error's `data`. `too_many_waiting` carries the
+   one of the waiting request that ends first. A refusal that opened no request,
+   such as `policy_unset` or `agents_paused`, has none: it links the page where a
+   person settles it. A Business
+   that does not know these arguments refuses them; the request waits here as
+   before and nothing is lost.
+2. The Business reads the request with a signed pull,
+   `POST /api/rer/native-approval-read`. With the header `Rer-Business-Today: v1`
+   the answer also has `classes`, and while it waits `ask`: `title`, `subject`,
+   `to`, `text`, `lines`, `more` and `allows`, taken from the tool's `title`,
+   `summary` and `standing.words`. Put what goes out in the summary's `text`, and
+   whom it goes to in `recipients`: this is what the owner reads. Long words are
+   cut and marked `more`. Name each kind `<seed>.<name>` with letters, digits,
+   `-`, `_` and dots only, or the Business cannot list this copy's lasting yeses.
+3. `state` is `pending` until it is decided, then how it ended. `standing` says
+   whether a lasting yes is on offer under the policy in force. `ended` means a yes
+   can no longer carry it out. In the first minute after a yes, while the call is
+   still being carried out, the read answers 404: a yes that could not start
+   the call is given back and the request waits again. `standing` is true only
+   where the send would accept a lasting yes: with a daily limit used up, or a
+   company rule holding the act, the yes is for this one only. The approval page
+   here makes the same test. A request given back stays `pending`, also while the
+   tool still refuses. While it refuses before `run`, `standing` is false.
+4. `POST /api/rer/standing-approvals-read` lists the lasting yeses in force, with
+   `words` and `classes` under the same header. It lists none where a policy rule
+   names `external` and lets it go, because that rule is the owner's yes. It
+   answers 404 when no tool declares a kind.
+
+Both reads are for this Business, installation and owner only, last a minute and
+change nothing. While the Business or this copy is stopped, waiting requests are
+unavailable. A request your erasure map removed can no longer be read, so it may
+stay on Today until its deadline.
+
+To take this into an existing copy, refresh the whole `agent-door` module and
+route on `isAgentDoorPath(path)` from its index in place of a list of paths, as
+in `default-seed/src/server.ts`. A copy that keeps its own list must add the two
+paths above, or the Business cannot read them. There is no migration. Requests
+that were already waiting have no `business_request` and are answered on
+`/agents`. To undo, restore the previous files: waiting requests keep their
+deadline and are answered on `/agents`.
+
 ## Read approval and activity outcomes
 
-“Approved. Tool returned a result” means the decision passed and the call
+“Approved. The action ran” means the decision passed and the call
 returned a result. That result can still report unknown delivery. A failed
 call can also leave a change at the destination, for example when a write
 succeeds but the reply fails validation. Neither status establishes delivery
@@ -158,7 +500,9 @@ and saved result intact even after reconciliation.
 
 “Repeated request” records another call. It can still be waiting for
 approval. The audit alone cannot tell you whether a result was sent or
-received. A refusal describes that call only. Even the original key and
+received. Right after a yes the page names the recipients of the `summary`, or
+`target.email` for an `external` act. The closed record does not keep them, so
+later it shows only when the action ran. A refusal describes that call only. Even the original key and
 arguments can be refused under current policy, for example when earlier
 usage counts against a daily limit. The refusal leaves any earlier effect
 intact. Use existing access to verify it. Do not repeat the action, change
@@ -490,9 +834,12 @@ Neither check recalls a committed effect or guarantees provider ordering.
 ## Pairing and read authority
 
 Send signed settings before policy. In the same D1 write that installs a
-policy, the door compares `iss`, `aud`, `sub` and `business` with applied
+policy, the door compares `iss`, `sub` and `business` with applied
 `bs_settings.document`. Use the canonical application origin as the audience
-and the installation ID as the subject. The settings delivery signature's
+and the installation ID as the subject. When a tool moves to another address,
+sign the next settings and policy for that address, in either order: each
+receiver refuses any audience but the tool's own address, and the order of
+policies carries on from the former one. The settings delivery signature's
 expiry does not expire the applied document. Keep Stop, the last settings
 document and the subject mapping intact so signed controls can still arrive.
 If stored identities disagree, isolate the installation and reconcile them
@@ -558,8 +905,11 @@ the [discovery error](README.md#errors-and-capacity) before reading the list.
    transaction that sets `bs_settings.stopped`. A custom adapter must implement
    the same invalidation in its Stop transaction and provide a trusted,
    parameter-free `people.businessRunningSql` predicate on the same D1. Keep
-   `businessStopped()` for admission. Missing core withdrawal triggers close
-   Business approval admission. Missing predicate refuses a guarded batch.
+   `businessStopped()` for admission. The door runs the predicate in every
+   guard of every call, so read rows by key and never `sqlite_schema`. A
+   missing core withdrawal trigger, or a `bs_settings` table without its Stop
+   trigger, closes Business approval admission; the door asks once per held
+   call. Missing predicate refuses a guarded batch.
 3. The migration closes pending Business holds without an original binding
    as `approval_unbound`, including pre-source MCP rows with consent. A drained
    legacy execution without a result is uncertain. Inspect the native record
@@ -575,7 +925,9 @@ the [discovery error](README.md#errors-and-capacity) before reading the list.
 ### Let a request wait for 30 days
 
 From rer 0.2.275 a request outlives the bearer that asked for it, and the door
-accepts and advertises day-long Business bearers. There is no migration. Refresh
+accepts and advertises day-long Business bearers. A door from rer 0.2.262 or
+later needs no migration; an older one adds one (see "Saved Business
+approvals"). Refresh
 all of `modules/agent-door` with `modules/agent-access-revocation`, rebuild and
 deploy. In a copy with its own edits, merge these together: `bearer-lifetime.ts`
 (new), `credentials.ts`, `index.ts`, `transport.ts`, `native-write.ts`,
@@ -594,7 +946,11 @@ deploy. In a copy with its own edits, merge these together: `bearer-lifetime.ts`
   expired stays expired and the agent must ask again.
 - To undo, put the earlier copies back. Under the earlier door a yes given after
   the asking bearer expired closes the request as `approval_authority_lost`.
-  Nothing runs and the agent must ask again.
+  Nothing runs and the agent must ask again. An app that came from a door older
+  than rer 0.2.262 and goes back to it reads the stored policy as another head
+  and refuses agents (`policy_unavailable`) until a new policy arrives. To repair
+  it, once the old version serves, run
+  `UPDATE agent_door_state SET envelope=json_remove(envelope,'$.receipt_sha256') WHERE id=1`.
 
 Check with `rer verify`. The conformance run fails a door that does not
 advertise the lifetime (`BASE-AGENT-004.3.day.advertised`).
@@ -737,8 +1093,9 @@ ids, email addresses and phone numbers as stored, each at least five characters.
 A waiting call that names one is closed and never runs; a finished one keeps its
 tool, people, times and outcome only. Repeats answer `subject_erased`. Matching
 is by text: it cannot see inside an encoded file, and a waiting call that also
-carries other people is closed for all of them. A call running at that moment is
-skipped, so run the erase again if one was.
+carries other people is closed for all of them. A call running at that moment
+does not go back to waiting and commits nothing more through `approvalBatch`,
+but its answer can still name the person: run the erase again if one was.
 
 Apply the native erasure fence inside the primary write as well.
 
@@ -756,7 +1113,9 @@ The tagged schemas in `rer-v0.2.93` and `rer-v0.2.94` are identical.
 `rer-v0.2.95` adds erasure/replay custody (reference migrations `0038` and
 `0039`). `rer-v0.2.96` adds the relay (`0040`). The current source additionally
 needs policy-reference suppression (`0041`), relay privacy (`0043`), installer
-grants (`0048`), access revocations (`0049`), review versions (`0051`) and [saved approvals](#saved-business-approvals) (`0052`).
+grants (`0048`), access revocations (`0049`), review versions (`0051`), [saved approvals](#saved-business-approvals) (`0052`)
+and [lasting yeses](#ask-before-the-first-customer-send) (`0053`), which every row
+below applies last.
 
 | Starting Base release | Additive SQL needed for current source |
 | --- | --- |
@@ -879,7 +1238,10 @@ email never selects a local account. Implement `people.person(id)` to re-read
 native ids for approval execution, Undo, embedded agents and subscriptions.
 Expose `businessMember(person)` from the same mapping for paired policy refs:
 Business owner is owner, Business team admin is editor, member has no policy
-role. The native role may differ. A custom adapter must expose `businessStopped()` according to the
+role. The native role may differ, and the smaller of the two counts: a Business
+admin who is a member in the tool is no editor, and a native admin who is a
+Business member gains nothing. A member the Business removed has none, also after the tool switches the
+account on again. A custom adapter must expose `businessStopped()` according to the
 [Business stop contract](README.md#wire-and-authority): the shared runtime uses that one
 positive-false rule for token admission, Business references, held calls and relay pulls.
 Absent paired state is a stop: a reader that finds no settings record must return `true`, never `false`.
@@ -1019,6 +1381,51 @@ strict subset after the action and refuses a smuggled grant-adding argument
 without an effect. Output point names identify every narrowing tool. No tool
 is exempted from execution, policy, audit, schema or journey coverage.
 
+## People outside
+
+`<seed>.outside.list` is one small read that says people outside the company did something here: wrote, signed up,
+booked, paid. The starter on the owner's computer asks every installed tool, at its start and each hour, whether it
+offers this read, and wakes the company's agent for what waits. The starter names no tool, so yours needs nothing from
+it. Supply only the query, in [`outside.ts`](outside.ts):
+
+```ts
+outsideTool('orchard', ['ORDER-004'], async ({ since, limit }, ctx) => orders(ctx, since, limit))
+```
+
+The name, the scope `events:read` and the shape are the same in every tool. The input is `since`. The answer is
+`{ events, more }`, oldest first, at most a hundred:
+
+| Field | Meaning |
+|---|---|
+| `id` | Names this event for good, so it wakes once. Something new about the same record is a new event with its own id. |
+| `kind` | `wrote`, `signed_up`, `booked`, `changed`, `paid`, `asked_to_stop`, or another plain word of lower-case letters and `_`. |
+| `at` | When the tool learnt of it (ISO, UTC). List the event within a day of this time, or nobody hears of it. |
+| `waits` | True when somebody in the company has to act. False when the tool has done all there is to do. |
+| `open` | The read that shows it, ready to call: `{ tool, args }`, a tool of your own, at most five arguments, ids and times only. |
+
+**Never a person's words, name or address**, in an id or an argument either. The agent reads those through `open`,
+under that read's own scope.
+
+**`waits` decides what a session costs the owner.** It is true for a message nobody has answered, a sign-up, a new
+person's first booking, a request that needs a yes, and a payment that something must follow. It is false for what
+runs as it should: a returning client's confirmed booking, one the person moved or cancelled, a renewal, a stop the tool
+has already honoured. Those stand in the next session's wake line, and start a session only when a day has passed
+without one. Somebody who wrote or asked to stop is heard within minutes. Other kinds that wait start at most one
+session an hour, the first at once.
+
+**List every event with `at >= since` that still stands.** An event that is answered, cancelled or marked as spam
+leaves the list, and then wakes nobody. Leave out imports, tests, spam, whatever the company's own people and agents
+did, and anybody who was erased.
+
+**Keep a look cheap.** It runs every few minutes, all day, and all of a company's tools share the free plan's five
+million rows a day. Start each query at an index by time, and measure `rows_read` with a year of records: a look
+should read about as many rows as it lists, not as many as the tool holds. Dial reads 47 rows with 3,100 bookings
+and Pencil 107 with 3,100 sign-ups.
+
+If the starter already reads your tool in another way (HappyToHelp's messages, Pane's inquiries), use the same ids:
+the message's, the inquiry's. It then moves to this read by itself, and nobody is woken twice. In your one test, an
+outsider's act is listed, the same act by the owner is not, no name or address is in the answer, and `open` opens.
+
 ## Refresh tool discovery
 
 For local and Business agents, MCP `tools/list` checks each tool's declared
@@ -1100,6 +1507,51 @@ public agent-surface declaration.
 scopes, Pause, policy, native continuation binding, idempotency and embedded
 audit. Their classes still contribute to policy questions and usage; saved
 approval and review flows can still resolve them.
+
+## Let the owner answer without mail
+
+An owner who opens the tool from the Business can give a first yes at once. A
+session from the installation claim or `rer signin` shows only that somebody
+holds the deployment, so it reads and never decides. With `ownKeys` it makes no
+key either, and it can still stop one. Both need `trust`; an
+unpaired tool has no Business to open it and leaves `provesPerson` out.
+
+A seed on operator-auth, with `/auth/business-open` mounted:
+
+```ts
+// where it calls createOperatorAuth
+businessOpenProof: businessOpenProof({ db: env.DB, trust, doorKey }), // modules/owner-claim/business-open.mjs
+// where it calls operatorAuthPeople, or in its own adapter
+provesPerson: request => operatorAuth(env).provesPerson!(request),
+```
+
+`trust` is the value the door has. `doorKey` is the import door's
+`installation_id`; leave it out without `ik_door_revoked_keys`. Keep the second
+factor in `session(request)`: `provesPerson` never replaces it.
+
+A seed with its own sign-in calls `businessOpenProof` directly. At its own
+one-time Open it answers HEAD with `RER-Business-Open-Signed: 1` while
+`available()` is true and calls `verify(signed, { openId, at })`. It keeps
+`signed` and `openId` only in the owner's browser, in a `__Host-` cookie that is
+HttpOnly and Secure, sealed with a server secret together with the session this
+Open begins (`modules/operator-auth/accounts/open-cookie.mjs` is one way). The
+database never holds the statement. Its `provesPerson` checks the seal against the session of
+this request, calls `verify` again with that session's start as `at`, and also
+checks that the session's person is still the claimed owner. Sign-out clears the
+cookie. Its other ways in answer for themselves: true only where the person
+showed a password, a mailbox or a factor, and that is in the browser too, never
+only in a database row.
+
+The handler of `createAuthHandler` sends the cookie. A seed that calls
+`businessOpen.complete` or `signOut` from routes of its own sends `proofCookie`
+beside `cookie`, each as a `Set-Cookie` header of its own.
+
+`rer verify` signs its owner in by a signed Open when the tool asks for one and
+keeps its Opens in `oa_business_opens`, so refresh the rer CLI in the same
+change. A seed with an Open of its own returns that session from its
+`verification.owner` initializer. The Business must send `signed` before
+a tool without mail takes this: until then its owner reads and cannot answer.
+People signed in before the change sign in once more before they answer.
 
 ## Hand off native human proof
 
@@ -1251,7 +1703,7 @@ trusted worker's saved `operationId`; an ordinary MCP call cannot execute them.
 After current scope and revocation checks, an unset, removed or unavailable policy
 or Business Pause refuses before continuation input validation or native item
 resolution, including calls without an operation. Refusal-path target and
-classification remain best-effort as for other tools; a native `ToolRefusal` is
+classification remain best-effort as for other tools, and do not run under Pause; a native `ToolRefusal` is
 recorded as `classification_refusal` without replacing the policy refusal.
 
 Each native item has its own once-only claim under the original operation, tool
@@ -1613,7 +2065,8 @@ record exists. Declare `revisionType: 'string'` for UUIDs or other string tokens
 `expected_revision` input schema uses that type. Tokens are compared strictly
 and saved unchanged with pending approvals. A stale initial token returns
 `revision_conflict`; a token changed before approved execution also returns
-`revision_conflict` without running the tool. Native services
+`revision_conflict` without running the tool, unless the tool
+[names the records it rests on](#let-a-request-wait-while-other-work-goes-on). Native services
 still own atomic revision checks at their effect boundary.
 
 ## Checking existing MCP inventories
@@ -2070,7 +2523,8 @@ the saved scopes and ends with its original approval deadline or withdrawal. Tar
 classification checks alone cannot establish aggregate row visibility. The
 response carries only the current native payload, or the native refusal without
 saved content; unchanged visible data returns the same result and approval
-receipt. The original approval outcome remains recorded, and pending approvals
+receipt. A record that was not in the approved answer is left out and the
+notice says so, so give each record in a list a stable `id`, `uri` or `email`. The original approval outcome remains recorded, and pending approvals
 remain pending. Keep native read implementations free of mutations: once-only
 effect replay applies to mutating tools, while read visibility is always current.
 
@@ -2381,10 +2835,11 @@ the proposed arguments; a wrong pair must fail conformance.
 
 ## Keep refusal attribution and classification
 
-For schema-valid, resolvable calls, policy-unset, unavailable and paused refusals
+For schema-valid, resolvable calls, policy-unset and unavailable refusals
 retain the native target and computed classes/facts. Their rules use a null rule
-id and the stopping disposition (`unset`, `unavailable` or `paused`): no policy
-rule authorized an effect. Classification and target hooks are read-only and
+id and the stopping disposition (`unset` or `unavailable`): no policy
+rule authorized an effect. Under Pause no classification or target hook runs:
+the audit keeps the tool, agent, person and `paused`, without classes or a target. Classification and target hooks are read-only and
 must work without an adopted policy. If native authorization or missing state
 causes a `ToolRefusal`, the audit retains `classification_refusal` with that
 code, without inventing facts or bypassing the policy refusal. Invalid arguments
@@ -2681,6 +3136,58 @@ The list reports each grant's state in the same terms: `active`, `revoked`, `sup
 `key_withdrawn`, `job_withdrawn` or `sponsor_changed`. Issuance writes an `agent-door.grants.issue`
 audit row. The owner sees every grant (never its token) in `GET /agents/api/agents` (`grants`, owner only) and on the
 Agents page. `POST /agents/api/agents/:id/revoke` ends the agent's grants at once and refuses new ones.
+
+## Let the owner's own agent in
+
+An owner without a Business account makes a key on `/agents/keys`, gives it to an agent they run and stops it
+there. A seed takes it with one option on `createAgentDoor`:
+
+```ts
+ownKeys: { look: ['people:read', 'events:read'], work: ['people:write'] },
+```
+
+`look` lists the scopes of "Look only". `work` lists what "Look and work" adds; leave it out to offer only looking.
+`createAgentDoor` refuses a scope that opens nothing, and a `look` scope that opens a tool which writes.
+**Name in `work` only what the owner may leave to an agent without a yes.** The default local policy asks only for
+payments and personal provider steps, so leave out scopes that change access or erase, unless a tool behind them
+always asks. The page tells the owner which actions the policy allows without asking.
+
+Link to the page where the owner looks for it, for example in the settings, for owners only:
+
+```tsx
+{role === 'owner' ? <p><a href="/agents/keys">Let your own agent in</a></p> : null}
+```
+
+`isAgentDoorPath` already covers the page and its API. An edition with its own path list adds `/agents/keys` and
+`/agents/api/keys`. The seed also needs these two:
+
+- **The table `agent_door_installer_grants`.** A seed that has it migrates nothing. A seed without it copies
+  `default-seed/migrations/core/0048_agent_installer_grants.sql` into its next numbered migration and classifies the
+  table as `unrelated` in its artifact map, as for [installer-issued grants](#installer-issued-agent-grants). It does
+  not need the `installer` option or a key ring. Refresh `modules/portability` with the door, which keeps the table out of
+  archives and exports: a restored copy has no keys, and the owner makes new ones.
+- **`people.accessVersion(id)`.** `operatorAuthPeople` supplies it. An edition with its own people adapter returns a
+  value that changes with every change of that person's role or status, or `null` for nobody. Without it
+  `createAgentDoor` refuses `ownKeys`.
+- **`people.provenNow(request)`, for a seed whose owner can be mailed.** A key outlives the session that makes it, so an
+  open browser alone should not make one. On operator-auth pass
+  `provenNow: request => operatorAuth(env).provenWhereMailReaches!(request)` to `operatorAuthPeople`. It answers yes to
+  an owner who signed in with a mailed link or opened the tool from the Business in the last 10 minutes, and to one no
+  mail reaches. Everybody else is offered a link by mail on the page. A seed with its own sign-in answers from its own
+  recent proof, or leaves this out.
+
+A seed that already issues its own keys can run both. A bearer that starts with `rerk_` is only ever looked up here;
+every other one still goes to the seed's `localCredentials`. Its old keys do not move.
+
+Each key is an agent of its own, `own:<id>`, acting for the owner who made it, with `source:'local'` and
+`clientId:'own-key:<id>'`. Its scopes are narrowed at every call to what `ownKeys` still offers and to the seed's
+`currentScopes`. It is admitted while it is not stopped, its end date is ahead and its maker is an active owner with
+the access they had when they made it. An owner who loses access and gets it back makes a new key. `GET /agents/api/keys`
+reports `active`, `stopped`, `expired`, `access_ended` or `not_offered`. `POST /agents/api/agents/:id/revoke` stops one,
+and a request it left waiting can no longer run. Making a key writes an `agent-door.agent-key.made` audit row.
+
+Signing out does not end a key. Last use is kept to the minute. To take the feature back, remove the option: every key is refused at
+once, and an earlier door refuses them too. The rows can stay.
 
 ## Native subject erasure custody
 

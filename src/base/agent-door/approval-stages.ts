@@ -29,8 +29,9 @@ export function approvalStages(ctx: ToolContext) {
   if (!state || state.next) throw refused('approval_authority_lost')
   const { rt, execution } = state
   const { saved, seq, runner } = execution
-  const target = saved.summary.nativeTarget, version = saved.expected_revision
-  if (!runner || execution.committed || seq === null || !target || version === undefined || !saved.key ||
+  // What the request rests on is unchanged, but the app's revision can have moved on with other work: bind the one in force now.
+  const target = saved.summary.nativeTarget, version = runner?.revision
+  if (!runner || execution.committed || seq === null || !target || saved.expected_revision === undefined || version === undefined || version === null || !saved.key ||
       saved.principal.operationId !== ctx.operationId) throw refused('approval_evidence_changed')
   const guard = {
     sql: `EXISTS(SELECT 1 FROM agent_door_approvals WHERE id=? AND saved=? AND approvals=? AND result IS NULL)

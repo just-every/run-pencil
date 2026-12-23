@@ -14,5 +14,6 @@ export interface OwnerClaimStatusOptions<Env> {
 }
 export const OWNER_CLAIM_STATUS_PATH: '/api/rer/owner-claim-status';
 export const OWNER_CLAIM_DOOR_HEADER: 'rer-owner-claim-door';
+export const IMPORT_SWITCH_HEADER: 'rer-import-switch';
 export function ownerClaimStatusResponse<Env>(request: Request, env: Env, options?: OwnerClaimStatusOptions<Env>): Promise<Response>;
 export function withOwnerClaimStatus<Env, Handler extends { fetch?: (request: never, env: Env, execution: never) => unknown }>(worker: Handler, options?: OwnerClaimStatusOptions<Env>): Handler;

@@ -16,7 +16,27 @@ export interface MailConfig {
   signingKey?: string;
 }
 
+type CloudflareEmailAddress = string | { email: string; name: string };
+
+export interface CloudflareEmailMessage {
+  from: CloudflareEmailAddress;
+  to: CloudflareEmailAddress[];
+  cc?: CloudflareEmailAddress[];
+  bcc?: CloudflareEmailAddress[];
+  replyTo?: CloudflareEmailAddress;
+  subject: string;
+  text?: string;
+  html?: string;
+  headers?: Record<string, string>;
+  attachments?: { filename: string; type: string; content: string; disposition: 'attachment' | 'inline'; contentId?: string }[];
+}
+
+export interface CloudflareEmailBinding {
+  send(message: CloudflareEmailMessage): Promise<{ messageId: string }>;
+}
+
 export interface MailDependencies {
+  EMAIL?: CloudflareEmailBinding;
   fetch?: typeof fetch;
   clock?: () => number;
   timeoutMilliseconds?: number;
@@ -50,7 +70,7 @@ export interface MailMessage {
   customArgs?: Record<string, string>;
   asmGroupId?: number;
   subscriptionTracking?: boolean;
-  /** provider 'messaging' only. */
+  /** What the mail is. 'rer' and 'messaging' act on it (the relay's guide says which is which); other providers ignore it. */
   kind?: 'auth' | 'transactional' | 'bulk';
   /** provider 'messaging' only: an RFC 3339 time. */
   expiresAt?: string;
@@ -75,6 +95,9 @@ export interface MailSender {
 }
 
 export function createMailSender(config: MailConfig, dependencies?: MailDependencies): MailSender;
+/** Sends ordinary test mail to the trusted recipient supplied by the caller. */
+export function sendSenderTest(sender: Pick<MailSender, 'send'>, recipient: string,
+  message: Pick<MailMessage, 'deliveryId' | 'from' | 'replyTo' | 'subject' | 'messageKey'> & { text: string }): Promise<MailSendResult>;
 /** Sends only to ownerEmail, through the relay. */
 export function createOwnerRelaySender(settings: { ownerEmail: string; relayUrl: string; apiKey: string }, dependencies?: MailDependencies): Pick<MailSender, 'send'>;
 

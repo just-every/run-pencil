@@ -80,7 +80,7 @@ The owner can also use the deployment's Cloudflare credentials to request a one-
 rer signin --environment production
 ```
 
-Run it from the checkout that deployed this environment, with its private deployment receipt and the same `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. The command prints a private link once, for the recorded owner only, valid for up to 15 minutes and one use. Open it promptly and keep it out of logs and shared output. An older deployment without owner-sign-in support is refused with upgrade guidance. Other operators continue to use email sign-in.
+Run it from the checkout that deployed this environment, with its private deployment receipt and the same `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. The command prints a private link once, for the recorded owner only, valid for up to 15 minutes and one use. Open it promptly and keep it out of logs and shared output. An older deployment without owner-sign-in support is refused with upgrade guidance. Other operators continue to use email sign-in. In a Pencil linked to a Business, someone signed in this way reads and can pause agents, but [says yes to a request](agents.md#say-yes-without-mail) only after pressing **Open** in the Business or using an emailed link.
 
 After success, unset `SETUP_TOKEN` in your terminal or secret environment. Updates preserve the existing owner and deployed secrets, and do not upload the retired token again. Keep `SESSION_SECRET` stable. An initialized installation refuses another owner claim.
 

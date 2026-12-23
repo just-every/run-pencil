@@ -14,14 +14,14 @@ contract(['PAY-005'], 'a delegated manager compares only linked orders and loses
     const read = async (input = args) => {
       const result = await call(input)
       expect(result.result?.structuredContent?.status).toBe('complete')
-      expect(JSON.stringify(result.result)).not.toMatch(/pi_|re_old|ch_|cs_|old_|outside|PC-|Please pause|unlinked|supportCode|responseId|@/)
+      expect(JSON.stringify(result.result)).not.toMatch(/pi_|re_old|ch_|cs_|old_|outside\d|PC-|Please pause|unlinked|supportCode|responseId|@/)
       for (const { ref } of x.starts) expect(JSON.stringify(result.result)).not.toContain(ref)
       return result.result.structuredContent.providerComparison
     }
     const refused = async (input: object = args, claims = {}) => {
       const res = await call(input, claims)
       expect(res.result?.structuredContent).toBeUndefined()
-      expect(JSON.stringify(res)).not.toMatch(/recordedNetCents|netCents|pi_old|outside|providerCents/)
+      expect(JSON.stringify(res)).not.toMatch(/recordedNetCents|netCents|pi_old|outside\d|providerCents/)
     }
     const tools = (await door.mcp('tools/list')).result.tools
     expect(tools.find((t: { name: string }) => t.name === tool).inputSchema.properties.compare).toBeDefined()

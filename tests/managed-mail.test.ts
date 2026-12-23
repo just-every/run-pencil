@@ -47,8 +47,8 @@ contract(['OPER-003', 'NOTIFY-002', 'NOTIFY-003', 'NOTIFY-004', 'BASE-SECRET-001
       authorization: `Bearer ${bindings.MAIL_API_KEY}`, 'content-type': 'application/json',
     })
     const message = JSON.parse(sent.body)
-    expect(Object.keys(message).sort()).toEqual(['html', 'subject', 'text', 'to'])
-    expect(message).toMatchObject({ to: bindings.SEED_ADMIN_EMAIL, subject: expect.any(String),
+    expect(Object.keys(message).sort()).toEqual(['html', 'kind', 'subject', 'text', 'to'])
+    expect(message).toMatchObject({ kind: 'auth', to: bindings.SEED_ADMIN_EMAIL, subject: expect.any(String),
       text: expect.stringContaining('/auth/confirm?token='), html: expect.any(String) })
     expect(sent.body).not.toContain(bindings.MAIL_API_KEY)
 

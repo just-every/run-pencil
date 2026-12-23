@@ -1,6 +1,7 @@
 import { randomUUID, webcrypto } from 'node:crypto'
 import { expect } from 'vitest'
 import { contract } from '../src/test/contract'
+import { openFromBusiness } from './helpers/business-open.mjs'
 import { emittedWorker } from './helpers/emitted-worker.mjs'
 import { createProtocol, errorCode } from '../src/base/agent-door/conformance/protocol.mjs'
 import { accessToken, autonomousPolicy, heldPolicy, seconds, signJws } from '../src/base/agent-door/conformance/crypto.mjs'
@@ -68,6 +69,7 @@ contract('PROG-004', 'one consented follow-up follows external policy from reque
       jti: randomUUID(), iat, exp: iat + 300, rev: 1, values: {}, logo: null, team: null,
     }) })
     await door.adopt(autonomousPolicy())
+    door.person.cookie = await openFromBusiness({ database: name => runtime.getD1Database(name), origin, fetch, signer: door.signer, ownerId: sub })
     const { path, flowId, slug, steps } = await scoreForm(api, { editable: true })
     // Private history in the same workspace must not break discovery of live work.
     const input = { definition: simpleJson, csv: simpleCsv }

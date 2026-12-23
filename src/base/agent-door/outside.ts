@@ -1,5 +1,4 @@
-// Base's own module once the pinned rer carries it (modules/agent-door/outside.ts). Until then this is the same file.
-import type { JsonSchemaObject, ToolContext, ToolDefinition } from '../base/agent-door/types.ts'
+import type { JsonSchemaObject, ToolContext, ToolDefinition } from './types.ts'
 
 /** What people outside the company did in this tool, by ids and times alone. The company's starter reads it every few minutes and
  * wakes the agent for what waits. The contract, with what counts and what does not, is "People outside" in ADOPTING.md. */

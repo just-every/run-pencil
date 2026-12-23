@@ -13,7 +13,7 @@ import { confirmationLine, describeConfirmation, proposedMessages, respondentMes
 import type { NotificationMode } from '../core/features/notifications/repository'
 import { orderTools } from './order-tools'
 import { signUpTools } from './sign-up-tools'
-import { outsideTool } from './outside'
+import { outsideTool } from '../base/agent-door/index.ts'
 import { queueTools } from './queue-tools'
 import { resumeTools } from './resume-tools'
 import { followUpTools } from './follow-up-tools'
@@ -183,7 +183,7 @@ async function heldWithout(line: string, ctx: ToolContext) {
 }
 const opensAt = 'Opens to anyone at ', mailLine = 'New answers: ', unpaidLine = 'Unpaid orders send no email. '
 
-export function flowTools(services: PencilServices, resolve: ResolveFlowOperator, readTexts?: ReadTexts): ToolDefinition[] {
+export function flowTools(services: PencilServices, resolve: ResolveFlowOperator, readTexts?: ReadTexts, importSetting?: string): ToolDefinition[] {
   const context = async (ctx: ToolContext) => {
     const person = await operator(resolve, ctx.person.id)
     const flows = services.flows.asAgent({ agent: ctx.actor.agent, for: ctx.actor.for, approvers: ctx.approvers })
@@ -202,6 +202,8 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
     outputSchema?: JsonSchema; classes?: ClassId[]; classification?: (args: Args, ctx: ToolContext, completed?: boolean) => Promise<ClassAndFacts[]>
     details?: (args: Args, ctx: ToolContext) => Promise<string[]>
     revision?: 'draft' | 'lifecycle' | 'published' | 'answerMail'; creates?: boolean
+    /** The yes stores no answer: the approved call is read anew each time. */
+    acknowledges?: true
     run: (args: Args, flows: NativeFlows, person: Operator, ctx: ToolContext) => Promise<unknown>
   }
   // Published reports do not depend on the draft graph or its contents.
@@ -210,7 +212,7 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
     name: `pencil.flows.${spec.verb}`, title: spec.title, description: spec.description,
     scope: spec.scope ?? (spec.readOnly ? 'pencil.flows.read' : 'pencil.flows.write'), readOnly: Boolean(spec.readOnly),
     inputSchema: spec.inputSchema, outputSchema: spec.outputSchema ?? resultObject,
-    classes: spec.classes ?? ['standard'], clauses: spec.clauses, untrusted: true,
+    classes: spec.classes ?? ['standard'], clauses: spec.clauses, untrusted: true, ...(spec.acknowledges && { acknowledges: true }),
     classify: async (args, ctx, completed) => {
       await operator(resolve, ctx.person.id)
       if (!publishedRead(spec) && 'flowId' in (spec.inputSchema.properties ?? {}) && typeof args.flowId === 'string') {
@@ -328,7 +330,7 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
         return services.reporting.paymentOutcomes(person.workspaceId, String(args.flowId), String(args.revisionId))
       } }),
     make({ verb: 'payment_attempt', title: 'Check one incoming payment by support code', readOnly: true,
-      scope: attemptScope, classes: ['sensitive'], clauses: ['PAY-001', 'PAY-005'],
+      scope: attemptScope, classes: ['sensitive'], clauses: ['PAY-001', 'PAY-005'], acknowledges: true,
       description: 'Current owner delegation with pencil.orders.read. Use only the buyer’s exact payment support code from their own receipt or verified return. Never request links. One attempt only. Test mode is simulated. USD cents, null means unknown. A quote is not a charge. Unavailable proves nothing. For unresolved or conflicting evidence hold for reconciliation. Never ask for another payment or infer identity or permission to contact. No provider call, refund, billing or payment action.',
       inputSchema: object({ supportCode: { type: 'string', pattern: supportCodePattern.source } }), outputSchema: attemptOutcome,
       classification: async (_args, ctx) => {
@@ -337,16 +339,16 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
       },
       run: (args, _flows, person, ctx) =>
         services.payments.support(person.workspaceId, person.id, String(args.supportCode), paymentAccess(ctx)) }),
-    make({ ...periodRead, classes: ['sensitive'],
+    make({ ...periodRead, classes: ['sensitive'], acknowledges: true,
       run: (args, _flows, person, ctx) => readPeriodForAgent(services, person.workspaceId, args as Parameters<typeof readPeriodForAgent>[2], ctx) }),
-    make({ ...contextRead, classes: ['sensitive'],
+    make({ ...contextRead, classes: ['sensitive'], acknowledges: true,
       run: (args, _flows, person, ctx) => readContext(services, person.workspaceId, args as ContextQuery, ctx) }),
     make({ ...audienceRead, run: (args, _flows, person, ctx) => audience(services, person.workspaceId, args, ctx) }),
     make({ ...stopWrite, run: (args, _flows, person, ctx) => stopEmail(services, person.workspaceId, args, ctx) }),
     ...signUpTools(services, ctx => operator(resolve, ctx.person.id), native),
     outsideTool('pencil', ['LEDG-001', 'PAY-001'], async (query, ctx) => services.outside((await operator(resolve, ctx.person.id)).workspaceId, query)),
     ...orderTools(services, ctx => operator(resolve, ctx.person.id)),
-    ...importTools(ctx => operator(resolve, ctx.person.id), native),
+    ...importTools(ctx => operator(resolve, ctx.person.id), native, importSetting),
     ...queueTools(ctx => operator(resolve, ctx.person.id), native),
     ...resumeTools(services, ctx => operator(resolve, ctx.person.id), native),
     ...followUpTools(services, ctx => operator(resolve, ctx.person.id), native),
