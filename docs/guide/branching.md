@@ -11,7 +11,7 @@ Every question has two things that decide where a respondent goes next:
 
 If an answer matches no rule, the person goes to the default. A flow with no rules at all is simply a straight line of default screens.
 
-A rule belongs to one question and looks only at that question's own answer. Pencil has no calculations, no combining of several answers in one rule and no answer piping into later wording.
+A rule belongs to one question and by itself looks only at that question's own answer. To look at several answers at once, choose **Match several conditions** on the rule and join earlier answers with **All conditions (AND)** or any of them. Totals and other values worked out from answers, and earlier answers repeated in later wording, are described under [Calculations](build-a-form.md#calculations).
 
 ## Add a rule
 
@@ -27,7 +27,7 @@ Changing a question's type clears its rules, because a rule written for one type
 
 ## What you can match
 
-Only some question types can have rules. Short text, long text and email answers are free text, so they cannot.
+A rule on one of these question types compares the answer directly. On every other type, such as short text, long text and email, **Add rule** starts with conditions, for example whether the question **is answered** or **is blank**.
 
 | Question type | What a rule can ask |
 |---|---|
