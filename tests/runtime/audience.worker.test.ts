@@ -81,6 +81,13 @@ contract('AUD-006','contact editing and explicit CSV updates keep snapshot addre
   const contact=await f.services.distribution.contacts.save(f.scope.workspaceId,{name:'Original',email:'snapshot@send.test'})
   const launch=await f.services.distribution.launches.launch({...f.flow,operatorId:f.operatorId,contactIds:[contact.id],commandKey:'snapshot-send-command'})
   await f.call(`${contacts}/${contact.id}`,'PUT',{name:'Edited',email:'edited@send.test'})
+  // Somebody who asked for no more mail keeps that on the address they asked from, whatever address the team gives them next.
+  const moved=await f.services.distribution.contacts.save(f.scope.workspaceId,{name:'Moved',email:'before@send.test'})
+  await f.services.distribution.contacts.consent({...f.scope,contactId:moved.id,actor:f.operatorId,source:'Asked by phone',renewed:false})
+  expect((await f.call(`${contacts}/${moved.id}`,'PUT',{name:'Moved',email:'after@send.test'})).status).toBe(200)
+  const stops=await (await f.call(contacts+'?q=@send.test')).json() as Array<{email:string;optedOutAt:string|null}>
+  expect(stops.filter(c=>c.optedOutAt).map(c=>c.email).sort()).toEqual(['after@send.test','before@send.test'])
+  expect((await f.call(contacts,'POST',{name:'Again',email:'Before@send.test'})).status).toBe(409)
   await f.call(contacts+'/import','POST',{csv:'name,email,team\nImported,EDITED@send.test,green',commit:true,updateMatches:true})
   const p=await env.DB.prepare('SELECT id FROM invitation_participants WHERE launch_id=?').bind(launch.id).first<{id:string}>()
   const invitation=await env.DB.prepare("SELECT id FROM mail_deliveries WHERE participant_id=? AND kind='invitation'").bind(p!.id).first<{id:string}>()

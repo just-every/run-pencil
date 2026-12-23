@@ -63,7 +63,7 @@ Every invitation and every reminder has an opt-out link. It opens a page titled 
 
 You can also record this yourself, for example when someone replies and asks to stop. Beside a contact in **Audience**:
 
-- **Record opt-out** stops all flow mail to that person. They show as opted out and cannot be selected.
+- **Record opt-out** stops all flow mail to that person. They show as opted out and cannot be selected. If you later change their address, the earlier one stays in **Audience** as **Asked for no more email**, so no list or invitation reaches it either. Erase that entry too if you erase the person.
 - **Record renewed consent** is for someone who has explicitly agreed to hear from you again. Pencil asks where they agreed, and records that source with who recorded it and when. Messages that were cancelled stay cancelled. If they already had an invitation for the current revision, queueing them again sends nothing: publish the flow again and queue them for the new revision.
 - **Erase contact and responses** removes the person, revokes their invitation links and erases the identified responses they gave. Pencil first names the contact, fields, consent history, identified responses and answers, local mail copies and invitation links it removes. After confirmation the count-only completion receipt shows elapsed time and affected counts. Delivery facts and audit references remain anonymised. The erased contact no longer matches any segment. It also erases their opt-out record. If you save the same address again later, Pencil treats it as a new recipient who has not opted out.
 
