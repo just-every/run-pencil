@@ -1,10 +1,11 @@
 import { sha256 } from '../../../base/import-kit/src/provenance/identity'
-import type { ImportForm, ImportStep, QuestionType, ReportItem } from './model'
+import { forbiddenColumn, type ImportForm, type ImportStep, type QuestionType, type ReportItem } from './model'
 import { forbiddenSource, sourceNames } from './source-privacy'
 import { ValidationError } from '../../shared/errors'
 import { mapQuestionGroup } from './typeform-groups'
 import { mapTypeformSettings } from './typeform-meta'
 import { hiddenSettingsIssue, type HiddenField } from '../../shared/hiddenFields'
+export const networkQuestion = 'Its name reads as a network or IP address, which is never imported. If it asks something else, give it another title in the files, the same in both.'
 export const stableId = (scope: string, id: string) => `i_${sha256(scope + ':' + id).slice(0, 28)}`
 export function object(value: unknown): Record<string, any> { return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, any> : {} }
 export function mapFields(definition: Record<string, any>, scope: string, forbidden: Set<string>, kept: readonly string[] = []): ImportForm {
@@ -23,7 +24,9 @@ export function mapFields(definition: Record<string, any>, scope: string, forbid
     const type = String(field.type ?? kind ?? 'unknown'), sourceId = String(field.ref ?? field.id ?? '')
     const item: ReportItem = { location, label: String(field.title ?? '(untitled)'), sourceType: type, state: 'imported', change: '', reason: '' }
     report.push(item)
-    if (!kind && sourceNames(field).some(name => forbiddenSource(name, forbidden))) { item.label = 'Private source field'; item.state = 'unsupported'; item.change = 'Field and answers omitted'; item.reason = 'Hidden and network/IP source identities cannot be imported, including through their display titles.'; return }
+    if (!kind && type === 'hidden') { item.label = 'Private source field'; item.state = 'unsupported'; item.change = 'Field and answers omitted'; item.reason = 'Hidden source values cannot be imported from a field.'; return }
+    // A question people saw is named, so nobody believes its answers came along.
+    if (!kind && sourceNames(field).some(name => forbiddenSource(name, forbidden))) { item.state = 'unsupported'; item.change = 'Question and answers left out'; item.reason = sourceNames(field).some(forbiddenColumn) ? networkQuestion : 'A hidden field has the same name, so their answers cannot be told apart. To keep this question, name that hidden field in keepHidden, or give the question another title in the definition and in the CSV heading.'; return }
     if (!sourceId || identities.has(sourceId)) { item.state = 'unsupported'; item.reason = 'Missing or duplicated field reference; no identity was guessed.'; return }
     identities.add(sourceId)
     if (!kind && (['group', 'inline_group'].includes(type) || type === 'contact_info' && Array.isArray(properties.fields))) {

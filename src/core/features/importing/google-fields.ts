@@ -1,10 +1,11 @@
 import { ValidationError } from '../../shared/errors'
-import { object, stableId } from './fields'
+import { networkQuestion, object, stableId } from './fields'
 import { forbiddenColumn, type GoogleQuestion, type ImportForm, type ImportStep, type QuestionType } from './model'
 import { validateGoogleDefinition } from './google-validation'
 import { googleLogic, type GoogleSection, type GoogleNavigation } from './google-logic'
 export { googleIdentity } from './model'
-export const googleOmission = (title: string) => /(?:^(?:score|total score|quiz score|feedback|correct answers?|answer key)(?:\b|\s*\[)|\[(?:score|feedback|correct answers?|answer key)\]$)/i.test(title.trim()) || /(?:file upload|uploaded files?)/i.test(title)
+/** The columns Google adds for a quiz carry these names alone. A longer title such as "Feedback on the teacher" is a question. */
+export const googleOmission = (title: string) => /(?:^(?:score|total score|quiz score|feedback|correct answers?|answer key)(?:\s*\[.*\])?$|\[(?:score|feedback|correct answers?|answer key)\]$)/i.test(title.trim()) || /(?:file upload|uploaded files?)/i.test(title)
 export function googleStep(scope: string, sourceId: string, title: string, type: QuestionType = 'short_text', selected?: GoogleQuestion): ImportStep {
   const step: ImportStep = { id: stableId(scope,JSON.stringify(['question',sourceId])), sourceId, sourceType: 'Google question', kind:'question', questionType: selected?.type ?? type, prompt:title, helperText:null, required:false, settings:{}, choices:[], next:null }
   if (selected) {
@@ -44,7 +45,7 @@ export function mapGoogleFields(definition: Record<string, any>, scope: string, 
     if (typeof id!=='string' || !id || used.has(id) || qKinds.length!==1) throw new ValidationError('Google questions require unique questionId values and exactly one question kind.')
     used.add(id)
     const qKind=qKinds[0], privateField=forbiddenColumn(id)||forbiddenColumn(title)
-    if (privateField) { forbidden.add(id.toLowerCase()); forbidden.add(title.toLowerCase()); section.entries.push(null); report(location,'Private source field',qKind,'unsupported','Field and answers omitted','Hidden and network/IP source identities cannot be imported.'); continue }
+    if (privateField) { forbidden.add(id.toLowerCase()); forbidden.add(title.toLowerCase()); section.entries.push(null); report(location,title,qKind,'unsupported','Question and answers left out',networkQuestion); continue }
     if (qKind==='fileUploadQuestion') { hardNames.add(title); hardNames.add(id) }
     const selected=overrides.find(s=>s.sourceId===id)
     let type:QuestionType|undefined
