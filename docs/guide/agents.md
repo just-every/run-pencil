@@ -125,6 +125,7 @@ Use `pencil.flows.set_messages({ flowId, expectedVersion, expected_revision, tex
 
 - **A full form.** `text.limitMessage` is what people read once `targetCompletedResponses` closed the form. Say that the course is full and where the waiting list is. `text.closedMessage` is for a form a person or a deadline closed. `text` also takes the button labels. To change these words on a form that is already full, set both and publish with a `deadlineAt` that has passed: the page shows the new closed message and no place is sold.
 - **A confirmation email.** `confirmation: { emailStepId, subject, message }` sends one email after a completed answer, or after payment on a payment form, to the address given in that email question. `confirmation: null` turns it off. An answer copy stays the owner’s own choice in the builder. Somebody who asked you to stop email gets none, even after paying, so let the last page itself say what the person needs: date, time and place. Pencil ends each of these emails with the sentence that replies are not monitored. Say in `message` how people reach you, for example to give a place back.
+- **A web address.** Written in full, with `https://`, it can be tapped in a help text, on the last page and on the closed page.
 - **Nothing goes out before publish.** The approval of a publication shows the words of the confirmation email and of a full or closed page. When `deadlineAt` has passed, it says that the form stays shut.
 
 ### Keep the number of places when you publish again
