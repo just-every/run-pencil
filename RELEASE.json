@@ -1,18 +1,60 @@
 {
-  "version": "0.7.40",
-  "previousVersion": "0.7.39",
-  "date": "2026-12-22",
+  "version": "0.7.41",
+  "previousVersion": "0.7.40",
+  "date": "2026-12-23",
   "contractChanges": {
+    "PAY-001": {
+      "change": "changed",
+      "summary": "A payment that takes the last place ends the other open checkouts, and a buyer whose card was refused or who left the payment page is told how to pay while there is a place.",
+      "was": "An open checkout stayed open after the last place was paid, and the return link after a refused card or a left page did not lead back to paying.",
+      "now": "Pencil asks Stripe to end the other unpaid sessions of that publication, also one being made at that moment. After a refused card the return link offers the same open checkout; after a left page it says how to pay after all. Neither is offered once the last place is taken. An agent with the new sensitive grant can read each sign-up with its recorded payment, and a period read can cover all published versions of a form."
+    },
+    "LEDG-001": {
+      "change": "changed",
+      "summary": "One read tells whoever starts the agent that people outside signed up, paid or stopped mail.",
+      "was": "Nothing told an agent between its planned sessions that somebody had signed up or paid.",
+      "now": "pencil.outside.list gives the id, the kind, the time and the read that opens each event since a time, and says which wait for the company. It carries no name, address or answer."
+    },
     "RESP-005": {
       "change": "changed",
-      "summary": "A public link is called anonymous only when nothing on the form says who answered.",
-      "was": "Every public link in anonymous mode read “Your response is anonymous”, whatever the form asked, and the folded text spoke of refunds and invitations on every form.",
-      "now": "A public link whose form asks for identifying details, takes payment or declares a plain hidden field says who sees the answers instead, and payment and invitation facts appear only where they apply."
+      "summary": "The privacy note also says that an agent may read a sign-up as a whole.",
+      "was": "It said that a company agent may read written answers.",
+      "now": "On a form that asks for an email address it also says that an agent may read the answers, payment state and typed address together, to arrange what the person signed up for."
+    },
+    "RESP-018": {
+      "change": "changed",
+      "summary": "An agent’s results read counts the submissions that wait for review.",
+      "was": "Only a signed-in person saw that submissions were waiting.",
+      "now": "The results read gives their number and nothing else about them. Only a person can release or delete them."
+    },
+    "FLOW-008": {
+      "change": "changed",
+      "summary": "The agent door names the public address of every published form.",
+      "was": "An agent had to put the address together itself.",
+      "now": "Publishing, listing and reading a form return its public address, or null for a draft or an archived form."
+    },
+    "IMPORT-006": {
+      "change": "changed",
+      "summary": "A Jotform form and its submissions can be moved in through the agent door.",
+      "was": "Jotform could not be imported.",
+      "now": "Jotform’s form, questions and submissions answers go through the same review, import and undo as the other sources. Uploads, signatures, payments, matrices, widgets, conditions and calculations are named as left behind. There is no choice for it on the import page yet."
     }
   },
+  "proseChanges": [
+    {
+      "document": "README.md",
+      "section": "Company agents",
+      "date": "2026-12-23",
+      "change": "changed",
+      "summary": "An agent can read who signed up through a form, and one period read can cover a whole form.",
+      "was": "No read listed the people who signed up, and a period read covered one publication.",
+      "now": "With the separate sensitive pencil.signups.read grant an agent reads each sign-up with its answers, address and recorded payment. A period read without revisionId covers every published version of the form.",
+      "ownerAction": "Give pencil.signups.read only to the agent that carries sign-ups to your other tools."
+    }
+  ],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "publicReleaseNotes": "A form no longer tells the person filling it in something untrue about who they are. Forms that are already published change by themselves when you update: nothing needs publishing again.\n\nWhat people now read on a public link: when a form asks for an email address, name, phone number, postal or web address, contact details or an account or reference number, the first line says who sees it, for example “The team at Acme can see your answers, including any email address you give.”, and no longer says anonymous. A payment form says that the details given to Stripe identify the person. A form with a plain-purpose hidden field says that values in the link may be kept. “Your response is anonymous.” stays where nothing asked says who answered. Invitations, identified links and verified access read as before.\n\nUnder “How your answers are used”, refunds, payment and test mode appear only on a payment form, and invitation and reminder facts only for an invited person. That a company agent can read written answers stays.\n\nAlso: the edit page of an invited response no longer calls it anonymous; a form no longer offers a public-link visitor a confirmation at an invitation address they do not have; and Results says “Not linked to a contact” where it said “Anonymous response”.\n\nLimits: email, phone, full name, address and website questions always count, on every path. Short text, long text and number questions count by the English words in their prompt, helper text or page heading, and a choice list only when it asks for the person’s own name. The test leans towards leaving “anonymous” out, so a question about, say, an email newsletter also removes it. A request for details made only on the welcome screen, or in another language, is not noticed. The note promises no reply and gives no purpose: write that in the question’s helper text or the welcome screen (agents: helperText).",
-  "agentUpdateInstructions": "Switch the Worker and client together on the same stores. No migration, no new scope and no agent tool change. Then read the first screen of each open form. To say what the details are for, add helper text and publish. For undo, restore the v0.7.39 Worker and client on the same stores. Nothing else needs to run, and forms read as they did before, including “anonymous” where that is not true."
+  "publicReleaseNotes": "A form that takes payments and sign-ups now keeps its buyers, its confirmations and every request to stop, and an agent can read a whole month at once.\n\nPaying for the last place: when a payment takes the last place on a form, Pencil asks Stripe to end the other unpaid checkouts for it, so nobody pays for a place that is gone. Those buyers read that the form is closed and that no payment was taken through it. A buyer whose card was refused gets a way back to the same checkout, which can be paid only once. A buyer who left Stripe’s page reads that no payment is recorded and how to pay after all. Neither is offered once the last place is taken.\n\nConfirmation emails now leave through the mail relay of Managed hosting. An agent can write a form’s confirmation email and its closed and full messages with `set_messages`, and `answer_mail` counts the confirmations that left, failed or are unknown. Whoever approves a publication sees which confirmation goes out, and that unpaid orders send no email.\n\nA request for no more email is always kept, also from somebody Pencil never wrote to. An agent can pass on one exact address with `stop_email`. A later import or invitation leaves that person alone.\n\nFor agents: `payment_period` without a `revisionId` covers every published version of a form in one day or month. `sign_ups` lists who signed up, with their answers, address and payment, under the new sensitive grant `pencil.signups.read`; no agent has it until you give it. `results` says how many submissions wait for a person. `publish`, `list` and `read` give the form’s public address. An agent can also bring in a Jotform form with its answers.\n\nSooner than the next planned session: `pencil.outside.list` tells a program that starts your agent that somebody signed up, paid by card or used the link that stops your mail. It gives ids and times and which of them wait for your company, never a name, an address or an answer. The agent opens the person with its own read. It uses the scope `events:read`.\n\nAlso: the Inbox shows whether a submission is paid; the Payments page shows when each form was sent in and opens it; an export says when it leaves out answers to other published versions; the date on a form card is called its last change; a closed page says “form”; Google Forms’ own CSV file is read; a Typeform with a payment question keeps its paths; and erasing a person also removes the words an agent searched for them with.\n\nLimits: up to 20 other checkouts are ended at once, and the rest run out by themselves or are ended when Stripe repeats the notice. Two people who pay in the same seconds can both pay for the last place: both payments stay visible, so refund one. A free answer that takes the last place, or a link that reaches its own limit, does not end open checkouts. Publishing again starts the count of places again. A confirmation whose outcome is unknown is never sent twice, and one that did not leave before this update is not sent afterwards. Somebody who asked for no more email gets no confirmation from Pencil either. Pencil does not tell you about a refused card. Erasing a person also removes their request to stop, so keep that request in your own list. An agent’s search for a full name stored in separate parts is not matched when that person is erased. `pencil.outside.list` leaves out forms that ask for no email address, test payments, subscription renewals and stops by text message, and a sign-up that Pencil held as suspicious appears only while its first sending still falls in the time asked about. The Jotform import was checked with made-up files, not a real Jotform account; it leaves uploads, signatures, payments and conditions behind and says so.",
+  "agentUpdateInstructions": "Switch the Worker and client together on the same stores. No migration. Before you update, read the confirmation email of each published form once more, because on Managed hosting it now really goes out. Requests held before the update still run once approved. Afterwards check a fresh MCP tools/list and give pencil.signups.read only to the agent that carries sign-ups to other tools. pencil.outside.list needs events:read. For undo, stop agents, decide or reject every waiting request, finish or undo a running Jotform import, finish due erasures and take pencil.signups.read back. Then restore the v0.7.40 Worker and client on the same stores. Payments, answers, ended checkouts and recorded stops stay. OPERATIONS.md has the steps."
 }

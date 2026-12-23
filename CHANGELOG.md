@@ -1,5 +1,27 @@
 # Release notes
 
+## 0.7.41 — 2026-12-23
+
+A form that takes payments and sign-ups now keeps its buyers, its confirmations and every request to stop, and an agent can read a whole month at once.
+
+Paying for the last place: when a payment takes the last place on a form, Pencil asks Stripe to end the other unpaid checkouts for it, so nobody pays for a place that is gone. Those buyers read that the form is closed and that no payment was taken through it. A buyer whose card was refused gets a way back to the same checkout, which can be paid only once. A buyer who left Stripe’s page reads that no payment is recorded and how to pay after all. Neither is offered once the last place is taken.
+
+Confirmation emails now leave through the mail relay of Managed hosting. An agent can write a form’s confirmation email and its closed and full messages with `set_messages`, and `answer_mail` counts the confirmations that left, failed or are unknown. Whoever approves a publication sees which confirmation goes out, and that unpaid orders send no email.
+
+A request for no more email is always kept, also from somebody Pencil never wrote to. An agent can pass on one exact address with `stop_email`. A later import or invitation leaves that person alone.
+
+For agents: `payment_period` without a `revisionId` covers every published version of a form in one day or month. `sign_ups` lists who signed up, with their answers, address and payment, under the new sensitive grant `pencil.signups.read`; no agent has it until you give it. `results` says how many submissions wait for a person. `publish`, `list` and `read` give the form’s public address. An agent can also bring in a Jotform form with its answers.
+
+Sooner than the next planned session: `pencil.outside.list` tells a program that starts your agent that somebody signed up, paid by card or used the link that stops your mail. It gives ids and times and which of them wait for your company, never a name, an address or an answer. The agent opens the person with its own read. It uses the scope `events:read`.
+
+Also: the Inbox shows whether a submission is paid; the Payments page shows when each form was sent in and opens it; an export says when it leaves out answers to other published versions; the date on a form card is called its last change; a closed page says “form”; Google Forms’ own CSV file is read; a Typeform with a payment question keeps its paths; and erasing a person also removes the words an agent searched for them with.
+
+Limits: up to 20 other checkouts are ended at once, and the rest run out by themselves or are ended when Stripe repeats the notice. Two people who pay in the same seconds can both pay for the last place: both payments stay visible, so refund one. A free answer that takes the last place, or a link that reaches its own limit, does not end open checkouts. Publishing again starts the count of places again. A confirmation whose outcome is unknown is never sent twice, and one that did not leave before this update is not sent afterwards. Somebody who asked for no more email gets no confirmation from Pencil either. Pencil does not tell you about a refused card. Erasing a person also removes their request to stop, so keep that request in your own list. An agent’s search for a full name stored in separate parts is not matched when that person is erased. `pencil.outside.list` leaves out forms that ask for no email address, test payments, subscription renewals and stops by text message, and a sign-up that Pencil held as suspicious appears only while its first sending still falls in the time asked about. The Jotform import was checked with made-up files, not a real Jotform account; it leaves uploads, signatures, payments and conditions behind and says so.
+
+Switch the Worker and client together on the same stores. No migration. Before you update, read the confirmation email of each published form once more, because on Managed hosting it now really goes out. Afterwards give `pencil.signups.read` only to the agent that carries sign-ups to your other tools.
+
+For undo, stop agents, decide or reject every waiting request, finish or undo a running Jotform import, finish due erasures and take `pencil.signups.read` back. Then restore the v0.7.40 Worker and client on the same stores. Payments, answers, ended checkouts and recorded stops stay. See [the steps](OPERATIONS.md#undo-to-v0740).
+
 ## 0.7.40 — 2026-12-22
 
 A form no longer tells the person filling it in something untrue about who they are. Forms that are already published change by themselves when you update: nothing needs publishing again.

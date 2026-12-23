@@ -395,7 +395,7 @@ Audit keeps the order ID and dollar amount without the address. A held request a
 
 ## Carry sign-ups to your other tools
 
-A course form, an event form or a waiting list is only the start: the same people belong in a calendar, a sales record or a bill. One read returns them, so the agent never has to open one request per person. It needs the current owner and the separate sensitive `pencil.signups.read`, which no earlier grant includes. The tool starts after v0.7.40.
+A course form, an event form or a waiting list is only the start: the same people belong in a calendar, a sales record or a bill. One read returns them, so the agent never has to open one request per person. It needs the current owner and the separate sensitive `pencil.signups.read`, which no earlier grant includes. The tool is there from v0.7.41.
 
 ```js
 let after, first, people = []
@@ -420,7 +420,7 @@ Use an address only for what the person signed up for. A yes to a consent questi
 
 ## Wake your agent when somebody signs up
 
-`pencil.outside.list` with `{ since }` says what people outside your company did since then, oldest first. The program that starts your company's agent reads it every few minutes, so nobody waits for the next planned session. It needs the current owner and `events:read`.
+`pencil.outside.list` with `{ since }` says what people outside your company did since then, oldest first. A program that starts your company's agent can read it every few minutes, so nobody waits for the next planned session. The tool is there from v0.7.41. It needs the current owner and `events:read`.
 
 | `kind` | What happened | `waits` |
 | --- | --- | --- |
@@ -430,7 +430,7 @@ Use an address only for what the person signed up for. A yes to a consent questi
 
 `waits` is true when somebody in your company has to act. `open` is the read that shows the person, ready to call, and needs its own access. While `more` is true, read again with `since` set to the last `at`.
 
-Anonymous answers, marked tests, test-mode payments, imports and your own team's tries stay out. So does a sign-up that Pencil holds as suspicious, until a person [releases it](results.md#review-suspicious-submissions).
+Anonymous answers, marked tests, test-mode payments, imports and your own team's tries stay out. So does a sign-up that Pencil holds as suspicious, until a person [releases it](results.md#review-suspicious-submissions). It then appears only if it was also sent in after `since`, so read a day back and skip the ids you already know.
 
 ## Act on a message sent through a form
 
