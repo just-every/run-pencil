@@ -24,7 +24,7 @@ import { forbiddenSource, forbiddenSources } from './source-privacy'
 import { googleSource } from './google-source'
 import { googleTime } from './google-time'
 import { googleIdentity } from './google-fields'
-import { otherChoiceId } from './choice-response'
+import { importedOtherText, otherChoiceId } from './choice-response'
 import { importedStructure, responseId, typeformResponseColumn, typeformScope, type EarlierImport } from './typeform-history'
 import { canonicalHash } from '../../../base/import-kit/src/provenance/canonical-hash'
 export function prepareImport(input: ImportInput, workspaceId: string, hashPayload = canonicalHash, history: { earlier?: EarlierImport[]; erased?: Set<string>; attempt?: number } = {}) {
@@ -134,6 +134,8 @@ export function prepareImport(input: ImportInput, workspaceId: string, hashPaylo
   }
   const time = googleParsed ? googleTime(input.csv, columns, input.google ?? {}, googleParsed.review) : undefined
   if (googleParsed) form.report.push({ location: '/google/interpretation', label: 'Google response interpretation', sourceType: 'operator settings', state: 'changed', change: `${googleParsed.review.dateOrder ?? 'Date order required'} · ${googleParsed.review.timeZone ?? 'Sheet time zone required'}`, reason: 'Sheet timestamps use this explicit zone and reviewed date order. Ambiguous and nonexistent local times are refused. Checkbox answers require unambiguous whole option labels.' })
+  // Without a column of its own, an Other text and a renamed option look the same.
+  const writeIns = new Map(form.steps.filter(step => otherChoiceId(step) && !columns.some(c => c.target === step.id && c.choice)).map(step => [step, 0]))
   const signupPreview: ParsedResponse[] = []
   const requiredEmail = signup ? form.steps.find(step => step.questionType === 'email') : undefined
   for (const response of mapResponses(newRows(), headers, form, columns, errors, forbiddenColumns, time ? { time, dateOrder: googleParsed!.review.dateOrder } : undefined, form.settings?.hiddenFields)) {
@@ -149,7 +151,9 @@ export function prepareImport(input: ImportInput, workspaceId: string, hashPaylo
     if (signup && signupPreview.length < 2) signupPreview.push(response)
     responses.add(response)
     for (const step of Object.keys(response.answers)) answered[step] = (answered[step] ?? 0) + 1
+    for (const step of writeIns.keys()) if (importedOtherText(response.answers[step.id])) writeIns.set(step, writeIns.get(step)! + 1)
   }
+  for (const [step, count] of writeIns) if (count) form.report.push({ location: `/responses/other/${step.id}`, label: step.prompt, sourceType: 'CSV rows', state: 'changed', change: `Answers kept as Other text: ${count}`, reason: 'They match no option in the definition. If the old form renamed an option, write the definition’s label in those rows before importing, or they count as Other.' })
   if (signup && !responses.length && !errors.length) throw new ValidationError('Include at least one signup after the CSV headings.')
   if (unfinished) form.report.push({ location: '/responses/unfinished', label: 'Unfinished answers', sourceType: 'CSV rows', state: 'unsupported', change: `${unfinished} left out`, reason: 'These people had not sent the form when it was exported. Keep the old form open until they finish, then import a later export.' })
   if (alreadyHere) form.report.push({ location: '/responses/already-here', label: 'Answers already here', sourceType: 'CSV rows', state: 'changed', change: `${alreadyHere} not imported again`, reason: 'Their response IDs match answers imported earlier, including any erased since.' })
