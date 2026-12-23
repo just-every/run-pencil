@@ -4,7 +4,7 @@ import { contract } from '../src/test/contract'
 import { seconds } from '../src/base/agent-door/conformance/crypto.mjs'
 import { signedWorker } from './helpers/signed-worker'
 import { workshop } from './helpers/checkout'
-import { orderForm, placeOrders } from './agent-door/order-fixture.mjs'
+import { orderForm, payOrder, placeOrders } from './agent-door/order-fixture.mjs'
 import stripe from './agent-door/stripe-network.mjs'
 
 contract(['PAY-001', 'RESP-009'], 'the paid last place ends the other open checkouts, and one already paid still counts', async () => {
@@ -120,5 +120,14 @@ contract(['PAY-001', 'PAY-005', 'RESP-009'], 'somebody who got part of the money
     await api(shop.path + '/publish', { expectedVersion: (await flow()).draftVersion, targetCompletedResponses: 1 })
     await noah
     expect((await flow()).currentLimits).toEqual({ targetCompletedResponses: 1, deadlineAt: null, counted: 0, finishedOnEarlier: 1 })
+    // So does Omar's, who sent his answers first and pays only now. A part refund of an older sale does not count it again.
+    const [omar] = await placeOrders(api, door.request, shop, [{ email: 'omar@buyer.example', seats: 1, paid: false }])
+    await api(shop.path + '/publish', { expectedVersion: (await flow()).draftVersion, targetCompletedResponses: 5 })
+    expect((await flow()).currentLimits).toMatchObject({ counted: 0, finishedOnEarlier: 0 })
+    await payOrder(door.request, shop, omar)
+    expect((await flow()).currentLimits).toMatchObject({ counted: 0, finishedOnEarlier: 1 })
+    await api(shop.path + '/publish', { expectedVersion: (await flow()).draftVersion, targetCompletedResponses: 5 })
+    await api('/api/app/payments/' + omar.order + '/refund', { amount: 100, confirm: true })
+    expect((await flow()).currentLimits).toMatchObject({ counted: 0, finishedOnEarlier: 0 })
   } finally { await worker.runtime.dispose() }
 }, 60_000)

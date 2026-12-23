@@ -28,15 +28,20 @@ export async function placeOrders(api, request, form, buyers) {
     const { sessionId, sessionToken, loadTime } = sessions[i]
     const { responseId, supportCode, payment } = await api(form.base + '/responses', { sessionId, sessionToken, loadTime, honeypot, idempotencyKey: randomUUID(),
       answers: [{ stepId: form.steps[0].id, value: email }, { stepId: form.steps[1].id, value: seats }] })
-    orders.push({ order: responseId, supportCode })
+    orders.push({ order: responseId, supportCode, session: payment.checkoutSessionId, amount: seats * 4800 })
     if (!paid) continue
-    const created = Math.floor(Date.now() / 1000), amount = seats * 4800
-    const body = JSON.stringify({ id: 'evt_' + randomUUID(), type: 'checkout.session.completed', created, livemode: false, data: { object: {
-      id: payment.checkoutSessionId, client_reference_id: responseId, metadata: { pencil_response: responseId, pencil_attempt: '1' },
-      payment_status: 'paid', currency: 'usd', payment_intent: 'pi_' + responseId, amount_subtotal: amount, amount_total: amount } } })
-    const signature = createHmac('sha256', form.webhookSecret).update(created + '.' + body).digest('hex')
-    const response = await request('/api/public/payments/stripe', { method: 'POST', body, headers: { 'Content-Type': 'application/json', 'Stripe-Signature': 't=' + created + ',v1=' + signature } })
-    if ((await response.json()).outcome !== 'applied') throw new Error('The signed payment event was not applied.')
+    await payOrder(request, form, { order: responseId, session: payment.checkoutSessionId, amount: seats * 4800 })
   }
   return orders
+}
+
+/** Confirm one order with a signed event. */
+export async function payOrder(request, form, { order, session, amount }) {
+  const created = Math.floor(Date.now() / 1000)
+  const body = JSON.stringify({ id: 'evt_' + randomUUID(), type: 'checkout.session.completed', created, livemode: false, data: { object: {
+    id: session, client_reference_id: order, metadata: { pencil_response: order, pencil_attempt: '1' },
+    payment_status: 'paid', currency: 'usd', payment_intent: 'pi_' + order, amount_subtotal: amount, amount_total: amount } } })
+  const signature = createHmac('sha256', form.webhookSecret).update(created + '.' + body).digest('hex')
+  const response = await request('/api/public/payments/stripe', { method: 'POST', body, headers: { 'Content-Type': 'application/json', 'Stripe-Signature': 't=' + created + ',v1=' + signature } })
+  if ((await response.json()).outcome !== 'applied') throw new Error('The signed payment event was not applied.')
 }
