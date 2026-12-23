@@ -18,7 +18,7 @@ import type { ScreenLayout } from '../../shared/screenLayout'
 import { visibilityCondition } from '../../shared/screenLayout'
 import { evaluateCondition } from '../../shared/conditions'
 import { remapLayoutSettings } from '../../shared/screenLayout'
-import { answerIssue, isUnanswered } from '../../shared/answers'
+import { isUnanswered, newAnswerIssue } from '../../shared/answers'
 import { remapCondition, type Condition } from '../../shared/conditions'
 import { choiceLimit, structureLimitIssue } from '../../shared/formLimits'
 import { remapAnswerRecall } from '../../shared/answerRecall'
@@ -472,7 +472,7 @@ export class FlowService {
       const visible = !condition || evaluateCondition(condition,values()).matched
       const answer = input.answers[step.stableId]
       if (visible && step.kind === 'question') {
-        const reason = answerIssue(publicSteps([step])[0], choices.filter(choice => choice.stepId === step.id).map(choice => choice.stableId), answer)
+        const reason = newAnswerIssue(publicSteps([step])[0], choices.filter(choice => choice.stepId === step.id).map(choice => choice.stableId), answer)
         if (reason) answerIssues.push({ stepId: step.stableId, reason })
         else if (!isUnanswered(answer)) accepted[step.stableId] = answer
       }

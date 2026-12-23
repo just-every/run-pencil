@@ -12,7 +12,7 @@ import { publicBrandConfig, brandStyle, withFormBrand } from '../../brand'
 import type { PublicSeedConfig } from '../../../shared/config'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, type BuilderDraft } from '../../../app/api'
-import { answerIssue, isUnanswered } from '../../../shared/answers'
+import { newAnswerIssue, isUnanswered } from '../../../shared/answers'
 import { visiblePath } from '../../../shared/flowPath'
 import { QuestionInput } from '../../../shared/ui/QuestionInput'
 import { QuestionVideo } from '../../../shared/ui/QuestionVideo'
@@ -67,7 +67,7 @@ export function DraftPreview({ draft, brandSettings, onClose, onReload, reloadDi
     setError(undefined)
     if (!step) return
     if (step.kind === 'question') {
-      const issues=Object.fromEntries(screen.steps.flatMap(question=>{const issue=answerIssue(question,draft.choices.filter(choice=>choice.stepId===question.id).map(choice=>choice.id),answers[question.id],draft.formSettings?.text);return issue?[[question.id,issue]]:[]}))
+      const issues=Object.fromEntries(screen.steps.flatMap(question=>{const issue=newAnswerIssue(question,draft.choices.filter(choice=>choice.stepId===question.id).map(choice=>choice.id),answers[question.id],draft.formSettings?.text);return issue?[[question.id,issue]]:[]}))
       setFieldErrors(issues)
       if(Object.keys(issues).length)return
     }

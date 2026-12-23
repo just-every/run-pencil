@@ -61,7 +61,7 @@ export async function emailSuffixRoutingProof() {
   const twoHundred = address('gmail.com', 'x'.repeat(190))
   expect(twoHundred).toHaveLength(200)
   await submit([{ stepId: gate.id, value: true }, { stepId: email.id, value: twoHundred }], matching.id)
-  for (const value of [`x${twoHundred}`, ` ${address('gmail.com')} `, 'gmail.com', address('gmail.com', 'two@parts')]) {
+  for (const value of [`x${twoHundred}`, ` ${address('gmail.com')} `, 'gmail.com', address('gmail.com', 'two@parts'), address('gmail.com', 'two..dots'), address('gmail.c')]) {
     const session = await f.start(), before = await env.DB.prepare('SELECT count(*) AS count FROM responses WHERE flow_id=?').bind(f.flow.flowId).first<{ count: number }>()
     const response = await post(session, [{ stepId: gate.id, value: true }, { stepId: email.id, value }])
     expect(response.status, await response.clone().text()).toBe(400)

@@ -76,7 +76,7 @@ Pick the type that matches how people should answer. The types are:
 |---|---|---|
 | **Short text** | A line of text, up to 200 characters. | None. |
 | **Long text** | A longer comment, up to 5,000 characters. | None. |
-| **Email** | An email address, checked for a valid shape. | None. |
+| **Email** | An email address. One that no mail can be sent to, such as `jo..x@example.com`, is refused while the person can still correct it. A misspelt one that looks right is not noticed. | None. |
 | **Single choice** | One option from a list. | **Choices** |
 | **Multiple choice** | Any number of options. | **Choices**, **Minimum selections**, **Maximum selections** |
 | **Rating** | A number on a scale. | **Lowest rating** and **Highest rating**, anywhere from 0 to 10. |
