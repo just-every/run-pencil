@@ -119,7 +119,11 @@ contract(['AUD-001','AUD-004','AUD-005','DIST-003'], 'new-recipient authority ne
     await door.adopt({ ...autonomousPolicy(), rules: [
       { id: 'other', class: '*', do: 'autonomous' }, { id: 'stop', class: 'external', counterparty: 'new', do: 'blocked' }] })
     expect(errorCode(await invite(denied))).toBe('policy_blocked')
-    expect((await api(contacts)).length).toBe(1)
+    // The address the person asked from stays stopped beside their new one. Nobody else was added.
+    const stopped = ['changed@example.test', known.email]
+    const addresses = async (): Promise<string[]> => (await api(contacts)).map((contact: { email: string }) => contact.email).sort()
+    expect(await addresses()).toEqual(stopped)
+    expect((await api(contacts)).every((contact: { optedOutAt: string | null }) => contact.optedOutAt)).toBe(true)
     expect(mail.length).toBe(0)
     await door.adopt(autonomousPolicy())
     const pair = [proposal(' LOST@example.test '), proposal('lost@EXAMPLE.test')]
@@ -135,7 +139,7 @@ contract(['AUD-001','AUD-004','AUD-005','DIST-003'], 'new-recipient authority ne
     expect((await invite(proposal('other@example.test', false, reference))).result.isError).toBe(true)
     await tick()
     expect(await status(reference)).toMatchObject({ delivery: 'unknown' })
-    expect((await api(contacts)).length).toBe(2)
+    expect(await addresses()).toEqual([...stopped, 'lost@example.test'])
     expect(mail.length).toBe(1)
     const audit = await api('/api/app/audit?flowId=' + scope.flowId + '&limit=100')
     const launches = audit.rows.filter((row: {kind: string}) => row.kind === 'audience.launched')
