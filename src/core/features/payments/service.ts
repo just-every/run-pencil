@@ -314,7 +314,15 @@ export class PaymentService {
       await this.repository.checkout.conflict(payment.responseId, payment.attempt, sessionId!, event.id)
       return { status: 400, outcome: 'amount-mismatch' }
     }
-    return { status: 200, outcome: await this.repository.applyEvent(event, payment, transition, new Date().toISOString(), sessionId) }
+    const outcome = await this.repository.applyEvent(event, payment, transition, new Date().toISOString(), sessionId)
+    if (outcome === 'applied' && transition.to === 'paid') await this.endOvertaken(payment.responseId)
+    return { status: 200, outcome }
+  }
+
+  /** The last place is paid for: nobody else should still be able to pay for it. An end that Stripe does not
+   * confirm stays visible as unconfirmed, and a settlement that got there first still counts. */
+  private async endOvertaken(responseId: string) {
+    await Promise.allSettled((await this.repository.overtaken(responseId)).map(payment => this.endCheckout(payment)))
   }
 
   async testConnection() {
