@@ -1,5 +1,25 @@
 # Release notes
 
+## 0.7.44 — 2026-12-23
+
+A form with a limited number of places now has one count for all its links. Until now every publication counted on its own: a course with 12 places that was published again could sell 12 on the new link and go on selling on the old one.
+
+**If you have a form with limited places, open it once in the builder after the update.** It now says, for example, **7 of 17 places taken, on all versions of this form together**. The earlier version told you that the count started again when you published. If you typed 12 again after 5 were taken, Pencil keeps to that, so the form now has 17 places. If you meant 12 in all, type 12 under **Publication options** and publish. From then on the number is always all places of the form.
+
+Places: the last place closes the form on every link. Publishing again keeps the number of places and their count, so you type a number only to change it: all places together, not the places left. A number below the places already taken is refused, and a form with every place taken is published but stays closed. A form that sold too many before the update says how many. Nothing that was sold is changed, and nothing more is sold. If you want a separate count, for example for another date, duplicate the form.
+
+Payment: when the last place is sold, Pencil ends the open checkouts on every link, 20 at once and 20 more each minute until none is left. Until now only the first 20 were ended. An answer that needs no payment and takes the last place now ends them too, within a minute.
+
+Agents: `flow.currentLimits` gives all places and the ones taken on every publication together. `finishedOnEarlier` and `endedLimits` are gone. To change a word, an agent leaves `targetCompletedResponses` out; to add three places to 12 it passes 15. The approval names the places in all.
+
+Pencil’s own pages now promise only what it does: answers are downloaded per form, putting Pencil online yourself needs a paid Cloudflare plan, and invitations need SendGrid or Resend.
+
+Limits: an open checkout holds no place. **Two people whose payments Stripe confirms in the same seconds are both charged and both kept**, and the builder then shows one too many: refund one or add a place. An invitation or link to an earlier publication stays closed after the form was full, also when you add places, so invite those people again. An agent that may not read payments learns only after the approval that a number is too low.
+
+Before the update decide everything that waits on `/agents`: a waiting request to publish a form with a limit or a deadline is refused at the yes afterwards and must be asked for again. Then switch the Worker and client together on the same stores. There is no migration, and the update sends no mail and changes no answer, order or refund. Some forms may turn out to be full, because places sold on an earlier link count now. They stop selling at once, and their open checkouts end within minutes.
+
+For undo, stop agents and decide or reject every waiting request. **v0.7.43 counts every publication on its own again.** Close each form with limited places first and note how many places are left. Then restore the v0.7.43 Worker and client on the same stores, and publish each of those forms again with the places left. Every form, answer and payment stays. A form that was full stays closed there, but if you reopen it or publish it again, it counts from 0. See [the steps](OPERATIONS.md#undo-to-v0743).
+
 ## 0.7.43 — 2026-12-23
 
 A studio that leaves Typeform or Google Forms can bring its forms, its answers and its list of people who want no more mail, and let an agent run the forms. What the owner is told about places, confirmations and requests to stop is now right.
