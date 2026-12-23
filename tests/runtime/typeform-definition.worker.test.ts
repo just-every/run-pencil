@@ -186,3 +186,28 @@ test('the authenticated Typeform retrieval feeds the real reviewed import withou
     expect(await counts()).toEqual(before)
   }
 })
+test('a paid Typeform keeps its path when the payment question stays behind, and says where a path is really broken', async () => {
+  const jump = (value: string, type = 'field', condition: object = { op: 'always', vars: [] }) => ({ action: 'jump', details: { to: { type, value } }, condition })
+  const paid = {
+    title: 'Paid intake', settings: {},
+    fields: [
+      { ref: 'name', title: 'Your name', type: 'short_text' },
+      { ref: 'terms', title: 'I accept the terms', type: 'legal', validations: { required: true } },
+      { ref: 'pay', title: 'Pay for your booking', type: 'payment', properties: { currency: 'USD', price: { type: 'fixed', value: 95 } } },
+      { ref: 'not_booked', title: 'What stopped you?', type: 'long_text' },
+    ],
+    thankyou_screens: [{ ref: 'booked', title: 'Booked' }, { ref: 'later', title: 'Another time' }],
+    logic: [{ type: 'field', ref: 'pay', actions: [jump('booked', 'thankyou')] }, { type: 'field', ref: 'not_booked', actions: [jump('later', 'thankyou')] }],
+  }
+  const f = await googleHttp()
+  const { report, job } = await f.commit({ source: 'typeform', definition: JSON.stringify(paid), csv: '' })
+  expect(job.state).toBe('completed')
+  const { steps } = await (await f.call(`/api/app/flows/${report.flowId}/draft`)).json() as { steps: { id: string; prompt: string; nextStepId: string | null }[] }
+  const leads = (prompt: string) => steps.find(step => step.id === steps.find(item => item.prompt === prompt)!.nextStepId)?.prompt ?? null
+  expect(leads('Your name')).toBe('I accept the terms')
+  expect(leads('I accept the terms')).toBe('Booked')
+  // A jump that depended on the missing answer breaks the path at its own place, never at the first question.
+  const conditional = { ...paid, title: 'Conditional intake', logic: [{ type: 'field', ref: 'pay', actions: [jump('booked', 'thankyou', { op: 'is', vars: [{ type: 'field', value: 'pay' }, { type: 'constant', value: true }] }), jump('not_booked')] }] }
+  const reviewed = await f.review({ source: 'typeform', definition: JSON.stringify(conditional), csv: '' })
+  expect(reviewed.report.filter(item => item.reason === 'Every non-completion step needs a default path.').map(item => item.label)).toEqual(['I accept the terms'])
+}, 20_000)
