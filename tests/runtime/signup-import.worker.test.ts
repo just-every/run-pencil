@@ -18,12 +18,12 @@ contract(['IMPORT-001', 'IMPORT-002', 'IMPORT-003', 'IMPORT-004'], 'signup CSV k
   }
   const bad = { ...signupInput, csv: signupCsv + '\n,,,2026-06-14T09:00:00Z,,\ninvalid,,,yesterday,,' }
   const invalid = await owner.review(bad)
-  expect(invalid.rowErrors).toEqual(expect.arrayContaining([
-    expect.objectContaining({ row: 4, column: 'Work email', message: 'Map a nonempty work email for each signup.' }),
-    expect.objectContaining({ row: 5, column: 'Work email', message: 'Enter a valid email address.' }),
-    expect.objectContaining({ row: 5, column: 'created_at', message: 'Expected an ISO timestamp or UTC export date.' }),
-    expect.objectContaining({ row: 5, column: 'Submission time' }),
-  ]))
+  // Each fault once: a time that cannot be read is not reported a second time as missing.
+  expect(invalid.rowErrors).toEqual([
+    { row: 4, column: 'Work email', message: 'Map a nonempty work email for each signup.' },
+    { row: 5, column: 'created_at', message: 'Expected an ISO timestamp or UTC export date.' },
+    { row: 5, column: 'Work email', message: 'Enter a valid email address.' },
+  ])
   expect((await owner.call(commitPath, { ...bad, plannedAt: invalid.plannedAt, fingerprint: invalid.fingerprint, acknowledged: true })).status).toBe(400)
   const review = await owner.review(signupInput)
   expect(review.signupPreview?.map(row => row.submittedAt)).toEqual(['2026-06-12T00:30:00.000Z', '2026-06-13T09:15:00.000Z'])
