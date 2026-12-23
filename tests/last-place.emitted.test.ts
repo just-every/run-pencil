@@ -81,16 +81,55 @@ contract(['PAY-001', 'RESP-009'], 'the paid last place ends the other open check
     expect(references.size).toBe(6)
     // Closing the form by hand leaves whoever is already paying their chance, but only up to the last place.
     whileCreating = async () => {}
-    await api(path + '/publish', { expectedVersion: (await api(path + '/draft')).flow.draftVersion, targetCompletedResponses: 1 })
+    const publish = async (limits: object) => door.personRequest(path + '/publish', { method: 'POST', body: JSON.stringify({ expectedVersion: (await api(path + '/draft')).flow.draftVersion, ...limits }) })
+    // Three places are paid. The limit is all places of the form, so one more place is 4, and 1 is refused.
+    expect((await publish({ targetCompletedResponses: 1 })).status).toBe(400)
+    expect(await (await publish({ targetCompletedResponses: 4 })).json()).toMatchObject({ status: 'open', currentLimits: { targetCompletedResponses: 4, counted: 3 } })
     const paying = await Promise.all([start(), start(), start()])
+    // Published again while they answer. The number stays, and the last place is one place on both publications.
+    expect(await (await publish({})).json()).toMatchObject({ status: 'open', currentLimits: { targetCompletedResponses: 4, counted: 3 } })
+    paying.push(await start())
     await new Promise(resolve => setTimeout(resolve, 5100))
-    const [inTime, beaten, erased] = await Promise.all(paying.map(guest => api(base + '/responses', guest)))
+    const [inTime, beaten, erased, newcomer] = await Promise.all(paying.map(guest => api(base + '/responses', guest)))
     // Erasing somebody ends the checkout they could still pay on.
     await api('/api/app/responses/' + erased.responseId, undefined, 'DELETE')
     expect(expired.at(-1)).toBe(erased.payment.checkoutSessionId)
     await api(path + '/close', {})
     expect(await pay(inTime.payment.checkoutSessionId)).toBe('applied')
-    expect(await states()).toMatchObject({ [inTime.responseId]: 'paid', [beaten.responseId]: 'cancelled' })
+    expect(await states()).toMatchObject({ [inTime.responseId]: 'paid', [beaten.responseId]: 'cancelled', [newcomer.responseId]: 'cancelled' })
+  } finally { await worker.runtime.dispose() }
+}, 60_000)
+
+contract(['RESP-009', 'FLOW-016'], 'ten people on two publications race for the last place, and one gets it', async () => {
+  const worker = await signedWorker(async () => { throw Error('Nothing is sent or paid here') })
+  try {
+    const { api, door } = worker, base = '/api/public/flows/course'
+    const { id } = await api('/api/app/flows', { title: 'Course', slug: 'course' }), path = '/api/app/flows/' + id
+    const flow = async () => (await api(path + '/draft')).flow
+    for (const step of [{ kind: 'question', questionType: 'short_text', prompt: 'Name', required: true }, { kind: 'completion', questionType: null, prompt: 'Thank you' }]) {
+      await api(path + '/draft/steps', { step, expectedVersion: (await flow()).draftVersion })
+    }
+    const [question] = (await api(path + '/draft')).steps
+    const publish = async (limits: object) => api(path + '/publish', { expectedVersion: (await flow()).draftVersion, ...limits, answerMail: 'off' })
+    const open = (people: number) => Promise.all(Array.from({ length: people }, () => api(base + '/sessions', { source: 'direct', deviceClass: 'desktop' })))
+    const answer = async ({ sessionId, sessionToken, loadTime }: Record<string, string>) => (await door.request(base + '/responses', { method: 'POST',
+      headers: { Origin: 'https://forms.example.test', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId, sessionToken, loadTime, idempotencyKey: randomUUID(), answers: [{ stepId: question.id, value: 'Sam' }] }) })).status
+    await publish({ targetCompletedResponses: 3 })
+    const earlier = await open(7)
+    await publish({ targetCompletedResponses: 3 })
+    const current = await open(6)
+    await new Promise(resolve => setTimeout(resolve, 5100))
+    expect([await answer(earlier[0]), await answer(current[0])]).toEqual([201, 201])
+    const race = await Promise.all([...earlier.slice(1, 6), ...current.slice(1)].map(answer))
+    expect(race.filter(status => status === 201)).toHaveLength(1)
+    expect(await flow()).toMatchObject({ status: 'closed', currentLimits: { targetCompletedResponses: 3, counted: 3 } })
+    // Without a free place a new publication stays closed. With one more place, the earlier publication does not open again.
+    expect(await publish({})).toMatchObject({ status: 'closed' })
+    expect((await door.personRequest(path + '/reopen', { method: 'POST', body: '{}' })).status).toBe(400)
+    expect(await publish({ targetCompletedResponses: 4 })).toMatchObject({ status: 'open' })
+    expect(await answer(earlier[6])).not.toBe(201)
+    expect((await flow()).currentLimits).toMatchObject({ targetCompletedResponses: 4, counted: 3 })
   } finally { await worker.runtime.dispose() }
 }, 60_000)
 
@@ -114,25 +153,26 @@ contract(['PAY-001', 'PAY-005', 'RESP-009'], 'somebody who got part of the money
     await api('/api/app/payments/' + first.order + '/refund', { amount: 4800, confirm: true })
     await api(shop.path + '/reopen', {})
     expect((await flow()).status).toBe('open')
-    // Noah had the form open when it was published again. His place counts on the earlier publication, and the new limits say so.
+    // Noah had the form open when it was published again. His place is the last one of the form, whichever publication he saw.
     const noah = placeOrders(api, door.request, shop, [{ email: 'noah@buyer.example', seats: 1 }])
     await new Promise(resolve => setTimeout(resolve, 1000))
-    await api(shop.path + '/publish', { expectedVersion: (await flow()).draftVersion, targetCompletedResponses: 1 })
+    await api(shop.path + '/publish', { expectedVersion: (await flow()).draftVersion })
+    expect((await flow()).currentLimits).toMatchObject({ targetCompletedResponses: 2, counted: 1 })
     await noah
-    expect((await flow()).currentLimits).toEqual({ targetCompletedResponses: 1, deadlineAt: null, counted: 0, finishedOnEarlier: 1 })
+    expect(await flow()).toMatchObject({ status: 'closed', currentLimits: { targetCompletedResponses: 2, deadlineAt: null, counted: 2 } })
     // An agent reads the places that are paid with the owner's payment read, and the limits themselves without it.
     const seen = async (scope: string) => (await door.tool('pencil.flows.read', { flowId: shop.flowId }, { token: await accessToken(door, { scope }) })).result.structuredContent.flow.currentLimits
-    expect(await seen('pencil.flows.read pencil.payments.read')).toEqual({ targetCompletedResponses: 1, deadlineAt: null, counted: 0, finishedOnEarlier: 1 })
-    expect(await seen('pencil.flows.read')).toEqual({ targetCompletedResponses: 1, deadlineAt: null, counted: null, finishedOnEarlier: null })
-    // So does Omar's, who sent his answers first and pays only now. A part refund of an older sale does not count it again.
+    expect(await seen('pencil.flows.read pencil.payments.read')).toEqual({ targetCompletedResponses: 2, deadlineAt: null, counted: 2 })
+    expect(await seen('pencil.flows.read')).toEqual({ targetCompletedResponses: 2, deadlineAt: null, counted: null })
+    // Omar sends his answers and pays only after the next publication: an open checkout holds no place until then. A part refund keeps it.
+    await api(shop.path + '/publish', { expectedVersion: (await flow()).draftVersion, targetCompletedResponses: 5 })
     const [omar] = await placeOrders(api, door.request, shop, [{ email: 'omar@buyer.example', seats: 1, paid: false }])
-    await api(shop.path + '/publish', { expectedVersion: (await flow()).draftVersion, targetCompletedResponses: 5 })
-    expect((await flow()).currentLimits).toMatchObject({ counted: 0, finishedOnEarlier: 0 })
+    await api(shop.path + '/publish', { expectedVersion: (await flow()).draftVersion })
+    expect((await flow()).currentLimits).toMatchObject({ targetCompletedResponses: 5, counted: 2 })
     await payOrder(door.request, shop, omar)
-    expect((await flow()).currentLimits).toMatchObject({ counted: 0, finishedOnEarlier: 1 })
-    await api(shop.path + '/publish', { expectedVersion: (await flow()).draftVersion, targetCompletedResponses: 5 })
+    expect((await flow()).currentLimits).toMatchObject({ counted: 3 })
     await api('/api/app/payments/' + omar.order + '/refund', { amount: 100, confirm: true })
-    expect((await flow()).currentLimits).toMatchObject({ counted: 0, finishedOnEarlier: 0 })
+    expect((await flow()).currentLimits).toMatchObject({ counted: 3 })
     // The next course is free. Whoever still pays on the earlier publication stays a paid order for an agent without that read.
     const [pia] = await placeOrders(api, door.request, shop, [{ email: 'pia@buyer.example', seats: 1, paid: false }])
     const { steps } = await api(shop.path + '/draft'), last = (kind: string) => steps.find((step: { kind: string }) => step.kind === kind).id
@@ -141,7 +181,7 @@ contract(['PAY-001', 'PAY-005', 'RESP-009'], 'somebody who got part of the money
     await api(shop.path + '/draft/steps/' + last('payment'), { expectedVersion: (await flow()).draftVersion }, 'DELETE')
     await api(shop.path + '/publish', { expectedVersion: (await flow()).draftVersion })
     await payOrder(door.request, shop, pia)
-    expect(await seen('pencil.flows.read pencil.payments.read')).toMatchObject({ counted: 0, finishedOnEarlier: 1 })
-    expect(await seen('pencil.flows.read')).toMatchObject({ counted: 0, finishedOnEarlier: null })
+    expect(await seen('pencil.flows.read pencil.payments.read')).toMatchObject({ counted: 4 })
+    expect(await seen('pencil.flows.read')).toMatchObject({ counted: null })
   } finally { await worker.runtime.dispose() }
 }, 60_000)

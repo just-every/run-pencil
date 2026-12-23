@@ -48,16 +48,16 @@ contract(['RESP-020', 'LANG-002'], 'an agent writes the form’s messages, and t
     expect(sent).toMatchObject({ subject: 'Your place', text: expect.stringContaining('We have your answers.') })
     const { closedFlow } = await (await door.request('/api/public/flows/places', {})).json()
     expect(closedFlow.message).toBe('This course is full.')
-    // Publishing again ends the limit. The agent can read what is taken, and whoever approves sees what ends.
+    // Every publication shares one count. The agent can read what is taken, and whoever approves sees the places.
     const { flow } = (await door.tool('pencil.flows.read', { flowId })).result.structuredContent
-    const limits = { targetCompletedResponses: 1, deadlineAt: null, counted: 1, finishedOnEarlier: 0 }
+    const limits = { targetCompletedResponses: 1, deadlineAt: null, counted: 1 }
     expect(flow.currentLimits).toEqual(limits)
     const again = await door.tool('pencil.flows.publish', { ...guard(flow.draftVersion), targetCompletedResponses: 5, deadlineAt: '2099-01-21T18:30:00-08:00', idempotency_key: randomUUID() })
     expect(JSON.stringify(await door.personJson('/agents/api/approvals')))
-      .toContain('Counts from 0. Earlier responses are not part of the new count. What ends now: Closes after 1 completed response.')
+      .toContain('Places: 5 in all, now 1. Every version of the form shares one count, so places already taken count.')
     const decided = (await door.decideApproval(again)).body.approval
     expect(decided).toMatchObject({ state: 'executed' })
-    expect((await door.tool('pencil.flows.read', { flowId })).result.structuredContent.flow.currentLimits).toEqual({ ...limits, targetCompletedResponses: 5, counted: 0, deadlineAt: '2099-01-22T02:30:00.000Z' })
+    expect((await door.tool('pencil.flows.read', { flowId })).result.structuredContent.flow.currentLimits).toEqual({ ...limits, targetCompletedResponses: 5, deadlineAt: '2099-01-22T02:30:00.000Z' })
     expect(JSON.stringify(sent)).not.toContain('X-Pencil')
     const read = await door.tool('pencil.flows.answer_mail', { flowId })
     expect(read.result.structuredContent.confirmations).toEqual({ accepted: 1, waiting: 0, failed: 0, unknown: 0, cancelled: 0 })

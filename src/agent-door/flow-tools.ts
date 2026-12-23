@@ -26,7 +26,7 @@ import { PencilError, ValidationError } from '../core/shared/errors'
 import { questionTypes } from '../core/shared/questionKinds'
 import { flowTemplates } from '../core/features/flows/templates'
 import { formatUsd, paymentLimits, paymentSettings, paymentStateLabels, supportCodePattern, type PaymentSettings } from '../core/shared/payments'
-import { publicationRefusal } from '../core/features/flows'
+import { placesIssue, publicationRefusal } from '../core/features/flows'
 import { formLimits } from '../core/shared/formLimits'
 import { momentInWords } from '../core/shared/timeZone'
 import { testResponseAnswers } from '../core/features/responses/test-response-input'
@@ -133,12 +133,12 @@ const rule = object({ id, sourceStepId: id,
   position: { type: 'integer', minimum: 0 },
 }, ['sourceStepId', 'predicateKind', 'expectedValue', 'destinationStepId', 'position'])
 const resultObject: JsonSchema = { type: 'object', additionalProperties: true }
-const flowRecord: JsonSchema = { type: 'object', properties: { id, title: text(200), slug: text(120), draftVersion: version, currentPublishedRevisionId: nullable(id), currentLimits: { ...nullable(object({ targetCompletedResponses: nullable(position), deadlineAt: nullable(instant), counted: nullable(count), finishedOnEarlier: nullable(count) })), description: 'Limits of the current publication. counted is the places taken on it: released responses, on a payment form only paid ones, without marked tests. finishedOnEarlier is the places taken on earlier publications after this one opened, by people who already had the form open or an invitation. They are not in counted, so the form can take that many too many. On a payment form both are null without the owner’s pencil.payments.read: ask the owner how many places are sold. finishedOnEarlier is null too when only an earlier publication took payment. Publishing again ends both limits and counts from 0.' }, currentPrice: { ...nullable(object({ minimumCents: count, maximumCents: count })), description: 'What the current publication charges, in US cents. Null when it takes no payment.' }, hasUnpublishedChanges: { type: 'boolean' }, publicUrl: { type: ['string', 'null'], description: 'The address people open to answer. Null for drafts and archives.' }, status: { enum: ['draft', 'open', 'closed', 'archived'] } }, required: ['id', 'title', 'slug', 'draftVersion', 'currentPublishedRevisionId', 'hasUnpublishedChanges', 'status'], additionalProperties: true }
+const flowRecord: JsonSchema = { type: 'object', properties: { id, title: text(200), slug: text(120), draftVersion: version, currentPublishedRevisionId: nullable(id), currentLimits: { ...nullable(object({ targetCompletedResponses: nullable(position), deadlineAt: nullable(instant), counted: nullable(count) })), description: 'targetCompletedResponses is all places of the form, null without a limit. counted is the places taken on every publication together: released responses, on a payment form only paid ones, without marked tests and imports. A counted above the target is that many places too many. When any publication took payment, counted is null without the owner’s pencil.payments.read: ask the owner how many places are sold. deadlineAt belongs to the current publication. Publishing again keeps the places and their count, and ends the deadline.' }, currentPrice: { ...nullable(object({ minimumCents: count, maximumCents: count })), description: 'What the current publication charges, in US cents. Null when it takes no payment.' }, hasUnpublishedChanges: { type: 'boolean' }, publicUrl: { type: ['string', 'null'], description: 'The address people open to answer. Null for drafts and archives.' }, status: { enum: ['draft', 'open', 'closed', 'archived'] } }, required: ['id', 'title', 'slug', 'draftVersion', 'currentPublishedRevisionId', 'hasUnpublishedChanges', 'status'], additionalProperties: true }
 /** Where people answer, spelled out so nobody has to build or guess it. */
 const publicAddress = (slug: string, ctx: ToolContext) => new URL(`/f/${encodeURIComponent(slug)}`, ctx.origin).href
 /** Paid places go with the other payment counts: to the owner's agent that holds pencil.payments.read. */
 const placesFor = <T extends object>(limits: T | null | undefined, form: { currentPrice?: object | null; earlierTookPayment?: boolean }, allowed: boolean) =>
-  !limits || allowed ? limits : { ...limits, ...(form.currentPrice && { counted: null }), ...((form.currentPrice || form.earlierTookPayment) && { finishedOnEarlier: null }) }
+  !limits || allowed || !(form.currentPrice || form.earlierTookPayment) ? limits : { ...limits, counted: null }
 const readsPayments = (person: { role?: string }, ctx: ToolContext) => person.role === 'owner' && ctx.scopes.includes('pencil.payments.read')
 const withAddress = <T extends { slug: string; currentPublishedRevisionId: string | null }>(flow: T, ctx: ToolContext) =>
   ({ ...flow, publicUrl: flow.currentPublishedRevisionId ? publicAddress(flow.slug, ctx) : null })
@@ -186,7 +186,7 @@ async function heldWithout(line: string, ctx: ToolContext) {
     AND NOT EXISTS(SELECT 1 FROM json_each(saved,'$.summary.items') item WHERE item.value LIKE ?)`)
     .bind(ctx.operationId, `${line}%`).first())
 }
-const countLine = 'Counts from 0. ', priceLine = 'The open form charges '
+const priceLine = 'The open form charges '
 const closesAfter = (places: number) => `Closes after ${places} completed ${places === 1 ? 'response' : 'responses'}`
 const closesOn = (deadlineAt: string, zone: string) => `Closes on ${momentInWords(deadlineAt, zone)}`
 const priceWords = (minimum: number, maximum: number) => `${formatUsd(minimum)}${maximum === minimum ? '' : ` to ${formatUsd(maximum)}`}`
@@ -408,13 +408,16 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
         const unfinished = preview.complete && open.length ? { complete: false, reason: `A respondent could not finish with these answers. ${open.map(issue => issue.reason).join(' ')}` } : {}
         return { ...preview, ...unfinished, publishIssues, checkout: steps.some(item => item.kind === 'payment') ? stripe.mode ?? 'not_connected' : null }
       } }),
-    make({ verb: 'publish', title: 'Publish a form revision', description: 'With owner authority, validate the reviewed draft and open it to the public. publicUrl is the address to pass on. Use the previewed draftVersion for expectedVersion and expected_revision. Changing a question mid-run: invited people keep the publication in their invitation, and unsent reminders on it stop. Send requested reminders first, then invite those not-started in the earlier audience to the new one. Publishing again ends the current deadline and targetCompletedResponses unless you pass them again, and counts from 0: read flow.currentLimits first. Wait for any required approval, then check status and currentPublishedRevisionId via pencil.flows.read. Publication does not collect payment. Unless you pass answerMail, the first publication starts an email to your sponsor, the person you act for, for every new answer. Ask what they want, or pass off. The answer’s answerMail says who is emailed and how often. Change it with set_answer_mail.', clauses: ['FLOW-001', 'FLOW-006', 'FLOW-008', 'FLOW-009', 'FLOW-012', 'FLOW-013', 'FLOW-014', 'FLOW-016'], inputSchema: object({ ...flowVersion, deadlineAt: { ...nullable({ type: 'string', format: 'date-time' }), description: 'When this publication closes. Left out or null, it has no deadline.' }, targetCompletedResponses: { ...nullable({ type: 'integer', minimum: 1 }), description: 'Places on this publication alone. It closes at this many completed responses, on a payment form paid ones. Left out or null, there is no limit. When publishing again pass the places still free, targetCompletedResponses minus counted in flow.currentLimits, not the original number. Open invitations and unfinished answers to the earlier publication keep taking places on its own count.' }, answerMail: answerMailChoice }, ['flowId', 'expectedVersion']), revision: 'draft', classes: ['external', 'live'],
+    make({ verb: 'publish', title: 'Publish a form revision', description: 'With owner authority, validate the reviewed draft and open it to the public. publicUrl is the address to pass on. Use the previewed draftVersion for expectedVersion and expected_revision. Changing a question mid-run: invited people keep the publication in their invitation, and unsent reminders on it stop. Send requested reminders first, then invite those not-started in the earlier audience to the new one. Publishing again ends the current deadline unless you pass it again. The places keep their number and their count: read flow.currentLimits first. status is closed when every place is already taken. Wait for any required approval, then check status and currentPublishedRevisionId via pencil.flows.read. Publication does not collect payment. Unless you pass answerMail, the first publication starts an email to your sponsor, the person you act for, for every new answer. Ask what they want, or pass off. The answer’s answerMail says who is emailed and how often. Change it with set_answer_mail.', clauses: ['FLOW-001', 'FLOW-006', 'FLOW-008', 'FLOW-009', 'FLOW-012', 'FLOW-013', 'FLOW-014', 'FLOW-016'], inputSchema: object({ ...flowVersion, deadlineAt: { ...nullable({ type: 'string', format: 'date-time' }), description: 'When this publication closes. Left out or null, it has no deadline.' }, targetCompletedResponses: { ...nullable({ type: 'integer', minimum: 1 }), description: 'All places of the form, not the places still free. Every publication shares one count, and the form closes at this many completed responses, on a payment form paid ones. Left out, the current number stays. Null removes the limit. A number below the places already taken is refused.' }, answerMail: answerMailChoice }, ['flowId', 'expectedVersion']), revision: 'draft', classes: ['external', 'live'],
       // Refuse a draft that cannot be published before asking a person to approve it.
       classification: async (args, ctx, completed) => {
         if (!completed) {
-          const { workspaceId } = await operator(resolve, ctx.person.id)
-          const issues = await native(() => services.flows.publicationIssues(workspaceId, String(args.flowId)))
+          const person = await operator(resolve, ctx.person.id)
+          const [issues, { flow }] = await Promise.all([native(() => services.flows.publicationIssues(person.workspaceId, String(args.flowId))), draft(services, resolve, person.id, String(args.flowId))])
           if (issues.length) throw new ToolRefusal('VALIDATION_ERROR', publicationRefusal, { issues })
+          // Who may not read the paid places learns of too few only from the publication itself, after the approval.
+          const limits = placesFor(flow.currentLimits, flow, readsPayments(person, ctx)), tooFew = limits && limits.counted !== null && placesIssue(limits, args.targetCompletedResponses)
+          if (tooFew) throw new ToolRefusal('VALIDATION_ERROR', tooFew)
         }
         return published()
       },
@@ -426,12 +429,15 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
         const questions = steps.filter(item => item.kind === 'question')
         const person = await operator(resolve, ctx.person.id)
         const { targetCompletedResponses: places = null, deadlineAt = null } = flow.currentLimits ?? {}
-        const ending = [places === null ? null : closesAfter(places), deadlineAt && closesOn(deadlineAt, await workspaceZone(ctx))].filter(Boolean).join('. ')
+        const next = args.targetCompletedResponses as number | null | undefined
         const now = flow.currentPrice, changed = charge && now && (now.minimumCents !== minimum || now.maximumCents !== maximum)
         // Without the number taken: another sale while this waits must not undo the request.
-        const counting = ending || (flow.currentLimits && args.targetCompletedResponses)
-          ? [`${countLine}Earlier responses are not part of the new count.${ending ? ` What ends now: ${ending}.` : ''}`] : []
-        return [`${opensAt}/f/${flow.slug}`, ...(counting.length && await heldWithout(countLine, ctx) ? [] : counting), ...(await heldWithout(mailLine, ctx) ? [] : [`${mailLine}${describeAnswerMail(person.email, await publicationMail(person, flow, args))}`]),
+        const counting = [
+          ...(next === null && places !== null ? [`Places: no limit any more. Now ${places} in all.`]
+            : flow.currentLimits && (next ?? places) ? [`Places: ${next ?? places} in all${next && places && next !== places ? `, now ${places}` : ''}. Every version of the form shares one count, so places already taken count.`] : []),
+          ...(deadlineAt ? [`What ends now: ${closesOn(deadlineAt, await workspaceZone(ctx))}.`] : []),
+        ]
+        return [`${opensAt}/f/${flow.slug}`, ...counting, ...(await heldWithout(mailLine, ctx) ? [] : [`${mailLine}${describeAnswerMail(person.email, await publicationMail(person, flow, args))}`]),
           ...questions.slice(0, 20).map(item => `Asks: ${item.prompt}`),
           ...(questions.length > 20 ? [`Asks ${questions.length - 20} more questions`] : []),
           ...(charge ? [`Takes payment through Stripe: ${priceWords(minimum!, maximum!)}. Buyers are refused while Stripe is not connected in Settings, Payments.`,
@@ -440,11 +446,11 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
           ...(await heldWithout(confirmationLine, ctx) ? [] : describeConfirmation(current, services.notifications.respondentProblem))]
       },
       run: async (args, flows, person, ctx) => {
-        const { flow } = await draft(services, resolve, person.id, String(args.flowId))
+        const { flow, steps } = await draft(services, resolve, person.id, String(args.flowId))
         const mode = await publicationMail(person, flow, args)
         const result = await flows.publishDraft({ ...nativeInput(args, person), answerMail: mode } as unknown as Parameters<NativeFlows['publishDraft']>[0])
         if (result.kind !== 'published') return result
-        return { ...result, endedLimits: placesFor(result.endedLimits, flow, readsPayments(person, ctx)), publicUrl: publicAddress(flow.slug, ctx), answerMail: { ...await answerMail(services, ctx.db, person, flow.id),
+        return { ...result, currentLimits: placesFor(result.currentLimits, { ...flow, earlierTookPayment: Boolean(flow.earlierTookPayment || flow.currentPrice || steps.some(item => item.kind === 'payment')) }, readsPayments(person, ctx)), publicUrl: publicAddress(flow.slug, ctx), answerMail: { ...await answerMail(services, ctx.db, person, flow.id),
           ...(args.answerMail && args.answerMail !== mode ? { kept: `Your sponsor already had ${mode} on this form, so publishing kept it.` } : {}) } }
       } }),
     make({ ...answerMailRead, run: (args, _flows, person, ctx) => answerMail(services, ctx.db, person, String(args.flowId)) }),
