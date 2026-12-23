@@ -4,6 +4,7 @@ import type { ClassAndFacts, JsonSchema, JsonSchemaObject, ToolContext, ToolDefi
 import { importsClosed } from '../base/owner-claim/import-switch.mjs'
 import { publicSeedConfig } from '../ext/config'
 import { FormImports, importDatabase } from '../core/features/importing/service'
+import { momentInWords } from '../core/shared/timeZone'
 import { importedRevision } from '../core/features/importing/effects'
 import { importFiles, sourceInputIssue } from '../core/features/importing/input-schema'
 import type { ImportInput, ImportReview, ReportItem } from '../core/features/importing/model'
@@ -68,6 +69,7 @@ function problems(errors: ImportReview['rowErrors']) {
   return [...grouped.values()]
 }
 const undone = (review: ImportReview) => ['undone', 'rolled_back'].includes(review.jobState ?? '')
+const reversing = (state: string) => ['undoing', 'rolling_back'].includes(state)
 function report(review: ImportReview) {
   return {
     title: review.title, flowId: review.flowId, addsToEarlierImport: !!review.joins, ready: !review.rowErrors.length && !review.heldByOtherOperator && !undone(review), fingerprint: review.fingerprint, plannedAt: review.plannedAt,
@@ -80,7 +82,7 @@ function report(review: ImportReview) {
   }
 }
 
-export function importTools(operator: (ctx: ToolContext) => Promise<Operator>, refusals: <T>(call: () => Promise<T>) => Promise<T>, setting?: string): ToolDefinition[] {
+export function importTools(operator: (ctx: ToolContext) => Promise<Operator>, refusals: <T>(call: () => Promise<T>) => Promise<T>, zone: (ctx: ToolContext) => Promise<string>, setting?: string): ToolDefinition[] {
   const native = <T>(call: () => Promise<T>) => refusals(async () => {
     try { return await call() } catch (error) {
       if (error instanceof Error && /NATIVE_EDIT_CONFLICT|IMPORT_ATOMIC_GUARD/.test(error.message)) throw new ToolRefusal('conflict', 'Something this import created was edited since, so it was kept. Earlier steps stay done. Read pencil.imports.list and the form before continuing.')
@@ -97,7 +99,8 @@ export function importTools(operator: (ctx: ToolContext) => Promise<Operator>, r
   const target = async (args: Args, ctx: ToolContext) => ({ kind: 'import', id: (await known(args, ctx)).id })
   const show = async (service: FormImports, id: string) => {
     const job = await service.status(id), form = await service.describe(id)
-    return { importId: id, title: form.title, flowId: form.flowId, importedRevisionId: form.flowId && importedRevision(form.flowId), state: job.state, done: job.checkpoint, total: job.total, error: job.error ?? null }
+    // The checkpoint stays where the import ended, so an undo counts what is gone.
+    return { importId: id, title: form.title, flowId: form.flowId, importedRevisionId: form.flowId && importedRevision(form.flowId), state: job.state, done: reversing(job.state) ? job.total - form.held : job.checkpoint, total: job.total, error: job.error ?? null }
   }
   const work = async (service: FormImports, id: string, step: () => Promise<{ state: string }>) => {
     const until = Date.now() + workMilliseconds
@@ -154,18 +157,24 @@ export function importTools(operator: (ctx: ToolContext) => Promise<Operator>, r
         return { result: { imports: result } }
       }) },
     { ...base, name: 'pencil.imports.undo', title: 'Take back an import', readOnly: false, scope: 'pencil.imports.write', classes: ['standard', 'destructive'], target,
-      description: 'Removes what this import created and nothing else. Undo a later import of the same form first. Refused once the form it created was edited or published, because its answers would go and the form would stay: archive that form instead. A private preparation is simply dropped. If state is still undoing, finish with pencil.imports.continue. The same files can be imported again afterwards.',
+      description: 'Removes what this import created and nothing else. Undo a later import of the same form first. Refused once the form it created was edited or published, because its answers would go and the form would stay: archive that form instead. A private preparation is simply dropped. State undoing means it is not finished: done counts what is gone of total, about 50 a call. Go on with pencil.imports.continue until undone. The approval already covers the rest. Tell the owner it is gone only then. The same files can be imported again afterwards.',
       inputSchema: object({ importId }), outputSchema: progress,
       classify: async (args, ctx, completed) => {
         if (completed) return [...completed]
         const { state } = await known(args, ctx)
         // Refuse before asking a person to approve something that could only half happen.
         if (state === 'completed' && await (await imports(ctx)).editedSince(String(args.importId))) throw new ToolRefusal('conflict', 'This import’s form was edited or published since. Nothing was changed. Archive the form to retire it with its answers, or leave Undo to the owner in Import history, which removes the answers and keeps the form.')
-        return state.startsWith('prepar') ? standard() : [{ class: 'destructive', facts: { measure: 1 } }]
+        // The yes that started an undo covers all of it, here as in pencil.imports.continue.
+        return state.startsWith('prepar') || reversing(state) ? standard() : [{ class: 'destructive', facts: { measure: 1 } }]
       },
       summary: (args, ctx) => native(async () => {
-        const service = await imports(ctx), id = String(args.importId), job = await service.status(id), form = await service.describe(id)
-        return { target: { id, name: form.title }, items: [`Removes the ${job.total} records this import created${form.createsForm ? ', including its form' : ''}. Your original files are not affected.`] }
+        const id = String(args.importId), { title, createsForm, answers, broughtInAt } = await (await imports(ctx)).describe(id)
+        const count = `${answers} ${answers === 1 ? 'answer' : 'answers'}`
+        return { target: { id, name: title }, items: [...(broughtInAt ? [
+          createsForm ? `Removes this form and the ${count} it was brought in with.` : `Removes the ${count} this import added. The form stays.`,
+          `Brought in on ${momentInWords(broughtInAt, await zone(ctx))}.`,
+          ...(answers > 50 ? ['Your yes covers all of it. A large import goes step by step, so some answers stay in your list until the last step. If it stops, choose Continue undo in Import history.'] : []),
+        ] : ['Drops a private preparation. No form or answer was brought in yet.']), 'Your original files are not affected.'] }
       }),
       run: (args, ctx) => native(async () => {
         const service = await imports(ctx), id = String(args.importId), form = await service.describe(id), before = await service.status(id)

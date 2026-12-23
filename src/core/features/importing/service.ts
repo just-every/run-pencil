@@ -176,21 +176,22 @@ export class FormImports {
   async editedSince(id: string) {
     return !!await this.database.prepare(`SELECT 1 FROM ik_provenance v JOIN ik_d1_stream_pages p ON p.job_id=v.job_id JOIN flows f ON f.id=v.target_id WHERE p.stream_id=? AND v.reversed=0 AND f.workspace_id=? AND (f.draft_version<>0 OR f.status<>'draft') LIMIT 1`).bind(id, this.actor.workspaceId).first()
   }
-  /** Which form an import creates or adds to, read from its stored plan so an approval can name it. */
-  async describe(id: string): Promise<{ flowId: string | null; title: string; createsForm: boolean }> {
+  /** Which form an import creates or adds to, read from its stored plan so an approval can name it. `held` counts the records it still has here, the form itself included. */
+  async describe(id: string): Promise<{ flowId: string | null; title: string; createsForm: boolean; held: number; answers: number; broughtInAt: string | null }> {
     const { context, stream } = await this.context(id)
-    let flowId: string | undefined, title: string | undefined, createsForm = false
+    let flowId: string | undefined, title: string | undefined, createsForm = false, held = 0, answers = 0, broughtInAt: string | null = null
     if (stream === 2) {
       const plan = await firstPreparationPlan(id, context)
       const values = plan?.entries.flatMap(entry => entry.effects.map(effect => ({ kind: effect.targetKind, value: effect.value as { flowId: string; tables: Record<string, { title: string }[]> } }))) ?? []
       const form = values.find(item => item.kind === 'form')
       flowId = values[0]?.value.flowId; title = form?.value.tables.flows[0]?.title; createsForm = !!form
     } else {
-      const row = await this.database.prepare(`SELECT t.flow_id flowId,t.kind FROM ik_provenance v JOIN form_import_targets t ON t.target_id=v.target_id WHERE v.job_id IN (SELECT job_id FROM ik_d1_stream_pages WHERE stream_id=?1 UNION ALL SELECT ?1) ORDER BY t.kind LIMIT 1`).bind(id).first<{ flowId: string; kind: string }>()
-      flowId = row?.flowId; createsForm = row?.kind === 'form'
+      const row = await this.database.prepare(`SELECT t.flow_id flowId,MAX(t.kind='form') form,SUM(v.reversed=0) held,SUM(v.reversed=0 AND t.kind='response') answers,MIN(t.committed_at) broughtInAt FROM ik_provenance v JOIN form_import_targets t ON t.target_id=v.target_id WHERE v.job_id IN (SELECT job_id FROM ik_d1_stream_pages WHERE stream_id=?1 UNION ALL SELECT ?1)`).bind(id).first<{ flowId: string | null; form: number; held: number | null; answers: number | null; broughtInAt: string | null }>()
+      flowId = row?.flowId ?? undefined; createsForm = row?.form === 1
+      held = row?.held ?? 0; answers = row?.answers ?? 0; broughtInAt = row?.broughtInAt ?? null
     }
     if (!title && flowId) title = (await this.database.prepare('SELECT title FROM flows WHERE id=? AND workspace_id=?').bind(flowId, this.actor.workspaceId).first<{ title: string }>())?.title
-    return { flowId: flowId ?? null, title: title ?? 'Imported form', createsForm }
+    return { flowId: flowId ?? null, title: title ?? 'Imported form', createsForm, held, answers, broughtInAt }
   }
   /** Database queries this request may still make, when created with importDatabase. */
   queriesLeft() { return remaining(importContext(this.database, this.actor, '')) }
