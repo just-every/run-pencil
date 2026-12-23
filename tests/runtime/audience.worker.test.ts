@@ -45,7 +45,17 @@ contract(['AUD-001','BASE-INPUT-001','BASE-INPUT-003'], 'audience CSV public pre
   expect((await (await f.call(contacts+'?q=bulk-&offset=0&limit=250')).json() as unknown[])).toHaveLength(250)
   expect((await (await f.call(contacts+'?q=bulk-4999&offset=0&limit=250')).json() as Array<{email:string}>).map(c=>c.email)).toEqual(['bulk-4999@import.test'])
   expect((await f.call(contacts+'?limit=1001')).status).toBe(400)
-
+  // A stop list from the old tool: every stop counts, also for somebody already here, and a later list never undoes one.
+  const stopList='name,email,Unsubscribed\n,gone@list.test,2024-03-01\nStays,stays@list.test,no\nRepeat,STAYS@list.test,\nHere,existing@example.test,TRUE'
+  const stopPreview=await (await f.call(contacts+'/import','POST',{csv:stopList})).json() as {counts:unknown;optedOut:number;rows:Array<{status:string;optedOut?:boolean}>}
+  expect(stopPreview).toMatchObject({counts:{added:2,matched:2,invalid:0},optedOut:2});expect(stopPreview.rows.map(r=>!!r.optedOut)).toEqual([true,false,false,true])
+  const state=async()=>((await env.DB.prepare("SELECT email,opted_out_at IS NOT NULL AS stopped FROM distribution_contacts WHERE email LIKE '%@list.test' OR email='existing@example.test' ORDER BY email").all()).results)
+  expect(await state()).toEqual([{email:'existing@example.test',stopped:0}])
+  for(const csv of [stopList,'name,email,opted_out\nHere,existing@example.test,no\nGone,gone@list.test,']) {
+    expect((await f.call(contacts+'/import','POST',{csv,commit:true,updateMatches:csv!==stopList})).status).toBe(200)
+    expect(await state()).toEqual([{email:'existing@example.test',stopped:1},{email:'gone@list.test',stopped:1},{email:'stays@list.test',stopped:0}])
+  }
+  expect((await env.DB.prepare("SELECT consent,actor,source FROM contact_consent_events").all()).results).toEqual(Array(2).fill({consent:'opted-out',actor:f.operatorId,source:'Contact CSV import'}))
 
 },60000)
 contract(['AUD-002','AUD-004','AUD-005'],'saved segments launch a frozen evaluated audience and concurrent command replay creates no extra participants, jobs or attempts',async()=>{
