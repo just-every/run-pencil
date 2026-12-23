@@ -1,7 +1,7 @@
 import { invitationCollectorAdmissionSql } from '../collectors'
 import { currentRecipient, senderActive } from './eligibility'
 import { noConflict } from '../payments'
-import { admittedResponseSql } from '../payments/admission'
+import { placesGoneSql } from '../payments/admission'
 
 // The same live test governs opt-in, discovery, authorization, the atomic
 // mail claim and redemption. All identifiers here are application constants.
@@ -30,9 +30,7 @@ const progressFor = (allowEnding: boolean) => `CASE
   WHEN f.status='archived' THEN 'archived'
   WHEN v.state!='published' OR v.is_current!=1 THEN 'superseded'
   WHEN (v.admission_closed_at IS NOT NULL AND v.admission_close_reason='deadline') OR v.deadline_at<=${now} THEN 'deadline'
-  WHEN (v.admission_closed_at IS NOT NULL AND v.admission_close_reason='target') OR (v.target_completed_responses IS NOT NULL AND
-    (SELECT count(*) FROM responses admitted WHERE admitted.revision_id=v.id AND ${admittedResponseSql('admitted')})>=v.target_completed_responses)
-    THEN 'target'
+  WHEN ${placesGoneSql('f.id')} THEN 'target'
   WHEN f.status!='open' OR v.admission_closed_at IS NOT NULL THEN 'closed'
   WHEN NOT ${collector} THEN 'collector'
   WHEN NOT ${senderActive} OR ${currentRecipient('v')} IS NOT 1 THEN 'suppressed'

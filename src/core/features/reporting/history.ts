@@ -1,6 +1,6 @@
 import { ValidationError } from '../../shared/errors'
 import { paymentSettings } from '../../shared/payments'
-import { admittedResponseSql } from '../payments/admission'
+import { placesGoneSql, placesSql } from '../payments/admission'
 
 export type HistoryQuery = { at?: string; beforeNumber?: number; beforeChange?: number }
 type Publication = { revisionId: string; number: number; publishedAt: string | null }
@@ -61,13 +61,12 @@ export async function history(db: D1Database, workspaceId: string, flowId: strin
     db.prepare(`${selected}
       SELECT v.id AS revisionId,v.number,v.published_at AS publishedAt,v.status,
         v.admission_closed_at AS closedAt,v.admission_close_reason AS closeReason,
-        v.deadline_at AS deadlineAt,v.target_completed_responses AS targetCompletedResponses,
+        v.deadline_at AS deadlineAt,${placesSql('v')} AS targetCompletedResponses,
         json_type(v.form_settings_json,'$.access')='object' AS restricted,
         (SELECT published_at FROM publications WHERE number>v.number ORDER BY number LIMIT 1) AS supersededAt,
         (SELECT changed_at FROM flow_admissions WHERE revision_id=v.id AND sequence=1) AS recordedFrom,
         a.reason AS latestReason,a.changed_at AS latestAt,
-        CASE WHEN ? AND v.target_completed_responses IS NOT NULL THEN
-          (SELECT count(*) FROM responses r WHERE r.revision_id=v.id AND ${admittedResponseSql('r')})>=v.target_completed_responses ELSE 0 END AS targetReached
+        CASE WHEN ? THEN ${placesGoneSql('v.flow_id')} ELSE 0 END AS targetReached
       FROM selected v LEFT JOIN flow_admissions a ON a.revision_id=v.id AND a.changed_at<=?
       WHERE v.published_at IS NOT NULL ORDER BY a.sequence DESC LIMIT 1`).bind(...args, Number(live), at),
     db.prepare(`${selected} SELECT s.stable_id AS stepId,s.question_settings_json AS settings

@@ -1,4 +1,4 @@
-import { admittedResponseSql } from '../payments/admission'
+import { closeFullForm, closeFullRevisions, flowById, formFullSql } from '../payments/admission'
 import { agentAuditDetails, type NativeAgentAttribution } from '../audit'
 import { startingChoice, type NotificationMode } from '../notifications/server'
 import { createFlowStructure,type FlowStructure } from './structure'
@@ -386,8 +386,10 @@ export class FlowRepository {
             deadline_at = ?, deadline_time_zone = ?, target_completed_responses = ?, policy_snapshot_json = CASE WHEN json_type(policy_snapshot_json,'$.studio')='object' THEN json_set(?,'$.studio',json_extract(policy_snapshot_json,'$.studio')) ELSE ? END, updated_at = ?
         WHERE id = ? AND state = 'draft' AND ${guarded}
       `).bind(input.now, input.deadlineAt, input.deadlineTimeZone, input.targetCompletedResponses, input.policySnapshotJson, input.policySnapshotJson, input.now, input.currentRevisionId, input.flowId, input.expectedVersion),
+      closeFullRevisions(this.binding, flowById(input.flowId), input.now, guarded, input.flowId, String(input.expectedVersion)),
       ...await startingChoice(this.binding, { flowId: input.flowId, operatorId: input.operatorId ?? null, expectedVersion: input.expectedVersion, mode: input.answerMail ?? 'immediately', now: input.now }),
-      this.binding.prepare(`UPDATE flows SET status = 'open', draft_version = ?, last_activity_at = ?, updated_at = ? WHERE id = ? AND draft_version = ? RETURNING id`).bind(input.expectedVersion + 1, input.now, input.now, input.flowId, input.expectedVersion),
+      this.binding.prepare(`UPDATE flows SET status = CASE WHEN EXISTS (SELECT 1 FROM flow_revisions r WHERE r.id = ? AND r.admission_closed_at IS NOT NULL) THEN 'closed' ELSE 'open' END,
+        draft_version = ?, last_activity_at = ?, updated_at = ? WHERE id = ? AND draft_version = ? RETURNING id`).bind(input.currentRevisionId, input.expectedVersion + 1, input.now, input.now, input.flowId, input.expectedVersion),
     ]
     const results = await this.auditedDraft(input, statements)
     // Imported forms also update custody stamps through triggers. Count the
@@ -408,13 +410,15 @@ export class FlowRepository {
       this.binding.prepare(`INSERT INTO audit_entries (id, workspace_id, kind, actor_operator_id, subject_type, subject_id, details_json, created_at)
         SELECT ?, workspace_id, 'flow.reopened', (SELECT id FROM operators WHERE id = ? AND workspace_id = flows.workspace_id), 'flow', id, ?, ? FROM flows
         WHERE id = ? AND status = 'closed' AND EXISTS (SELECT 1 FROM flow_revisions r WHERE r.flow_id = flows.id AND r.state = 'published' AND r.is_current = 1
-          AND (r.deadline_at IS NULL OR r.deadline_at > ?) AND (r.target_completed_responses IS NULL OR
-            (SELECT COUNT(*) FROM responses admitted WHERE admitted.revision_id = r.id AND ${admittedResponseSql('admitted')}) < r.target_completed_responses))`).bind(auditId, operatorId, agentAuditDetails(this.agentActor, 'flow-lifecycle'), now, flowId, now),
+          AND (r.deadline_at IS NULL OR r.deadline_at > ?)) AND NOT ${formFullSql('flows.id')}`).bind(auditId, operatorId, agentAuditDetails(this.agentActor, 'flow-lifecycle'), now, flowId, now),
       this.binding.prepare(`UPDATE flow_revisions SET admission_closed_at = NULL, admission_close_reason = NULL, updated_at = ? WHERE flow_id = ? AND state = 'published' AND is_current = 1 AND EXISTS (SELECT 1 FROM audit_entries WHERE id = ?)`).bind(now, flowId, auditId),
       this.binding.prepare(`UPDATE flows SET status = 'open', last_activity_at = ?, updated_at = ? WHERE id = ? AND status = 'closed' AND EXISTS (SELECT 1 FROM audit_entries WHERE id = ?) RETURNING id`).bind(now, now, flowId, auditId),
     ])
     return changedRows(results[2]) === 1
   }
+
+  /** A form found full shows as closed on every list and page. */
+  async closeFull(flowId: string, now: string) { await this.binding.batch(closeFullForm(this.binding, flowById(flowId), now)) }
 
   /** Whether another publication of this form took payment, so that places taken on it are paid orders. */
   async earlierTookPayment(flowId: string, revisionId: string) {

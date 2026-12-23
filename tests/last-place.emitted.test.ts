@@ -16,8 +16,8 @@ contract(['PAY-001', 'RESP-009'], 'the paid last place ends the other open check
     const url = new URL(request.url)
     if (url.origin !== 'https://api.stripe.com') throw Error('Unexpected destination')
     if (url.pathname === '/v1/checkout/sessions') {
-      const id = 'cs_place_' + (references.size + 1)
-      references.set(id, new URLSearchParams(await request.text()))
+      const form = new URLSearchParams(await request.text()), id = 'cs_place_' + (references.size + 1)
+      references.set(id, form)
       await whileCreating()
       return session(id)
     }

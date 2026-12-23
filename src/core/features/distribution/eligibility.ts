@@ -1,4 +1,4 @@
-import { admittedResponseSql } from '../payments/admission'
+import { placesGoneSql } from '../payments/admission'
 
 // Shared by the launch snapshot and the manager's live selection (contact c).
 export const candidateOutcome = `CASE
@@ -10,8 +10,7 @@ export const candidateOutcome = `CASE
     WHERE r.flow_id=? AND p.contact_id=c.id) THEN 'policyExcluded' ELSE 'pending' END`
 
 export const revisionOpen = `r.admission_closed_at IS NULL AND (r.deadline_at IS NULL OR r.deadline_at>?)
-  AND (r.target_completed_responses IS NULL OR (SELECT count(*) FROM responses admitted
-    WHERE admitted.revision_id=r.id AND ${admittedResponseSql('admitted')})<r.target_completed_responses)`
+  AND NOT ${placesGoneSql('r.flow_id')}`
 
 // Agent-originated mail, including delayed reminders, stops with its sponsor,
 // grant or Business. Operator launches have no agent in the saved policy.

@@ -13,19 +13,18 @@ import type { D1Sql } from '../../../base/import-kit/src/d1/types'
 import type { PencilDatabase } from '../../platform/db/repository'
 import { flowRevisions, flows, respondentSessions, responseAnswers, responses, revisionMetricCounters } from '../../platform/db/schema'
 import { admittedResponseSql, unpaidResponseSql } from '../payments/admission'
+import { closeFullForm, flowById, flowOfResponse, placesGoneSql, placesSql, takenPlacesSql } from '../payments/admission'
 import { checkoutAttempt, noConflict, unresolvedEvent, paymentInsertStatement, type PaymentAttempt } from '../payments'
 
 type SessionInsert = typeof respondentSessions.$inferInsert
 export type ResponseErasureInput = { workspaceId: string; responseId: string; operatorId: string; sessionId?: string }
 export type ResponseErasure = (database: D1Database, input: ResponseErasureInput, statements: D1Sql[]) => Promise<D1Result<unknown>[]>
 
-const targetReached = `r.state != 'quarantined' AND v.target_completed_responses IS NOT NULL
-  AND (SELECT COUNT(*) FROM responses held WHERE held.revision_id = v.id AND ${admittedResponseSql('held')}) >= v.target_completed_responses`
 /** Whether a retained unpaid response r of revision v and flow f could be submitted again now. */
 function replacementAdmissionSql(now: string) {
   const collectorOpen = collectorAdmissionSql('held_collector.collector_id', 'r.flow_id', now)
   return { sql: `(f.status IN ('open', 'closed') AND v.admission_closed_at IS NULL AND (v.deadline_at IS NULL OR v.deadline_at > ?)
-    AND NOT (${targetReached})
+    AND (r.state = 'quarantined' OR NOT ${placesGoneSql('f.id')})
     AND NOT EXISTS (SELECT 1 FROM response_collector held_collector WHERE held_collector.response_id = r.id AND NOT ${collectorOpen.sql}))`,
     params: [now, ...collectorOpen.params] }
 }
@@ -119,10 +118,7 @@ export class ResponseRepository {
               AND EXISTS (SELECT 1 FROM invitation_launch_collector lc WHERE lc.launch_id=p.launch_id AND lc.collector_id=?)))
             AND r.admission_closed_at IS NULL
             AND (r.deadline_at IS NULL OR r.deadline_at > ?)
-            AND (r.target_completed_responses IS NULL OR (
-              SELECT COUNT(*) FROM responses response
-              WHERE response.revision_id = r.id AND ${admittedResponseSql('response')}
-            ) < r.target_completed_responses)
+            AND NOT ${placesGoneSql('f.id')}
             AND ${collectorOpen.sql}
         ) RETURNING id
       `).bind(
@@ -220,10 +216,10 @@ export class ResponseRepository {
   }
 
   /** PAY-001: what a buyer may still do. A new checkout needs a form that would accept this response again. An open
-   * checkout started in time stays payable, unless its publication's last place went to somebody else. */
+   * checkout started in time stays payable, unless the last place of the form went to somebody else. */
   async checkoutAdmission(responseId: string) {
     const admission = replacementAdmissionSql(new Date().toISOString())
-    const row = await this.binding.prepare(`SELECT ${admission.sql} AS replaceable, (coalesce(v.admission_close_reason, '') = 'target' OR (${targetReached})) AS placeGone
+    const row = await this.binding.prepare(`SELECT ${admission.sql} AS replaceable, ${placesGoneSql('f.id')} AS placeGone
       FROM responses r JOIN flow_revisions v ON v.id = r.revision_id JOIN flows f ON f.id = r.flow_id WHERE r.id = ?`)
       .bind(...admission.params, responseId).first<{ replaceable: number; placeGone: number }>()
     return { replaceable: !!row?.replaceable, placeGone: !!row?.placeGone }
@@ -277,10 +273,7 @@ export class ResponseRepository {
       openScoreFollowUp(this.binding, id, input.now, replaced, auditId),
       this.binding.prepare(`UPDATE invitation_participants SET response_status = 'completed', completed_at = ?, completion_step_id = ? WHERE id = (SELECT participant_id FROM responses WHERE id = ?) AND ${replaced}`).bind(input.now, input.completionStepId, id, auditId),
       this.binding.prepare(`UPDATE mail_deliveries SET status = 'cancelled', reason = 'Response completed.', updated_at = ? WHERE kind = 'reminder' AND status = 'pending' AND participant_id = (SELECT participant_id FROM responses WHERE id = ?) AND ${replaced}`).bind(input.now, id, auditId),
-      this.binding.prepare(`UPDATE flow_revisions SET admission_closed_at = COALESCE(admission_closed_at, ?), admission_close_reason = COALESCE(admission_close_reason, 'target'), updated_at = ?
-        WHERE id = ? AND target_completed_responses IS NOT NULL AND (SELECT COUNT(*) FROM responses held WHERE held.revision_id = flow_revisions.id AND ${admittedResponseSql('held')}) >= target_completed_responses AND ${replaced}`).bind(input.now, input.now, input.response.revisionId, auditId),
-      this.binding.prepare(`UPDATE flows SET status = 'closed', last_activity_at = ?, updated_at = ? WHERE status = 'open' AND EXISTS (SELECT 1 FROM flow_revisions WHERE id = ? AND flow_id = flows.id AND state = 'published' AND is_current = 1
-        AND admission_closed_at IS NOT NULL AND admission_close_reason = 'target') AND ${replaced}`).bind(input.now, input.now, input.response.revisionId, auditId),
+      ...closeFullForm(this.binding, flowOfResponse(id), input.now, replaced, auditId),
     )
     if (input.rebind) statements.push(
       ...completionMetricStatements(this.binding, { revisionId: input.response.revisionId, responseId: id, sessionId: input.rebind.sessionId, reachedStepIds: input.rebind.reachedStepIds, completedAt: input.now }),
@@ -345,10 +338,7 @@ export class ResponseRepository {
             AND EXISTS (SELECT 1 FROM session_collector sc JOIN invitation_launch_collector lc ON lc.collector_id=sc.collector_id WHERE sc.session_id=s.id AND lc.launch_id=p.launch_id))))
           AND f.id = ? AND f.status IN ('open', 'closed') AND r.admission_closed_at IS NULL
           AND (r.deadline_at IS NULL OR r.deadline_at > ?)
-          AND (? = 'quarantined' OR r.target_completed_responses IS NULL OR (
-            SELECT COUNT(*) FROM responses completed
-            WHERE completed.revision_id = r.id AND ${admittedResponseSql('completed')}
-          ) < r.target_completed_responses)
+          AND (? = 'quarantined' OR NOT ${placesGoneSql('f.id')})
           AND ${collectorOpen.sql}
       `).bind(
         response.id, response.workspaceId, response.flowId, response.revisionId, response.sessionId, input.sessionTokenHash, response.idempotencyKey,
@@ -378,22 +368,7 @@ export class ResponseRepository {
             updated_at = ?
         WHERE revision_id = ? AND EXISTS (SELECT 1 FROM responses WHERE id = ?)
       `).bind(response.state, response.state, input.completionMilliseconds, input.completedAt, response.revisionId, response.id),
-      this.binding.prepare(`
-        UPDATE flow_revisions
-        SET admission_closed_at = COALESCE(admission_closed_at, ?), admission_close_reason = COALESCE(admission_close_reason, 'target'), updated_at = ?
-        WHERE id = ? AND target_completed_responses IS NOT NULL
-          AND (SELECT COUNT(*) FROM responses completed WHERE completed.revision_id = flow_revisions.id AND ${admittedResponseSql('completed')}) >= target_completed_responses
-          AND EXISTS (SELECT 1 FROM responses admitted WHERE admitted.id = ? AND ${admittedResponseSql('admitted')})
-      `).bind(input.completedAt, input.completedAt, response.revisionId, response.id),
-      this.binding.prepare(`
-        UPDATE flows
-        SET status = 'closed', last_activity_at = ?, updated_at = ?
-        WHERE id = ? AND status = 'open' AND EXISTS (
-          SELECT 1 FROM flow_revisions
-          WHERE id = ? AND flow_id = flows.id AND state = 'published' AND is_current = 1
-            AND admission_closed_at IS NOT NULL AND admission_close_reason = 'target'
-        )
-      `).bind(input.completedAt, input.completedAt, response.flowId, response.revisionId),
+      ...closeFullForm(this.binding, flowById(response.flowId), input.completedAt, `EXISTS (SELECT 1 FROM responses admitted WHERE admitted.id = ? AND ${admittedResponseSql('admitted')})`, response.id),
     ]
     if (released && !input.payment) statements.push(openScoreFollowUp(this.binding, response.id, input.completedAt))
     statements.push(
@@ -439,6 +414,7 @@ export class ResponseRepository {
           ), 'digestOperatorIds', (SELECT json_group_array(json_object('operatorId',p.operator_id,'epoch',p.epoch)) FROM digest_preferences p JOIN operators o ON o.id=p.operator_id WHERE p.flow_id=r.flow_id AND p.enabled=1 AND o.workspace_id=r.workspace_id)), 'pending', ?, NULL, NULL, ?, ?, r.notification_eligible FROM responses r
         WHERE r.id = ? AND EXISTS (SELECT 1 FROM audit_entries WHERE id = ?)`).bind(`outbox-release-${input.responseId}`, `response.completed:${input.responseId}`, input.now, input.now, input.now, input.responseId, auditId),
       openScoreFollowUp(this.binding, input.responseId, input.now, 'EXISTS(SELECT 1 FROM audit_entries WHERE id=?)', auditId),
+      ...closeFullForm(this.binding, flowOfResponse(input.responseId), input.now, 'EXISTS (SELECT 1 FROM audit_entries WHERE id = ?)', auditId),
     ])
     // Reporting triggers also write rows; identify the response transition itself.
     return results[1].results.length === 1 && results[1].results[0].id === input.responseId
@@ -508,19 +484,15 @@ export class ResponseRepository {
     return changes(result)
   }
 
-  /** The responses that hold admission places: released and, on payment forms, paid. */
-  async countAdmittedResponses(revisionId: string) {
-    const row = await this.binding.prepare(`SELECT COUNT(*) AS total FROM responses admitted WHERE admitted.revision_id = ? AND ${admittedResponseSql('admitted')}`).bind(revisionId).first<{ total: number }>()
-    return row?.total ?? 0
+  /** RESP-009: all places of a form (null without a limit) and the ones taken, on every publication together. */
+  async places(flowId: string) {
+    const row = await this.binding.prepare(`SELECT ${placesSql('r')} AS total, ${takenPlacesSql('r.flow_id')} AS taken
+      FROM flow_revisions r WHERE r.flow_id = ? AND r.state = 'published' AND r.is_current = 1`).bind(flowId).first<{ total: number | null; taken: number }>()
+    return row ?? { total: null, taken: 0 }
   }
 
-  /** Places taken on earlier publications after this one opened, by people who already had the form open, paid later or hold an invitation to it.
-   * A place is taken when the answer is released and, on a payment form, paid. A refund, or one that failed, does not take it again. */
-  async countFinishedOnEarlier(workspaceId: string, flowId: string, revisionId: string) {
-    const row = await this.binding.prepare(`SELECT COUNT(*) AS total FROM responses admitted WHERE admitted.workspace_id = ? AND admitted.flow_id = ? AND admitted.revision_id <> ? AND admitted.source <> 'imported'
-      AND max(admitted.completed_at, COALESCE(admitted.released_at, ''), COALESCE((SELECT CASE WHEN EXISTS (SELECT 1 FROM payment_movements m WHERE m.response_id = p.response_id AND m.amount < 0) THEN (SELECT min(m.occurred_at) FROM payment_movements m WHERE m.response_id = p.response_id AND m.amount > 0) ELSE p.state_changed_at END FROM response_payments p WHERE p.response_id = admitted.id), '')) >= (SELECT published_at FROM flow_revisions WHERE id = ?)
-      AND ${admittedResponseSql('admitted')}`).bind(workspaceId, flowId, revisionId, revisionId).first<{ total: number }>()
-    return row?.total ?? 0
+  async placesGone(flowId: string) {
+    return !!await this.binding.prepare(`SELECT 1 FROM flows WHERE id = ? AND ${placesGoneSql('flows.id')}`).bind(flowId).first()
   }
 
   async audience(revisionId: string) {

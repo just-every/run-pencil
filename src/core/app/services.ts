@@ -92,7 +92,7 @@ export function createPencilServices(platform: PencilPlatform) {
   const flows = new FlowService(flowRepository,responseRepository,extensions.flowPolicies,access,async workspaceId => {
     const row = await brandRepository.get(workspaceId)
     return { background: '#fbfaf6', ...(row?.brandLogoBase64 && row.brandLogoMime ? {image:{base64:row.brandLogoBase64,mime:row.brandLogoMime,alt:row.name}} : {}) }
-  },previewAssets)
+  },previewAssets,flowId=>payments.endOvertaken({flowId}))
   const brand = new BrandService(brandRepository,slug=>flows.getPublicFlow(slug))
   const payments = new PaymentService(new PaymentRepository(platform.databaseBinding), connections, { appOrigin: platform.configuration.appOrigin, apiOrigin: platform.configuration.paymentApiOrigin, secret: platform.configuration.sessionSecret })
   const responses = new ResponseService(flowRepository, responseRepository, collectors, platform.configuration.sessionSecret, access, new PaymentResponses(flowRepository, responseRepository, payments, platform.configuration.sessionSecret))

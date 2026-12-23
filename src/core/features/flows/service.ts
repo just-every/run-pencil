@@ -35,6 +35,7 @@ import { publicSteps, publicChoices, publicRules } from './serialization'
 import { ulid } from 'ulid'
 import { FlowClosedError, NotFoundError, ValidationError } from '../../shared/errors'
 import type { ResponseRepository } from '../responses'
+import { sharedPlaces } from '../payments/admission'
 import { resolveNextStep, validateRevisionGraph, type BranchPredicateKind } from './graph'
 import type { FlowRepository, StoredBranchRule, StoredChoice, StoredStep } from './repository'
 
@@ -65,6 +66,11 @@ function draftConflict(latestVersion: number) {
 }
 
 export const publicationRefusal = 'This draft cannot be published until every listed issue is resolved.'
+/** A limit is all places of the form, so one below the places taken was most likely meant as the places left. */
+export function placesIssue(limits: { targetCompletedResponses: number | null; counted: number } | null | undefined, places: unknown) {
+  return typeof places === 'number' && limits && places < limits.counted && places !== limits.targetCompletedResponses
+    ? 'More places than that are already taken. Set all places of the form together, not the places left: every publication shares one count.' : undefined
+}
 
 export class FlowService {
   constructor(
@@ -74,11 +80,12 @@ export class FlowService {
     private readonly access?:RestrictedAccess,
     private readonly previewDefaults?: (workspaceId: string) => Promise<LinkPreviewDefaults>,
     private readonly previewAssets?: LinkPreviewAssetStore,
+    private readonly endOpenCheckouts?: (flowId: string) => Promise<void>,
   ) {}
 
   /** One invocation gets its own native repository context; UI calls retain their own actor. */
   asAgent(actor: NativeAgentAttribution) {
-    return new FlowService(this.repository.asAgent(actor), this.responseRepository, this.policyConfiguration, this.access, this.previewDefaults, this.previewAssets)
+    return new FlowService(this.repository.asAgent(actor), this.responseRepository, this.policyConfiguration, this.access, this.previewDefaults, this.previewAssets, this.endOpenCheckouts)
   }
 
   async ensureSampleFlow(input: {
@@ -254,12 +261,11 @@ export class FlowService {
     }
   }
 
-  /** The live publication's limits and the places taken on it. The next publication starts without either. */
-  private async currentLimits({ flow, published }: Awaited<ReturnType<FlowService['requireDraftSnapshot']>>) {
+  /** All places of the form and the ones taken, on every publication together, with the deadline of the current one. */
+  private async currentLimits({ flow, published }: Pick<Awaited<ReturnType<FlowService['requireDraftSnapshot']>>, 'flow' | 'published'>) {
     if (!published || (flow.status !== 'open' && flow.status !== 'closed')) return null
-    const { targetCompletedResponses, deadlineAt } = published
-    const [counted, finishedOnEarlier] = await Promise.all([this.responseRepository.countAdmittedResponses(published.id), this.responseRepository.countFinishedOnEarlier(flow.workspaceId, flow.id, published.id)])
-    return { targetCompletedResponses, deadlineAt, counted, finishedOnEarlier }
+    const { total, taken } = await this.responseRepository.places(flow.id)
+    return { targetCompletedResponses: total, deadlineAt: published.deadlineAt, counted: taken }
   }
 
   async getBuilderDraft(workspaceId: string, flowId: string) {
@@ -527,7 +533,11 @@ export class FlowService {
     const now = new Date().toISOString()
     // One way of writing a moment: the store compares deadlines as text.
     const deadlineAt = input.deadlineAt ? new Date(input.deadlineAt).toISOString() : null
-    const endedLimits = await this.currentLimits(snapshot)
+    const limits = await this.currentLimits(snapshot)
+    // The places belong to the form: publishing again keeps their number unless the owner gives another one, or null for no limit.
+    const places = input.targetCompletedResponses === undefined ? limits?.targetCompletedResponses ?? null : input.targetCompletedResponses
+    const tooFew = placesIssue(limits, places)
+    if (tooFew) throw new ValidationError(tooFew)
     const nextDraftId = ulid()
     const newStepIdByOldId = new Map(rawSteps.map((step) => [step.id, ulid()]))
     const newDraft = { formSettingsJson: snapshot.revision.formSettingsJson, id: nextDraftId, flowId: input.flowId, number: draft.revision.number + 1, state: 'draft' as const, title: draft.flow.title, publishedAt: null, isCurrent: false, admissionClosedAt: null, admissionCloseReason: null, deadlineAt: null, deadlineTimeZone: null, targetCompletedResponses: null, policySnapshotJson: null, createdAt: now, updatedAt: now }
@@ -541,10 +551,14 @@ export class FlowService {
       newSteps: rawSteps.map((step) => ({ ...step, id: newStepIdByOldId.get(step.id)!, revisionId: nextDraftId, createdAt: now, updatedAt: now })),
       newChoices: rawChoices.map((choice) => ({ ...choice, id: ulid(), stepId: newStepIdByOldId.get(choice.stepId)!, createdAt: now, updatedAt: now })),
       newRules: rawRules.map((rule) => ({ ...rule, id: ulid(), revisionId: nextDraftId, createdAt: now, updatedAt: now })),
-      policySnapshotJson: JSON.stringify({...evaluateFlowPolicies({...this.policyConfiguration,'response.review.v1':draft.formSettings.reviewBeforeSubmit === true,'response.identity.v1':(draft.formSettings.identityMode==='identified'||draft.formSettings.access?.mode==='email'||draft.formSettings.access?.mode==='signed')?'identified-public-link':'anonymous-public-link'}), linkPreview}), deadlineAt, deadlineTimeZone: deadlineAt ? timeZone ?? 'UTC' : null, targetCompletedResponses: input.targetCompletedResponses ?? null, answerMail: input.answerMail,
+      policySnapshotJson: JSON.stringify({...evaluateFlowPolicies({...this.policyConfiguration,'response.review.v1':draft.formSettings.reviewBeforeSubmit === true,'response.identity.v1':(draft.formSettings.identityMode==='identified'||draft.formSettings.access?.mode==='email'||draft.formSettings.access?.mode==='signed')?'identified-public-link':'anonymous-public-link'}), ...sharedPlaces, linkPreview}), deadlineAt, deadlineTimeZone: deadlineAt ? timeZone ?? 'UTC' : null, targetCompletedResponses: places, answerMail: input.answerMail,
     })
-    if (!published) return draftConflict((await this.requireWorkspaceFlow(input.workspaceId, input.flowId)).draftVersion)
-    return { kind: 'published' as const, revision: { id: draft.revision.id, number: draft.revision.number }, draftVersion: input.expectedVersion + 1, endedLimits }
+    const flow = await this.requireWorkspaceFlow(input.workspaceId, input.flowId)
+    if (!published) return draftConflict(flow.draftVersion)
+    // Published without a free place: nobody should still be able to pay for one.
+    if (flow.status === 'closed') await this.endOpenCheckouts?.(flow.id)
+    return { kind: 'published' as const, revision: { id: draft.revision.id, number: draft.revision.number }, draftVersion: input.expectedVersion + 1, status: flow.status,
+      currentLimits: await this.currentLimits({ flow, published: { ...snapshot.revision, deadlineAt } }) }
   }
 
   async closeFlow(workspaceId: string, flowId: string, operatorId?: string) {
@@ -558,7 +572,6 @@ export class FlowService {
     if (flow.status !== 'closed') throw new ValidationError('Only a closed flow can be reopened.')
     const revision = await this.repository.findCurrentPublishedRevision(flowId)
     if (!revision) throw new NotFoundError('This flow has no published revision to reopen.')
-    if ((revision.deadlineAt && Date.parse(revision.deadlineAt) <= Date.now()) || (revision.targetCompletedResponses !== null && await this.responseRepository.countAdmittedResponses(revision.id) >= revision.targetCompletedResponses)) throw new ValidationError('This revision cannot reopen while its deadline or completion target is still satisfied.')
     if (!await this.repository.reopenFlow(flowId, new Date().toISOString(), operatorId)) throw new ValidationError('This revision cannot reopen while its deadline or completion target is still satisfied.')
   }
 
@@ -595,7 +608,8 @@ export class FlowService {
     if (!revision) throw new NotFoundError('This flow has no published revision.')
     const expired = revision.deadlineAt && Date.parse(revision.deadlineAt) <= Date.now()
     if (expired) await this.repository.closeExpiredRevision(revision.id, new Date().toISOString())
-    if (flow.status === 'closed' || revision.admissionClosedAt || expired || (revision.targetCompletedResponses !== null && resolved.completedResponses >= revision.targetCompletedResponses)) throw new FlowClosedError(closedFlowFor(revision, flow.slug))
+    if (resolved.placesGone && flow.status === 'open') await this.repository.closeFull(flow.id, new Date().toISOString())
+    if (flow.status === 'closed' || revision.admissionClosedAt || expired || resolved.placesGone) throw new FlowClosedError(closedFlowFor(resolved.placesGone ? { ...revision, admissionCloseReason: revision.admissionCloseReason ?? 'target' } : revision, flow.slug))
     if(formSettings(revision.formSettingsJson).access){
       if(!this.access)throw new ValidationError('Access verification is unavailable.')
       await this.access.require(formSettings(revision.formSettingsJson),revision.id,revision.title,flow.slug,accessToken)

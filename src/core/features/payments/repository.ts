@@ -5,7 +5,7 @@ import { CheckoutRepository, unresolvedEvent } from './checkout-repository'
 import { RefundRepository } from './refund-repository'
 import { openScoreFollowUp } from '../submissions'
 import type { CheckoutOptions, PaymentLine, PaymentState } from '../../shared/payments'
-import { admittedResponseSql } from './admission/index'
+import { closeFullForm, flowById, flowOfResponse, placesGoneSql } from './admission/places'
 import { readPeriod } from './period'
 import { comparePeriod } from './comparison'
 
@@ -56,15 +56,14 @@ export class PaymentRepository {
     return this.db.prepare(`SELECT ${columns} FROM ${table} WHERE p.response_id = ?`).bind(responseId).first<PaymentRow>()
   }
 
-  /** Unpaid checkouts still open on a publication whose completion target this paid response reached. The oldest
-   * first, and few enough for the provider calls of one request. */
-  async overtaken(responseId: string) {
+  /** Unpaid checkouts still open on any publication of a form that has no place left. The oldest first, and few
+   * enough for the provider calls of one request. */
+  async overtaken(form: { responseId: string } | { flowId: string }) {
+    const flow = 'flowId' in form ? flowById(form.flowId) : flowOfResponse(form.responseId)
     return (await this.db.prepare(`SELECT ${columns} FROM ${table} JOIN responses r ON r.id=p.response_id
-      JOIN flow_revisions v ON v.id=r.revision_id AND (v.admission_close_reason='target' OR
-        (SELECT COUNT(*) FROM responses held WHERE held.revision_id=v.id AND ${admittedResponseSql('held')})>=v.target_completed_responses)
-      WHERE r.revision_id=(SELECT revision_id FROM responses WHERE id=?) AND r.is_test=0 AND p.response_id!=?
+      WHERE r.revision_id IN (SELECT id FROM flow_revisions WHERE flow_id=${flow.sql}) AND r.is_test=0 AND ${placesGoneSql('r.flow_id')}
         AND p.state IN ('pending','failed') AND p.checkout_session_id IS NOT NULL AND p.checkout_expires_at>?
-      ORDER BY p.created_at LIMIT 20`).bind(responseId, responseId, new Date().toISOString()).all<PaymentRow>()).results
+      ORDER BY p.created_at LIMIT 20`).bind(...flow.params, new Date().toISOString()).all<PaymentRow>()).results
   }
 
   /** Checkouts somebody could still pay on, for the responses or the contact an erasure is about to remove. */
@@ -156,14 +155,7 @@ export class PaymentRepository {
           WHERE id = (SELECT participant_id FROM responses WHERE id = ?) AND ${paid}`).bind(now, payment.completionStepId, payment.responseId, payment.responseId, event.id, now),
         this.db.prepare(`UPDATE mail_deliveries SET status = 'cancelled', reason = 'Response completed.', updated_at = ?
           WHERE kind = 'reminder' AND status = 'pending' AND participant_id = (SELECT participant_id FROM responses WHERE id = ?) AND ${paid}`).bind(now, payment.responseId, payment.responseId, event.id, now),
-        this.db.prepare(`UPDATE flow_revisions SET admission_closed_at = COALESCE(admission_closed_at, ?), admission_close_reason = COALESCE(admission_close_reason, 'target'), updated_at = ?
-          WHERE id = (SELECT revision_id FROM responses WHERE id = ? AND state = 'released') AND target_completed_responses IS NOT NULL
-            AND (SELECT COUNT(*) FROM responses completed WHERE completed.revision_id = flow_revisions.id AND ${admittedResponseSql('completed')}) >= target_completed_responses
-            AND ${paid}`).bind(now, now, payment.responseId, payment.responseId, event.id, now),
-        this.db.prepare(`UPDATE flows SET status = 'closed', last_activity_at = ?, updated_at = ?
-          WHERE id = (SELECT flow_id FROM responses WHERE id = ?) AND status = 'open' AND EXISTS (
-            SELECT 1 FROM flow_revisions WHERE id = (SELECT revision_id FROM responses WHERE id = ?) AND flow_id = flows.id AND state = 'published' AND is_current = 1
-              AND admission_closed_at IS NOT NULL AND admission_close_reason = 'target') AND ${paid}`).bind(now, now, payment.responseId, payment.responseId, payment.responseId, event.id, now),
+        ...closeFullForm(this.db, flowOfResponse(payment.responseId), now, paid, payment.responseId, event.id, now),
       ] : []),
     ])
     if (sessionId && (transition.to === 'paid' || transition.to === 'processing') && !results[1].meta.changes) {

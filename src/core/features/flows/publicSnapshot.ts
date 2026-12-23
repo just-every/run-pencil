@@ -1,4 +1,4 @@
-import { admittedResponseSql } from '../payments/admission'
+import { placesGoneSql } from '../payments/admission'
 import { and, eq, getTableColumns, sql } from 'drizzle-orm'
 import type { AnySQLiteTable } from 'drizzle-orm/sqlite-core'
 import type { PencilDatabase } from '../../platform/db/repository'
@@ -16,9 +16,8 @@ const snapshotFields = {
     const revision = JSON.parse(value) as typeof flowRevisions.$inferSelect
     return { ...revision, isCurrent: Boolean(revision.isCurrent) }
   }),
-  // RESP-009: on a payment form only paid responses hold a place.
-  completedResponses: sql<number>`CASE WHEN ${flowRevisions.targetCompletedResponses} IS NOT NULL THEN
-    (SELECT COUNT(*) FROM responses admitted WHERE admitted.revision_id = ${flowRevisions.id} AND ${sql.raw(admittedResponseSql('admitted'))}) ELSE 0 END`,
+  // RESP-009: one count for all publications. On a payment form only paid responses hold a place.
+  placesGone: sql<number>`${sql.raw(placesGoneSql('flows.id'))}`,
   steps: sql`(SELECT json_group_array(json(item)) FROM (
     SELECT ${rowJson(flowSteps)} AS item FROM ${flowSteps}
     WHERE ${flowSteps.revisionId} = ${flowRevisions.id} ORDER BY ${flowSteps.position}

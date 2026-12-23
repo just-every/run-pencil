@@ -1,4 +1,4 @@
-import { admittedResponseSql } from '../payments/admission'
+import { placesGoneSql } from '../payments/admission'
 import { z } from 'zod'
 import type { MailSender } from '../../../base/operator-auth/index.mjs'
 import type { FormSettings } from '../../shared/hiddenFields'
@@ -26,7 +26,7 @@ export type AccessReference = z.infer<typeof reference>
 export type AccessRequirement = { mode: AccessReference['mode']; revisionId: string; title: string; slug: string }
 export type AccessIdentity = { email?: string; subject?: string }
 type Rule = { id: string; flow_id: string; mode: AccessReference['mode']; password_verifier: string | null; domains_json: string; emails_json: string; public_key: string | null }
-type Revision = { is_current:number; flow_id: string; title: string; slug: string; status: string; form_settings_json: string; admission_closed_at: string | null; deadline_at: string | null; target_completed_responses: number | null; completed: number }
+type Revision = { is_current:number; flow_id: string; title: string; slug: string; status: string; form_settings_json: string; admission_closed_at: string | null; deadline_at: string | null; places_gone: number }
 const unavailable = () => new PencilError('ACCESS_UNAVAILABLE', 'This form’s access requirement is unavailable. Contact the business for help.')
 const invalid = () => new ValidationError('The access details are invalid or have expired. Try again.')
 const mailUnavailable = () => new PencilError('ACCESS_MAIL_UNAVAILABLE', 'The verification email could not be sent. Please try again later.')
@@ -106,12 +106,12 @@ export class RestrictedAccess {
   async getRuleForRevision(slug: string, revisionId: string) {
     parse(id, slug); parse(id, revisionId)
     const row = await this.db.prepare(`SELECT r.*,f.slug,f.status,
-      (SELECT count(*) FROM responses admitted WHERE admitted.revision_id=r.id AND ${admittedResponseSql('admitted')}) AS completed
+      ${placesGoneSql('f.id')} AS places_gone
       FROM flow_revisions r JOIN flows f ON f.id=r.flow_id WHERE f.slug=? AND r.id=? AND r.state='published'`)
       .bind(slug, revisionId).first<Revision>()
     if (!row || !['open', 'closed'].includes(row.status)) throw new NotFoundError('Form not found.')
     const now = new Date().toISOString()
-    if (row.status === 'closed' && row.is_current || row.admission_closed_at || row.deadline_at && row.deadline_at <= now || row.target_completed_responses !== null && row.completed >= row.target_completed_responses) throw new FlowClosedError({ title: row.title, slug })
+    if (row.status === 'closed' && row.is_current || row.admission_closed_at || row.deadline_at && row.deadline_at <= now || row.places_gone) throw new FlowClosedError({ title: row.title, slug })
     let settings: FormSettings
     try { settings = formSettings(row.form_settings_json) } catch { throw unavailable() }
     const ref = access(settings)

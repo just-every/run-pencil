@@ -4,6 +4,8 @@ export type FlowPolicies = {
   'flow.branch-selection.v1': BranchSelection
   'response.identity.v1': 'anonymous-public-link' | 'identified-public-link'
   'flow.response-admission.v1': 'independent-direct-completions'
+  /** The limit counts every publication of the form. Missing on publications that counted on their own. */
+  'flow.places.v1'?: 'all-publications'
 }
 export const defaultFlowPolicies: FlowPolicies = Object.freeze({
   'response.review.v1': false,

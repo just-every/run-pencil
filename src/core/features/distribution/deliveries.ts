@@ -7,7 +7,7 @@ import { formSettings } from '../../shared/hiddenFields'
 import { revisionBranchSelection } from '../../shared/flowPolicies'
 import { createDatabase } from '../../platform/db/repository'
 import { FlowRepository, publicSteps, publicChoices, publicRules } from '../flows'
-import { admittedResponseSql } from '../payments/admission'
+import { placesGoneSql } from '../payments/admission'
 import { invitationCollectorAdmissionSql } from '../collectors'
 import { participantInvitation } from './message'
 import { readNotificationBrand } from '../notifications'
@@ -36,7 +36,7 @@ export class MailDeliveries {
       (c.id IS NOT NULL AND c.opted_out_at IS NULL AND (COALESCE((SELECT json_extract(policy_json,'$.channel') FROM invitation_launches WHERE id=p.launch_id),'email')!='sms' OR (c.mobile IS NOT NULL AND c.sms_consent_at IS NOT NULL AND c.sms_stopped_at IS NULL AND c.mobile=c.sms_consent_mobile)) AND p.token IS NOT NULL AND f.status IN ('open', 'closed') AND r.admission_closed_at IS NULL
         AND (r.deadline_at IS NULL OR r.deadline_at > ?)
         AND ${collectorOpen.sql}
-        AND (r.target_completed_responses IS NULL OR (SELECT count(*) FROM responses admitted WHERE admitted.revision_id = r.id AND ${admittedResponseSql('admitted')}) < r.target_completed_responses)
+        AND NOT ${placesGoneSql('f.id')}
         AND p.delivery_status != 'bounced' AND (d.kind = 'invitation' OR (p.delivery_status = 'sent' AND p.response_status != 'completed'))
         AND ${currentRecipient('r')} AND ${senderActive}) AS eligible
       FROM mail_deliveries d JOIN invitation_participants p ON p.id = d.participant_id JOIN invitation_launches l ON l.id = p.launch_id JOIN workspaces w ON w.id = p.workspace_id
@@ -116,7 +116,7 @@ export class MailDeliveries {
           AND c.opted_out_at IS NULL AND (COALESCE((SELECT json_extract(policy_json,'$.channel') FROM invitation_launches WHERE id=p.launch_id),'email')!='sms' OR (c.mobile IS NOT NULL AND c.sms_consent_at IS NOT NULL AND c.sms_stopped_at IS NULL AND c.mobile=c.sms_consent_mobile AND c.mobile=COALESCE(mail_deliveries.sms_mobile, (SELECT invitation.sms_mobile FROM mail_deliveries invitation WHERE invitation.participant_id=p.id AND invitation.kind='invitation'), p.sms_mobile_snapshot))) AND p.token IS NOT NULL AND f.status IN ('open', 'closed') AND r.admission_closed_at IS NULL
           AND (r.deadline_at IS NULL OR r.deadline_at > ?)
           AND ${collectorOpen.sql}
-          AND (r.target_completed_responses IS NULL OR (SELECT count(*) FROM responses admitted WHERE admitted.revision_id = r.id AND ${admittedResponseSql('admitted')}) < r.target_completed_responses) AND p.delivery_status != 'bounced'
+          AND NOT ${placesGoneSql('f.id')} AND p.delivery_status != 'bounced'
           AND (mail_deliveries.kind = 'invitation' OR (p.delivery_status = 'sent' AND p.response_status != 'completed'))
           AND ${currentRecipient('r')} AND ${senderActive})`)
         .bind(now, now, now, now, id, delivery.attempts, now, now, ...(authority?.values ?? []), delivery.launchId, delivery.email, delivery.token, delivery.job, delivery.sponsor, delivery.operation, delivery.revisionId, now, ...collectorOpen.params),

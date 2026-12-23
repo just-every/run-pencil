@@ -127,7 +127,7 @@ export class ResponseService {
     if (!flow || !revision || flow.status === 'archived') throw new NotFoundError('This invitation is no longer available.')
     const expired = revision.deadlineAt && Date.parse(revision.deadlineAt) <= Date.now()
     if (expired) await this.flowRepository.closeExpiredRevision(revision.id, new Date().toISOString())
-    if (flow.status === 'draft' || revision.admissionClosedAt || expired || await this.targetReached(revision)) throw new FlowClosedError(closedFlowFor(revision, flow.slug))
+    if (flow.status === 'draft' || revision.admissionClosedAt || expired || await this.repository.placesGone(flow.id)) throw new FlowClosedError(closedFlowFor(revision, flow.slug))
     const collector = await this.collectors.requireInvitationOpen(flow.id, token)
       .catch(error => collectorFlowFailure(error, { title: revision.title, slug: flow.slug }))
     await this.access.require(formSettings(revision.formSettingsJson),revision.id,revision.title,flow.slug,accessToken)
@@ -181,7 +181,7 @@ export class ResponseService {
     if (!created) {
       if (revision.deadlineAt && Date.parse(revision.deadlineAt) <= Date.now()) await this.flowRepository.closeExpiredRevision(revision.id, new Date().toISOString())
       const latest = await this.flowRepository.findFlowWithCurrentPublishedRevision(input.slug)
-      if (latest?.flow.status !== 'open' || latest.revision?.admissionClosedAt || (latest.revision?.deadlineAt && Date.parse(latest.revision.deadlineAt) <= Date.now()) || (latest?.revision && await this.targetReached(latest.revision))) throw new FlowClosedError({ title: latest?.revision?.title ?? revision.title, slug: flow.slug })
+      if (latest?.flow.status !== 'open' || latest.revision?.admissionClosedAt || (latest.revision?.deadlineAt && Date.parse(latest.revision.deadlineAt) <= Date.now()) || await this.repository.placesGone(flow.id)) throw new FlowClosedError({ title: latest?.revision?.title ?? revision.title, slug: flow.slug })
       await this.collectors.requireByIdOpen(flow.workspaceId, flow.id, collector.id, session.source)
         .catch(error => collectorFlowFailure(error, { title: revision.title, slug: flow.slug }))
       throw new ValidationError('This form changed before you began. Please start again using the current version.')
@@ -361,7 +361,7 @@ export class ResponseService {
       const [latestFlow, latestRevision] = await Promise.all([this.flowRepository.findFlow(flow.id), this.flowRepository.findRevisionById(revision.id)])
       const expired = latestRevision?.deadlineAt && Date.parse(latestRevision.deadlineAt) <= Date.now()
       if (expired) await this.flowRepository.closeExpiredRevision(revision.id, new Date().toISOString())
-      if (!latestFlow || !['open', 'closed'].includes(latestFlow.status) || latestRevision?.admissionClosedAt || expired || (latestRevision && await this.targetReached(latestRevision))) throw new FlowClosedError(closedFlowFor(revision, flow.slug))
+      if (!latestFlow || !['open', 'closed'].includes(latestFlow.status) || latestRevision?.admissionClosedAt || expired || await this.repository.placesGone(flow.id)) throw new FlowClosedError(closedFlowFor(revision, flow.slug))
       const remaining = await this.repository.findSubmissionContext(session.id, tokenHash)
       if (!remaining || remaining.session.expiresAt <= new Date().toISOString()) throw new SessionUnavailableError()
       await this.collectors.requireSessionOpen(flow.id, session.id, session.source)
@@ -377,6 +377,7 @@ export class ResponseService {
   async releaseQuarantinedResponse(input: { workspaceId: string; responseId: string; operatorId: string }) {
     const released = await this.repository.releaseQuarantinedResponse({ ...input, now: new Date().toISOString() })
     if (!released) throw new NotFoundError('The requested quarantined response does not exist.')
+    await this.payments.payments.endOvertaken({ responseId: input.responseId })
   }
 
   async deleteQuarantinedResponse(input: { workspaceId: string; responseId: string; operatorId: string }) {
@@ -395,10 +396,6 @@ export class ResponseService {
     return this.repository.listQuarantined(input.workspaceId, input.revisionId)
   }
 
-  private async targetReached(revision: { id: string; targetCompletedResponses: number | null }) {
-    return revision.targetCompletedResponses !== null && await this.repository.countAdmittedResponses(revision.id) >= revision.targetCompletedResponses
-  }
-
   private async currentPublicRevision(slug: string) {
     const resolved = await this.flowRepository.getCurrentPublicSnapshot(slug)
     const flow = resolved?.flow
@@ -407,7 +404,8 @@ export class ResponseService {
     if (!revision) throw new NotFoundError('This flow has no published revision.')
     const expired = revision.deadlineAt && Date.parse(revision.deadlineAt) <= Date.now()
     if (expired) await this.flowRepository.closeExpiredRevision(revision.id, new Date().toISOString())
-    if (flow.status !== 'open' || revision.admissionClosedAt || expired || (revision.targetCompletedResponses !== null && resolved.completedResponses >= revision.targetCompletedResponses)) throw new FlowClosedError(closedFlowFor(revision, flow.slug))
+    if (resolved.placesGone && flow.status === 'open') await this.flowRepository.closeFull(flow.id, new Date().toISOString())
+    if (flow.status !== 'open' || revision.admissionClosedAt || expired || resolved.placesGone) throw new FlowClosedError(closedFlowFor(resolved.placesGone ? { ...revision, admissionCloseReason: revision.admissionCloseReason ?? 'target' } : revision, flow.slug))
     return { flow, revision, steps: resolved.steps, choices: resolved.choices, rules: resolved.rules }
   }
 

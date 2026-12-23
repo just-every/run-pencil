@@ -329,14 +329,14 @@ export class PaymentService {
     }
     const outcome = await this.repository.applyEvent(event, payment, transition, new Date().toISOString(), sessionId)
     // Stripe delivers again when an answer took too long. The second delivery ends what the first could not.
-    if (outcome !== 'unchanged' && transition.to === 'paid') await this.endOvertaken(payment.responseId)
+    if (outcome !== 'unchanged' && transition.to === 'paid') await this.endOvertaken({ responseId: payment.responseId })
     return { status: 200, outcome }
   }
 
-  /** The last place is paid for: nobody else should still be able to pay for it. An end that Stripe does not
+  /** The last place is gone: nobody else should still be able to pay for it. An end that Stripe does not
    * confirm stays visible as unconfirmed, and a settlement that got there first still counts. */
-  private async endOvertaken(responseId: string) {
-    await Promise.allSettled((await this.repository.overtaken(responseId)).map(payment => this.endCheckout(payment)))
+  async endOvertaken(form: Parameters<PaymentRepository['overtaken']>[0]) {
+    await Promise.allSettled((await this.repository.overtaken(form)).map(payment => this.endCheckout(payment)))
   }
 
   async testConnection() {
