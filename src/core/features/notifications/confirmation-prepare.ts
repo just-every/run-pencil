@@ -14,6 +14,8 @@ import { serializeConfirmation } from './confirmation-message'
 export type ConfirmationCandidate={id:string;workspaceId:string;revisionId:string;contextJson:string;settingsJson:string;policyJson:string|null;participantEmail:string|null}
 /** The mail to send, or why this person gets none. The reason is shown to the team and their agents, so it never names an address. */
 export async function prepareConfirmation(db:D1Database,row:ConfirmationCandidate,origin='http://localhost'):Promise<{recipient:string;messageJson:string}|{withheld:string}> {
+ // Such an order may be old. Whoever kept the place hears it from a person, not from a late first email.
+ if(await db.prepare("SELECT 1 FROM response_payments WHERE response_id=? AND state='partially_refunded'").bind(row.id).first())return {withheld:'Part of the payment went back before this email was sent.'}
  const repository=new FlowRepository(createDatabase(db),db)
  const [graph,revision,answers,brand]=await Promise.all([
   repository.getRevisionGraph(row.revisionId),repository.findRevisionById(row.revisionId),

@@ -1,4 +1,4 @@
-import { admittedResponseSql } from '../payments/admission'
+import { unrefundedResponseSql } from '../payments/admission'
 
 /** Run inside the admission transaction, after answers exist. Snapshot the lowest matching score. */
 export function openScoreFollowUp(db: D1Database, responseId: string, now: string, gate = '1', ...bindings: string[]) {
@@ -10,7 +10,7 @@ export function openScoreFollowUp(db: D1Database, responseId: string, now: strin
     JOIN operators o ON o.id=f.follow_up_assignee AND o.workspace_id=f.workspace_id
     JOIN flow_steps s ON s.revision_id=r.revision_id AND s.question_type=f.follow_up_metric
     JOIN response_answers a ON a.response_id=r.id AND a.step_id=s.stable_id
-    WHERE r.id=? AND ${admittedResponseSql('r')} AND ${gate}
+    WHERE r.id=? AND ${unrefundedResponseSql('r')} AND ${gate}
       AND json_type(a.value_json)='integer' AND json_extract(a.value_json,'$')<=f.follow_up_threshold
     GROUP BY r.id
     ON CONFLICT(response_id) DO UPDATE SET assignee_id=excluded.assignee_id, version=version+1,

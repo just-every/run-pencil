@@ -5,13 +5,13 @@ import { formSettings, hiddenAnswers, type ResponseContext } from '../../shared/
 import { variableAnswers } from '../../shared/calculationContext'
 import { type AnswerAlertRule } from '../../shared/answerAlerts'
 import { NotFoundError, ValidationError } from '../../shared/errors'
-import { unpaidResponseSql } from '../payments/admission'
+import { unsettledResponseSql } from '../payments/admission'
 import { retryInstant } from '../distribution'
 import { readNotificationBrand } from './brand'
 import { composeResponseNotification, notificationSenderError } from './compose'
 import { safeNotificationReceipt } from './failure'
 
-const responseEligible = `r.state='released' AND r.notification_eligible=1 AND r.source IN ('direct','embed','invitation') AND NOT ${unpaidResponseSql('r.id')}`
+const responseEligible = `r.state='released' AND r.notification_eligible=1 AND r.source IN ('direct','embed','invitation') AND NOT ${unsettledResponseSql('r.id')}`
 const recipientEligible = `o.workspace_id=r.workspace_id AND NOT EXISTS(SELECT 1 FROM operator_auth_links l JOIN oa_operators a ON a.id=l.auth_id WHERE l.operator_id=o.id AND a.status='inactive')`
 type Candidate = {id:string;workspaceId:string;settingsJson:string;contextJson:string;updatedAt:string;paymentState:string|null}
 type Due = {id:string;key:string;responseId:string;workspaceId:string;flowId:string;flowTitle:string;ruleName:string;email:string;timeZone:string;submittedAt:string;attempts:number;firstAttempt:string|null}

@@ -1,8 +1,8 @@
 import { reminderDates } from '../actions'
 import { workspaceToday } from '../actions'
-import { unpaidResponseSql } from '../payments/admission'
+import { unsettledResponseSql } from '../payments/admission'
 
-export const eligibleChatResponse = `r.state='released' AND r.notification_eligible=1 AND r.source IN('direct','embed','invitation') AND NOT ${unpaidResponseSql('r.id')}`
+export const eligibleChatResponse = `r.state='released' AND r.notification_eligible=1 AND r.source IN('direct','embed','invitation') AND NOT ${unsettledResponseSql('r.id')}`
 export const eligibleChatAction = `a.reminders_enabled=1 AND a.verdict IS NULL AND a.state IN('planned','in_progress','ready_for_review') AND a.owner_operator_id=t.operator_id AND o.id=t.operator_id AND o.workspace_id=a.workspace_id AND json_extract(l.settings_json,'$.operatorId')=t.operator_id AND t.user_id=CASE l.platform WHEN 'slack' THEN json_extract(l.settings_json,'$.slackUserId') ELSE json_extract(l.settings_json,'$.teamsUserId') END
  AND NOT EXISTS(SELECT 1 FROM operator_auth_links authlink JOIN oa_operators auth ON auth.id=authlink.auth_id WHERE authlink.operator_id=o.id AND auth.status='inactive')`
 
