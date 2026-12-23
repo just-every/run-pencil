@@ -28,7 +28,9 @@ export class ContactImport {
       // A stop list often holds addresses alone.
       const email=row.cells[emailIndex]??'', name=row.cells[nameIndex]?.trim()||(optedOut?stoppedName:'')
       const timeZone=timeZoneIndex<0?undefined:(row.cells[timeZoneIndex]?.trim()||null)
-      const valid=contactSchema.safeParse({name,email,fields,timeZone})
+      const read=contactSchema.safeParse({name,email,fields,timeZone})
+      // A request to stop counts by its address, whatever else its row gets wrong.
+      const valid=read.success||!optedOut?read:contactSchema.safeParse({name:stoppedName,email,fields:{}})
       if(row.errors.length||!valid.success) {
         const badEmail=!contactSchema.shape.email.safeParse(email).success
         if(!contactSchema.shape.timeZone.safeParse(timeZone).success){rows.push({row:row.row,status:'invalid',message:contactTimeZoneMessage});continue}
