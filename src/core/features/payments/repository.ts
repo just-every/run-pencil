@@ -56,14 +56,14 @@ export class PaymentRepository {
     return this.db.prepare(`SELECT ${columns} FROM ${table} WHERE p.response_id = ?`).bind(responseId).first<PaymentRow>()
   }
 
-  /** Unpaid checkouts still open on any publication of a form that has no place left. The oldest first, and few
-   * enough for the provider calls of one request. */
-  async overtaken(form: { responseId: string } | { flowId: string }) {
-    const flow = 'flowId' in form ? flowById(form.flowId) : flowOfResponse(form.responseId)
+  /** Unpaid checkouts still open on any publication of a form, or of every form, that has no place left. Few enough for
+   * the provider calls of one request: the oldest first, and after them the ones whose end is not confirmed yet. */
+  async overtaken(form?: { responseId: string } | { flowId: string }) {
+    const flow = form && ('flowId' in form ? flowById(form.flowId) : flowOfResponse(form.responseId))
     return (await this.db.prepare(`SELECT ${columns} FROM ${table} JOIN responses r ON r.id=p.response_id
-      WHERE r.revision_id IN (SELECT id FROM flow_revisions WHERE flow_id=${flow.sql}) AND r.is_test=0 AND ${placesGoneSql('r.flow_id')}
+      WHERE ${flow ? `r.revision_id IN (SELECT id FROM flow_revisions WHERE flow_id=${flow.sql}) AND ` : ''}r.is_test=0 AND ${placesGoneSql('r.flow_id')}
         AND p.state IN ('pending','failed') AND p.checkout_session_id IS NOT NULL AND p.checkout_expires_at>?
-      ORDER BY p.created_at LIMIT 20`).bind(...flow.params, new Date().toISOString()).all<PaymentRow>()).results
+      ORDER BY a.ending_at IS NOT NULL, p.created_at LIMIT 20`).bind(...flow?.params ?? [], new Date().toISOString()).all<PaymentRow>()).results
   }
 
   /** Checkouts somebody could still pay on, for the responses or the contact an erasure is about to remove. */

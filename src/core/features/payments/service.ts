@@ -334,8 +334,9 @@ export class PaymentService {
   }
 
   /** The last place is gone: nobody else should still be able to pay for it. An end that Stripe does not
-   * confirm stays visible as unconfirmed, and a settlement that got there first still counts. */
-  async endOvertaken(form: Parameters<PaymentRepository['overtaken']>[0]) {
+   * confirm stays visible as unconfirmed, and a settlement that got there first still counts. Without a form it covers
+   * every form: the minute timer ends what is left when there were many, or an answer without payment took the place. */
+  async endOvertaken(form?: Parameters<PaymentRepository['overtaken']>[0]) {
     await Promise.allSettled((await this.repository.overtaken(form)).map(payment => this.endCheckout(payment)))
   }
 
