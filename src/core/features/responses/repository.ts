@@ -514,6 +514,12 @@ export class ResponseRepository {
     return resultSummary(this.binding,input)
   }
 
+  /** People held for review on the form's other publications, which its current results do not list. */
+  async countHeldElsewhere(workspaceId: string, flowId: string, revisionId: string) {
+    return (await this.binding.prepare(`SELECT v.id AS revisionId, v.number, COUNT(*) AS held FROM responses r JOIN flow_revisions v ON v.id = r.revision_id
+      WHERE r.workspace_id = ? AND r.flow_id = ? AND r.revision_id != ? AND r.state = 'quarantined' GROUP BY v.id ORDER BY number DESC`).bind(workspaceId, flowId, revisionId).all<{ revisionId: string; number: number; held: number }>()).results
+  }
+
   async listQuarantined(workspaceId: string, revisionId: string) {
     const quarantined = await this.database.select().from(responses).where(and(eq(responses.workspaceId, workspaceId), eq(responses.revisionId, revisionId), eq(responses.state, 'quarantined')))
     const paid = (await this.binding.prepare(`SELECT p.response_id AS id, COALESCE(p.total, p.provider_amount, p.amount) AS amount FROM response_payments p JOIN responses r ON r.id = p.response_id

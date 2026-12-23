@@ -294,10 +294,11 @@ export class FlowService {
     const flow = await this.requireWorkspaceFlow(workspaceId, flowId)
     const revision = revisionId ? await this.repository.findRevisionById(revisionId) : await this.repository.findCurrentPublishedRevision(flow.id)
     if (!revision || revision.flowId !== flow.id || revision.state !== 'published') throw new NotFoundError('This flow has no matching published revision.')
-    const [summary, counts] = await Promise.all([
+    const [summary, counts, heldOnOtherRevisions] = await Promise.all([
       this.responseRepository.getResults({workspaceId,flowId,filter:{...filter,revisionId:allRevisions ? undefined : revision.id}}),
-      this.responseRepository.getDashboardCounts(workspaceId, flowId, revision.id)])
-    return { flow:{id:flow.id,title:flow.title,slug:flow.slug,status:flow.status}, revision:this.publicRevision(revision), allRevisions, ...summary,
+      this.responseRepository.getDashboardCounts(workspaceId, flowId, revision.id),
+      this.responseRepository.countHeldElsewhere(workspaceId, flowId, revision.id)])
+    return { flow:{id:flow.id,title:flow.title,slug:flow.slug,status:flow.status}, revision:this.publicRevision(revision), allRevisions, ...summary, heldOnOtherRevisions,
       responsesOnOtherRevisions: counts ? counts.totalCompletedResponses - counts.completedResponses : 0 }
   }
 
