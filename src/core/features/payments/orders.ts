@@ -3,8 +3,9 @@ import { ForbiddenError } from '../../shared/errors'
 import type { PaymentLine, PaymentState } from '../../shared/payments'
 import { unresolvedEvent } from './checkout-repository'
 
-/** How a person writing in is tied to an order: the address they gave, their own code, or the order itself. */
-export type OrderSelection = { email: string } | { supportCode: string } | { order: string }
+/** How a person writing in is tied to an order: the address they gave, their own code, or the order itself.
+ * One page of sign-ups names its own orders, at most `orderLimit`. */
+export type OrderSelection = { email: string } | { supportCode: string } | { order: string } | { orders: string[] }
 type OrderRow = {
   order: string; flowId: string; title: string; placedAt: string; paidAt: string | null; refundedAt: string | null
   state: PaymentState; livemode: number; mode: string; lines: string; attempt: number
@@ -25,7 +26,7 @@ const match = (selection: OrderSelection): { sql: string; params: string[] } => 
   : 'supportCode' in selection
     ? { sql: `SELECT a.response_id AS id, NULL AS question FROM checkout_attempts a
         JOIN response_payments p ON p.response_id=a.response_id AND p.attempt=a.attempt WHERE a.support_code=?`, params: [selection.supportCode] }
-    : { sql: 'SELECT ? AS id, NULL AS question', params: [selection.order] }
+    : { sql: 'SELECT value AS id, NULL AS question FROM json_each(?)', params: [JSON.stringify('orders' in selection ? selection.orders : [selection.order])] }
 
 function present(row: OrderRow) {
   const paid = row.state === 'paid' || row.state === 'partially_refunded' || row.state === 'refunded'

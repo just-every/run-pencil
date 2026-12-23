@@ -103,6 +103,14 @@ Before undo, stop agents and list `pencil.flows.follow_up_queue` for `check_supp
 
 After building run `pnpm exec vitest run tests/support-handoff.emitted.test.ts`.
 
+## Let an agent carry sign-ups to other tools
+
+There is no migration. `pencil.signups.read` is new, so no issued grant can list people when the Worker changes. Grant it only to the agent that carries sign-ups for the owner. The `sensitive` policy rule decides each read, and a held read stores no answer or address in the approval. People who answered before the switch did not see the new privacy wording about it. Switch the Worker and client together, then check the installed guide, OAuth resource metadata and fresh MCP `tools/list` at the intended origin.
+
+Undo is the earlier Worker and client on the same stores. It simply lacks the tool. Nothing the read returned is kept in Pencil. Copies in other tools stay there.
+
+After building run `pnpm exec vitest run tests/sign-ups.emitted.test.ts`.
+
 ## Let an agent find orders and request refunds
 
 From v0.7.35 there is no migration. `pencil.orders.find` and `pencil.refunds.write` are new, so no issued grant changes when the Worker does. Switch the Worker and client together, then check the installed guide, OAuth resource metadata and fresh MCP `tools/list` at the intended origin. Each tool is listed only when the signed policy has a rule for its whole class (`sensitive` or `money`) or for `*`. Grant the two separately: an agent can look up orders without being able to request refunds. Check the signed policy's `money` rule before granting the second one. Without a limit chosen by the owner, keep it on approval. The Stripe key needs write access to Refunds, as for the owner's own refunds.

@@ -11,6 +11,7 @@ import { importTools } from './import-tools'
 import { answerMail, answerMailChoice, answerMailRead, answerMailWrite, describeAnswerMail } from './answer-mail'
 import type { NotificationMode } from '../core/features/notifications/repository'
 import { orderTools } from './order-tools'
+import { signUpTools } from './sign-up-tools'
 import { queueTools } from './queue-tools'
 import { resumeTools } from './resume-tools'
 import { followUpTools } from './follow-up-tools'
@@ -335,6 +336,7 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
       run: (args, _flows, person, ctx) => readContext(services, person.workspaceId, args as ContextQuery, ctx) }),
     make({ ...audienceRead, run: (args, _flows, person, ctx) => audience(services, person.workspaceId, args, ctx) }),
     make({ ...stopWrite, run: (args, _flows, person, ctx) => stopEmail(services, person.workspaceId, String(args.responseId), ctx) }),
+    ...signUpTools(services, ctx => operator(resolve, ctx.person.id), native),
     ...orderTools(services, ctx => operator(resolve, ctx.person.id)),
     ...importTools(ctx => operator(resolve, ctx.person.id), native),
     ...queueTools(ctx => operator(resolve, ctx.person.id), native),

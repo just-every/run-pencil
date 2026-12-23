@@ -33,8 +33,8 @@ async function paidOrder({ request, origin, cookie }) {
     return response.status === 204 ? undefined : response.json()
   }
   const email = `${randomUUID()}@example.invalid`
-  const [{ order }] = await placeOrders(api, send, await orderForm(api), [{ email, seats: 1 }])
+  const form = await orderForm(api), [{ order }] = await placeOrders(api, send, form, [{ email, seats: 1 }])
   // The buyer is also a known contact, so their request to stop mail has one to record.
   await api('/api/app/distribution/contacts', { name: `Buyer ${order}`, email })
-  return { order, email }
+  return { flowId: form.flowId, order, email }
 }

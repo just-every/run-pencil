@@ -11,6 +11,7 @@ The agent can list and read forms, create and duplicate drafts, edit questions a
 | Ordinary `pencil.flows.read` · `pencil.flows.results` | Per-question counts and released open text, including unpaid, partially refunded and fully refunded responses, marked Pencil tests and committed imports. Email fields are excluded from text pages. **Free text can still contain names, addresses and other personal details.** |
 | Sensitive `pencil.responses.read` · `pencil.flows.response_context` | Selected answers together on one publication. Only released native responses without a test mark qualify, and only with no payment record or a currently paid record. Provider test mode counts as paid if the record says paid. Unpaid responses, both refund states and marked tests stay out. Answers imported from an earlier product appear only when asked for with `imported: true`, each marked as imported. |
 | Current owner with sensitive `pencil.addresses.read` · `pencil.flows.reply_address` | [The address one person gave](#hand-a-request-to-your-help-desk) for one open request assigned to the sponsor. Nothing if they left the follow-up permission question unaccepted or opted out. No list or search. |
+| Current owner with sensitive `pencil.signups.read` · `pencil.flows.sign_ups` | [Everyone who signed up](#carry-sign-ups-to-your-other-tools) on one form that asks for an email address: each person’s own answers together, their address, and what Pencil recorded about their payment, including unpaid and refunded ones. The address is left out if they left the follow-up permission question unaccepted, opted out, or a link filled it in. |
 | Current owner with `pencil.payments.read` · `pencil.flows.payment_outcomes` | [Payment aggregates](#check-recorded-payments) by offer, provider mode and state. No individual answers or payer identities. |
 | Current owner with sensitive `pencil.orders.read` · `pencil.flows.payment_attempt` | [One incoming checkout](#check-one-payment-attempt) by exact buyer support code. No payer identity, answers or contact permission. |
 | Current owner with sensitive `pencil.orders.find` · `pencil.flows.buyer_orders` | [One buyer’s orders](#find-a-buyers-order-and-refund-it) by the exact address they gave, their support code or the message they sent through a form: items, dates, amounts and state. No other answers, address, payment method or provider reference. |
@@ -366,6 +367,31 @@ Audit keeps the order ID and dollar amount without the address. A held request a
 
 **Before returning to v0.7.35**, decide or reject every held refund request and finish due erasures. That version cannot clear an address kept in a decided request. Refunds already made stay made. Follow the [same-store procedure](../../OPERATIONS.md#let-an-agent-find-orders-and-request-refunds).
 
+## Carry sign-ups to your other tools
+
+A course form, an event form or a waiting list is only the start: the same people belong in a calendar, a sales record or a bill. One read returns them, so the agent never has to open one request per person. It needs the current owner and the separate sensitive `pencil.signups.read`, which no earlier grant includes. The tool starts after v0.7.40.
+
+```js
+let after, first, people = []
+do {
+  const page = await call("pencil.flows.sign_ups", { flowId, changedSince: lastReadAt, ...(after && { after }) })
+  first ??= page
+  people.push(...page.items)
+  after = page.next
+} while (after)
+// Save first.readAt. It is the next read's changedSince. Leave changedSince out the first time.
+```
+
+Each item has the person’s answers in form order, across every publication of the form. `labels` holds the words of a choice, or the exact statement of a consent question.
+
+1. **Look at `held` first.** It counts sign-ups that Pencil holds as suspicious. They are not listed, but those people saw the ordinary thank-you page and may have paid. Only a person can [release them in Results](results.md#review-suspicious-submissions).
+2. **Check the payment.** `payment` is null when the person was asked for none, as on a path your company bills. Count a card payment only when `state` is `paid`, `evidence` is `recorded` and `environment` is `live`. A null amount is unknown, never zero. Do not keep a place for a `pending`, `expired` or `cancelled` order without asking the owner.
+3. **Carry each person once.** Use the `responseId` as the idempotency key or outside reference in the other tool. Reading again then adds nobody twice.
+4. **Come back for changes.** With `changedSince`, the read returns only sign-ups that are new, edited, released, paid, refunded or stopped since then.
+5. **Keep a stop.** `optedOut` means the person asked for no more email. Write nothing they did not order, and record the stop in your other tools too. `withheld` says why an address is missing: `opted-out`, `not-granted` for an unaccepted follow-up question, or `prefilled` when a link filled it in. Do not look for the address elsewhere.
+
+Use an address only for what the person signed up for. A yes to a consent question covers its exact statement and nothing else. An address on a form proves nothing about who typed it. Marked tests, imports and private saves stay out, and a form that asks for no email address is refused. For a survey use [response_context](#which-answers-can-an-agent-read).
+
 ## Act on a message sent through a form
 
 People also write in through your own contact form. The agent can act on the message by its `responseId` without seeing the address. This starts with v0.7.37.
@@ -595,6 +621,6 @@ To correct a wrong ticket, the assignee closes the item in the submission inbox 
 
 ## Access and limits
 
-Apart from the one new invitation above, contacts are configured in Pencil. Apart from the [reply address for one assigned request](#hand-a-request-to-your-help-desk), this door does not offer structured private contact fields, renewed consent, unrestricted ledger exports, analysis generation, tasks, taking payments, connection credentials, device operations or installation management. Those features keep their existing native interfaces. Team reconciliation and local agent credentials are not offered. Unknown or inactive native sponsors are refused; promoting someone locally does not make them a company policy editor.
+Apart from the one new invitation above, contacts are configured in Pencil. Apart from the [sign-up read](#carry-sign-ups-to-your-other-tools) and the [reply address for one assigned request](#hand-a-request-to-your-help-desk), this door does not offer structured private contact fields, renewed consent, unrestricted ledger exports, analysis generation, tasks, taking payments, connection credentials, device operations or installation management. Those features keep their existing native interfaces. Team reconciliation and local agent credentials are not offered. Unknown or inactive native sponsors are refused; promoting someone locally does not make them a company policy editor.
 
 The declared capabilities are tools, policy, pause, audit, idempotency and form resources. MCP events, resource subscriptions and specialist prompt retrieval are undeclared and refused. Invitations and follow-ups use the configured mail adapter and may incur the provider’s usual charges. The tool registers no cost estimate and reserves no spend. Backups retain private activity history but exclude signed bindings, live policy, pending approvals and executable receipts; a restored installation must be linked and authorized again.

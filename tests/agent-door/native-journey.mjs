@@ -71,7 +71,14 @@ export async function afterStep(context) {
       'A new publication must report the same empty recorded period through both doors.')
     return
   }
-  if (step.id === 'buyer-orders' || step.id === 'refund-order') {
+  if (step.id === 'sign-ups') {
+    const { payments } = await personJson(context, '/api/app/payments')
+    const row = payments.find(item => item.responseId === result.items[0]?.responseId)
+    ensure(row && result.items.length === 1 && result.held === 0 && result.items[0].payment.capturedCents === row.total
+      && result.items[0].payment.state === 'paid', 'A sign-up differs from the owner’s Payments ledger.')
+    return
+  }
+  if (step.id === 'buyer-orders' ||step.id === 'refund-order') {
     const { payments } = await personJson(context, '/api/app/payments')
     const id = args.order ?? result.orders[0]?.order, row = payments.find(item => item.responseId === id)
     ensure(row && (args.order ? result.refundedCents === args.amountCents : result.orders.length === 1 && result.orders[0].capturedCents === row.total)
