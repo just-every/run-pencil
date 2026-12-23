@@ -39,7 +39,7 @@ export function ResultsPlate() {
           <Metric
             label="Completion rate"
             value={resultsSample.completionRate}
-            note={`${resultsSample.liveCompletions} live completions / ${resultsSample.starts} starts`}
+            note={`${resultsSample.liveCompletions} completions / ${resultsSample.views} views`}
           />
         </div>
         <p className="results-sheet__question">{question.prompt} <span className="plate-label">{answers}</span></p>

@@ -14,9 +14,9 @@ function Padlock() {
 }
 
 /**
- * #kind: the "Before you share" card that RespondentFlowPage.tsx shows with the first question when a flow has no
- * welcome screen, as here, with its whole text for an anonymous link and no supporting line. The business name the
- * card inserts is drawn as a pencilled blank, "your business", so no sample name reads as a customer.
+ * #kind: the note that RespondentPrivacyNote.tsx shows with the first question of an anonymous form, its "How your
+ * answers are used" line circled and open, cut before the sentence on company agents. The business name the note
+ * inserts is drawn as a pencilled blank, "your business", so no sample name reads as a customer.
  */
 export function KindPlate() {
   return (
@@ -25,11 +25,12 @@ export function KindPlate() {
       <SketchFrame tone="sheet" radius={12} stacked className="plate-sheet kind-sheet">
         <Padlock />
         <p>
-          <PencilCircle className="kind-sheet__title">Before you share</PencilCircle>
+          <span className="kind-sheet__text">Your response is anonymous.</span>
+          <PencilCircle className="kind-sheet__title">How your answers are used</PencilCircle>
           <span className="kind-sheet__text">
-            Your response is anonymous. At <span className="fill-in">your business</span>, operators can see the answers you
-            submit. Identifying details you choose to type, such as an email address, identify you to those operators. Your
-            answers are received and stored by this feedback service.
+            The team at <span className="fill-in">your business</span> can see the answers you submit. Identifying details
+            you choose to type, such as an email address, identify you to them. Your answers are received and stored by
+            this feedback service.
           </span>
         </p>
       </SketchFrame>

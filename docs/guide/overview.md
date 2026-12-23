@@ -4,10 +4,10 @@ Pencil is a self-hosted form builder for one business. You build short forms tha
 
 ## What you get
 
-- **Short, adaptive forms.** A form is an optional welcome screen, a handful of questions, and a named completion screen. There are 13 question types, from short text and email to ratings, NPS, dates and consent. See [Build a form](build-a-form.md).
+- **Short, adaptive forms.** A form is an optional welcome screen, a handful of questions, and a named completion screen. There are 23 question types, from short text and email to ratings, NPS, dates and consent. See [Build a form](build-a-form.md).
 - **Answer paths.** Send people to different questions depending on what they said, and check the whole route in a preview before anyone sees it. See [Answer paths](branching.md).
 - **Numbered revisions.** Publishing makes an immutable revision. You can keep editing a new draft while the live form stays exactly as it was. See [Publish and share](publish-and-share.md).
-- **A public link, a script or an iframe.** Put the form on its own page or inside your website. See [Publish and share](publish-and-share.md).
+- **A public link, a script or an iframe.** Put the form on its own page or inside your website, in place or as a popup, slider or side tab. See [Publish and share](publish-and-share.md).
 - **A shared audience.** Add and edit contacts with custom fields, review CSV imports before committing, choose whether matching contacts are updated, and save rule-based segments with current counts. See [Invitations, reminders and consent](invitations.md).
 - **Invitations and reminders.** Email a personal link to selected contacts or a saved segment, send one reminder, and honour opt-outs. Each launch freezes its audience, contact names and addresses, and evaluated eligibility and reminder policies. See [Invitations, reminders and consent](invitations.md).
 - **Results you can read without any AI.** Answers for each question, completion and drop-off, a ledger of every response, and JSON or CSV downloads. See [Results, review and exports](results.md).
@@ -17,8 +17,8 @@ Pencil is a self-hosted form builder for one business. You build short forms tha
 - **Actions with an owner and a review date.** Turn what results show, or an analysis recommendation you accept, into an action with an owner, a target metric and a review date, record what changed, and mark it effective or ineffective yourself. Optionally send it to your own task system through a webhook, after you confirm exactly what leaves. See [Actions and follow-up](actions.md).
 - **Your own branding.** Your business name, supporting line, accent colour and logo on your public forms.
 - **A way in from another form builder.** Import a Typeform form and its responses, or start with a Google Forms response CSV and an optional form-definition JSON, into an editable draft. See [Moving in](moving-in.md).
-- **Backup and restore.** Export product data, excluding credentials, sessions and private settings, and restore into an empty database. `rer export`/`rer import` are local; hosted D1 recovery uses a separate script, requires all writers stopped and an independently provisioned migration-only target. See [Backup and restore](backup.md).
-- **Paid forms.** Not in release 0.7.0. The current, unreleased source adds one-time USD Stripe Checkout payments, including calculated amounts, through a restricted key only the owner connects; Connect OAuth is not built and PAY-001 is partial. Proved only against a loopback Stripe stand-in in CI; the real Stripe test-mode run was local and is not committed; no live charge, tax or legal acceptance is claimed. Subscriptions, invoicing and other providers are not built.
+- **Backup and restore.** Export product data, excluding credentials, sessions and private settings, and restore into an empty database. On a hosted copy, the owner downloads a small workspace from the **Backup** page; a larger one needs a maintainer command with the source paused. `rer export` and `rer import` are local. See [Backup and restore](backup.md).
+- **Paid forms.** Take one-time USD payments, donations, or monthly or yearly subscriptions through your own Stripe account. Other payment providers are not built. See [Take a payment](build-a-form.md#take-a-payment).
 
 ## Who it is for
 
@@ -30,7 +30,6 @@ Check this list before you plan around Pencil. These things are not built yet, s
 
 - **Named task-system integrations.** External tasks go to a webhook you run; there is no built-in Jira, Linear, Asana or similar connection.
 - **Roles, several workspaces, scheduling, file-upload questions, native mobile apps and single sign-on.** These are out of scope.
-- **Other kinds of embed.** The Share panel offers the public link, a script embed and a plain iframe, and nothing else.
 
 The dashboard line **Ask → Signal → Act** describes the whole loop: build a form, read results or request an analysis, then accept or write an action and decide whether it worked.
 
@@ -48,4 +47,4 @@ The dashboard line **Ask → Signal → Act** describes the whole loop: build a 
 
 ## About this release
 
-The source in this repository is version 0.7.0. Nothing in these pages claims a live service, a measured hosting capacity, or proof that email reaches an inbox. Those depend on your own deployment and your own mail provider. The [changelog on GitHub](../../CHANGELOG.md) lists what each version changed, and the product requirements are in [CONTRACT.md](../../CONTRACT.md). Pencil is MIT licensed, and the licence is in [LICENSE](../../LICENSE).
+The top entry of the [changelog on GitHub](../../CHANGELOG.md) names the version of this source and lists what each version changed. Nothing in these pages claims a live service, a measured hosting capacity, or proof that email reaches an inbox. Those depend on your own deployment and your own mail provider. The product requirements are in [CONTRACT.md](../../CONTRACT.md). Pencil is MIT licensed, and the licence is in [LICENSE](../../LICENSE).

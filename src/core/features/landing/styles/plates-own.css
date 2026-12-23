@@ -24,4 +24,3 @@
 :where(.pencil-site) .terminal-sheet__line { color: var(--lead); font-weight: 600; }
 :where(.pencil-site) .terminal-sheet__line:not(:first-of-type) { margin-top: 0.9em; }
 :where(.pencil-site) .terminal-sheet__prompt { margin-right: 0.2em; color: var(--pencil-soft); font-weight: 400; }
-:where(.pencil-site) .terminal-sheet .pencil-circle--block { --ring-y: 0.9em; padding-inline: 1.3em 0.8em; }

@@ -34,22 +34,22 @@ export const sectionCopy = {
   },
   share: {
     title: 'Ask wherever they are.',
-    sentence: 'Share a link, embed it on your site, or email invitations. One reminder follows two days later, inside your sending hours.',
+    sentence: 'Share a link, embed it on sites you allow, or connect SendGrid or Resend to email invitations. One reminder follows two days later, inside your sending hours.',
     plate: 'Sketch of the share panel with a public link, a script embed and embed code, and an invitation email with its opt-out link, sent on day 0 and again on day 2.',
     note: 'an opt-out in every message',
     docs: { label: 'Invitations and reminders', slug: 'invitations' },
   },
   kind: {
     title: 'Kind to the people you ask.',
-    sentence: 'No cookies, no trackers, no third-party requests. Before the first answer, people are told who will see it. If someone stops halfway, Pencil keeps how far they got, never what they typed.',
-    plate: 'Sketch of the “Before you share” privacy card shown with the first question: the response is anonymous, the business’s operators can see the answers, details people choose to type identify them, and the feedback service stores the answers.',
-    note: 'said before the first answer',
+    sentence: 'No cookies, no trackers, and no third-party requests unless you add a video or take payment. Before the first answer, people can open a note on who will see it. If someone stops halfway, Pencil keeps how far they got, not what they typed, unless they choose to save it for later.',
+    plate: 'Sketch of the privacy note shown with the first question: the response is anonymous. “How your answers are used” is open: the team at the business can see the answers, details people choose to type identify them, and the feedback service stores the answers.',
+    note: 'there before the first answer',
     docs: { label: 'Privacy and security', slug: 'privacy' },
   },
   results: {
     title: 'Hear every answer, counted honestly.',
-    sentence: 'Answers to every question, where people stopped, and starts and completions for each revision, with exports of exactly what you filtered.',
-    plate: 'Sketch of the results for a sample flow, with sample numbers: responses, starts and completion rate, then the answers to “How was your visit?” as counts and shares, and how many sessions reached that question and ended there.',
+    sentence: 'Answers to every question, where people stopped (counted after 30 days), and starts and completions for each revision, with exports of exactly what you filtered.',
+    plate: 'Sketch of the results for a sample flow, with sample numbers: responses, starts and completion rate by views, then the answers to “How was your visit?” as counts and shares, and how many sessions reached that question and ended there.',
     note: 'where people stopped',
     docs: { label: 'Read your results', slug: 'results' },
   },
@@ -62,9 +62,9 @@ export const sectionCopy = {
   },
   yours: {
     title: 'Yours, down to the last answer.',
-    sentence: 'Pencil is MIT licensed. Export everything, any time.',
-    plate: 'Sketch of a terminal running a deploy check, then deploy and export.',
-    note: 'every record, one private file',
+    sentence: 'Pencil is MIT licensed. Download each form’s answers as JSON or CSV, any time.',
+    plate: 'Sketch of a terminal running a deploy check, then deploy, above the Export CSV button.',
+    note: 'every released answer, one file per form',
     docs: { label: 'Read the guide', slug: 'hosting' },
   },
 } as const
@@ -74,7 +74,7 @@ export type SectionId = keyof typeof sectionCopy
 export const closeCopy = {
   id: 'start',
   title: 'Ask your first question.',
-  sentence: 'Free and open source.',
+  sentence: 'Free and open source. Putting it online yourself needs a paid Cloudflare plan.',
   docs: 'Read the docs',
   install: { label: 'Run it on your computer', slug: 'install' },
 } as const

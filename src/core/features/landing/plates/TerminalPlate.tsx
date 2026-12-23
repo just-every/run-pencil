@@ -18,11 +18,9 @@ function Command({ children }: { readonly children: string }) {
 }
 
 /**
- * #yours: the operator commands as docs/guide/hosting.md (deploy dry run, deploy) and backup.md (export) give them. The
- * export's output path, exports/pencil.rer, is a drawn stand-in for backup.md's dated file name. None prints a line
- * the drawing could quote whole: the deploy dry run and deploy print build output and a health line, and export prints
- * a JSON summary, so the sheet shows commands only. The export command, the last line on the sheet, is circled whole
- * for the note beneath.
+ * #yours: the operator commands as docs/guide/hosting.md gives them (deploy dry run, deploy), then the ledger's Export
+ * CSV button from ResponseLedger.tsx, circled for the note beneath. The commands print build output and a health line,
+ * nothing the drawing could quote whole, so the sheet shows the commands only.
  */
 export function TerminalPlate() {
   return (
@@ -31,7 +29,7 @@ export function TerminalPlate() {
         <p className="terminal-sheet__line"><Command>pnpm run deploy -- --dry-run</Command></p>
         <p className="terminal-sheet__line"><Command>pnpm run deploy -- --environment production</Command></p>
         <p className="terminal-sheet__line">
-          <PencilCircle block><Command>rer export --output exports/pencil.rer</Command></PencilCircle>
+          <PencilCircle><SketchFrame as="span" radius={8} className="drawn-button">Export CSV</SketchFrame></PencilCircle>
         </p>
       </SketchFrame>
       <PlateNote section="yours" />
