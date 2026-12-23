@@ -31,7 +31,7 @@ import { BrandService } from '../features/brand/service'
 import { DistributionDispatcher } from '../features/distribution/dispatcher'
 import { baseMailSender } from '../platform/mail/base.server'
 import { reminderSender } from '../platform/mail/production.server'
-import { mailReachesRespondents } from '../platform/mail'
+import { mailReachesRespondents, respondentMailProblem } from '../platform/mail'
 import { mountServerExtensions } from './mountExtensions.server'
 import { DistributionSegments } from '../features/distribution/segments'
 import { ContactImport } from '../features/distribution/contact-import'
@@ -114,6 +114,7 @@ export function createPencilServices(platform: PencilPlatform) {
     webhooks: { endpoints: new ResponseWebhooks(platform.databaseBinding, platform.configuration.sessionSecret, platform.configuration.isLocalDevelopment), deliveries: new ResponseEventDeliveries(platform.databaseBinding), ledger: new IntegrationLedger(platform.databaseBinding), dispatcher: new ResponseEventDispatcher(platform.databaseBinding, platform.configuration.sessionSecret, platform.configuration.isLocalDevelopment) },
     notifications: {
       answerAlerts: new AnswerAlerts(platform.databaseBinding,sender,platform.configuration.appOrigin,from,senderFailure,mailProvider),
+      respondentProblem: senderFailure ?? respondentMailProblem(platform.configuration.mail),
       confirmations: new RespondentConfirmationDispatcher(platform.databaseBinding,sender,from,senderFailure,platform.configuration.appOrigin),
       actionReminders: new ActionReminderDispatcher(platform.databaseBinding,sender,platform.configuration.appOrigin,from,senderFailure,mailProvider),
       digest: new DigestDispatcher(platform.databaseBinding,sender,platform.configuration.appOrigin,from,undefined,senderFailure,mailProvider),

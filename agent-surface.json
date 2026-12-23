@@ -498,6 +498,18 @@
       ]
     },
     {
+      "name": "pencil.flows.set_messages",
+      "scope": "pencil.flows.write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "LANG-002",
+        "RESP-020"
+      ]
+    },
+    {
       "name": "pencil.flows.preview",
       "scope": "pencil.flows.read",
       "readOnly": true,
@@ -594,7 +606,6 @@
   "notTools": [
     {
       "clauses": [
-        "IMPORT-006",
         "IMPORT-008"
       ],
       "reason": "import-door"
@@ -1045,8 +1056,8 @@
       }
     },
     {
-      "id": "branching",
-      "tool": "pencil.flows.replace_rules",
+      "id": "messages",
+      "tool": "pencil.flows.set_messages",
       "args": {
         "flowId": {
           "$from": "create",
@@ -1058,6 +1069,67 @@
         },
         "expected_revision": {
           "$from": "read-reordered",
+          "pointer": "/flow/draftVersion"
+        },
+        "text": {
+          "limitMessage": "This study is full."
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "flow",
+        "id": {
+          "$from": "create",
+          "pointer": "/id"
+        }
+      }
+    },
+    {
+      "id": "read-messages",
+      "tool": "pencil.flows.read",
+      "args": {
+        "flowId": {
+          "$from": "create",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "flow",
+        "id": {
+          "$from": "create",
+          "pointer": "/id"
+        }
+      }
+    },
+    {
+      "id": "branching",
+      "tool": "pencil.flows.replace_rules",
+      "args": {
+        "flowId": {
+          "$from": "create",
+          "pointer": "/id"
+        },
+        "expectedVersion": {
+          "$from": "read-messages",
+          "pointer": "/flow/draftVersion"
+        },
+        "expected_revision": {
+          "$from": "read-messages",
           "pointer": "/flow/draftVersion"
         },
         "rules": []

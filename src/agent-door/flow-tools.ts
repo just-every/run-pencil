@@ -9,6 +9,7 @@ import { contextRead, readContext } from './response-context'
 import type { ContextQuery } from '../core/features/reporting/response-context'
 import { importTools } from './import-tools'
 import { answerMail, answerMailChoice, answerMailRead, answerMailWrite, describeAnswerMail } from './answer-mail'
+import { confirmationLine, describeConfirmation, proposedMessages, respondentMessagesWrite, setRespondentMessages } from './respondent-messages'
 import type { NotificationMode } from '../core/features/notifications/repository'
 import { orderTools } from './order-tools'
 import { queueTools } from './queue-tools'
@@ -372,6 +373,8 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
       run: async (args, flows, person) => flows.reorderDraftSteps(nativeInput(args, person) as unknown as Parameters<NativeFlows['reorderDraftSteps']>[0]) }),
     make({ verb: 'replace_rules', title: 'Save draft branching', description: 'Replace native draft branch rules with server-validated references and predicates.', clauses: ['FLOW-004', 'FLOW-005', 'FLOW-012'], inputSchema: object({ ...flowVersion, rules: { type: 'array', items: rule, maxItems: 100 } }), revision: 'draft',
       run: async (args, flows, person) => flows.replaceDraftBranchRules(nativeInput(args, person) as unknown as Parameters<NativeFlows['replaceDraftBranchRules']>[0]) }),
+    make({ ...respondentMessagesWrite, revision: 'draft', details: async args => proposedMessages(args),
+      run: (args, flows, person) => setRespondentMessages(flows, services.notifications.respondentProblem, person, args) }),
     make({ verb: 'preview', title: 'Preview a draft path', description: 'Run the native draft graph against test answers without responding, publishing, sending or changing counts. Key answers by question ID: a choice ID from read.choices (an array for multiple_choice), a number, true or false, text, or {given, family} for full_name. complete is true only when a respondent could finish with exactly these answers. Otherwise reason says why, and answerIssues names each question on the path that still needs an answer or has an unusable one. It also lists answers the path ignored. publishIssues lists everything that would refuse publication. checkout is null without a payment step, otherwise not_connected (buyers are refused until the owner connects Stripe in Settings, Payments), test or live.', clauses: ['FLOW-005', 'FLOW-007'], inputSchema: object({ flowId: id, answers: { type: 'object', additionalProperties: true }, hidden: { type: 'object', additionalProperties: true } }, ['flowId', 'answers']), readOnly: true,
       run: async (args, flows, person) => {
         const input = nativeInput(args, person) as unknown as Parameters<NativeFlows['previewDraft']>[0]
@@ -394,7 +397,7 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
       },
       details: async (args, ctx) => {
         if (await heldWithout(opensAt, ctx)) return []
-        const { flow, steps } = await draft(services, resolve, ctx.person.id, String(args.flowId))
+        const current = await draft(services, resolve, ctx.person.id, String(args.flowId)), { flow, steps } = current
         const charge = paymentSettings(steps.find(item => item.kind === 'payment') ?? { kind: 'question', questionSettings: null })
         const { minimum, maximum } = charge ?? {}
         const questions = steps.filter(item => item.kind === 'question')
@@ -402,7 +405,8 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
         return [`${opensAt}/f/${flow.slug}`, ...(await heldWithout(mailLine, ctx) ? [] : [`${mailLine}${describeAnswerMail(person.email, await publicationMail(person, flow, args))}`]),
           ...questions.slice(0, 20).map(item => `Asks: ${item.prompt}`),
           ...(questions.length > 20 ? [`Asks ${questions.length - 20} more questions`] : []),
-          ...(charge ? [`Takes payment through Stripe: ${formatUsd(minimum!)}${maximum === minimum ? '' : ` to ${formatUsd(maximum!)}`}. Buyers are refused while Stripe is not connected in Settings, Payments.`] : [])]
+          ...(charge ? [`Takes payment through Stripe: ${formatUsd(minimum!)}${maximum === minimum ? '' : ` to ${formatUsd(maximum!)}`}. Buyers are refused while Stripe is not connected in Settings, Payments.`] : []),
+          ...(await heldWithout(confirmationLine, ctx) ? [] : describeConfirmation(current, services.notifications.respondentProblem))]
       },
       run: async (args, flows, person, ctx) => {
         const { flow } = await draft(services, resolve, person.id, String(args.flowId))
