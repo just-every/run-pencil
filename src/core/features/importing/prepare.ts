@@ -16,7 +16,7 @@ import { sourceRecords } from './source-records'
 import { mapFields, object, stableId } from './fields'
 import { mapLogic } from './logic'
 import { reportGraph } from './graph-report'
-import { mapResponses, suggestColumns, unanswered } from './response-mapping'
+import { mapResponses, suggestColumns, unanswered, unknownTarget } from './response-mapping'
 import { mappingVersion, type ImportInput, type ParsedResponse } from './model'
 import { formEffect, responseEffect } from './effects'
 import { nativeValueStrings } from './effect-values'
@@ -95,7 +95,7 @@ export function prepareImport(input: ImportInput, workspaceId: string, hashPaylo
       const key = c.choice ? `${c.target}:${c.choice}` : c.target
       if (assigned.has(key)) throw new ValidationError('More than one column maps to this answer or timestamp. Review each column explicitly.')
       assigned.add(key)
-      if (!['startedAt', 'submittedAt'].includes(c.target) && !form.steps.some(s => s.kind === 'question' && s.id === c.target)) throw new ValidationError('Unknown or unsupported mapped question.')
+      if (!['startedAt', 'submittedAt'].includes(c.target) && !form.steps.some(s => s.kind === 'question' && s.id === c.target)) throw new ValidationError(unknownTarget)
     }
   }
   const headed = new Set(form.report.map(item => item.label)), aboutAnswer = /^(?:#|(?:response type|stage date|start date|submit date|ending|tags)(?: \(utc\))?)$/i

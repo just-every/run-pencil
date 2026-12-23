@@ -4,6 +4,8 @@ import { calendarDate } from '../../shared/questionTypes'
 import { answerIssue } from '../../shared/answers'
 import { choiceResponse, choiceValue, importedChoiceIds, importedOtherText, otherChoiceId } from './choice-response'
 import { forbiddenColumn, type ColumnMapping, type ImportForm, type ImportStep, type ParsedResponse, type RowError, type GoogleSettings } from './model'
+
+export const unknownTarget = 'This column points to a question that this review does not have. Question IDs can change after an import: review the files without columns, then use the targets it gives.'
 function dateTime(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$/.test(value)) return null
   if (!calendarDate(value.slice(0, 10))) return null
@@ -120,7 +122,7 @@ export function* mapResponses(rows: Iterable<CsvRow>, headers: string[], form: I
           continue
         }
         const step = byId.get(mapping.target)
-        if (!step) throw new Error('Unknown or unsupported mapped question.')
+        if (!step) throw new Error(unknownTarget)
         if (mapping.choice) {
           const isOther = mapping.choice === otherChoiceId(step)
           if (!step.choices.some(c => c.id === mapping.choice) || (!isOther && (step.questionType !== 'multiple_choice' || google))) throw new Error('Separate columns require a known multiple-choice option or the question’s Other write-in.')
