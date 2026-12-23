@@ -63,12 +63,14 @@ export async function readSignUps(db: D1Database, workspaceId: string, query: Si
       const value = stored ? JSON.parse(stored.value) : null
       const withheld: Withheld | null = !stored || !['email', 'phone', 'postal_address'].includes(type) ? null
         : optedOut ? 'opted-out' : refused ? 'not-granted' : prefilled ? 'prefilled' : null
-      const field = { questionId: id, prompt, type, withheld }
+      // Labels are the company's own words. What a person wrote beside Other is theirs, and never passes for one.
+      const otherText = !withheld && isOtherAnswer(value) ? value.otherText : null
+      const field = { questionId: id, prompt, type, withheld, otherText }
       if (withheld || !stored) return { ...field, value: null, labels: [] }
       if (type === 'consent') return { ...field, value: value.accepted as boolean, labels: statement ? [statement] : [] }
       if (type === 'full_name') return { ...field, value: [value.given, value.family].filter(Boolean).join(' '), labels: [] }
       const picked = selectedChoiceIds(value).flatMap(choice => labels.get(row.revisionId + choice) ?? [])
-      return picked.length ? { ...field, value: isOtherAnswer(value) ? value.choiceIds : value, labels: isOtherAnswer(value) ? [...picked, value.otherText] : picked } : { ...field, value, labels: [] }
+      return picked.length ? { ...field, value: isOtherAnswer(value) ? value.choiceIds : value, labels: picked } : { ...field, value, labels: [] }
     }),
   }))
   return { flowId, readAt, held: found.held, items, next: rows.results.length > limit ? items.at(-1)!.responseId : null }

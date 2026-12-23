@@ -16,7 +16,7 @@ const nullable = (value: JsonSchema) => ({ anyOf: [value, { type: 'null' }] })
 const instant = { type: 'string', format: 'date-time' }
 const text = { type: 'string' }
 const cents = { type: 'integer', minimum: 0 }
-const answer = object({ questionId: id, prompt: text, type: text, value: true, labels: { type: 'array', items: text },
+const answer = object({ questionId: id, prompt: text, type: text, value: true, labels: { type: 'array', items: text }, otherText: nullable(text),
   withheld: { enum: [null, 'opted-out', 'not-granted', 'prefilled'] } })
 const payment = object({ state: { enum: Object.keys(paymentStateLabels) }, evidence: { enum: ['recorded', 'conflicting', 'unresolved'] },
   environment: { enum: ['live', 'test'] }, capturedCents: nullable(cents), refundedCents: nullable(cents), paidAt: nullable(instant), lastRefundAt: nullable(instant) })
