@@ -25,13 +25,13 @@ export async function outsideEvents(db: D1Database, workspaceId: string, { since
       FROM payment_movements m JOIN response_payments p ON p.response_id=m.response_id JOIN responses r ON r.id=m.response_id
       WHERE m.occurred_at>=? AND m.amount>0 AND r.workspace_id=? AND ${real} AND p.livemode=1 AND p.state='paid' AND ${outsider}
       ORDER BY m.occurred_at LIMIT ?`).bind(since, workspaceId, limit),
-    // Consent has no index by time. The newest rows are the last ones written, so a look reads a few and never the whole history.
+    // Consent has no index by time. The newest rows are the last ones written, so a look goes back to the first row before since.
     db.prepare(`SELECT e.id,e.created_at AS at,v.id AS revisionId,v.flow_id AS flowId
-      FROM (SELECT * FROM contact_consent_events ORDER BY rowid DESC LIMIT 100) e JOIN distribution_contacts c ON c.id=e.contact_id
+      FROM (SELECT * FROM contact_consent_events WHERE rowid>COALESCE((SELECT rowid FROM contact_consent_events WHERE created_at<?1 ORDER BY rowid DESC LIMIT 1),0)) e JOIN distribution_contacts c ON c.id=e.contact_id
       JOIN flow_revisions v ON v.id=(SELECT i.revision_id FROM flow_revisions x CROSS JOIN invitation_participants i ON i.revision_id=x.id AND i.contact_id=e.contact_id
         ORDER BY i.created_at DESC LIMIT 1)
-      WHERE e.workspace_id=? AND e.created_at>=? AND e.consent='opted-out' AND e.actor='recipient' AND c.opted_out_at IS NOT NULL
-      ORDER BY e.created_at LIMIT ?`).bind(workspaceId, since, limit),
+      WHERE e.workspace_id=?2 AND e.created_at>=?1 AND e.consent='opted-out' AND e.actor='recipient' AND c.opted_out_at IS NOT NULL
+      ORDER BY e.created_at LIMIT ?3`).bind(since, workspaceId, limit),
   ])
   const from = (row: Row) => ({ tool: 'pencil.flows.sign_ups', args: { flowId: row.flowId, changedSince: row.at } })
   return [

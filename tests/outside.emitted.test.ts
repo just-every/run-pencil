@@ -49,6 +49,13 @@ contract(['LEDG-001', 'PAY-001'], 'one read says that people outside signed up o
     expect(live.find(event => event.kind === 'signed_up' && !event.waits)!.id).toBe(unpaid.order)
     expect(live.find(event => event.kind === 'paid')!.id).not.toBe(paid.order)
     expect(JSON.stringify(live)).not.toMatch(/guest|buyer|Fine/)
+    // Lena stops our mail herself. A long stop list the team brings in right after does not hide that.
+    const lena = await api('/api/app/distribution/contacts', { name: 'Lena', email: 'lena@guest.example' })
+    await api(`/api/app/flows/${course.id}/distribution`, { contactIds: [lena.id], commandKey: 'invite-lena-to-the-course' })
+    const { token } = await db.prepare('SELECT opt_out_token AS token FROM invitation_participants WHERE contact_id=?').bind(lena.id).first()
+    expect((await door.request('/api/public/optout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }) })).status).toBe(204)
+    await api('/api/app/distribution/contacts/import', { csv: 'name,email,opted_out\n' + Array.from({ length: 150 }, (_, i) => `,old-${i}@list.example,yes`).join('\n'), commit: true })
+    expect((await read()).filter(event => event.kind === 'asked_to_stop').map(({ waits, open }) => [waits, open.args.flowId])).toEqual([[false, course.id]])
     expect((await call('pencil.outside.list', { since }, 'pencil.flows.read')).status).toBe(403)
   } finally { await worker.runtime.dispose() }
 }, 60_000)
