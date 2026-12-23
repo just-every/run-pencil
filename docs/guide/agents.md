@@ -124,7 +124,7 @@ Every person has their own setting on each form: `immediately` (one email per an
 Use `pencil.flows.set_messages({ flowId, expectedVersion, expected_revision, text, confirmation, idempotency_key })` on a draft. Only what you pass changes. `pencil.flows.read` shows the present wording in `formSettings`.
 
 - **A full form.** `text.limitMessage` is what people read once `targetCompletedResponses` closed the form. Say that the course is full and where the waiting list is. `text.closedMessage` is for a form a person or a deadline closed. `text` also takes the button labels.
-- **A confirmation email.** `confirmation: { emailStepId, subject, message }` sends one email after a completed answer, or after payment on a payment form, to the address given in that email question. `confirmation: null` turns it off. An answer copy stays the owner’s own choice in the builder. Somebody who asked you to stop email gets none, even after paying, so let the last page itself say what the person needs: date, time and place.
+- **A confirmation email.** `confirmation: { emailStepId, subject, message }` sends one email after a completed answer, or after payment on a payment form, to the address given in that email question. `confirmation: null` turns it off. An answer copy stays the owner’s own choice in the builder. Somebody who asked you to stop email gets none, even after paying, so let the last page itself say what the person needs: date, time and place. Pencil ends each of these emails with the sentence that replies are not monitored. Say in `message` how people reach you, for example to give a place back.
 - **Nothing goes out before publish.** The approval of a publication names the confirmation email.
 
 ### Keep the number of places when you publish again
