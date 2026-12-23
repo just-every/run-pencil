@@ -1,0 +1,36 @@
+import { randomUUID } from 'node:crypto'
+import { expect } from 'vitest'
+import { contract } from '../src/test/contract'
+import { signedWorker } from './helpers/signed-worker'
+import manifest from '../seed.json'
+
+contract(['RESP-020'], 'the respondent’s confirmation leaves through the Managed mail relay and is recorded as sent', async () => {
+  const mail: Array<{ to: string; subject: string; text: string }> = []
+  const { door, api, email, runtime } = await signedWorker(async request => {
+    mail.push(await request.json() as typeof mail[number])
+    return new Response(null, { status: 202 })
+  })
+  try {
+    const call = async (verb: string, args: object) => (await door.tool('pencil.flows.' + verb, { ...args, idempotency_key: randomUUID() })).result.structuredContent
+    const { id: flowId } = await call('create', { title: 'Summer places', slug: 'places' })
+    const add = (version: number, step: object) => call('add_step', { flowId, expectedVersion: version, expected_revision: version, step })
+    const { step } = await add(0, { kind: 'question', questionType: 'email', prompt: 'Your email', required: true })
+    await add(1, { kind: 'completion', questionType: null, prompt: 'Thank you' })
+    const path = `/api/app/flows/${flowId}`
+    const { draftVersion } = await api(path + '/draft/settings', { expectedVersion: 2, settings: { identityMode: 'anonymous', hiddenFields: [], confirmation: { enabled: true,
+      includeAnswers: false, answerTypes: [], emailStepId: step.id, subject: 'Your place', body: 'We have your answers.' } } }, 'PUT')
+    await api(path + '/publish', { expectedVersion: draftVersion })
+    const session = await api('/api/public/flows/places/sessions', { source: 'direct', deviceClass: 'desktop' })
+    await new Promise(resolve => setTimeout(resolve, manifest.limits.abuse.minimumSecondsFromFormLoadToSubmit * 1000))
+    await api('/api/public/flows/places/responses', { sessionId: session.sessionId, sessionToken: session.sessionToken,
+      loadTime: session.loadTime, idempotencyKey: randomUUID(), answers: [{ stepId: step.id, value: 'maya@example.test' }] })
+    const db = await runtime.getD1Database('DB')
+    await expect.poll(() => db.prepare('SELECT recipient,status,reason FROM confirmation_deliveries').first(), { timeout: 5000 })
+      .toEqual({ recipient: 'maya@example.test', status: 'sent', reason: null })
+    // One confirmation to the respondent and one notice to the owner.
+    expect(mail.map(message => message.to).sort()).toEqual(['maya@example.test', email].sort())
+    const sent = mail.find(message => message.to === 'maya@example.test')
+    expect(sent).toMatchObject({ subject: 'Your place', text: expect.stringContaining('We have your answers.') })
+    expect(JSON.stringify(sent)).not.toContain('X-Pencil')
+  } finally { await runtime.dispose() }
+}, 60_000)
