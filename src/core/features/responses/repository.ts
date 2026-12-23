@@ -535,12 +535,15 @@ export class ResponseRepository {
 
   async listQuarantined(workspaceId: string, revisionId: string) {
     const quarantined = await this.database.select().from(responses).where(and(eq(responses.workspaceId, workspaceId), eq(responses.revisionId, revisionId), eq(responses.state, 'quarantined')))
+    const paid = (await this.binding.prepare(`SELECT p.response_id AS id, COALESCE(p.total, p.provider_amount, p.amount) AS amount FROM response_payments p JOIN responses r ON r.id = p.response_id
+      WHERE r.workspace_id = ? AND r.revision_id = ? AND r.state = 'quarantined' AND p.state = 'paid'`).bind(workspaceId, revisionId).all<{ id: string; amount: number }>()).results
     return Promise.all(quarantined.map(async (response) => {
       const answers = await this.database.select().from(responseAnswers).where(eq(responseAnswers.responseId, response.id))
       return {
         id: response.id,
         quarantineReason: response.quarantineReason,
         completedAt: response.completedAt,
+        paidAmount: paid.find(row => row.id === response.id)?.amount ?? null,
         answers: answers.map((answer) => ({ stepId: answer.stepId, value: JSON.parse(answer.valueJson) as unknown })),
       }
     }))

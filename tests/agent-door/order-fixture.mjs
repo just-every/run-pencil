@@ -24,9 +24,9 @@ export async function placeOrders(api, request, form, buyers) {
   const sessions = await Promise.all(buyers.map(() => api(form.base + '/sessions', { source: 'direct', deviceClass: 'desktop' })))
   await new Promise(resolve => setTimeout(resolve, 5100))
   const orders = []
-  for (const [i, { email, seats, paid = true }] of buyers.entries()) {
+  for (const [i, { email, seats, paid = true, honeypot }] of buyers.entries()) {
     const { sessionId, sessionToken, loadTime } = sessions[i]
-    const { responseId, supportCode, payment } = await api(form.base + '/responses', { sessionId, sessionToken, loadTime, idempotencyKey: randomUUID(),
+    const { responseId, supportCode, payment } = await api(form.base + '/responses', { sessionId, sessionToken, loadTime, honeypot, idempotencyKey: randomUUID(),
       answers: [{ stepId: form.steps[0].id, value: email }, { stepId: form.steps[1].id, value: seats }] })
     orders.push({ order: responseId, supportCode })
     if (!paid) continue
