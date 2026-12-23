@@ -21,6 +21,8 @@ export async function privacyRequestJourney(f: Fixture, receiver: string) {
   await foreign.respond('Short', mailbox)
   const foreignId = (await env.DB.prepare('SELECT id FROM responses WHERE workspace_id=?').bind(foreign.workspaceId).first<{id:string}>())!.id
   const contact = await accepted(await f.call('/api/app/distribution/contacts', { name: 'Privacy request person', email: mailbox, mobile: phone, fields: { reference: 'synthetic-pencil-private-contact' } }), 201)
+  // Somebody else whose details only name this person is another person.
+  const friend = await accepted(await f.call('/api/app/distribution/contacts', { name: 'Synthetic friend', email: ['synthetic-pencil-friend', 'example.test'].join('@'), fields: { 'invited by': mailbox } }), 201)
   const flows: Array<{ id: string; slug: string; steps: any[]; responseId: string; session: any; answers: any[]; book: string }> = []
   for (let index = 0; index < 3; index++) {
     const flow = await seedPrivacyForm(f.workspaceId, index), slug = flow.slug, base = `/api/app/flows/${flow.id}`
@@ -62,6 +64,7 @@ export async function privacyRequestJourney(f: Fixture, receiver: string) {
   expect((await f.call('/api/app/privacy/lookup', { identifier: 'Privacy request person' })).status).toBe(400)
   const lookup = await call('/api/app/privacy/lookup', { identifier: mailbox.toUpperCase() })
   expect(lookup.counts).toEqual({ responses: 3, partials: 1, contacts: 1, paymentReferences: 1 })
+  expect(lookup.mentionedBy).toEqual([{ name: friend.name, email: friend.email }])
   expect(lookup.forms.map((form: any) => form.id).sort()).toEqual(flows.map(flow => flow.id).sort())
   expect((await call('/api/app/privacy/lookup', { identifier: '+61 (412) 345-678' })).counts).toEqual(lookup.counts)
   const exported = await f.call('/api/app/privacy/export', { identifier: mailbox })
@@ -93,6 +96,7 @@ export async function privacyRequestJourney(f: Fixture, receiver: string) {
   expect(await env.DB.prepare('SELECT id FROM responses WHERE id=?').bind(controlResponse.responseId).first()).toBeTruthy()
   expect(await env.DB.prepare('SELECT id FROM responses WHERE id=?').bind(foreignId).first()).toBeTruthy()
   expect(await env.DB.prepare('SELECT id FROM distribution_contacts WHERE id=?').bind(contact.id).first()).toBeNull()
+  expect(await env.DB.prepare('SELECT id FROM distribution_contacts WHERE id=?').bind(friend.id).first()).toBeTruthy()
   expect(await env.DB.prepare('SELECT response_id FROM response_payments WHERE response_id=?').bind(first.responseId).first()).toBeNull()
   expect((await call(`/api/public/flows/${first.slug}/resume`, { token: resumeToken })).state).toBe('unavailable')
   expect((await f.call(`/api/public/flows/${first.slug}/sessions/save`, saveInput, { auth: false })).status).toBe(400)

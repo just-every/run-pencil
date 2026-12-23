@@ -5,10 +5,14 @@ export type PrivacySave = { sessionId: string; flowId: string; revisionId: strin
 export async function selectPrivacyData(db: D1Database, workspaceId: string, input: string) {
   const identifier = privacyIdentifier(input)
   const contacts = (await db.prepare(`${identifierCte} SELECT id,name,email,mobile,fields_json AS fieldsJson,opted_out_at AS optedOutAt FROM distribution_contacts
-    WHERE workspace_id=? AND (${matchingValue('email')} OR ${matchingValue('mobile')} OR ${matchingJson('fields_json')}) ORDER BY id`)
+    WHERE workspace_id=? AND (${matchingValue('email')} OR ${matchingValue('mobile')}) ORDER BY id`)
     .bind(JSON.stringify([identifier]), workspaceId).all<{ id: string; name: string; email: string; mobile: string | null; fieldsJson: string; optedOutAt: string | null }>()).results
   const identifiers = [identifier, ...contacts.flatMap(contact => [privacyIdentifier(contact.email), ...(contact.mobile ? [privacyIdentifier(contact.mobile)] : [])])]
   const known = JSON.stringify(identifiers), contactIds = JSON.stringify(contacts.map(contact => contact.id))
+  // A custom field that names this person belongs to somebody else. It is told, never taken for the person.
+  const mentionedBy = (await db.prepare(`${identifierCte} SELECT name,email FROM distribution_contacts
+    WHERE workspace_id=? AND id NOT IN(SELECT value FROM json_each(?)) AND ${matchingJson('fields_json')} ORDER BY name,id`)
+    .bind(known, workspaceId, contactIds).all<{ name: string; email: string }>()).results
   const participants = (await db.prepare(`${identifierCte} SELECT id,revision_id AS revisionId,contact_id AS contactId,email_snapshot AS email,name_snapshot AS name,sms_mobile_snapshot AS mobile,delivery_status AS deliveryStatus,response_status AS responseStatus
     FROM invitation_participants WHERE workspace_id=? AND (contact_id IN(SELECT value FROM json_each(?)) OR ${matchingValue('email_snapshot')} OR ${matchingValue('sms_mobile_snapshot')}) ORDER BY id`)
     .bind(known, workspaceId, contactIds).all<{ id: string; revisionId: string; contactId: string | null; email: string | null; name: string | null; mobile: string | null; deliveryStatus: string; responseStatus: string }>()).results
@@ -31,6 +35,6 @@ export async function selectPrivacyData(db: D1Database, workspaceId: string, inp
     .bind(responseIds).all<{ responseId: string; provider: string; state: string; amount: number; currency: string; checkoutSessionId: string | null; paymentIntentId: string | null; subscriptionId: string | null; refundedAmount: number }>()).results
   const forms = (await db.prepare(`SELECT DISTINCT f.id,f.title FROM flows f WHERE f.workspace_id=? AND (f.id IN(SELECT value FROM json_each(?)) OR f.id IN(SELECT flow_id FROM flow_revisions WHERE id IN(SELECT value FROM json_each(?)))) ORDER BY f.title,f.id`)
     .bind(workspaceId, JSON.stringify([...responses, ...partials].map(row => row.flowId)), JSON.stringify(participants.map(row => row.revisionId))).all<{ id: string; title: string }>()).results
-  return { identifier, known, contacts, participants, responses, partials, payments, forms, sessionIds: [...new Set([...partials.map(row => row.sessionId), ...sessions.map(row => row.id)])], counts: { responses: responses.length, partials: partials.length, contacts: contacts.length, paymentReferences: payments.length } }
+  return { identifier, known, contacts, mentionedBy, participants, responses, partials, payments, forms, sessionIds: [...new Set([...partials.map(row => row.sessionId), ...sessions.map(row => row.id)])], counts: { responses: responses.length, partials: partials.length, contacts: contacts.length, paymentReferences: payments.length } }
 }
 export type PrivacySelection = Awaited<ReturnType<typeof selectPrivacyData>>
