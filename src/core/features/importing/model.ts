@@ -7,11 +7,12 @@ export type ImportRule = { source: string; destination: string; predicate: strin
 export type ReportItem = { location: string; label: string; sourceType: string; state: 'imported' | 'changed' | 'unsupported'; change: string; reason: string }
 export type ImportForm = { title: string; settings?: FormSettings; steps: ImportStep[]; rules: ImportRule[]; report: ReportItem[] }
 export type ColumnMapping = { column: number; target: string; choice?: string }
-export type ImportSource = 'typeform' | 'google-forms' | 'surveymonkey' | 'signup-csv'
+export type ImportSource = 'typeform' | 'google-forms' | 'surveymonkey' | 'jotform' | 'signup-csv'
 export type GoogleQuestion = { sourceId: string; type: QuestionType; choices?: string[]; min?: number; max?: number; confirmYesNo?: boolean; yesLabel?: string; noLabel?: string }
 export type GoogleSettings = { timeZone?: string; dateOrder?: 'DMY' | 'MDY' | 'YMD'; title?: string; questions?: GoogleQuestion[] }
 export type GoogleReview = { mode: 'definition' | 'csv-only'; timeZone?: string; dateOrder?: 'DMY' | 'MDY' | 'YMD'; firstTimestamp?: { local: string; utc: string }; lastTimestamp?: { local: string; utc: string }; proposals: { sourceId: string; column: number; title: string; observedChoices: string[]; suggestedType?: string; driveFiles?: true }[] }
-export type ImportInput = { source?: ImportSource; keepHidden?: string[]; definition: string; csv: string; plannedAt?: string; columns?: ColumnMapping[]; google?: GoogleSettings }
+/** `notes` come from reading a source's own files into this shape. No caller supplies them. */
+export type ImportInput = { source?: ImportSource; keepHidden?: string[]; definition: string; csv: string; plannedAt?: string; columns?: ColumnMapping[]; google?: GoogleSettings; notes?: ReportItem[] }
 export type RowError = { row: number; column: string; message: string }
 /** `id` is set when the source names each response, so another export of the same form recognizes it. */
 export type ParsedResponse = { id?: string; tags?: string[]; row: number; startedAt: string | null; submittedAt: string; answers: Record<string, unknown>; context?: import('../../shared/hiddenFields').ResponseContext }

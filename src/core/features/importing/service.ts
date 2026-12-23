@@ -5,6 +5,7 @@ import { ValidationError } from '../../shared/errors'
 import manifest from '../../../../seed.json'
 import { importTargetsFor } from './native'
 import { mappingVersion, type ImportInput, type ImportReview } from './model'
+import { jotformSource } from './jotform-source'
 import { prepareImport } from './prepare'
 import { earlierImports, erasedSources, typeformScope } from './typeform-history'
 import { sha256 } from '../../../base/import-kit/src/provenance/identity'
@@ -27,6 +28,7 @@ async function requireReviewedPlan(prepared: ReturnType<typeof prepareImport>, c
   if (plan.fingerprint !== fingerprint) throw new ValidationError('The mapping changed. Review the new report before importing.')
   // The plan belongs only to this check; do not retain its pages beside preparation.
 }
+const readable = (input: ImportInput) => input.source === 'jotform' ? jotformSource(input) : input
 export class FormImports {
   constructor(private readonly database: D1Database, private readonly actor: ImportActor, private readonly assets?: LinkPreviewAssets) {}
   /** What these files already did here. Files whose import was undone start again, and answers stored earlier are recognized. */
@@ -47,8 +49,8 @@ export class FormImports {
       if (erased?.n !== 0) return { attempt }
     }
   }
-  private async prepared(input: ImportInput, releaseUpload?: () => void) {
-    const history = await this.history(input), payloadHasher = createCanonicalHasher()
+  private async prepared(given: ImportInput, releaseUpload?: () => void) {
+    const input = readable(given), history = await this.history(input), payloadHasher = createCanonicalHasher()
     let prepared: ReturnType<typeof prepareImport>, context: ReturnType<typeof d1RequestContext>, plan
     try {
       prepared = prepareImport(input, this.actor.workspaceId, payloadHasher.hash, history)
@@ -69,9 +71,9 @@ export class FormImports {
     const pending = await p.context.storage.database.prepare(`SELECT fingerprint FROM ik_d1_staging WHERE destination=? AND principal_id=? AND namespace=? AND (${authority.sql}) UNION SELECT s.fingerprint FROM ik_d1_native_staging n JOIN ik_d1_stream_pages p ON p.job_id=n.job_id JOIN ik_d1_streams s ON s.id=p.stream_id WHERE n.destination=? AND n.principal_id=? AND s.namespace=? AND (${authority.sql}) LIMIT 1`).bind(this.actor.workspaceId, this.actor.operatorId, p.namespace, ...authority.params ?? [], this.actor.workspaceId, this.actor.operatorId, p.namespace, ...authority.params ?? []).first<{ fingerprint: string }>()
     return { ...(p.sourceName ? { source: p.sourceName, ...(p.signupPreview ? { signupPreview: p.signupPreview } : {}), ...(p.google ? { google: p.google } : {}) } : {}), plannedAt: p.plannedAt, fingerprint: p.plan.fingerprint, flowId: p.flowId, title: p.form.title, ...(p.form.settings ? { settings: p.form.settings } : {}), report: p.form.report, headers: p.headers, forbiddenColumns: p.forbiddenColumns, columns: p.columns, questions: p.form.steps.filter(s => s.kind === 'question'), rowErrors: p.rowErrors, responseCount: p.responseCount, ...(p.alreadyHere ? { alreadyHere: p.alreadyHere } : {}), ...(p.unfinished ? { unfinished: p.unfinished } : {}), ...(p.joins ? { joins: p.joins } : {}), answered: p.answered, lossRequired: p.form.report.some(i => i.state !== 'imported'), alreadyImported: p.existing?.state === 'completed', heldByOtherOperator: !!p.existing && p.existing.principal_id !== this.actor.operatorId, ...(p.existing && p.existing.principal_id === this.actor.operatorId ? { jobId: p.existing.id, jobState: p.existing.state } : {}), ...(pending ? { pendingCustody: pending.fingerprint } : {}) }
   }
-  async commit(input: ImportInput, fingerprint: string, acknowledged: boolean, releaseUpload?: () => void) {
+  async commit(given: ImportInput, fingerprint: string, acknowledged: boolean, releaseUpload?: () => void) {
     if (!acknowledged) throw new ValidationError('Acknowledge the reported changes and losses before importing.')
-    const history = await this.history(input), payloadHasher = createCanonicalHasher()
+    const input = readable(given), history = await this.history(input), payloadHasher = createCanonicalHasher()
     try {
       const p = prepareImport(input, this.actor.workspaceId, payloadHasher.hash, history)
       releaseUpload?.()

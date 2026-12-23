@@ -198,7 +198,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | IMPORT-003 | Historical privacy and pinning | published | done | `tests/moving-in.emitted.test.ts`; `tests/e2e/form-import.spec.ts`; `tests/e2e/google-forms-import.spec.ts`; `tests/e2e/import-acknowledgement.spec.ts` |
 | IMPORT-004 | Durable replay and reversal | published | done | `tests/moving-in.emitted.test.ts`; `tests/e2e/form-import.spec.ts`; `tests/e2e/google-forms-import.spec.ts`; `tests/e2e/import-acknowledgement.spec.ts` |
 | IMPORT-005 | SurveyMonkey migration | target | partial | `tests/runtime/form-import.worker.test.ts`; `tests/e2e/surveymonkey-import.spec.ts` |
-| IMPORT-006 | Jotform migration | target | missing |  |
+| IMPORT-006 | Jotform migration | target | partial | `src/core/features/importing/jotform-source.ts`; `src/core/features/importing/jotform-fields.ts`; `tests/runtime/jotform-import.worker.test.ts` |
 | IMPORT-007 | Typeform and Google Forms by connection | target | partial | `src/core/features/importing/typeform-definition.ts`; `tests/runtime/typeform-definition.worker.test.ts`; `tests/e2e/google-forms-import.spec.ts`; `tests/e2e/form-import.spec.ts` |
 | IMPORT-008 | Up-and-comer and Microsoft exports | target | missing |  |
 | IMPORT-009 | Migration checklist | target | missing |  |

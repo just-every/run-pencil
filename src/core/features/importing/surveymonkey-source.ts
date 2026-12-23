@@ -4,20 +4,9 @@ import { hiddenSettingsIssue, hiddenValue, type HiddenField, type ResponseContex
 import { textSettingsIssue } from '../../shared/textValidation'
 import { object, stableId } from './fields'
 import { forbiddenColumn, type ColumnMapping, type ImportForm, type ImportInput, type ImportStep, type ReportItem } from './model'
+import { plainText as plain } from './plain-text'
 
 const list = (value: unknown): any[] => Array.isArray(value) ? value : []
-const plain = (value: unknown) => {
-  const text=String(value ?? ''), output:string[]=[]
-  for(let index=0;index<text.length;index++) {
-    if(text[index]==='<' && /[A-Za-z/!]/.test(text[index+1] ?? '')) {
-      const end=text.indexOf('>',index+2)
-      if(end<0){output.push(text.slice(index));break}
-      index=end;continue
-    }
-    output.push(text[index])
-  }
-  return output.join('').replaceAll('&amp;','&').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&quot;','"').replaceAll('&#39;',"'")
-}
 
 const cell = (value: unknown) => '"' + String(value ?? '').replaceAll('"', '""') + '"'
 function invalid(message: string): never { throw new ValidationError(message + ' Nothing was written.') }

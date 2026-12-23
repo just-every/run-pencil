@@ -91,7 +91,7 @@ An agent cannot delete answers, not even its own tests. Ask a person with a Penc
 
 ## Move a company in
 
-Use this when the company already collects answers in Typeform, Google Forms or SurveyMonkey. Checking needs `pencil.imports.read`. Importing and undoing need `pencil.imports.write`. Company policy can hold any step, and undoing a finished import is a destructive action. While a check or a preparation waits for a person, its request holds a copy of the files, and that person can read it. Pencil removes the copy within a minute of the decision or the deadline. Such a request must stay small: keep the two files together under 800 KB, or let the owner use the import page, which takes up to 8 MiB.
+Use this when the company already collects answers in Typeform, Google Forms, SurveyMonkey or Jotform. Checking needs `pencil.imports.read`. Importing and undoing need `pencil.imports.write`. Company policy can hold any step, and undoing a finished import is a destructive action. While a check or a preparation waits for a person, its request holds a copy of the files, and that person can read it. Pencil removes the copy within a minute of the decision or the deadline. Such a request must stay small: keep the two files together under 800 KB, or let the owner use the import page, which takes up to 8 MiB.
 
 **Ask the owner for** each form's definition JSON and response export, the list of pages, emails and printed codes that point at each form, who receives its emails, and any webhook or connected sheet. [Where to download the files](moving-in.md#get-typeform-files). An export holds links to uploaded files, never the files.
 
@@ -126,6 +126,19 @@ if (review.ready) {
       })
 }
 ```
+
+**From Jotform** pass `source: "jotform"`. [Three answers of Jotform's API](moving-in.md#get-jotform-files) make the two files. Save them as they come and join them in a program:
+
+```js
+const input = {
+  source: "jotform",
+  definition: JSON.stringify(
+    { form, questions }),
+  csv: JSON.stringify(submissions)
+}
+```
+
+`form`, `questions` and `submissions` are the whole answers, with their `content`. For more than 1,000 submissions pass a list of answers as `submissions`, or import page after page: each one adds to the same form. Uploads, signatures and payments are left out unless you change that question's `type` to `long_text` in `questions`. Do that for a payment question when the owner needs to see who paid.
 
 **While the old form still collects.** Imported answers cause no email, follow-up, webhook or payment. Leave the old product's notifications on until its links are changed. Then import a fresh export with the same definition and `keepHidden`: only new answers are added, to the same form. The old product can be switched off once its links are changed, its form is closed, a last review shows `new: 0`, the owner expects nobody still counted in `unfinished`, and the owner has the uploaded files. Unfinished answers cannot be moved, and ones people abandoned long ago stay in that count. Typeform's responses API can leave out the most recent answers for a while, so wait half an hour after the last one.
 

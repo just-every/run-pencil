@@ -59,6 +59,7 @@ export function prepareImport(input: ImportInput, workspaceId: string, hashPaylo
   })
   const flowId = joins?.flowId ?? ownFlowId
   const form = monkeyParsed?.form ?? googleParsed?.form ?? mapFields(definition, joins ? typeformScope(joins.digest) : namespace, forbidden, kept)
+  if (input.notes) form.report.push(...input.notes)
   if (!google && !monkey) mapLogic(form, definition.logic)
   reportGraph(form)
   const limits = manifest.limits
