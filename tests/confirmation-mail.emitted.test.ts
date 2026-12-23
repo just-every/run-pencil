@@ -34,6 +34,9 @@ contract(['RESP-020', 'LANG-002'], 'an agent writes the form’s messages, and t
     const pending = await door.tool('pencil.flows.publish', { ...guard(saved.draftVersion), targetCompletedResponses: 1, idempotency_key: randomUUID() })
     const { approvals } = await door.personJson('/agents/api/approvals')
     expect(JSON.stringify(approvals)).toContain('Emails each respondent: “Your place” to the address given in “Your email”, with a copy of answers')
+    // They read the words themselves, not only that there are some.
+    expect(approvals[0].summary.items).toEqual(expect.arrayContaining(['The email says: “We have your answers.”',
+      'Once it is full the page says: “This course is full.”', 'Once it is closed the page says: “See you next summer.”']))
     expect((await door.decideApproval(pending)).body.approval.state).toBe('executed')
     const session = await api('/api/public/flows/places/sessions', { source: 'direct', deviceClass: 'desktop' })
     await new Promise(resolve => setTimeout(resolve, manifest.limits.abuse.minimumSecondsFromFormLoadToSubmit * 1000))
@@ -54,13 +57,23 @@ contract(['RESP-020', 'LANG-002'], 'an agent writes the form’s messages, and t
     expect(flow.currentLimits).toEqual(limits)
     const again = await door.tool('pencil.flows.publish', { ...guard(flow.draftVersion), targetCompletedResponses: 5, deadlineAt: '2099-01-21T18:30:00-08:00', idempotency_key: randomUUID() })
     expect(JSON.stringify(await door.personJson('/agents/api/approvals')))
-      .toContain('Places: 5 in all, now 1. Every version of the form shares one count, so places already taken count.')
+      .toContain('Places: 5 in all, now 1. Every version of the form shares one count, so places already taken count.","While every place is taken it stays closed, also after this."')
     const decided = (await door.decideApproval(again)).body.approval
     expect(decided).toMatchObject({ state: 'executed' })
     expect((await door.tool('pencil.flows.read', { flowId })).result.structuredContent.flow.currentLimits).toEqual({ ...limits, targetCompletedResponses: 5, deadlineAt: '2099-01-22T02:30:00.000Z' })
     expect(JSON.stringify(sent)).not.toContain('X-Pencil')
     const read = await door.tool('pencil.flows.answer_mail', { flowId })
     expect(read.result.structuredContent.confirmations).toEqual({ accepted: 1, waiting: 0, failed: 0, unknown: 0, cancelled: 0 })
+
+    // A closing time that has passed keeps the form shut. The approver reads that, and what the page will say.
+    const seasonOver = await call('set_messages', { ...guard((await api(path + '/draft')).flow.draftVersion), text: { closedMessage: 'The season is over.' } })
+    const shut = await door.tool('pencil.flows.publish', { ...guard(seasonOver.draftVersion), deadlineAt: '2020-01-01T00:00:00Z', idempotency_key: randomUUID() })
+    const waiting = (await door.personJson('/agents/api/approvals')).approvals.find((item: { state: string }) => item.state === 'pending')
+    expect(waiting.summary.items).toEqual(['Publish a form revision', expect.stringContaining('Closes on '),
+      'Stays shut: the closing time has already passed, so nobody new can start, and an open form closes. Whoever has an earlier version open may still finish it while a place is free.',
+      '/f/places will say: “The season is over.”. While every place is taken it says: “This course is full.”'])
+    expect((await door.decideApproval(shut)).body.approval.state).toBe('executed')
+    expect((await (await door.request('/api/public/flows/places', {})).json()).closedFlow.message).toBe('The season is over.')
 
     // Noor asked for no more email, so she hears nothing. The owner and the agent see that it was her, and why.
     await api('/api/app/distribution/contacts/import', { csv: 'name,email,unsubscribed\n,noor@example.test,yes', commit: true })

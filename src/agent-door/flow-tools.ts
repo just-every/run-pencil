@@ -9,7 +9,7 @@ import { contextRead, readContext } from './response-context'
 import type { ContextQuery } from '../core/features/reporting/response-context'
 import { importTools } from './import-tools'
 import { answerMail, answerMailChoice, answerMailRead, answerMailWrite, describeAnswerMail } from './answer-mail'
-import { confirmationLine, describeConfirmation, proposedMessages, respondentMessagesWrite, setRespondentMessages } from './respondent-messages'
+import { confirmationLine, describeConfirmation, describeShut, proposedMessages, respondentMessagesWrite, setRespondentMessages, staysShut, wordsToApprove } from './respondent-messages'
 import type { NotificationMode } from '../core/features/notifications/repository'
 import { orderTools } from './order-tools'
 import { signUpTools } from './sign-up-tools'
@@ -193,7 +193,7 @@ const priceLine = 'The open form charges '
 const closesAfter = (places: number) => `Closes after ${places} completed ${places === 1 ? 'response' : 'responses'}`
 const closesOn = (deadlineAt: string, zone: string) => `Closes on ${momentInWords(deadlineAt, zone)}`
 const priceWords = (minimum: number, maximum: number) => `${formatUsd(minimum)}${maximum === minimum ? '' : ` to ${formatUsd(maximum)}`}`
-const opensAt = 'Opens to anyone at ', mailLine = 'New answers: ', unpaidLine = 'Unpaid orders send no email. '
+const opensAt = 'Opens to anyone at ', fullLine = 'While every place is taken ', mailLine = 'New answers: ', unpaidLine = 'Unpaid orders send no email. '
 
 export function flowTools(services: PencilServices, resolve: ResolveFlowOperator, readTexts?: ReadTexts, importSetting?: string): ToolDefinition[] {
   const context = async (ctx: ToolContext) => {
@@ -425,28 +425,32 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
         return published()
       },
       details: async (args, ctx) => {
-        if (await heldWithout(opensAt, ctx)) return []
         const current = await draft(services, resolve, ctx.person.id, String(args.flowId)), { flow, steps } = current
+        const { targetCompletedResponses: places = null, deadlineAt = null } = flow.currentLimits ?? {}
+        const next = args.targetCompletedResponses as number | null | undefined, limited = next !== null && Boolean(next ?? places)
+        if (args.deadlineAt && Date.parse(String(args.deadlineAt)) <= Date.now() && !await heldWithout(staysShut, ctx)) return describeShut(current, limited)
+        if (await heldWithout(opensAt, ctx)) return []
         const charge = paymentSettings(steps.find(item => item.kind === 'payment') ?? { kind: 'question', questionSettings: null })
         const { minimum, maximum } = charge ?? {}
         const questions = steps.filter(item => item.kind === 'question')
         const person = await operator(resolve, ctx.person.id)
-        const { targetCompletedResponses: places = null, deadlineAt = null } = flow.currentLimits ?? {}
-        const next = args.targetCompletedResponses as number | null | undefined
         const now = flow.currentPrice, changed = charge && now && (now.minimumCents !== minimum || now.maximumCents !== maximum)
         // Without the number taken: another sale while this waits must not undo the request.
         const counting = [
           ...(next === null && places !== null ? [`Places: no limit any more. Now ${places} in all.`]
             : flow.currentLimits && (next ?? places) ? [`Places: ${next ?? places} in all${next && places && next !== places ? `, now ${places}` : ''}. Every version of the form shares one count, so places already taken count.`] : []),
+          ...(flow.currentLimits && limited && !await heldWithout(fullLine, ctx) ? [`${fullLine}it stays closed, also after this.`] : []),
           ...(deadlineAt ? [`What ends now: ${closesOn(deadlineAt, await workspaceZone(ctx))}.`] : []),
         ]
+        const words: string[] = []
+        for (const { says, line } of wordsToApprove(current)) if (!await heldWithout(says, ctx)) words.push(line)
         return [`${opensAt}/f/${flow.slug}`, ...counting, ...(await heldWithout(mailLine, ctx) ? [] : [`${mailLine}${describeAnswerMail(person.email, await publicationMail(person, flow, args))}`]),
           ...questions.slice(0, 20).map(item => `Asks: ${item.prompt}`),
           ...(questions.length > 20 ? [`Asks ${questions.length - 20} more questions`] : []),
           ...(charge ? [`Takes payment through Stripe: ${priceWords(minimum!, maximum!)}. Buyers are refused while Stripe is not connected in Settings, Payments.`,
             ...(changed && !await heldWithout(priceLine, ctx) ? [`${priceLine}${priceWords(now.minimumCents, now.maximumCents)}. People who have already paid keep that price.`] : []),
             ...(await heldWithout(unpaidLine, ctx) ? [] : [`${unpaidLine}Find them on the Payments page.`])] : []),
-          ...(await heldWithout(confirmationLine, ctx) ? [] : describeConfirmation(current, services.notifications.respondentProblem))]
+          ...(await heldWithout(confirmationLine, ctx) ? [] : describeConfirmation(current, services.notifications.respondentProblem)), ...words]
       },
       run: async (args, flows, person, ctx) => {
         const { flow, steps } = await draft(services, resolve, person.id, String(args.flowId))
