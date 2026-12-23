@@ -536,7 +536,8 @@ export class ResponseRepository {
     return this.binding.prepare(`SELECT COALESCE((SELECT starts FROM revision_metric_counters WHERE revision_id=?),0) AS starts,
       (SELECT COUNT(*) FROM responses WHERE revision_id=? AND state='released') AS completedResponses,
       (SELECT COUNT(*) FROM responses r WHERE r.revision_id=? AND r.state='released' AND ${unpaidResponseSql('r.id')}) AS unpaidResponses,
-      (SELECT COUNT(*) FROM responses WHERE workspace_id=? AND flow_id=? AND state='released') AS totalCompletedResponses`).bind(revisionId,revisionId,revisionId,workspaceId,flowId).first<{starts:number;completedResponses:number;unpaidResponses:number;totalCompletedResponses:number}>()
+      (SELECT COUNT(*) FROM responses WHERE workspace_id=? AND flow_id=? AND state='released') AS totalCompletedResponses,
+      (SELECT COUNT(*) FROM responses WHERE workspace_id=? AND flow_id=? AND state='quarantined') AS heldResponses`).bind(revisionId,revisionId,revisionId,workspaceId,flowId,workspaceId,flowId).first<{starts:number;completedResponses:number;unpaidResponses:number;totalCompletedResponses:number;heldResponses:number}>()
   }
 
   getResults(input: {workspaceId:string;flowId:string;filter:LedgerFilter}) {

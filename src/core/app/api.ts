@@ -69,6 +69,8 @@ export type DashboardFlow = {
   /** Of these, how many on a payment form never paid or got the money back. */
   unpaidResponses: number
   totalCompletedResponses: number
+  /** Submissions on any publication that wait until a person releases or deletes them. */
+  heldResponses: number
   starts: number
   analysis: { id:string; state:import('../features/analysis/model').RunState; revisionId:string; revisionNumber:number; evidenceCutoff:string; redacted:number; stale:number } | null
   audience: { launchedParticipants: number; eligibleParticipants: number; completedParticipants?: number }
