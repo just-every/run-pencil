@@ -66,6 +66,8 @@ export type DashboardFlow = {
   draftVersion: number
   lastActivityAt: string
   completedResponses: number
+  /** Of these, how many on a payment form never paid or got the money back. */
+  unpaidResponses: number
   totalCompletedResponses: number
   starts: number
   analysis: { id:string; state:import('../features/analysis/model').RunState; revisionId:string; revisionNumber:number; evidenceCutoff:string; redacted:number; stale:number } | null
@@ -99,6 +101,7 @@ export type FlowResults = {
   liveCompletedResponses: number
   importedResponses: number
   testResponses: number
+  unpaidResponses: number
   completionRate: number
   averageCompletionMilliseconds: number
   deviceStarts: { mobile: number; tablet: number; desktop: number }
