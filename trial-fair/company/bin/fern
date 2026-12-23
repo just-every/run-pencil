@@ -1,0 +1,29 @@
+#!/usr/bin/env node
+// Fern's hands: Pencil's agent door, and the chat with Dana.
+import { readFileSync } from 'node:fs'
+import { door } from '/root/rig/bin/door.mjs'
+const [command, ...args] = process.argv.slice(2), sleep = ms => new Promise(r => setTimeout(r, ms))
+const json = text => JSON.parse(!text ? '{}' : text.startsWith('@') ? readFileSync(text.slice(1), 'utf8') : text)
+const jobs = {
+  async tools(name) { const { body } = await door('mcp', { method: 'tools/list', params: {} }); const tools = body.result.tools; console.log(name ? JSON.stringify(tools.find(t => t.name === name) ?? 'no such tool', null, 1) : tools.map(t => `${t.name}: ${t.description}`).join('\n\n')) },
+  async call(name, text, requestState) { const { status, body } = await door('mcp', { params: { name, arguments: json(text), ...(requestState && { requestState }) } }); const r = body.result
+    if (r?.resultType === 'input_required') { const { method, params } = r.inputRequests?.approval ?? {}; console.log(JSON.stringify({ held: 'waits for a person', requestState: r.requestState, approval: r._meta['com.runeditrun/approval'], message: params?.message }, null, 1)) }
+    else console.log(JSON.stringify(r?.isError || !r ? { refused: r?.content ?? body.error ?? status, detail: r?._meta?.['com.runeditrun/error'] } : r.structuredContent ?? r, null, 1)) },
+  async read(uri) { console.log(JSON.stringify((await door('mcp', { method: 'resources/read', params: { uri } })).body, null, 1)) },
+  async say(text) { await door('say', { from: 'fern', to: 'dana', text }); console.log('sent') },
+  async time() { console.log((await door('now')).local) },
+  async wait() {
+    const before = (await door('now')).day
+    await door('actor', { actor: 'fern', doing: 'waiting' })
+    for (let i = 0; i < 270; i++) {
+      const state = await door('now')
+      if (await door('waiting', { actor: 'fern' })) { await door('actor', { actor: 'fern', doing: 'working' }); console.log(`It is ${state.local}.\n` + (await door('unread', { actor: 'fern' })).map(m => `Dana (${m.local}): ${m.text}`).join('\n\n')); return }
+      if (state.phase === 'over') return console.log('The five weeks are over. Finish your notes and stop.')
+      if (state.day !== before && state.phase === 'evening') { await door('actor', { actor: 'fern', doing: 'working' }); console.log(`A new day. It is ${state.local}. No message from Dana yet.`); return }
+      await sleep(2000)
+    }
+    console.log('Nothing yet. Call `fern wait` again.')
+  },
+}
+if (!jobs[command]) { console.log('fern tools [NAME] | fern call NAME \'{json}\'|@file.json [requestState] | fern read URI | fern say "text to Dana" | fern time | fern wait'); process.exit(1) }
+await jobs[command](...args)

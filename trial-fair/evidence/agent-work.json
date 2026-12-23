@@ -1,0 +1,247 @@
+{
+ "calls": 3792,
+ "minutesAtWork": 37,
+ "byTool": {
+  "pencil.flows.sign_ups": 971,
+  "pencil.flows.read": 776,
+  "pencil.flows.results": 739,
+  "pencil.flows.answer_mail": 723,
+  "pencil.flows.payment_period": 176,
+  "pencil.flows.add_step": 96,
+  "pencil.flows.list": 62,
+  "pencil.outside.list": 62,
+  "pencil.flows.publish": 46,
+  "pencil.flows.preview": 40,
+  "tools/list": 25,
+  "pencil.flows.set_messages": 19,
+  "pencil.flows.create": 15,
+  "pencil.flows.update_step": 11,
+  "pencil.flows.stop_email": 5,
+  "pencil.flows.buyer_orders": 5,
+  "pencil.flows.refund_order": 5,
+  "pencil.flows.history": 4,
+  "pencil.flows.archive": 4,
+  "pencil.flows.invite": 2,
+  "pencil.flows.payment_attempt": 2,
+  "pencil.imports.list": 1,
+  "undefined": 1,
+  "pencil.flows.delete_step": 1,
+  "pencil.flows.audience": 1
+ },
+ "heldForAPerson": 33,
+ "refusals": [
+  {
+   "at": "2027-03-01T23:31:05.921Z",
+   "why": "{\"code\":-32020,\"message\":\"HeaderMismatch\",\"data\":{\"code\":\"header_mismatch\",\"message\":\"A transport header disagrees with the request body.\",\"next\":\"Set Mcp-Metho"
+  },
+  {
+   "at": "2027-03-03T23:32:05.467Z",
+   "tool": "pencil.flows.sign_ups",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"NOT_FOUND\\\",\\\"message\\\":\\\"Choose a form whose published questions include an email address. For other answers use response_c"
+  },
+  {
+   "at": "2027-03-03T23:32:05.939Z",
+   "tool": "pencil.flows.sign_ups",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"NOT_FOUND\\\",\\\"message\\\":\\\"Choose a form whose published questions include an email address. For other answers use response_c"
+  },
+  {
+   "at": "2027-03-31T22:30:32.069Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:30:32.187Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:30:38.125Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:30:38.218Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:30:38.317Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:30:38.498Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:30:38.599Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:30:38.684Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:30:39.115Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:30:40.449Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:30:40.545Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:30:40.635Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:30:40.833Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:30:40.924Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:30:41.033Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:30:41.374Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:30:41.614Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:31:47.156Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:31:47.294Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:31:47.419Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:31:47.675Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:31:47.807Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:31:47.939Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:31:48.596Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:31:50.329Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:31:50.435Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:31:50.550Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:31:50.875Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:31:51.038Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:31:51.153Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:31:51.521Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  },
+  {
+   "at": "2027-03-31T22:31:51.774Z",
+   "tool": "pencil.flows.payment_period",
+   "why": "[{\"type\":\"text\",\"text\":\"{\\\"code\\\":\\\"VALIDATION_ERROR\\\",\\\"message\\\":\\\"Stripe period records could not be read completely, so nothing was compared. Check the conn"
+  }
+ ],
+ "owner": {
+  "screensAndTaps": 233,
+  "taps": {
+   "Open Pencil": 26,
+   "Approve": 14,
+   "Preview draft": 3,
+   "Continue preview": 2,
+   "Release into results": 2,
+   "Finish setup": 1,
+   "Settings": 1,
+   "Save Stripe connection": 1,
+   "Test connection": 1,
+   "Edit form": 1,
+   "Decline": 1,
+   "Results": 1,
+   "Submission inbox": 1,
+   "Publish a form revision: Spring fair helper: Set-up, 8 am to 10 am": 1,
+   "Publish a form revision: Spring fair helper: Gate, 10 am to 12 noon": 1,
+   "Publish a form revision: Spring fair helper: Gate, 12 noon to 2 pm": 1,
+   "Publish a form revision: Spring fair helper: Food tent, 10 am to 12 no": 1,
+   "Publish a form revision: Spring fair helper: Food tent, 12 noon to 2 p": 1,
+   "Publish a form revision: Spring fair helper: Games, 10 am to 12 noon": 1,
+   "Publish a form revision: Spring fair helper: Games, 12 noon to 2 pm": 1,
+   "Publish a form revision: Spring fair helper: Clean-up, 2 pm to 4 pm": 1,
+   "Publish a form revision: Yes, you have a stall at our spring fair on 2": 1,
+   "Publish a form revision: Sorry, no stall for you at our spring fair th": 1,
+   "Approve the one above and those ticked": 1,
+   "Details": 1,
+   "https://signups.maplegrove.example.com/f/camp-seniors": 1,
+   "Find, export or erase linked data": 1,
+   "Find linked data": 1,
+   "I confirm erasure of all linked data": 1,
+   "Confirm privacy erasure": 1,
+   "Spring fair 2027: how was it?": 1,
+   "Compare with Stripe": 1,
+   "Compare period": 1
+  },
+  "days": 26
+ }
+}

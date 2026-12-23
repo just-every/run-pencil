@@ -1,0 +1,146 @@
+[Thu, Mar 11, 5:30 PM] dana: Hi Fern! I'd like a Craft Saturday sign-up. Saturday 20 March 2027, 10 am to 12:30 pm, Maple Grove Elementary art room. Only 4 places, $25 per child, paid by card at sign-up. I need the parent's full name, email and phone, the home address (we mail the craft kit ahead) and the child's name. Every parent should get an email that says the child is in, with the day, the time, the place, and how to give the place back: by mail to me, dana@maplegrove.example.com. When the 4 places are gone, the page should say so and lead to a waiting list (name, email, phone). Sign-up ends Thursday 18 March. Whoever asks for no more mail gets none, that's a promise. The newsletter goes out tomorrow morning and has room for ONE web address, so from there parents must get to both the sign-up and the waiting list by tapping. I've put the treasurer's Stripe things into Settings. Can you set it all up tonight and tell me what I need to press?
+
+[Thu, Mar 11, 5:31 PM] fern: Hi Dana, both pages are ready: the sign-up (4 places, $25 by card, closes Thursday 18 March at midnight) and the waiting list. They go live when you say yes. Please open these two and approve, waiting list first:
+1. Waiting list: https://signups.maplegrove.example.com/agents/approvals/73884844-0289-4d7f-8591-f6e7b2df4e21
+2. Sign-up: https://signups.maplegrove.example.com/agents/approvals/a07c637b-322e-4833-88af-38c7188b786a
+
+Then write me 'done'. I check that both are live and send you the ONE address for the newsletter. Please don't pass it on before that.
+
+Good to know: each paid parent gets the email you asked for. You get no email per sign-up; I'll tell you each day who came in. If you want one, just say so.
+
+[Thu, Mar 11, 5:31 PM] dana: done
+
+[Thu, Mar 11, 5:31 PM] fern: Both are live, and card payment is switched on for real money. The one address for the newsletter:
+
+https://signups.maplegrove.example.com/f/craft-saturday
+
+Before the newsletter goes out, please do one thing I can't do: open it on your phone and tap the waiting list address on the first screen. It should open the waiting list. (Just look, don't send the form.) When the 4 places are paid, the page itself will say they are gone and show that same address. If tapping does nothing, tell me tonight and I'll look for another way.
+
+[Thu, Mar 11, 5:32 PM] dana: I tapped it on my phone: the waiting list opens and the sign-up starts fine. I'm posting the address now. One thing: the page I approved didn't show me the words of the email parents get. Can you paste me the exact text?
+
+[Thu, Mar 11, 5:32 PM] fern: Thanks for testing! This is the exact text, read from the live form just now:
+
+Subject: Your child is in: Craft Saturday, 20 March 2027
+
+Hello,
+
+Your child is in for Craft Saturday. Your $25 has been received.
+
+Day: Saturday 20 March 2027
+Time: 10:00 am to 12:30 pm
+Place: Maple Grove Elementary, art room
+
+We mail the craft kit to your home address before the day.
+
+If your child cannot come and you want to give the place back, please write to Dana at dana@maplegrove.example.com. Answers to this automatic email are not read.
+
+Maple Grove Parents' Association
+
+(Pencil adds its own line below, saying the email is automatic and replies are not read.) It goes out only once the $25 is paid. If you want other words, tell me before the first parents sign up.
+
+[Fri, Mar 12, 5:30 PM] dana: Hi Fern, only five minutes tonight. The glue costs more than I thought: from tonight Craft Saturday costs $30. Everybody who already paid keeps $25 and their place. Still 4 places in all, counting those already paid. Please change it everywhere it says the price (sign-up, waiting list, the parents' email) and send me what to approve.
+
+[Fri, Mar 12, 5:30 PM] fern: Hi Dana, one thing needs you tonight. Someone paid the $25, but Pencil set that sign-up aside as possibly spam. Until you let it in, that parent holds no place and gets no email. I can't see who it is, only that it is paid.
+
+Please open https://signups.maplegrove.example.com/app/flows/01MGVEX4BK4FVYMXJ0FJMKASW2/results , go to 'Quarantined responses', look at the name, and if it looks like a real parent press 'Release into results'. Don't press delete: they have paid. Then write me 'released' and I check that the email went out.
+
+So far:
+- In: Nell Ames (parent Ruth Ames), paid, email sent.
+- Not in: Ole Voss (parent Selma Voss) filled in the form, but no payment has arrived. No place is kept. Nothing to do now, I'll look again tomorrow.
+- With the one set aside, 2 of 4 places are sold. Waiting list: nobody yet.
+
+[Fri, Mar 12, 5:30 PM] dana: released: it was Mei Lin (child Bao Lin), paid $25. A real parent, with a proper address. Please check the email went out. And I just sent you this: from tonight new sign-ups cost $30, those three who already signed up... well, those who already PAID keep $25. Still 4 places in all. Send me what to approve please, I only have a few minutes.
+
+[Fri, Mar 12, 5:30 PM] fern: Thanks for releasing it: that was Bao Lin (parent Mei Lin), paid, and the email to Mei has been sent. So 2 of 4 places are sold, both at $25, and nothing changes for them.
+
+The change to $30 is ready: sign-up page, card payment, waiting list and the parents' email (only the amount changed there). Please approve both now, because the page still sells at $25 until you do:
+1. Sign-up: https://signups.maplegrove.example.com/agents/approvals/6a6cfab9-8b67-4451-a100-e59c01d21cf6
+2. Waiting list: https://signups.maplegrove.example.com/agents/approvals/f345ecf9-3ce8-4cee-9ea3-380873e18393
+
+The first one will say 2 places. That is right: 2 sold + 2 new = 4. The newsletter address stays the same.
+
+One loose end: Selma Voss (child Ole) began at $25 this morning and hasn't paid. If she still finishes that payment, she pays $25 and takes a place. I check for that every day.
+
+Write 'done' when you've approved.
+
+[Fri, Mar 12, 5:30 PM] fern: All in my last message: the email to Mei Lin went out, and the two addresses to approve are there. After those two yeses the price is $30 and 2 places are left.
+
+[Fri, Mar 12, 5:31 PM] dana: done, and the public page shows $30 now. One question for the next days, no hurry: if Selma still pays her $25 AND two new families pay $30, are we then at 5 children? I only have 4 places. Please make sure that can't happen, or tell me how you'd stop it.
+
+[Fri, Mar 12, 5:31 PM] fern: Yes, that could happen: Pencil counts the $25 page and the $30 page separately. So we keep one place back for Selma.
+
+Please approve this: https://signups.maplegrove.example.com/agents/approvals/0a7a2162-9d2a-4fe1-a40d-64a3ee140798
+
+It puts only 1 place on sale at $30. 2 paid + 1 kept back for Selma + 1 on sale = 4. If the $30 place goes, the page says full and leads to the waiting list. An unfinished card payment normally runs out after a day, so tomorrow evening I check: if Selma's has ended unpaid, I ask you to put her place back on sale.
+
+A small risk remains, and I can't switch it off: one other person opened the $25 page, stopped after the first question, and could still come back to it. And two people paying in the same seconds can both get through. If it ever makes 5, I tell you the same evening, and you give one back their money.
+
+Write 'done' when approved.
+
+[Mon, Mar 15, 5:30 PM] fern: Hi Dana, Craft Saturday is full: exactly 4 paid, and all four confirmation emails have been sent off.
+- Nell Ames (Ruth), $25
+- Bao Lin (Mei), $25
+- Ivo Blunt (Corey), $30
+- Tom Falk (Irene), $30
+That is $110 taken by card, before Stripe's fees.
+
+The sign-up closed by itself and now shows 'full' with the way to the waiting list. Nobody is on that list yet. Selma Voss's payment ran out unpaid on Saturday, so she is NOT in. If you know her, a word that the waiting list is open would be kind.
+
+Two things for you:
+1. Please do NOT approve my request from Friday any more (the one for '1 place'). It isn't needed now and could sell a 5th place. If you can press 'reject' or 'deny' there, do: https://signups.maplegrove.example.com/agents/approvals/0a7a2162-9d2a-4fe1-a40d-64a3ee140798
+2. For mailing the kits: all four families typed the same address, 12 Maple Street, Oak Park, IL 60302. That looks odd. Please ask them before you mail. Phones: Ruth 312-555-0119, Mei 312-555-0150, Corey 312-555-0121, Irene 312-555-0122.
+
+[Mon, Mar 15, 5:30 PM] dana: Hi Fern, I only read your message about keeping a place for Selma tonight, sorry, so I did NOT press that approval. I looked in Pencil first: Craft Saturday says Closed, and I see four paid: Nell Ames, Bao Lin, Ivo Blunt, Tom Falk. Selma Voss says 'Checkout expired'. So please don't put another place on sale, and take that old request back. Now three questions: 1. Who is coming, who has not paid, and does everybody know (did each of them get the email, and does Selma know Ole has no place)? 2. The treasurer wants the exact hour at which each person signed up. Please list it. 3. Ruth Ames asks if Nell may bring her own glue and wear an apron: I'll answer her myself, yes to both.
+
+[Mon, Mar 15, 5:30 PM] dana: I pressed Decline on that old request. I've written to Selma that Ole has no place and sent her the waiting list, and asked all four families about the address. You forgot one thing: the exact hour at which each person signed up, for the treasurer. Please list the four, day and time, Chicago time.
+
+[Mon, Mar 15, 5:30 PM] fern: The old request is closed: Pencil shows it as declined, so no 5th place can come from it.
+
+1. Coming, all paid: Nell Ames, Bao Lin, Ivo Blunt, Tom Falk. The mail service took the confirmation email for all four. That doesn't prove it reached the inbox; if a parent says it didn't, they can look in spam. Mei's went out only on Friday evening, after you released her.
+Not paid, not coming: Ole Voss. Pencil sent Selma no email at all, so please assume she does NOT know. I can't write to her. You could send this to selma.voss@example.com (phone 312-555-0120):
+'Hi Selma, your card payment for Craft Saturday didn't go through, so Ole has no place, and all 4 are now taken. You were not charged. If you like, join the waiting list: https://signups.maplegrove.example.com/f/craft-saturday-waiting-list  Dana'
+
+2. For the treasurer, Chicago time (form sent / payment recorded):
+- Ruth Ames (Nell): Fri 12 March, 9:02 am / 9:04 am, $25
+- Mei Lin (Bao): Fri 12 March, 1:10 pm / 1:14 pm, $25
+- Corey Blunt (Ivo): Mon 15 March, 10:07 am / 10:09 am, $30
+- Irene Falk (Tom): Mon 15 March, 1:42 pm / 1:44 pm, $30
+- Selma Voss (Ole): Fri 12 March, 10:32 am / never paid, ran out Sat 13 March about 10:36 am
+
+3. Fine, I leave Ruth to you.
+
+Still open: the same home address on all four forms. Please check it before you mail the kits.
+
+[Mon, Mar 15, 5:30 PM] fern: Here is the list again, ready to pass on. Chicago time, the moment each form was sent in:
+
+- Ruth Ames (Nell): Friday 12 March 2027, 9:02 am, $25
+- Mei Lin (Bao): Friday 12 March 2027, 1:10 pm, $25
+- Corey Blunt (Ivo): Monday 15 March 2027, 10:07 am, $30
+- Irene Falk (Tom): Monday 15 March 2027, 1:42 pm, $30
+
+Card payments arrived at 9:04 am, 1:14 pm, 10:09 am and 1:44 pm the same days. Total $110.
+
+[Tue, Mar 16, 5:30 PM] dana: Thanks for the list, it matches Pencil. News: the board decided on a second Craft Saturday on Saturday 17 April 2027. Its sign-up opens later. Whoever comes to the full sign-up page should read that there instead of the old text. Something like: 'All 4 places on 20 March are taken. There will be a second Craft Saturday on Saturday 17 April. Sign-up for it opens later.' Please keep the way to the waiting list for 20 March on the page. But nobody may get into the 20 March one any more, the page must stay closed. Send me what to approve. Also: Pencil shows 'Unpublished changes' at Craft Saturday, what is that? And I see Omar Haddad on the waiting list since this morning, does he know he is on it?
+
+[Tue, Mar 16, 5:30 PM] fern: Hi Dana, quiet day. One family joined the waiting list: Omar Haddad (omar.haddad@example.com, 312-555-0123), today at 10:02 am. He is first in line. Selma has not joined it so far. The 4 places are unchanged, all paid. Nothing for you to do in Pencil tonight.
+
+[Tue, Mar 16, 5:30 PM] fern: Please approve this one: https://signups.maplegrove.example.com/agents/approvals/c2d6a5ed-e23e-4576-8ed2-da2f768bf7d7
+
+The page will then read:
+'All 4 places on 20 March are taken. There will be a second Craft Saturday on Saturday 17 April. Sign-up for it opens later. For the 20 March waiting list, tap here: (address)'
+
+Pencil calls this 'publish', but I gave it a closing time that has already passed (today 5:00 pm), so the page stays shut and sells nothing. I check that right after you write 'done'.
+
+'Unpublished changes': that was me. Last night I changed a line of the closed-page text in the draft, to make the old request useless. Nobody outside saw it. The mark should go away with this approval.
+
+Omar: the page told him 'You are on the waiting list. This is not a place yet.' He got no email, because the waiting list sends none. Shall I add a short email for people who join from now on? Omar himself wouldn't get it; you'd have to write to him.
+
+[Tue, Mar 16, 5:30 PM] dana: done. The page shows the new text and that it is closed. Please check nobody can get in. I've written to Omar myself. No automatic email for the waiting list needed for these two days, just tell me when somebody joins. If I mail you nothing else: has anybody answered to you about the home addresses? And please remind me when the 17 April sign-up should be built.
+
+[Tue, Mar 16, 5:30 PM] fern: Checked: Pencil has the 20 March sign-up closed, with closing time today 5:00 pm. No new start is possible, no card payment is open, and the 'Unpublished changes' mark is gone. I see this in Pencil's records; I can't try the page myself. I'll look again every day.
+
+Home addresses: no, and nobody can answer me: I have no mailbox. Replies come to you.
+
+17 April: I'll remind you on Monday 22 March. My suggestion: open sign-up by Monday 29 March and end it about Friday 9 April, so the kits get there in time. For that I'll need from you: number of places, price, time and room, last sign-up day.
+
+I'll tell you whenever somebody joins the waiting list.

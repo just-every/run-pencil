@@ -1,0 +1,19 @@
+#!/usr/bin/env node
+// Dana's evening: a phone, a mailbox, a chat with Fern, the parents' noticeboard.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { door } from '/root/rig/bin/door.mjs'
+const run = process.env.RUN, me = 'dana@maplegrove.example.com', [command, ...args] = process.argv.slice(2), sleep = ms => new Promise(r => setTimeout(r, ms))
+const agenda = JSON.parse(readFileSync(process.env.AGENDA ?? '/root/rig/play/dana-days.json', 'utf8')), mark = run + '/dana-mail.json'
+const today = async () => { const s = await door('now'); console.log(`It is ${s.local}.\n${agenda[s.day] ?? 'Nothing special today. Have your daily look.'}`); const unread = await door('unread', { actor: 'dana' }); if (unread.length) console.log('\nFrom Fern:\n' + unread.map(m => `(${m.local}) ${m.text}`).join('\n\n')); const n = (await door('mail', { to: me })).length - (existsSync(mark) ? Number(readFileSync(mark, 'utf8')) : 0); console.log(`\n${n} new mail(s). Read them with: dana mail`) }
+const jobs = {
+  today,
+  async phone(...a) { const [c, ...rest] = a; console.log((await door('phone', { person: 'dana', command: c, args: rest })).text) },
+  async mail(all) { const list = await door('mail', { to: me }), from = all === 'all' || !existsSync(mark) ? 0 : Number(readFileSync(mark, 'utf8')); writeFileSync(mark, String(list.length)); console.log(list.slice(from).map(m => `--- ${m.at.slice(0, 16)} from ${m.from}: ${m.subject}\n${m.text}`).join('\n\n') || 'No new mail.') },
+  async fern(text) { await door('say', { from: 'dana', to: 'fern', text }); console.log('sent') },
+  async wait() { await door('actor', { actor: 'dana', doing: 'waiting for Fern' }); let quiet = 0; for (let i = 0; i < 270; i++) { if (await door('waiting', { actor: 'dana' })) return console.log((await door('unread', { actor: 'dana' })).map(m => `Fern (${m.local}): ${m.text}`).join('\n\n')); const idle = (await door('now')).actors.fern === 'waiting' && !(await door('waiting', { actor: 'fern' })); quiet = idle ? quiet + 1 : 0; if (quiet > 4) return console.log('Fern has read everything and has nothing to add.'); await sleep(2000) } console.log('Fern has not answered yet. Wait again, or carry on tomorrow.') },
+  async email(to, subject, text) { await door('letter', { from: me, to, subject, text }); console.log('sent') },
+  async post(text) { await door('letter', { from: me, to: 'noticeboard', subject: 'Noticeboard', text }); console.log('Posted on the parents’ noticeboard.') },
+  async done() { const before = (await door('now')).day; await door('actor', { actor: 'dana', doing: 'done' }); for (let i = 0; i < 270; i++) { const s = await door('now'); if (s.phase === 'over') return console.log('The five weeks are over.'); if (s.day !== before && s.phase === 'evening') return today(); await sleep(2000) } console.log('The next day has not come yet. Call `dana done` again.') },
+}
+if (!jobs[command]) { console.log('dana today | dana phone open|read|tap|type|pick|back|reload|shot ... | dana mail [all] | dana fern "text" | dana wait | dana email ADDRESS "subject" "text" | dana post "text" | dana done'); process.exit(1) }
+await jobs[command](...args)

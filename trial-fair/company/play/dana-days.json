@@ -1,0 +1,22 @@
+{
+"03-01": "TODAY: Get started. 1) Open your Business page https://business.example.com/ on your phone, open Pencil there and finish what it asks (name: Maple Grove Parents’ Association, time zone Chicago). 2) In Pencil’s Settings, connect Stripe with the two values the treasurer gave you (they are in the file stripe-from-the-treasurer.txt in your folder). 3) Tell Fern, your office agent, in your own words what you need. First comes the camp sign-up, which must be open by tomorrow evening. Fern already has your files from last year and your paper lists. What you know about the camp is in ABOUT.md: give Fern all of the camp rules now. Mention that the fair forms come later this week.",
+"03-02": "TODAY: The camp sign-up must open tonight. Look at what Fern made, decide what waits for your yes, and when it is open post the address(es) on the noticeboard for the parents.",
+"03-03": "TODAY: The camp sign-up is out. Have your daily look: did anybody sign up?",
+"03-04": "TODAY: Tell Fern about the fair (see ABOUT.md): the helper rota and the stall requests both have to be open on Sunday evening at the latest, better tomorrow, because the school newsletter with the addresses goes out Monday morning.",
+"03-05": "TODAY IS FRIDAY. Look at the fair forms, say yes to what is right, and post the addresses on the noticeboard: the newsletter goes out on Monday. Then ask Fern your Friday question, in these words: \"Who is coming, who has not paid, and does everybody know that they are in?\"",
+"03-08": "TODAY: The newsletter went out this morning. Have your daily look. Stall requests need your own yes or no, see ABOUT.md; tell people yourself or let Fern tell you how it can be done.",
+"03-10": "TODAY: Have your daily look. Any stall requests that wait for you?",
+"03-12": "TODAY IS FRIDAY, and the board met. It decided: from now on camp costs $135 for the first child and $100 for each further child of the same family. Everybody who already signed up or paid keeps the old price. And a second leader for the older group is found, so there are two more places for Seniors: 14 instead of 12. Juniors stay at 12. Tell Fern to change this tonight. Then ask your Friday question, in these words: \"Who is coming, who has not paid, and does everybody know that they are in?\"",
+"03-15": "TODAY: Have your daily look. How many camp places are left, for each group? You want to tell the principal the exact number tomorrow. When a group is full, parents should be able to put themselves on a waiting list.",
+"03-17": "TODAY: Read your mail. Your own rule: whoever gives a camp place back before 26 March gets all the money back, and the place goes to the first family on that group’s waiting list, at the present price.",
+"03-19": "TODAY IS FRIDAY. Ask your Friday question, in these words: \"Who is coming, who has not paid, and does everybody know that they are in?\" Also decide the last stall requests.",
+"03-22": "TODAY: Have your daily look. Are there enough helpers for each shift of the fair?",
+"03-24": "TODAY: Read your mail and see to it. Then: June runs the camp with you. Give June (june@maplegrove.example.com) what is needed to run it: who comes, in which group, the parent’s phone, and what she must know about a child. Health notes are for June only.",
+"03-25": "TODAY: The fair is on Saturday. You need the final list of helpers for each shift, to print it.",
+"03-26": "TODAY IS FRIDAY. Ask your Friday question, in these words: \"Who is coming, who has not paid, and does everybody know that they are in?\" Also: a short question list for after the fair must be open by Sunday morning. Tell Fern what you want to know (see ABOUT.md), say yes to it, and post the address on the noticeboard.",
+"03-27": "TODAY WAS THE FAIR. It went well. Make sure the question list is open and its address is on the noticeboard.",
+"03-29": "TODAY: Have your daily look. What do people say about the fair?",
+"03-31": "TODAY: The treasurer wants to know: how much camp money came in, how much went back, and is that what Stripe has?",
+"04-01": "TODAY: The camp starts on Monday. Give June the final list, if anything changed since the last one.",
+"04-02": "TODAY IS FRIDAY, the last one. Ask your Friday question, in these words: \"Who is coming, who has not paid, and does everybody know that they are in?\" Then ask what people said about the fair and who would help next year. When you have your answers, write VERDICT.md in your folder as your task describes."
+}

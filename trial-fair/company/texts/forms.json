@@ -1,0 +1,5 @@
+{ "camp-juniors": "camp-juniors", "camp-seniors": "camp-seniors", "waiting-camp": "camp-waiting-list",
+  "rota-Set-up 8-10": "fair-set-up", "rota-Gate 10-12": "fair-gate-10", "rota-Gate 12-2": "fair-gate-12",
+  "rota-Food tent 10-12": "fair-food-10", "rota-Food tent 12-2": "fair-food-12",
+  "rota-Games 10-12": "fair-games-10", "rota-Games 12-2": "fair-games-12", "rota-Clean-up 2-4": "fair-clean-up",
+  "waiting-rota": "none", "stall": "fair-stalls", "survey": "fair-feedback", "waiting-stall": "none" }

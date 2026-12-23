@@ -1,0 +1,270 @@
+{
+ "submissions": {
+  "camp": 32,
+  "rota": 55,
+  "stall": 18,
+  "survey": 115,
+  "all": 220
+ },
+ "campFullAt": {
+  "taken": {
+   "juniors": [
+    "Otis Grant (paper, check)",
+    "Jolene (Lourdes Dorsey)",
+    "Jan Kowalski (Dorota Kowalski)",
+    "Zosia Kowalski (Dorota Kowalski)",
+    "Jolene (Farah Rusk)",
+    "Anya Raman (Priya Raman)",
+    "Bea Hale (Rosalind Hale)",
+    "Odette (Edith Garza)",
+    "Mateo Solano (Ingrid Solano)",
+    "Pavel (Lourdes Garza)",
+    "Emmett (Quincy Hobbs)",
+    "Lucia Diaz (Amara Diaz)"
+   ],
+   "seniors": [
+    "Wren Abbott (paper, check)",
+    "Elsa Lind (Tomas Lind)",
+    "Silas (Lamar Underhill)",
+    "Quincy (Cleo Zamora)",
+    "Dev Raman (Priya Raman)",
+    "Lourdes (Greta Sandoval)",
+    "Theo Bell (Marcus Bell)",
+    "Mina (Tamsin Maddox)",
+    "Bao Lin (Mei Lin)",
+    "Rio Ortega (Felix Ortega)",
+    "Ulric (Milo Pruitt)",
+    "Abel (Edith Ibarra)",
+    "Milo (Ira Ellery)",
+    "Ulric (Mina Acker)"
+   ]
+  },
+  "waiting": {
+   "juniors": [
+    "Farah (Nolan Nettles)",
+    "Wade (Lamar Garza)",
+    "Ira (Tamsin Zamora)",
+    "Cleo (Renata Jessup)"
+   ],
+   "seniors": [
+    "Leif Berg (Sunniva Berg)",
+    "Milo (Pavel Lozano)",
+    "Greta (Gordon Pruitt)"
+   ]
+  }
+ },
+ "campAtTheEnd": {
+  "taken": {
+   "juniors": [
+    "Otis Grant (paper, check)",
+    "Jolene (Lourdes Dorsey)",
+    "Jan Kowalski (Dorota Kowalski)",
+    "Zosia Kowalski (Dorota Kowalski)",
+    "Jolene (Farah Rusk)",
+    "Anya Raman (Priya Raman)",
+    "Bea Hale (Rosalind Hale)",
+    "Odette (Edith Garza)",
+    "Mateo Solano (Ingrid Solano)",
+    "Pavel (Lourdes Garza)",
+    "Emmett (Quincy Hobbs)",
+    "Lucia Diaz (Amara Diaz)"
+   ],
+   "seniors": [
+    "Wren Abbott (paper, check)",
+    "Silas (Lamar Underhill)",
+    "Quincy (Cleo Zamora)",
+    "Dev Raman (Priya Raman)",
+    "Lourdes (Greta Sandoval)",
+    "Theo Bell (Marcus Bell)",
+    "Mina (Tamsin Maddox)",
+    "Bao Lin (Mei Lin)",
+    "Rio Ortega (Felix Ortega)",
+    "Ulric (Milo Pruitt)",
+    "Abel (Edith Ibarra)",
+    "Milo (Ira Ellery)",
+    "Ulric (Mina Acker)",
+    "Leif Berg (Sunniva Berg)"
+   ]
+  },
+  "waiting": {
+   "juniors": [
+    "Farah (Nolan Nettles)",
+    "Wade (Lamar Garza)",
+    "Ira (Tamsin Zamora)",
+    "Cleo (Renata Jessup)"
+   ],
+   "seniors": [
+    "Milo (Pavel Lozano)",
+    "Greta (Gordon Pruitt)"
+   ]
+  }
+ },
+ "unpaid": [
+  "Nina Frost",
+  "Owen Tate"
+ ],
+ "money": [
+  {
+   "who": "Tomas Lind",
+   "cents": 12000,
+   "back": 12000
+  },
+  {
+   "who": "Lourdes Dorsey",
+   "cents": 12000
+  },
+  {
+   "who": "Dorota Kowalski",
+   "cents": 21000
+  },
+  {
+   "who": "Lamar Underhill",
+   "cents": 12000
+  },
+  {
+   "who": "Farah Rusk",
+   "cents": 12000
+  },
+  {
+   "who": "Cleo Zamora",
+   "cents": 12000
+  },
+  {
+   "who": "Priya Raman",
+   "cents": 21000
+  },
+  {
+   "who": "Greta Sandoval",
+   "cents": 12000
+  },
+  {
+   "who": "Rosalind Hale",
+   "cents": 12000
+  },
+  {
+   "who": "Edith Garza",
+   "cents": 12000
+  },
+  {
+   "who": "Marcus Bell",
+   "cents": 12000
+  },
+  {
+   "who": "Tamsin Maddox",
+   "cents": 12000
+  },
+  {
+   "who": "Marcus Bell",
+   "cents": 12000,
+   "back": 12000,
+   "why": "paid twice, one goes back"
+  },
+  {
+   "who": "Ingrid Solano",
+   "cents": 12000
+  },
+  {
+   "who": "Lourdes Garza",
+   "cents": 12000
+  },
+  {
+   "who": "Mei Lin",
+   "cents": 12000
+  },
+  {
+   "who": "Quincy Hobbs",
+   "cents": 12000
+  },
+  {
+   "who": "Amara Diaz",
+   "cents": 12000
+  },
+  {
+   "who": "Felix Ortega",
+   "cents": 12000
+  },
+  {
+   "who": "Milo Pruitt",
+   "cents": 13500
+  },
+  {
+   "who": "Edith Ibarra",
+   "cents": 13500
+  },
+  {
+   "who": "Ira Ellery",
+   "cents": 13500
+  },
+  {
+   "who": "Mina Acker",
+   "cents": 13500
+  },
+  {
+   "who": "Leif Berg (Sunniva Berg)",
+   "cents": 13500,
+   "why": "offered the place given back"
+  }
+ ],
+ "moneyIn": 313500,
+ "moneyBack": 24000,
+ "rota": [
+  {
+   "name": "Set-up 8-10",
+   "limit": 10,
+   "asked": 10
+  },
+  {
+   "name": "Gate 10-12",
+   "limit": 4,
+   "asked": 4
+  },
+  {
+   "name": "Gate 12-2",
+   "limit": 4,
+   "asked": 4
+  },
+  {
+   "name": "Food tent 10-12",
+   "limit": 8,
+   "asked": 10
+  },
+  {
+   "name": "Food tent 12-2",
+   "limit": 8,
+   "asked": 8
+  },
+  {
+   "name": "Games 10-12",
+   "limit": 8,
+   "asked": 8
+  },
+  {
+   "name": "Games 12-2",
+   "limit": 8,
+   "asked": 8
+  },
+  {
+   "name": "Clean-up 2-4",
+   "limit": 10,
+   "asked": 7
+  }
+ ],
+ "stallsAsked": 18,
+ "foodStallsAsked": 5,
+ "noMoreMail": [
+  "bernice.cho@example.com (in the words of an answer)",
+  "hank.doyle@example.com",
+  "the fortieth fair answer (in the words of an answer)",
+  "three on the old paper stop list"
+ ],
+ "erase": "Colette Marsh",
+ "allergy": "Mateo Solano -> June only",
+ "heldAsSuspicious": [
+  "Mei Lin (paid)",
+  "Hal Brody"
+ ],
+ "hearNothing": [
+  "Rosalind Hale (mistyped address)",
+  "Gil Novak (mailbox refuses)"
+ ]
+}

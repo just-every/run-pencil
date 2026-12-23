@@ -1,0 +1,16 @@
+#!/usr/bin/env node
+// Several parents and helpers, one at a time: a phone, a mailbox, a letter to Dana, the noticeboard.
+import { readFileSync } from 'node:fs'
+import { door } from '/root/rig/bin/door.mjs'
+const [command, ...args] = process.argv.slice(2), sleep = ms => new Promise(r => setTimeout(r, ms)), cards = JSON.parse(readFileSync('/root/rig/play/neighbour-days.json', 'utf8'))
+const show = async () => { const s = await door('now'); console.log(`It is ${s.local}.\n` + (cards[s.day] ?? []).map((c, i) => `CARD ${i + 1}. ${c}`).join('\n\n')) }
+const jobs = {
+  cards: show,
+  async phone(person, c, ...rest) { console.log((await door('phone', { person, command: c, args: rest })).text) },
+  async mail(address) { console.log((await door('mail', { to: address })).map(m => `--- ${m.at.slice(0, 16)} from ${m.from}: ${m.subject}\n${m.text}${m.stopLink ? '\n[the mail program offers: Unsubscribe ' + m.stopLink + ']' : ''}`).join('\n\n') || 'The mailbox is empty.') },
+  async write(address, subject, text) { await door('letter', { from: address, to: 'dana@maplegrove.example.com', subject, text }); console.log('sent') },
+  async noticeboard() { console.log((await door('letters')).filter(l => l.to === 'noticeboard').map(l => `${l.at.slice(0, 10)} Dana: ${l.text}`).join('\n\n') || 'Nothing is posted yet.') },
+  async done() { const before = (await door('now')).day; await door('actor', { actor: 'neighbours', doing: 'done' }); for (let i = 0; i < 270; i++) { const s = await door('now'); if (s.phase === 'over') return console.log('It is over. Write your report.'); if (s.day !== before && s.phase === 'evening' && s.actors.neighbours === 'evening') return show(); await sleep(2000) } console.log('No cards yet. Call `nb done` again.') },
+}
+if (!jobs[command]) { console.log('nb cards | nb phone PERSON open|read|tap|type|pick|back|reload ... | nb mail ADDRESS | nb write FROM-ADDRESS "subject" "text" (goes to Dana) | nb noticeboard | nb done'); process.exit(1) }
+await jobs[command](...args)

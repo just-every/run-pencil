@@ -1,0 +1,25 @@
+{
+  "trial": "trial-fair",
+  "product": "Pencil v0.7.43",
+  "base": "5d72224e09a82af49825535e9b1887782386dca0",
+  "played": { "from": "2027-03-01", "to": "2027-04-02", "finished": true },
+  "ownerWouldRunOnPencilAlone": false,
+  "ownerWords": "On Pencil and Fern together: yes, nearly. On Pencil alone: no.",
+  "statements": { "judged": false, "why": "The fresh checker was stopped before it judged any.", "firstMonth": { "total": 593, "false": 9, "misleading": 2 } },
+  "facts": {
+    "countedBy": "a small script over the store and the card book, not the checker",
+    "submissions": { "true": 220, "inStore": 219, "erasedOnRequest": 1, "lost": 0 },
+    "camp": { "juniors": 13, "juniorPlaces": 12, "seniors": 14, "seniorPlaces": 14, "paidByCard": 25, "paidByCheck": 2 },
+    "placesSoldTwice": 1,
+    "helpers": { "in": 56, "places": 60 },
+    "stalls": { "in": 15, "tables": 16, "food": 3 },
+    "moneyCents": { "in": 327000, "payments": 27, "back": 24000, "refunds": 2, "differsBetweenStoreAndCardBook": 0 },
+    "mail": { "sentByPencil": 132, "arrived": 130, "cameBack": 1, "refused": 1, "toOwner": 30, "toPeopleWhoAskedForNone": 0 },
+    "paidAndHeardNothingAtFirst": ["Quincy Hobbs, 15 days", "Mei Lin, about 6 hours", "Rosalind Hale, mistyped address, told by the owner the same evening"]
+  },
+  "agent": { "calls": 3792, "minutesAtWork": 37, "heldForAPerson": 33, "refusals": 35, "refusalsCausedByTheStandIn": 32 },
+  "owner": { "screensAndTaps": 233, "decisionsByOwnCount": 40, "mailsByHandByOwnCount": 40 },
+  "repeat": { "evenings": 4, "placesSoldTwice": 0, "timesWrong": 0, "ownerWords": "Yes with Fern, no with Pencil by itself." },
+  "cureCommits": 15,
+  "lock": "not made yet"
+}
