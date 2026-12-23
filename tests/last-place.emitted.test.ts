@@ -114,5 +114,11 @@ contract(['PAY-001', 'PAY-005', 'RESP-009'], 'somebody who got part of the money
     await api('/api/app/payments/' + first.order + '/refund', { amount: 4800, confirm: true })
     await api(shop.path + '/reopen', {})
     expect((await flow()).status).toBe('open')
+    // Noah had the form open when it was published again. His place counts on the earlier publication, and the new limits say so.
+    const noah = placeOrders(api, door.request, shop, [{ email: 'noah@buyer.example', seats: 1 }])
+    await new Promise(resolve => setTimeout(resolve, 1000))
+    await api(shop.path + '/publish', { expectedVersion: (await flow()).draftVersion, targetCompletedResponses: 1 })
+    await noah
+    expect((await flow()).currentLimits).toEqual({ targetCompletedResponses: 1, deadlineAt: null, counted: 0, finishedOnEarlier: 1 })
   } finally { await worker.runtime.dispose() }
 }, 60_000)

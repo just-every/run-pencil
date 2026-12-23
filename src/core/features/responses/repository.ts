@@ -514,6 +514,12 @@ export class ResponseRepository {
     return row?.total ?? 0
   }
 
+  /** Places taken on earlier publications after this one opened, by people who already had the form open or hold an invitation to it. */
+  async countFinishedOnEarlier(flowId: string, revisionId: string) {
+    const row = await this.binding.prepare(`SELECT COUNT(*) AS total FROM responses admitted WHERE admitted.flow_id = ? AND admitted.revision_id <> ? AND admitted.completed_at >= (SELECT published_at FROM flow_revisions WHERE id = ?) AND ${admittedResponseSql('admitted')}`).bind(flowId, revisionId, revisionId).first<{ total: number }>()
+    return row?.total ?? 0
+  }
+
   async audience(revisionId: string) {
     const counts = await this.binding.prepare(`SELECT COUNT(*) AS launchedParticipants,
       COALESCE(SUM(CASE WHEN c.id IS NOT NULL AND c.opted_out_at IS NULL AND p.delivery_status != 'bounced' THEN 1 ELSE 0 END),0) AS eligibleParticipants,
