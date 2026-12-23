@@ -7,6 +7,7 @@ import type { Order, OrderSelection } from '../core/features/payments'
 import { PencilError } from '../core/shared/errors'
 import { privacyIdentifier } from '../core/shared/privacyIdentity'
 import { formatUsd, paymentLimits, paymentStateLabels, supportCodePattern } from '../core/shared/payments'
+import { momentInWords } from '../core/shared/timeZone'
 
 export const buyerOrdersTool = 'pencil.flows.buyer_orders', refundTool = 'pencil.flows.refund_order'
 /** Separate grants: no existing payment read finds a buyer or moves money. */
@@ -37,7 +38,6 @@ export async function writerEmail(services: PencilServices, workspaceId: string,
   if (emails.length > 1) throw new ToolRefusal('ambiguous_address', 'This response gives more than one email address. Call again with the exact email of the person who wrote. pencil.flows.sign_ups shows the addresses they gave. If it is not clear which one is theirs, ask the owner, who sees them in the Submission inbox.')
   return emails[0]
 }
-const day = (at: string) => at.slice(0, 10)
 
 export function orderTools(services: PencilServices, operator: (ctx: ToolContext) => Promise<{ id: string; workspaceId: string }>): ToolDefinition[] {
   const payments = services.payments
@@ -101,9 +101,10 @@ export function orderTools(services: PencilServices, operator: (ctx: ToolContext
       },
       summary: async (args, ctx) => {
         const current = await one(args, ctx), amount = Number(args.amountCents), captured = current.capturedCents!
-        const emails = await payments.responseEmails((await operator(ctx)).workspaceId, current.order)
+        const { workspaceId } = await operator(ctx), emails = await payments.responseEmails(workspaceId, current.order)
+        const { timeZone } = await services.workspace.getSettings(workspaceId)
         return { target: { id: current.order, name: current.form, ...(emails.length ? { email: emails.join(', ') } : {}) }, amount: { value: amount / 100, currency: 'USD' },
-          items: [`${amount === captured ? 'Full refund' : 'Partial refund'} of a ${formatUsd(captured)} payment${current.paidAt ? ' received ' + day(current.paidAt) : ''}.`,
+          items: [`${amount === captured ? 'Full refund' : 'Partial refund'} of a ${formatUsd(captured)} payment${current.paidAt ? ` received on ${momentInWords(current.paidAt, timeZone)}` : ''}.`,
             ...(current.refundedCents ? [`Already refunded: ${formatUsd(current.refundedCents)}.`] : []),
             ...(current.pendingRefundCents ? ['Repeats an earlier request Stripe has not confirmed. It cannot refund twice.'] : []),
             ...current.items.map(item => `Bought: ${item.quantity} × ${item.name}`),

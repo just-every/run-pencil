@@ -28,6 +28,7 @@ import { flowTemplates } from '../core/features/flows/templates'
 import { formatUsd, paymentLimits, paymentSettings, paymentStateLabels, supportCodePattern, type PaymentSettings } from '../core/shared/payments'
 import { publicationRefusal } from '../core/features/flows'
 import { formLimits } from '../core/shared/formLimits'
+import { momentInWords } from '../core/shared/timeZone'
 import { testResponseAnswers } from '../core/features/responses/test-response-input'
 import { conditionShape } from '../core/shared/conditionValidation'
 
@@ -190,6 +191,7 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
     const flows = services.flows.asAgent({ agent: ctx.actor.agent, for: ctx.actor.for, approvers: ctx.approvers })
     return { person, flows }
   }
+  const workspaceZone = async (ctx: ToolContext) => (await services.workspace.getSettings((await operator(resolve, ctx.person.id)).workspaceId)).timeZone
   const mailSetting = async (ctx: ToolContext, flowId: string) => {
     const person = await operator(resolve, ctx.person.id)
     return native(() => services.notifications.preferences.read(person.workspaceId, flowId, person.id))
@@ -244,8 +246,10 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
         const binding = await native(() => scopedJob(services, ctx, sponsor.workspaceId, String(args.flowId), String(args.revisionId), recipient.reference))
         items.push(`Create one new contact and invite once. Reference ${recipient.reference} (company scope ${binding.job.slice(0, 16)}). ${recipient.reminder ? 'Includes one scheduled reminder if eligible.' : 'No scheduled reminder.'} No permission for later outreach.`)
       }
-      if ('deadlineAt' in args) items.push(`Deadline: ${String(args.deadlineAt ?? 'none')}`)
-      if ('targetCompletedResponses' in args) items.push(`Completion target: ${String(args.targetCompletedResponses ?? 'none')}`)
+      // A request held before v0.7.42 repeats the words its person saw. D1 allows a LIKE pattern of 50 bytes.
+      const closes = async (now: string, before: string) => { items.push(await heldWithout(now.slice(0, 40), ctx) ? before : now) }
+      if ('deadlineAt' in args) await closes(args.deadlineAt ? `Closes on ${momentInWords(String(args.deadlineAt), await workspaceZone(ctx))}` : 'No deadline', `Deadline: ${String(args.deadlineAt ?? 'none')}`)
+      if ('targetCompletedResponses' in args) await closes(args.targetCompletedResponses ? `Closes after ${args.targetCompletedResponses} completed ${args.targetCompletedResponses === 1 ? 'response' : 'responses'}` : 'No limit on completed responses', `Completion target: ${String(args.targetCompletedResponses ?? 'none')}`)
       if (spec.details) items.push(...await spec.details(args, ctx))
       return { target: { ...(target ? { id: target.id } : {}), name: target?.title ?? String(args.title ?? spec.title) }, items }
     } } : {}),

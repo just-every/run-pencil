@@ -73,13 +73,15 @@ contract(['NOTIFY-002', 'NOTIFY-003', 'FLOW-007', 'DASH-002'], 'an agent publish
     await db.prepare('DELETE FROM notification_preferences WHERE flow_id=? AND operator_id<>?').bind(flowId, teammate).run()
     expect((await republish({})).answerMail).toMatchObject({ mode: 'off' })
 
-    // Under a policy that holds publication, the approver sees who will be emailed and how often.
+    // Under a policy that holds publication, the approver sees who will be emailed and how often, and when the form closes in the company's own time.
     await door.adopt(heldPolicy())
+    await api('/api/app/workspace', { timeZone: 'America/Los_Angeles', sendingWindowStart: '09:00', sendingWindowEnd: '17:00' }, 'PUT')
     const next = await form('holidays')
-    const pending = await tool('publish', { ...guard(next.flowId, next.version), answerMail: 'daily' })
+    const pending = await tool('publish', { ...guard(next.flowId, next.version), answerMail: 'daily', deadlineAt: '2036-01-15T02:30:00.000Z', targetCompletedResponses: 8 })
     expect(pending.result?.resultType).toBe('input_required')
     const { approvals } = await door.personJson('/agents/api/approvals')
-    expect(JSON.stringify(approvals)).toContain(`New answers: ${email} gets one email a day`)
+    expect(approvals[0].summary.items).toEqual(expect.arrayContaining([`New answers: ${email} gets one email a day with the number of new answers`,
+      'Closes on Monday, January 14, 2036 at 6:30 PM, Los Angeles time', 'Closes after 8 completed responses']))
     expect((await door.decideApproval(pending)).body.approval.state).toBe('executed')
     expect(await api(`/api/app/flows/${next.flowId}/notifications`)).toMatchObject({ mode: 'daily' })
   } finally { await runtime.dispose() }

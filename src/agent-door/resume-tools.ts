@@ -2,6 +2,7 @@ import { nativeId as id } from './ids'
 import { ToolRefusal } from './refusal'
 import type { JsonSchema, JsonSchemaObject, ToolContext, ToolDefinition } from '../base/agent-door/index.ts'
 import type { PencilServices } from '../core/app/services'
+import { momentInWords } from '../core/shared/timeZone'
 import { followUpClass, reminderTool } from '../core/features/distribution/follow-up-authority'
 import { reference, scopedJob } from './audience-tools'
 import { reminderMessage, unavailableReasons, type ReminderReview } from '../core/features/distribution/resume-reminders'
@@ -62,13 +63,14 @@ export function resumeTools(services: PencilServices, operator: (ctx: ToolContex
         }
         return [followUpClass]
       },
-      summary: args => {
-        const proposal = args.review as ReminderReview
+      summary: (args, ctx) => native(async () => {
+        const proposal = args.review as ReminderReview, { workspaceId } = await operator(ctx)
+        const { title } = await services.reporting.requireFlow(workspaceId, String(args.flowId)), { timeZone } = await services.workspace.getSettings(workspaceId)
         return { target: { id: String(args.requestId), name: 'Requested ' + proposal.kind + ' reminder' },
-          items: [`Revision ${args.revisionId}. One email to the original invitation mailbox before ${proposal.expiresAt}.`,
-            ...(proposal.retryAt ? ['The mail service temporarily refused this reminder. Retry the same link from ' + proposal.retryAt + '.'] : []),
+          items: [`Form: ${title}`, `Revision ${args.revisionId}. One email to the original invitation mailbox before ${momentInWords(proposal.expiresAt, timeZone)}.`,
+            ...(proposal.retryAt ? [`The mail service temporarily refused this reminder. Retry the same link from ${momentInWords(proposal.retryAt, timeZone)}.`] : []),
             proposal.subject, proposal.body, 'Pencil adds the agent and sponsor names, private continuation and opt-out links.'] }
-      },
+      }),
       run: (args, ctx) => native(async () => ({ result: await reminders.queue(await scope(args, ctx), args.review as ReminderReview, {
         ...ctx.actor, operationId: ctx.operationId, approvers: ctx.approvers, idempotencyKey: ctx.idempotencyKey,
         consent: ctx.consent, clientId: ctx.clientId,

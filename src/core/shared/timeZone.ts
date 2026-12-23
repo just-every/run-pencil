@@ -35,3 +35,7 @@ export function timeZoneName(zone: string, local = '') {
   return new Intl.DateTimeFormat('en', { timeZone: zone, timeZoneName: 'longGeneric' })
     .formatToParts(new Date(instant)).find(part => part.type === 'timeZoneName')!.value
 }
+/** A moment for somebody deciding on it: "Thursday, January 21, 2027 at 6:30 PM, Los Angeles time". Plain spaces, so one moment is always one text. */
+export function momentInWords(instant: string, zone: string) {
+  return `${new Intl.DateTimeFormat('en-US', { timeZone: zone, dateStyle: 'full', timeStyle: 'short' }).format(new Date(instant)).replace(/\s/g, ' ')}, ${timeZoneName(zone)}`
+}
