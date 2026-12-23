@@ -1,0 +1,72 @@
+diff --git a/docs/overview.md b/docs/overview.md
+index 47aadfc..d242f6c 100644
+--- a/docs/overview.md
++++ b/docs/overview.md
+@@ -39,7 +39,7 @@ Dial stays small on purpose. It does not offer:
+
+ - Multiple workspaces, or roles and permissions. Other people who take bookings get no sign-in or connected calendar of their own.
+ - Weights or priorities in sharing out bookings, or meetings that need several hosts at once.
+-- Group events, classes, waitlists or resource capacity.
++- Waitlists, class passes or resource capacity. One start can hold several people: your agent sets how many, up to 1,000, on a free event with one length, one location and no connected calendar. There is no screen for it yet, and the booking page does not show how many places are left.
+ - Extra guests on a booking.
+ - Bookings that wait for your approval before they are confirmed.
+ - Packages, coupons and payment reconciliation. Paid bookings through your own Stripe account, with deposits, refunds, cancellation or no-show fees, sales tax, receipts and invoices, are included.
+diff --git a/src/agent-door/README.md b/src/agent-door/README.md
+index 9fd6a57..9062682 100644
+--- a/src/agent-door/README.md
++++ b/src/agent-door/README.md
+@@ -214,8 +214,10 @@ cannot repair expired consent, a blocked rule or a transferred target.
+    link never appears in an answer. Read `notices`: `queued` means that the mail
+    is waiting, not that it arrived. Do not send a message of your own as well.
+    Write to the visitor yourself only when `next` says so.
+-   Check `deliveryId` in `dial.delivery.list` before saying they were told. When
+-   `mailProblem` is set, tell the host that the visitor may not hear.
++   Check `deliveryId` in `dial.delivery.list` before saying they were told. For
++   several bookings, call `dial.bookings.list` once with their dates: `deliveries`
++   on each booking says whether its confirmation and reminders were accepted.
++   When `mailProblem` is set, tell the host that the visitor may not hear.
+    With a connected calendar, an enabled webhook or
+    an enabled workflow it answers `calendar_write_required`, `webhook_required`
+    or `workflow_required`. Offer the agreed start with
+diff --git a/src/agent-door/booking-actions.ts b/src/agent-door/booking-actions.ts
+index b555b9d..40fb01e 100644
+--- a/src/agent-door/booking-actions.ts
++++ b/src/agent-door/booking-actions.ts
+@@ -75,7 +75,7 @@ const told = (action: Action, booking: BookingRecord, before: BookingRecord | un
+     inviteeHasEarlierConfirmation: Boolean(before && holdsManageLink(before)), contactStopped: false, mailProblem,
+     next: mailProblem
+       ? `Dial queued the ${noticeKinds[action]} email, but its mail connection reports ${mailProblem}. Read this deliveryId in dial.delivery.list with the booking id. If it failed, follow its next step and tell the host that the invitee has not heard.`
+-      : `Dial emails the invitee, so do not send your own message about this. The ${noticeKinds[action]} email is queued, not delivered. Before you say that they were told, check this deliveryId in dial.delivery.list with the booking id.` };
++      : `Dial emails the invitee, so do not send your own message about this. The ${noticeKinds[action]} email is queued, not delivered. Before you say that they were told, check this deliveryId in dial.delivery.list with the booking id, or in deliveries of dial.bookings.list to check several bookings in one call.` };
+ };
+
+ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDefinition[] {
+diff --git a/src/agent-door/booking-tools.ts b/src/agent-door/booking-tools.ts
+index de7b48a..03db2c3 100644
+--- a/src/agent-door/booking-tools.ts
++++ b/src/agent-door/booking-tools.ts
+@@ -24,7 +24,7 @@ export function bookingTools(services: AppServices, mail?: AgentMail): ToolDefin
+   return [
+     nativeTool({
+       name: "dial.bookings.list", title: "List bookings", scope: "dial:read", readOnly: true,
+-      description: "List bookings with submitted source and UTM attribution. Supply installationId and opportunityId together for exact current machine links on the native host, across all dates by default. This returns compact booking references, writer receipts, current times and independent attendance. Verify the writer and upstream facts separately. Host dates use the host profile zone. Returns up to 500 safe records and totalCount; default 100.",
++      description: "List bookings with submitted source and UTM attribution. Supply installationId and opportunityId together for exact current machine links on the native host, across all dates by default. This returns compact booking references, writer receipts, current times and independent attendance. Verify the writer and upstream facts separately. Host dates use the host profile zone. Each booking carries its deliveries, so one call over the dates says for everyone whether the confirmation and each reminder is pending, was accepted by the mail provider (succeeded) or failed, and who came. Use dial.delivery.list only for the retry time or next step of one booking's mail. Returns up to 500 safe records and totalCount; default 100.",
+       input: bookingList.safeExtend({ person: personInput }), outputSchema: objectOutput, classes: ["sensitive"], clauses: ["BOOK-004", "REPORT-002"], untrusted: true,
+       classify: args => bookingReadClass(args.limit),
+       async run({ fromDate, throughDate, installationId, opportunityId, ...filters }, ctx) {
+diff --git a/tests/agent-door/booking-journey.mjs b/tests/agent-door/booking-journey.mjs
+index 8b8070a..0858802 100644
+--- a/tests/agent-door/booking-journey.mjs
++++ b/tests/agent-door/booking-journey.mjs
+@@ -53,6 +53,11 @@ export async function bookingJourney({request, origin, cookie, tool}) {
+   assert.ok(!deliveries.some(row => row.kind === 'reminder' && row.state === 'pending'));
+   const filter = {eventTypeId: event.id};
+   const campaign = {...filter, utm_campaign: attribution.utm_campaign};
++  // One read of a day answers for everyone what became of their mail, with no call per booking.
++  const [listed] = (await read('dial.bookings.list', filter)).bookings;
++  const states = rows => rows.filter(row => row.kind === 'mail_send').map(row => [row.id, row.recipientRole, row.noticeKind, row.state]).sort();
++  assert.ok(states(listed.deliveries).some(([, role, notice]) => role === 'invitee' && notice === 'confirmation'));
++  assert.deepEqual(states(listed.deliveries), states((await read('dial.delivery.list', {id})).deliveries));
+   const report = await read('dial.reports.scheduling', filter);
+   const filtered = await read('dial.reports.scheduling', campaign);
+   assert.equal(filtered.utm_campaign, attribution.utm_campaign);

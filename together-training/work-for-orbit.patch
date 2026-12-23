@@ -1,0 +1,54 @@
+diff --git a/docs/AGENT-DOOR.md b/docs/AGENT-DOOR.md
+index bf9d15ac..abb4e77a 100644
+--- a/docs/AGENT-DOOR.md
++++ b/docs/AGENT-DOOR.md
+@@ -696,7 +696,9 @@ when there is none) and, when something is left to do, `next`:
+   When someone asks to be left alone, call `orbit.contacts.record_refusal`
+   (`records:write`) with the `email` and the `source` where they said it. It
+   creates no contact and does not keep the address. A person already in the CRM
+-  becomes do-not-contact. Only a person can lift it. Where the company's mail
++  becomes do-not-contact. Only a person can lift it. It covers Orbit's own mail:
++  record the stop in every other tool that can email the person too, with the
++  scope they gave it, such as news but not bills. Where the company's mail
+   relay carries mail, the relay is told too, which also ends every newsletter
+   and list the company sends them; the address waits in Orbit until then.
+ - `refused` or `failed`: the reason says what to fix. Leads before it are kept.
+diff --git a/src/core/features/agent-door/refusals.ts b/src/core/features/agent-door/refusals.ts
+index 9c15378e..da0f48dd 100644
+--- a/src/core/features/agent-door/refusals.ts
++++ b/src/core/features/agent-door/refusals.ts
+@@ -24,7 +24,7 @@ export function refusalTools(bindings:PlatformBindings) {
+       +'Where the company’s mail relay carries mail, that also ends every newsletter and list the company sends them, from any tool. '
+       +'Sending it again changes nothing in Orbit, but the relay takes it as a new request: send it once each time they ask. Only a person can lift a refusal, in Orbit.',
+     scope:'records:write',readOnly:false,classes:['standard'],clauses:['RECORD-012'],
+-    outputSchema:resultSchema({refused:{type:'boolean'},changed:{type:'boolean'},contact:{type:['object','null'],additionalProperties:true}}),
++    outputSchema:resultSchema({refused:{type:'boolean'},changed:{type:'boolean'},contact:{type:['object','null'],additionalProperties:true},next:{type:'string'}}),
+     inputSchema:objectSchema({email:{type:'string',minLength:3,maxLength:320},source:{type:'string',minLength:1,maxLength:100,description:'Where they said it: the tool or channel, never their name or address.'}}),
+     classify:async(_args,ctx)=>{await new AgentAccess(bindings,ctx).fullOperator();return standard();},
+     summary:args=>({target:{name:`An address at ${address(args).split('@')[1]}`},items:['Refuse all email to this address',`Said in: ${args.source}`]}),
+@@ -42,7 +42,8 @@ export function refusalTools(bindings:PlatformBindings) {
+         // The receipt names who recorded it and where it was said, never the address.
+         ...known||changed?[audit(db,ctx.person.id,'contact.refusal_recorded',known?'contact':'mailbox',known?.id??'not-in-crm',{source:args.source})]:[],
+       ]);
+-      return {result:{refused:true,changed,contact:known?{id:known.id,contactability:'do_not_contact'}:null}};
++      return {result:{refused:true,changed,contact:known?{id:known.id,contactability:'do_not_contact'}:null,
++        next:'The refusal is recorded, and Orbit writes to this address no more. It covers Orbit’s own mail. Record the stop in every other tool that can email this person too, with the scope they gave it, such as news but not bills.'}};
+     },
+   })];
+ }
+diff --git a/tests/agent-door/lead-continuity.mjs b/tests/agent-door/lead-continuity.mjs
+index a869366d..4a01a68b 100644
+--- a/tests/agent-door/lead-continuity.mjs
++++ b/tests/agent-door/lead-continuity.mjs
+@@ -126,7 +126,10 @@ try {
+   const people = async () => (await call('records.list', {kind: 'contact', limit: 50}, 'records:read')).items;
+   const before = (await people()).length;
+   const refuse = email => call('contacts.record_refusal', {email, source: 'Phone call'}, 'records:write');
+-  assert.deepEqual(await refuse('Zoe@Elsewhere.example.test'), {refused: true, changed: true, contact: null});
++  // The answer says that this stop is Orbit's own, so the agent carries it to the company's other tools.
++  const {next, ...stopped} = await refuse('Zoe@Elsewhere.example.test');
++  assert.deepEqual(stopped, {refused: true, changed: true, contact: null});
++  assert.match(next, /every other tool that can email this person/);
+   assert.equal((await refuse('zoe@elsewhere.example.test')).changed, false);
+   assert.equal((await people()).length, before);
+   assert.equal((await add('Dialler', {company: {name: 'Elsewhere'}, person: {email: 'zoe@elsewhere.example.test'}, fit})).outcome, 'suppressed');

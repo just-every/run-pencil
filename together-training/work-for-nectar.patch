@@ -1,0 +1,63 @@
+diff --git a/docs/agents-and-access.md b/docs/agents-and-access.md
+index 2725bbd..e967608 100644
+--- a/docs/agents-and-access.md
++++ b/docs/agents-and-access.md
+@@ -174,5 +174,5 @@ disclosing customer information.
+ | `nectar.reminder.delivery` | `read.reminder_delivery` | Full `read` or customers and invoices with `receivables` | Issued `invoice` UUID and integer `stage` | Check one cadence reminder and its bounce follow-up. |
+ | [`nectar.invoice.delivery`](#check-an-invoice-email) | `read.invoice_delivery` | Customers, invoices | Issued `invoice` UUID | Whether the invoice email was accepted, refused or unknown, with the reason and next step. |
+-| `nectar.bills.planned` | `read.planned_bills` | Customers, invoices | Optional `status`, `customer` UUID and `plan` | Read it every day: which later bills go out when, what was issued and what is held. `needsAttention` counts the ones that need someone and `next` says who does what. A planned bill is not owed until it is issued. |
++| `nectar.bills.planned` | `read.planned_bills` | Customers, invoices | Optional `status`, `customer` UUID and `plan` | Read it every day: which later bills go out when, what was issued and what is held. `needsAttention` counts the ones that need someone and `next` says who does what. Once a bill is issued, `invoice` is its number and `invoiceId` is what `nectar.invoice.send` takes. While an unpaid one was never emailed, `next` says that too. A planned bill is not owed until it is issued. |
+ | `nectar.reminder.recovery` | `read.reminder_recovery`, `read.reminder_delivery` and `read.collection_detail` together | Full `read` or customers, invoices, payments and reports with `receivables` | UTC `from`, `to`, `asOf` | Count invoices with newly recorded payments and check applications, cash refunds and reversals after reminder attempts. |
+ | [`nectar.statement.match`](#record-a-bank-statement) | `read.bank_matches` | Customers, invoices, payments | `content`, the bank's CSV or OFX file | Which invoice each bank line pays and why. It records nothing. |
+diff --git a/src/nectar/agent-door/book-reads.ts b/src/nectar/agent-door/book-reads.ts
+index 4ee2ec2..400d307 100644
+--- a/src/nectar/agent-door/book-reads.ts
++++ b/src/nectar/agent-door/book-reads.ts
+@@ -204,9 +204,9 @@ export function bookReads(env: Bindings) {
+     bookRead<{ status?: string; customer?: string; plan?: string }>(env, 'read.planned_bills', {
+       name: 'nectar.bills.planned', title: 'Read planned bills', clauses: ['NEC-14'],
+-      description: 'The bills of sales with several dates: which day each goes out, what was issued and what is held. Read it every day: needsAttention counts bills that need someone, and next says who does what. One approval covers a plan; Nectar then issues each bill on its day by itself, so never prepare one again on its day. To plan a new sale, send all its bills in one nectar.bills.propose call. paymentNote appears when bills still to go out would not say how to pay. A planned bill is not owed, overdue or revenue until it is issued.',
++      description: 'The bills of sales with several dates: which day each goes out, what was issued and what is held. Read it every day: needsAttention counts bills that need someone, and next says who does what. Once a bill is out, invoice is its number and invoiceId is what nectar.invoice.send takes. One approval covers a plan; Nectar then issues each bill on its day by itself, so never prepare one again on its day. To plan a new sale, send all its bills in one nectar.bills.propose call. paymentNote appears when bills still to go out would not say how to pay. A planned bill is not owed, overdue or revenue until it is issued.',
+       inputSchema: { type: 'object', properties: { status: { enum: ['awaiting_approval', 'planned', 'held', 'issued', 'cancelled'] }, customer: text, plan: text }, required: [], additionalProperties: false },
+       outputSchema: projection({ asOf: date, timezone: text, issueHour: integer, note: text, needsAttention: integer, more: flag, bills: list(closed({
+         proposal: text, plan: text, reference: text, customer: text, status: text, issueOn: date, dueOn: date, currency, taxCents: integer, totalCents: integer, needsAttention: flag,
+-        reason: { type: ['string', 'null'] }, next: { type: ['string', 'null'] }, invoice: { type: ['string', 'null'] }, balanceCents: { type: ['integer', 'null'] }, delivery: { type: ['string', 'null'] },
++        reason: { type: ['string', 'null'] }, next: { type: ['string', 'null'] }, invoice: { type: ['string', 'null'] }, invoiceId: { type: ['string', 'null'] }, balanceCents: { type: ['integer', 'null'] }, delivery: { type: ['string', 'null'] },
+       })) }, { paymentNote: text }),
+     }, async (args, actor) => {
+@@ -214,6 +214,8 @@ export function bookReads(env: Bindings) {
+       return { available: true, asOf: read.as_of, timezone: read.timezone, issueHour: read.issue_hour, note: read.note, ...(read.payment_note ? { paymentNote: read.payment_note } : {}), needsAttention: read.needs_attention, more: read.more || read.bills.length > PLANNED_PAGE,
+         bills: read.bills.slice(0, PLANNED_PAGE).map(bill => ({ proposal: bill.proposal, plan: bill.plan, reference: bill.reference, customer: bill.customer.id, status: bill.status, issueOn: bill.issue_on, dueOn: bill.due_on,
+-          currency: bill.currency, taxCents: bill.tax_cents, totalCents: bill.total_cents, needsAttention: bill.needs_attention, reason: bill.held?.reason ?? null, next: bill.next,
+-          invoice: bill.invoice?.number ?? null, balanceCents: bill.invoice?.balance_cents ?? null, delivery: bill.invoice?.delivery?.status ?? null })) }
++          currency: bill.currency, taxCents: bill.tax_cents, totalCents: bill.total_cents, needsAttention: bill.needs_attention, reason: bill.held?.reason ?? null,
++          // Going out is not reaching the customer: say so while an unpaid bill has never been mailed.
++          next: bill.next ?? (bill.invoice?.balance_cents && bill.invoice.delivery?.status === 'not_emailed' ? bill.invoice.delivery.next : null),
++          invoice: bill.invoice?.number ?? null, invoiceId: bill.invoice?.id ?? null, balanceCents: bill.invoice?.balance_cents ?? null, delivery: bill.invoice?.delivery?.status ?? null })) }
+     }),
+
+diff --git a/tests/nectar/planned-bills.mjs b/tests/nectar/planned-bills.mjs
+index 70fcda0..fc0d70a 100644
+--- a/tests/nectar/planned-bills.mjs
++++ b/tests/nectar/planned-bills.mjs
+@@ -185,5 +185,5 @@ async function losAngeles() {
+ /** An agent at the door with prepare.bills, a sale in another currency with nothing due today, and what it is told at each step. */
+ async function doorSale() {
+-  const { h, owner, api, agent, propose } = await company({ localTime: '2026-12-22T14:20:00Z' },
++  const { h, owner, api, agent, propose, at, issued } = await company({ localTime: '2026-12-22T14:20:00Z' },
+     { legal_name: 'Synthetic Wattle Signs Pty Ltd', address: '1 Test St, Brisbane QLD', address_country: 'AU', address_region: 'QLD', currency: 'AUD', timezone: 'Australia/Brisbane', invoice_prefix: 'INV' },
+     { tax_country: 'AU', tax_mode: 'gst', tax_rate: '10', tax_registration: '51824753556', tax_note: 'Synthetic GST' })
+@@ -222,4 +222,13 @@ async function doorSale() {
+     const [same, , broken] = await propose([bare(0), bare(1), bare(2, { due_date: '2027-03-01' })])
+     assert.deepEqual([same.proposal, broken.refused], [kept.proposal, 'due_date_before_service_date'], JSON.stringify([same, broken]))
++    // With invoice email off, a planned bill goes out and reaches nobody. The daily read says so and names the bill nectar.invoice.send takes.
++    const { revision } = (await api('billing-notices')).settings.find(row => row.kind === 'invoice_issued')
++    await applyPolicy(h, owner, 'billing.notice.configure', { kind: 'invoice_issued', sender: 'off', archive_email: '', confirm: 'yes', revision })
++    const [quiet] = await propose([bare(3)])
++    await api('proposal.decide', { proposal: quiet.proposal, decision: 'approved' })
++    await at('2027-04-01T01:00:00Z')
++    const [bill] = await issued(), { bills: [out], needsAttention } = await answer('bills.planned', { status: 'issued' })
++    assert.deepEqual([out.invoice, out.invoiceId, out.balanceCents, out.delivery, needsAttention], [bill.number, bill.id, 1000, 'not_emailed', 0])
++    assert.match(out.next, /nectar\.invoice\.send/)
+   } finally { await h.close() }
+ }
