@@ -14,7 +14,8 @@ async function trainingForm(page:import('@playwright/test').Page,withOther=false
   }
   const flow=await call<{id:string;slug:string}>('/api/app/flows',{title:'Workshop evaluation',slug:'workshop-'+crypto.randomUUID().slice(0,8)})
   const root=`/api/app/flows/${flow.id}`
-  for(const step of [{kind:'question',questionType:'short_text',prompt:'What should we improve?',required:true},{kind:'completion',questionType:null,prompt:'Thank you for helping the next workshop.'}]) {
+  for(const step of [{kind:'question',questionType:'short_text',prompt:'What should we improve?',required:true},...(withOther?[{kind:'question',questionType:'full_name',prompt:'Your name',required:true}]:[]),
+    {kind:'completion',questionType:null,prompt:'Thank you for helping the next workshop.'}]) {
     const draft=await call<BuilderDraft>(root+'/draft')
     await call(root+'/draft/steps',{expectedVersion:draft.flow.draftVersion,step})
   }
@@ -38,6 +39,9 @@ contract(['RSLT-013','RESP-016'],'an operator reviews and releases a retained bo
   await expect(page.locator('.respondent-shell[data-hydrated=true]')).toBeVisible()
   await page.getByRole('option',{name:'Other',exact:true}).click()
   await page.getByRole('textbox',{name:'Please specify: Other',exact:true}).fill('Please keep this feedback for a person to review.')
+  await page.getByRole('button',{name:'Continue',exact:true}).click()
+  await page.getByLabel('Given name').fill('Ada')
+  await page.getByLabel('Family name').fill('Reed')
   await page.locator('input[name=company-website]').fill('automated.example',{force:true})
   await page.getByRole('button',{name:'Submit response',exact:true}).click()
   await expect(page.getByRole('heading',{name:'Thank you for helping the next workshop.'})).toBeVisible()
@@ -46,7 +50,8 @@ contract(['RSLT-013','RESP-016'],'an operator reviews and releases a retained bo
   await page.goto(`/app/flows/${f.flow.id}/results`)
   const review=page.getByRole('region',{name:'Quarantined responses'})
   await expect(review.getByText('Held for review: the hidden bot-check field was filled.',{exact:true})).toBeVisible()
-  await expect(review.locator('dd')).toContainText('Please keep this feedback for a person to review.')
+  await expect(review.locator('dd').first()).toContainText('Please keep this feedback for a person to review.')
+  await expect(review.locator('dd').last()).toHaveText('Ada Reed')
   const ledger=page.getByRole('region',{name:'Response ledger'})
   const include=ledger.getByRole('checkbox',{name:'Include automated exclusions in exports'})
   await expect(include).not.toBeChecked()
