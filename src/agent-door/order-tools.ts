@@ -104,7 +104,7 @@ export function orderTools(services: PencilServices, operator: (ctx: ToolContext
         const { workspaceId } = await operator(ctx), emails = await payments.responseEmails(workspaceId, current.order)
         const { timeZone } = await services.workspace.getSettings(workspaceId)
         return { target: { id: current.order, name: current.form, ...(emails.length ? { email: emails.join(', ') } : {}) }, amount: { value: amount / 100, currency: 'USD' },
-          items: [`${amount === captured ? 'Full refund' : 'Partial refund'} of a ${formatUsd(captured)} payment${current.paidAt ? ` received on ${momentInWords(current.paidAt, timeZone)}` : ''}.`,
+          items: [`${amount === captured ? 'Full refund' : `Refunds ${formatUsd(amount)}`} of a ${formatUsd(captured)} payment${current.paidAt ? ` received on ${momentInWords(current.paidAt, timeZone)}` : ''}.`,
             ...(current.refundedCents ? [`Already refunded: ${formatUsd(current.refundedCents)}.`] : []),
             ...(current.pendingRefundCents ? ['Repeats an earlier request Stripe has not confirmed. It cannot refund twice.'] : []),
             ...current.items.map(item => `Bought: ${item.quantity} × ${item.name}`),

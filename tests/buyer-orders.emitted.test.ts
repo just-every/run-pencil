@@ -74,6 +74,12 @@ contract(['PAY-001', 'PAY-005'], 'an authorized agent finds the orders behind a 
 
     await door.adopt(autonomousPolicy())
     const lena = (await search({ email: 'lena@buyer.example' })).orders[0]
+    // A part of a payment is named to the cent, beside the whole.
+    await door.adopt(heldPolicy())
+    const part = await request({ order: lena.order, revision: lena.revision, amountCents: 2050 })
+    const asked = await (await door.personRequest('/agents/api/approvals/' + part.result._meta['com.runeditrun/approval'].id)).json()
+    expect(asked.approval.summary.items.join(' ')).toContain('Refunds $20.50 of a $96.00 payment')
+    await door.adopt(autonomousPolicy())
     const over = await request({ order: lena.order, revision: lena.revision, amountCents: 9601 })
     expect(fields(over)).toMatchObject({ code: 'refund_exceeds_order', refundableCents: 9600 })
     expect(errorCode(await request({ order: unpaid.order, revision: (await search({ email: 'aria@buyer.example' })).orders[0].revision, amountCents: 100 }))).toBe('order_unresolved')
