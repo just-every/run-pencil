@@ -1,5 +1,25 @@
 # Release notes
 
+## 0.7.43 — 2026-12-23
+
+A studio that leaves Typeform or Google Forms can bring its forms, its answers and its list of people who want no more mail, and let an agent run the forms. What the owner is told about places, confirmations and requests to stop is now right.
+
+Places: publishing a form again ends its place limit and deadline and counts from 0. The builder, the agent and the approval now say which limits end, and how many places are taken. `currentLimits.finishedOnEarlier` counts places that people take on an earlier publication afterwards. On a form that takes payment these numbers are paid orders, so an agent reads them only with the owner’s `pencil.payments.read`. A part refund now keeps the person’s place; a full refund still gives it back. When a closed form sells its last place, the other open checkouts end. A form shows as closed once its deadline has passed, and a deadline an agent writes with a time offset closes at that moment.
+
+Confirmation emails: the submission, and `sign_ups` for an agent, say for each person whether the confirmation went to the mail service, and why not otherwise: they asked for no more email, earlier mail came back, or no mail can be sent to the address. The form refuses an address no mail can be sent to while the person can still correct it. Somebody held as suspicious who has already paid is shown as paid, so you can release them.
+
+Requests to stop: a contact file with a column `opted_out` or `unsubscribed` records those people as opted out, and no import takes that back. If you change the address of somebody who opted out, the earlier address stays stopped too. An agent reads every request to stop, however long the list. Answering STOP to a text message stops text messages only, and says so.
+
+Moving in: a question or option renamed in the old form is named before its answers are left out. A later Google Forms or SurveyMonkey export says how many answers would come in twice, and up to which time to remove rows first. Google checkbox answers with a comma are read when there is only one way to read them. A refused import names the row and what to write there. Taking an import back needs one yes, however long it takes.
+
+Erasing a person takes only their own contact. Contacts whose custom field mentions them are named and left alone. If the person was still on Stripe’s page, Pencil asks Stripe to end that checkout. Their order leaves the payment totals and their place counts as free again; nothing is refunded.
+
+Limits: **an earlier publication keeps selling on its own count of places.** Somebody who had the form open, or holds an invitation to it, can still take a place there, also when the new publication is full. After publishing a form with limited places again, look the next day at `finishedOnEarlier` or your paid orders, and publish again with fewer places if needed. Pencil cannot correct a wrong address or send a confirmation again. A buyer whose checkout ended because the last place was sold is not led to a waiting list. Nothing warns that one person paid twice. Google exports do not say which of the two hours was meant on the night the clocks go back, so such a row is listed for you to correct.
+
+Before the update decide everything that waits on `/agents`, because the words of some requests have changed, and a waiting request whose words changed is refused at the yes and must be asked for again. Let running imports, and imports being taken back, finish. Then switch the Worker and client together on the same stores. There is no migration, and the update itself sends no mail. In the first minutes forms whose deadline has passed show as closed. An order that was partly refunded counts as a taken place again, so check your limited forms. If an agent gave an open form a deadline with a time offset, publish that form again.
+
+For undo, stop agents, decide or reject every waiting request and let running imports finish. Then restore the v0.7.42 Worker and client on the same stores. Every form, answer, payment and recorded stop stays. v0.7.42 gives the place of a part-refunded order free again, does not say who got no confirmation, and does not record a stop from a contact file. See [the steps](OPERATIONS.md#undo-to-v0742).
+
 ## 0.7.42 — 2026-12-23
 
 An owner can let in an agent of their own with a key, say the first yes without an email, and turn imports by agents off and on.
