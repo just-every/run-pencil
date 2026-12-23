@@ -129,13 +129,13 @@ Use `pencil.flows.set_messages({ flowId, expectedVersion, expected_revision, tex
 
 ### Keep the number of places when you publish again
 
-Publishing again ends the current `targetCompletedResponses` and `deadlineAt`, and the new publication counts from 0. Without a new number the form takes any number of people.
+All publications of a form share one count of places. Publishing again keeps `targetCompletedResponses` and the places already taken, and ends `deadlineAt`.
 
-1. Read `flow.currentLimits` with `pencil.flows.read`. It holds `targetCompletedResponses`, `deadlineAt` and `counted`, the places already taken. On a payment form `counted` holds only paid orders, including partly refunded ones, and needs the owner’s `pencil.payments.read` as well. Without it `counted` and `finishedOnEarlier` are null: ask the owner how many places are sold. When the form is free now and an earlier publication took payment, only `finishedOnEarlier` is null.
-2. Pass `targetCompletedResponses` minus `counted`, not the original number, and the deadline again. With 12 places and 9 sold, pass 3. If the course is already full, do not publish it again to change a word.
-3. Check `endedLimits` in the answer. Its `counted` includes a sale made while the request waited for approval. The approval names the limits that end and, when the price changes, the price the open form charges.
+1. Read `flow.currentLimits` with `pencil.flows.read`. `targetCompletedResponses` is all places of the form and `counted` the ones taken, on every publication together. When any publication took payment, `counted` needs the owner’s `pencil.payments.read` as well. Without it `counted` is null: ask the owner how many places are sold.
+2. To change a word, leave `targetCompletedResponses` out and pass the deadline again. To change the number, pass all places together, not the places left: with 12 places and 9 sold, pass 15 for three more. `null` removes the limit. A number below the places already taken is refused.
+3. Check `status` and `currentLimits` in the answer. `status` is `closed` when every place is taken: the change is published, but nobody can start until there are more places. The approval names the places, the deadline that ends and, when the price changes, the price the open form charges.
 
-People who were already answering or paying on the earlier publication, or hold an invitation to it, can still take a place there, on its own count. Read `currentLimits.finishedOnEarlier` the next day and before the last places go: it counts them. When it is above 0 and places are limited, publish again with the target minus `counted` minus `finishedOnEarlier`.
+A `counted` above `targetCompletedResponses` is that many places too many, for example on a form oversold before publications shared one count. Tell the owner. Nothing that was sold is changed, and nothing more is sold. For a separate count, [duplicate the form](publish-and-share.md#close-automatically).
 
 **Check that they went out.** `confirmations` in `pencil.flows.answer_mail({ flowId })` counts them by last known state. `accepted` means the mail service took the message, not that it arrived. `cancelled` means Pencil held it back: the person asked for no more email, earlier mail to them came back, or no mail can be sent to the address. Pencil does not send a `failed`, `unknown` or `cancelled` one again. [Read who signed up](#carry-sign-ups-to-your-other-tools) to see which people heard nothing and why, and tell the owner, who can write to them. Check after the first real answer.
 

@@ -12,14 +12,27 @@ Publishing creates a numbered revision. A revision never changes once it exists,
 
 ### Close automatically
 
-Before you publish, open **Publication options** to set limits on this revision:
+Before you publish, open **Publication options** to set limits:
 
 - **Close at**, a date and time in your workspace time zone. The label shows which zone. The zone is recorded with the revision, so changing the workspace time zone later does not move this deadline.
-- **Completed response target**, a number of completed responses. The form closes when it has that many.
+- **Completed response target**, all places of the form. The form closes when it has that many completed responses.
 
-A deadline or target closes only the revision it was set on. A target counts completed responses for that revision alone.
+**All revisions share one count of places.** With 12 places and 9 taken, there are 3 left, whichever revision somebody opened. When the last place goes, every revision closes.
 
-**Publishing again ends both limits** and starts a new count at 0. The builder shows the limits that end and how many responses count so far. With 12 places and 9 taken, set the next target to 3. Someone who already started the older revision, or was invited to it, can still finish there and is counted there.
+**Publishing again keeps the number of places and their count.** The builder shows both, for example **9 of 12 places taken**. To change the number, type all places together, not the places left: 15 for three more. Empty the field for no limit. A number below the places already taken is refused. If every place is taken, the new revision is published but stays closed until you publish with more places.
+
+**Publishing again ends the deadline.** Set it again if you need one. A deadline closes only the revision it was set on.
+
+What takes a place, and what gives it back:
+
+- One completed response takes one place, whatever was chosen in it. Renaming or removing an option changes nothing.
+- On a payment form only a paid response takes a place. An open checkout holds none: [the first to pay gets the last place](build-a-form.md#take-a-payment).
+- A full refund gives the place back, and so does erasing the response. If you erase somebody who still comes, set the number one lower. A form that closed stays closed until you reopen it.
+- Marked tests and imported responses take no place. A quarantined response takes one when you release it.
+
+If more places are taken than there are, for example because a form was oversold before all revisions shared one count, the builder says how many too many. Nothing that was sold is changed, and nothing more is sold. Refund some orders or set more places.
+
+Do you want a separate count, for a second course or another date? Make a separate form: [duplicate this one](build-a-form.md) and publish the copy with its own number. A named collection link can have a limit of its own as well, but it never adds places to the form.
 
 ### Edit after publishing
 
@@ -36,8 +49,8 @@ A flow is always in one of four states, shown with a capital letter: **Draft**, 
 - A new flow is a **Draft**. Its public link returns a not-found page.
 - **Publish** makes it **Open**.
 - **Close responses** closes it by hand. Everyone who opens the link now sees a standard page saying **This form is closed.**
-- A deadline or target closes a revision automatically.
-- **Reopen current revision** opens a closed flow again, unless that revision's deadline has passed or its completed response target has been reached. A deadline still in the future, or a target not yet reached, does not stop it. If the deadline has passed or the target was reached, publish again to collect more.
+- A deadline closes a revision automatically. The last place closes all of them.
+- **Reopen current revision** opens a closed flow again, unless that revision's deadline has passed or every place is taken. Earlier revisions stay closed. If the deadline has passed, publish again. If every place is taken, publish again with more places.
 - **Archive flow** retires it. An archived flow's public link stops working, and it disappears from your default list. Its responses and results are kept, and an archived flow cannot be opened again.
 
 Closing a flow never deletes anything, and a submission that arrives just as a flow closes sees the closed page and is not saved.

@@ -35,7 +35,7 @@ Pencil is an editable form builder and feedback workspace with branching questio
 
 ## Company agents
 
-From v0.7.43 an agent reads [how many places are taken](https://github.com/just-every/run-pencil/blob/v0.7.43/docs/guide/agents.md#keep-the-number-of-places-when-you-publish-again) before it publishes a form again, and which person got no confirmation email and why. An earlier publication keeps selling on its own count.
+From v0.7.43 an agent reads [how many places are taken](https://github.com/just-every/run-pencil/blob/v0.7.43/docs/guide/agents.md#keep-the-number-of-places-when-you-publish-again) before it publishes a form again, and which person got no confirmation email and why. All publications of a form share one count of places, so a full form stops selling on every one.
 
 From v0.7.42 an owner can [let in an agent of their own](https://github.com/just-every/run-pencil/blob/v0.7.43/docs/guide/agents.md#let-your-own-agent-in), such as Claude Code or Codex, with a key made under **Settings → Let your own agent in**. It needs no Business. **Look only** reads; **Look and work** also changes forms, under the same policy, approvals and Pause. In a Pencil linked to a Business the owner [says yes without mail](https://github.com/just-every/run-pencil/blob/v0.7.43/docs/guide/agents.md#say-yes-without-mail) by pressing **Open** there, and can [turn imports by agents off](https://github.com/just-every/run-pencil/blob/v0.7.43/docs/guide/agents.md#turn-imports-off-and-on).
 
