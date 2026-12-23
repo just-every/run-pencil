@@ -30,7 +30,7 @@ export function FlowCard({ flow, timeZone, refreshing = false, onSavingChange }:
     finally { if (mounted.current) setBusy(false) }
   }
   const date = new Date(flow.lastActivityAt)
-  const activity = Number.isNaN(date.valueOf()) ? 'No recorded activity' : `Last activity ${shortDateTime(date, timeZone)}`
+  const activity = Number.isNaN(date.valueOf()) ? 'No recorded change' : `Form last changed ${shortDateTime(date, timeZone)}`
   const draft = flow.status === 'draft'
   const { audience } = flow
   const meta = [
