@@ -101,11 +101,17 @@ contract(['PAY-001', 'PAY-005'], 'an authorized agent finds the orders behind a 
     await api('/api/app/privacy/erase', { identifier: 'priya@buyer.example', confirm: true })
     expect(await kept()).toBe(0)
 
-    // Whoever approves a form that takes money reads that an unpaid order sends them no email.
+    // Whoever approves a form that takes money reads the price it had until now, and that an unpaid order sends them no email.
+    const { flow: { draftVersion }, steps } = await api(form.path + '/draft'), order = steps.find((step: { kind: string }) => step.kind === 'payment')
+    await door.adopt(autonomousPolicy())
+    await call('pencil.flows.update_step', { flowId: form.flowId, stepId: order.id, expectedVersion: draftVersion, expected_revision: draftVersion, prompt: order.prompt, required: false,
+      questionSettings: { payment: { ...order.questionSettings.payment, products: [{ ...order.questionSettings.payment.products[0], unitAmount: 5200 }], minimum: 5200, maximum: 10400 } }, idempotency_key: randomUUID() }, 'pencil.flows.write')
+    await door.adopt(heldPolicy())
     const { flow } = await api(form.path + '/draft')
     const publish = await call('pencil.flows.publish', { flowId: form.flowId, expectedVersion: flow.draftVersion, expected_revision: flow.draftVersion, answerMail: 'immediately', idempotency_key: randomUUID() }, 'pencil.flows.write')
     expect((await (await door.personRequest('/agents/api/approvals/' + publish.result._meta['com.runeditrun/approval'].id)).json()).approval.summary.items)
-      .toContain('Unpaid orders send no email. Find them on the Payments page.')
+      .toEqual(expect.arrayContaining(['Takes payment through Stripe: $52.00 to $104.00. Buyers are refused while Stripe is not connected in Settings, Payments.',
+        'The open form charges $48.00 to $96.00. People who have already paid keep that price.', 'Unpaid orders send no email. Find them on the Payments page.']))
     expect((await door.decideApproval(publish)).body.approval.state).toBe('executed')
   } finally { await worker.runtime.dispose() }
 }, 60_000)

@@ -133,7 +133,7 @@ Publishing again ends the current `targetCompletedResponses` and `deadlineAt`, a
 
 1. Read `flow.currentLimits` with `pencil.flows.read`. It holds `targetCompletedResponses`, `deadlineAt` and `counted`, the places already taken. On a payment form `counted` holds only paid orders, including partly refunded ones.
 2. Pass `targetCompletedResponses` minus `counted`, not the original number, and the deadline again. With 12 places and 9 sold, pass 3. If the course is already full, do not publish it again to change a word.
-3. Check `endedLimits` in the answer. Its `counted` includes a sale made while the request waited for approval. The approval names the limits that end.
+3. Check `endedLimits` in the answer. Its `counted` includes a sale made while the request waited for approval. The approval names the limits that end and, when the price changes, the price the open form charges.
 
 People who were already answering the earlier publication, or hold an invitation to it, can still take a place there, on its own count. Compare paid orders with your places afterwards.
 

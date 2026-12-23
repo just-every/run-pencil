@@ -26,7 +26,7 @@ import { remapChoiceSettings } from '../../shared/otherChoices'
 import type { QuestionType } from '../../shared/questionKinds'
 import { typeSettingsValid } from '../../shared/questionTypes'
 import { questionVideoIssues } from '../../shared/questionVideo'
-import { paymentStepSettingsIssue } from '../../shared/payments'
+import { paymentSettings, paymentStepSettingsIssue } from '../../shared/payments'
 import { templateStructure, type FlowTemplateId } from './templates'
 import { structureContent } from './unpublished'
 import { defaultFlowPolicies, evaluateFlowPolicies, revisionReviewEnabled, revisionBranchSelection, type FlowPolicies } from '../../shared/flowPolicies'
@@ -236,17 +236,19 @@ export class FlowService {
   }
 
   private async publicationState(draft: Awaited<ReturnType<FlowService['requireDraftSnapshot']>> | null) {
-    if (!draft?.published) return { currentPublishedRevisionId: null, currentLimits: null, hasUnpublishedChanges: false }
+    if (!draft?.published) return { currentPublishedRevisionId: null, currentLimits: null, currentPrice: null, hasUnpublishedChanges: false }
     const { flow, published } = draft
     const [steps, rules] = await Promise.all([
       this.repository.getSteps(published.id),
       this.repository.getBranchRules(published.id),
     ])
     const choices = await this.repository.getChoices(steps.map(step => step.id))
+    const payment = publicSteps(steps).find(step => step.kind === 'payment'), charge = payment && paymentSettings(payment)
     return {
       // Private import history also has a current revision in storage.
       currentPublishedRevisionId: flow.status === 'open' || flow.status === 'closed' ? published.id : null,
       currentLimits: await this.currentLimits(draft),
+      currentPrice: charge ? { minimumCents: charge.minimum, maximumCents: charge.maximum } : null,
       hasUnpublishedChanges: draft.revision.formSettingsJson !== published.formSettingsJson || structureContent(draft.steps, draft.choices, draft.rules) !== structureContent(steps, choices, rules),
     }
   }
