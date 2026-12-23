@@ -257,7 +257,7 @@ export class FlowService {
   private async currentLimits({ flow, published }: Awaited<ReturnType<FlowService['requireDraftSnapshot']>>) {
     if (!published || (flow.status !== 'open' && flow.status !== 'closed')) return null
     const { targetCompletedResponses, deadlineAt } = published
-    const [counted, finishedOnEarlier] = await Promise.all([this.responseRepository.countAdmittedResponses(published.id), this.responseRepository.countFinishedOnEarlier(flow.id, published.id)])
+    const [counted, finishedOnEarlier] = await Promise.all([this.responseRepository.countAdmittedResponses(published.id), this.responseRepository.countFinishedOnEarlier(flow.workspaceId, flow.id, published.id)])
     return { targetCompletedResponses, deadlineAt, counted, finishedOnEarlier }
   }
 
