@@ -125,7 +125,17 @@ Use `pencil.flows.set_messages({ flowId, expectedVersion, expected_revision, tex
 
 - **A full form.** `text.limitMessage` is what people read once `targetCompletedResponses` closed the form. Say that the course is full and where the waiting list is. `text.closedMessage` is for a form a person or a deadline closed. `text` also takes the button labels.
 - **A confirmation email.** `confirmation: { emailStepId, subject, message }` sends one email after a completed answer, or after payment on a payment form, to the address given in that email question. `confirmation: null` turns it off. An answer copy stays the owner’s own choice in the builder.
-- **Nothing goes out before publish.** The approval of a publication names the confirmation email. Publishing starts a new count for `targetCompletedResponses`, so pass the places still free, not the original number.
+- **Nothing goes out before publish.** The approval of a publication names the confirmation email.
+
+### Keep the number of places when you publish again
+
+Publishing again ends the current `targetCompletedResponses` and `deadlineAt`, and the new publication counts from 0. Without a new number the form takes any number of people.
+
+1. Read `flow.currentLimits` with `pencil.flows.read`. It holds `targetCompletedResponses`, `deadlineAt` and `counted`, the places already taken. On a payment form `counted` holds only paid orders, including partly refunded ones.
+2. Pass `targetCompletedResponses` minus `counted`, not the original number, and the deadline again. With 12 places and 9 sold, pass 3. If the course is already full, do not publish it again to change a word.
+3. Check `endedLimits` in the answer. Its `counted` includes a sale made while the request waited for approval. The approval names the limits that end.
+
+People who were already answering the earlier publication, or hold an invitation to it, can still take a place there, on its own count. Compare paid orders with your places afterwards.
 
 **Check that they went out.** `confirmations` in `pencil.flows.answer_mail({ flowId })` counts them by last known state. `accepted` means the mail service took the message, not that it arrived. Pencil does not send a `failed` or `unknown` one again, so tell the person, who can write to those people. Check after the first real answer.
 

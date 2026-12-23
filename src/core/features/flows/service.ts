@@ -236,7 +236,7 @@ export class FlowService {
   }
 
   private async publicationState(draft: Awaited<ReturnType<FlowService['requireDraftSnapshot']>> | null) {
-    if (!draft?.published) return { currentPublishedRevisionId: null, hasUnpublishedChanges: false }
+    if (!draft?.published) return { currentPublishedRevisionId: null, currentLimits: null, hasUnpublishedChanges: false }
     const { flow, published } = draft
     const [steps, rules] = await Promise.all([
       this.repository.getSteps(published.id),
@@ -246,8 +246,16 @@ export class FlowService {
     return {
       // Private import history also has a current revision in storage.
       currentPublishedRevisionId: flow.status === 'open' || flow.status === 'closed' ? published.id : null,
+      currentLimits: await this.currentLimits(draft),
       hasUnpublishedChanges: draft.revision.formSettingsJson !== published.formSettingsJson || structureContent(draft.steps, draft.choices, draft.rules) !== structureContent(steps, choices, rules),
     }
+  }
+
+  /** The live publication's limits and the places taken on it. The next publication starts without either. */
+  private async currentLimits({ flow, published }: Awaited<ReturnType<FlowService['requireDraftSnapshot']>>) {
+    if (!published || (flow.status !== 'open' && flow.status !== 'closed')) return null
+    const { targetCompletedResponses, deadlineAt } = published
+    return { targetCompletedResponses, deadlineAt, counted: await this.responseRepository.countAdmittedResponses(published.id) }
   }
 
   async getBuilderDraft(workspaceId: string, flowId: string) {
@@ -510,6 +518,7 @@ export class FlowService {
     if (input.targetCompletedResponses !== undefined && input.targetCompletedResponses !== null && (!Number.isInteger(input.targetCompletedResponses) || input.targetCompletedResponses <= 0)) throw new ValidationError('A completion target must be a positive whole number.')
     if (input.deadlineAt && Number.isNaN(Date.parse(input.deadlineAt))) throw new ValidationError('A revision deadline must be an ISO timestamp.')
     const now = new Date().toISOString()
+    const endedLimits = await this.currentLimits(snapshot)
     const nextDraftId = ulid()
     const newStepIdByOldId = new Map(rawSteps.map((step) => [step.id, ulid()]))
     const newDraft = { formSettingsJson: snapshot.revision.formSettingsJson, id: nextDraftId, flowId: input.flowId, number: draft.revision.number + 1, state: 'draft' as const, title: draft.flow.title, publishedAt: null, isCurrent: false, admissionClosedAt: null, admissionCloseReason: null, deadlineAt: null, deadlineTimeZone: null, targetCompletedResponses: null, policySnapshotJson: null, createdAt: now, updatedAt: now }
@@ -526,7 +535,7 @@ export class FlowService {
       policySnapshotJson: JSON.stringify({...evaluateFlowPolicies({...this.policyConfiguration,'response.review.v1':draft.formSettings.reviewBeforeSubmit === true,'response.identity.v1':(draft.formSettings.identityMode==='identified'||draft.formSettings.access?.mode==='email'||draft.formSettings.access?.mode==='signed')?'identified-public-link':'anonymous-public-link'}), linkPreview}), deadlineAt: input.deadlineAt ?? null, deadlineTimeZone: input.deadlineAt ? timeZone ?? 'UTC' : null, targetCompletedResponses: input.targetCompletedResponses ?? null, answerMail: input.answerMail,
     })
     if (!published) return draftConflict((await this.requireWorkspaceFlow(input.workspaceId, input.flowId)).draftVersion)
-    return { kind: 'published' as const, revision: { id: draft.revision.id, number: draft.revision.number }, draftVersion: input.expectedVersion + 1 }
+    return { kind: 'published' as const, revision: { id: draft.revision.id, number: draft.revision.number }, draftVersion: input.expectedVersion + 1, endedLimits }
   }
 
   async closeFlow(workspaceId: string, flowId: string, operatorId?: string) {

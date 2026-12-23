@@ -19,6 +19,8 @@ Before you publish, open **Publication options** to set limits on this revision:
 
 A deadline or target closes only the revision it was set on. A target counts completed responses for that revision alone.
 
+**Publishing again ends both limits** and starts a new count at 0. The builder shows the limits that end and how many responses count so far. With 12 places and 9 taken, set the next target to 3. Someone who already started the older revision, or was invited to it, can still finish there and is counted there.
+
 ### Edit after publishing
 
 Changing a published flow edits a new draft only. The card shows **Unpublished changes** until you publish again, and visitors keep seeing the last published revision.
