@@ -46,6 +46,30 @@ From v0.7.34 there is no new migration or scope. An unexpired `pencil.movements.
 
 Rehearse equal nets on different orders, a busy previous day, interrupted comparisons and erasure with fictional records. After building run `pnpm exec vitest run tests/payment-comparison.emitted.test.ts tests/payment-period.emitted.test.ts --maxWorkers=1`. See [the manager procedure](https://github.com/just-every/run-pencil/blob/v0.7.43/docs/guide/agents.md#compare-linked-orders-with-stripe).
 
+## Update to one count of places for all publications of a form
+
+From v0.7.43. There is no migration.
+
+1. Have the owner decide or reject every waiting request on `/agents`. A request to publish a form that has a limit or a deadline names its places in new words now, so one held on v0.7.43 is refused at the yes and must be asked for again.
+2. Back up, then switch the Worker and client together on the same stores.
+
+The update sends no mail and changes no answer, order or refund. A form published before the update keeps what its owner was told then: its limit counts from that publication, so the form now shows that limit plus the places taken before it. Places taken since then on earlier publications count too, so some forms are full at once, and some have too many places taken. Those stop selling on every publication and show as closed after the next visit. Nothing that was sold is changed.
+
+Then open every form with limited places in the builder. It shows, for example, **14 of 12 places taken** and how many are too many. Is the number of places wrong, because somebody typed all 12 again after 5 were taken? Publish again with the right one. From then on the number is all places of the form.
+
+### Undo to v0.7.43
+
+v0.7.43 counts every publication on its own. A form published after the update with 12 places and 9 taken would sell up to 12 again there.
+
+1. Stop agents. Decide or reject every waiting request.
+2. Close each form with limited places, or write down how many places are left.
+3. Restore the v0.7.43 Worker and client on the same stores.
+4. Publish each of those forms again with the places left.
+
+Every form, answer and payment stays, and a form that was full stays closed. When you update again, a publication made on v0.7.43 counts as described above.
+
+After building run `pnpm exec vitest run tests/last-place.emitted.test.ts tests/confirmation-mail.emitted.test.ts tests/checkout.emitted.test.ts`.
+
 ## Update to forms that move in and tell their places, confirmations and stops
 
 From v0.7.42. There is no migration.
@@ -56,7 +80,7 @@ From v0.7.42. There is no migration.
 
 The update sends no mail. An order partly refunded before its confirmation went out gets none; its submission says why. In the first minutes the minute timer closes forms whose deadline has passed. A part-refunded order holds its place again, so read the limits of every form with limited places. An agent's deadline with a time offset, such as `18:30-08:00`, was compared as text before this version: publish such an open form again.
 
-An earlier publication keeps selling on its own count of places. The day after publishing a limited form again, read `currentLimits.finishedOnEarlier` or the paid orders.
+In v0.7.43 itself an earlier publication keeps selling on its own count of places. The update above ends that.
 
 ### Undo to v0.7.42
 
