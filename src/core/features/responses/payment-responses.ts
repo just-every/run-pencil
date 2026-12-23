@@ -37,7 +37,15 @@ export class PaymentResponses {
     const payment = await this.payments.forResponse(response.id)
     if (!payment || payment.attempt !== attempt) throw uncertainCheckout()
     if (payment.conflict) throw uncertainCheckout(payment.supportCode)
-    const receipt = await this.payments.checkout(payment, slug)
+    let receipt = await this.payments.checkout(payment, slug)
+    // The last place can be paid for while this checkout was being made. Whoever sees it second ends it.
+    if (receipt.checkoutUrl && (await this.responses.checkoutAdmission(response.id)).placeGone) {
+      const open = await this.payments.forResponse(response.id)
+      if (!open || open.attempt !== attempt) throw uncertainCheckout()
+      receipt = await this.payments.endCheckout(open).catch(() => { throw uncertainCheckout(open.supportCode) })
+      const latest = await this.payments.forResponse(response.id)
+      if (latest && ended(latest)) return this.endedReceipt(response, latest, idempotent, true)
+    }
     if (!receipt.checkoutUrl) {
       const retained = await this.responses.findResponse(response.id)
       if (!retained) throw uncertainCheckout()
@@ -50,11 +58,21 @@ export class PaymentResponses {
   }
 
   /** The closed page for a buyer whose ended checkout this form would not let them start again. */
-  private async closedTo(response: ResponseRow): Promise<ClosedFlow | undefined> {
-    if ((await this.responses.checkoutAdmission(response.id)).replaceable) return undefined
-    const [flow, revision] = await Promise.all([this.flows.findFlow(response.flowId), this.flows.findRevisionById(response.revisionId)])
+  private async closedTo(responseId: string): Promise<ClosedFlow | undefined> {
+    if ((await this.responses.checkoutAdmission(responseId)).replaceable) return undefined
+    const response = await this.responses.findResponse(responseId)
+    const [flow, revision] = response ? await Promise.all([this.flows.findFlow(response.flowId), this.flows.findRevisionById(response.revisionId)]) : []
     if (!flow || !revision) throw new NotFoundError('This response is no longer available.')
     return closedFlowFor(revision, flow.slug)
+  }
+
+  private async endedReceipt(response: { id: string; state: 'released' | 'quarantined' }, payment: PaymentRow, idempotent: boolean, own: boolean) {
+    const closedFlow = await this.closedTo(response.id)
+    return {
+      responseId: response.id, idempotent, disposition: response.state, completionStepId: null, redirectUrl: null,
+      ...(own ? support(payment) : {}), ...(closedFlow ? { closedFlow } : {}),
+      payment: { state: payment.state, endedCheckout: payment.checkoutSessionId },
+    }
   }
 
   // Another invitation session cannot take over an open or unresolved attempt.
@@ -70,14 +88,7 @@ export class PaymentResponses {
       if (rebind || (!replay && !(settled(payment) && input.replaceCheckout === payment.checkoutSessionId))) throw uncertainCheckout()
       return this.checkoutReceipt(response, input.slug, true, payment.attempt)
     }
-    if (!input.replaceCheckout || replay) {
-      const closedFlow = await this.closedTo(response)
-      return {
-        responseId: response.id, idempotent: true, disposition: response.state, completionStepId: null, redirectUrl: null,
-        ...(!rebind && replay ? support(payment) : {}), ...(closedFlow ? { closedFlow } : {}),
-        payment: { state: payment.state, endedCheckout: payment.checkoutSessionId },
-      }
-    }
+    if (!input.replaceCheckout || replay) return this.endedReceipt(response, payment, true, !rebind && replay)
     if (input.replaceCheckout !== payment.checkoutSessionId) throw uncertainCheckout()
     return this.replace(response, payment, input, rebind)
   }
@@ -102,7 +113,7 @@ export class PaymentResponses {
     if (!replaced) {
       const current = await this.payments.forResponse(response.id)
       if (!rebind && current?.attempt === payment.attempt && settled(current)) return this.checkoutReceipt(response, input.slug, true, current.attempt)
-      const closed = await this.closedTo(response)
+      const closed = await this.closedTo(response.id)
       if (closed) throw new FlowClosedError(closed)
       throw uncertainCheckout()
     }
@@ -142,7 +153,7 @@ export class PaymentResponses {
       { choices: { ...fresh.choices, ...context.presentedOrder?.choices }, blocks: { ...fresh.blocks, ...context.presentedOrder?.blocks } }), hiddenContext: context }
     const values = answers.map(answer => ({ stepId: answer.stepId, value: runtimeAnswerValue(steps.find(step => step.stableId === answer.stepId), JSON.parse(answer.valueJson)) }))
     if (ended(payment)) {
-      const closed = await this.closedTo(response)
+      const closed = await this.closedTo(response.id)
       if (closed) {
         const latest = await read()
         if (ended(latest)) return { state: 'closed' as const, ...support(latest), payment: { state: latest.state }, closedFlow: closed }

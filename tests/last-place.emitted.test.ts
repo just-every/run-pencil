@@ -7,6 +7,7 @@ import { workshop } from './helpers/checkout'
 
 contract(['PAY-001', 'RESP-009'], 'the paid last place ends the other open checkouts, and one already paid still counts', async () => {
   const references = new Map<string, URLSearchParams>(), expired: string[] = [], alreadyPaid = new Set<string>(), unreachable = new Set<string>()
+  let whileCreating = async () => {}
   const session = (id: string, status = 'open', payment_status = 'unpaid') => Response.json({ id, status, payment_status, livemode: false,
     url: 'https://checkout.stripe.com/c/pay/' + id, expires_at: seconds() + 3600 })
   const worker = await signedWorker(async request => {
@@ -15,6 +16,7 @@ contract(['PAY-001', 'RESP-009'], 'the paid last place ends the other open check
     if (url.pathname === '/v1/checkout/sessions') {
       const id = 'cs_place_' + (references.size + 1)
       references.set(id, new URLSearchParams(await request.text()))
+      await whileCreating()
       return session(id)
     }
     const id = url.pathname.match(/^\/v1\/checkout\/sessions\/(cs_\w+)(?:\/expire)?$/)![1]
@@ -26,21 +28,21 @@ contract(['PAY-001', 'RESP-009'], 'the paid last place ends the other open check
   const { api, door } = worker
   try {
     const { base, path, start, webhookSecret } = await workshop(worker)
-    const send = async (type: string, object: object) => {
-      const created = seconds(), body = JSON.stringify({ id: 'evt_' + randomUUID(), created, type, livemode: false, data: { object } })
+    const send = async (type: string, object: object, id = 'evt_' + randomUUID()) => {
+      const created = seconds(), body = JSON.stringify({ id, created, type, livemode: false, data: { object } })
       const reply = await door.request('/api/public/payments/stripe', { method: 'POST', body, headers: { 'Content-Type': 'application/json',
         'Stripe-Signature': 't=' + created + ',v1=' + createHmac('sha256', webhookSecret).update(created + '.' + body).digest('hex') } })
       return (await reply.json()).outcome
     }
-    const pay = (id: string) => send('checkout.session.completed', { id, payment_status: 'paid', payment_intent: 'pi_' + id, amount_subtotal: 1900,
-      amount_total: 1900, client_reference_id: references.get(id)!.get('client_reference_id') })
+    const pay = (id: string, event?: string) => send('checkout.session.completed', { id, payment_status: 'paid', payment_intent: 'pi_' + id, amount_subtotal: 1900,
+      amount_total: 1900, client_reference_id: references.get(id)!.get('client_reference_id') }, event)
     const comeBack = (id: string) => api(base + '/payments/return', { outcome: 'cancel',
       token: new URL(references.get(id)!.get('cancel_url')!).searchParams.get('payment-key') })
     const { flow } = await api(path + '/draft')
     await api(path + '/publish', { expectedVersion: flow.draftVersion, targetCompletedResponses: 2 })
-    const guests = await Promise.all(Array.from({ length: 5 }, () => start()))
+    const guests = await Promise.all(Array.from({ length: 6 }, () => start()))
     await new Promise(resolve => setTimeout(resolve, 5100))
-    const orders = await Promise.all(guests.map(guest => api(base + '/responses', guest)))
+    const orders = await Promise.all(guests.slice(0, 5).map(guest => api(base + '/responses', guest)))
     const [first, last, waiting, quick, refused] = orders.map(order => order.payment.checkoutSessionId as string)
     expect(await pay(first)).toBe('applied')
     expect(expired).toEqual([])
@@ -49,21 +51,31 @@ contract(['PAY-001', 'RESP-009'], 'the paid last place ends the other open check
     expect(await comeBack(refused)).toMatchObject({ state: 'unconfirmed', canEnd: true, checkoutUrl: orders[4].payment.checkoutUrl })
     alreadyPaid.add(quick)
     unreachable.add(refused)
-    expect(await pay(last)).toBe('applied')
-    expect(expired).toEqual([waiting])
+    // The last place sells while Stripe is still making a sixth checkout. That one is ended before anybody can pay on it.
+    const sale = 'evt_' + randomUUID(), closedFlow = { title: 'Workshop', slug: 'workshop' }
+    let sold: string | undefined
+    whileCreating = async () => { sold = await pay(last, sale) }
+    const late = await api(base + '/responses', guests[5])
+    expect(sold).toBe('applied')
+    expect(late).toMatchObject({ payment: { state: 'cancelled', endedCheckout: 'cs_place_6' }, closedFlow })
+    expect(late.payment).not.toHaveProperty('checkoutUrl')
+    expect(expired).toEqual([waiting, 'cs_place_6'])
     const states = async () => Object.fromEntries((await api('/api/app/payments')).payments.map((row: { responseId: string; state: string }) => [row.responseId, row.state]))
     const [a, b, c, d, e] = orders.map(order => order.responseId as string)
-    expect(await states()).toEqual({ [a]: 'paid', [b]: 'paid', [c]: 'cancelled', [d]: 'pending', [e]: 'failed' })
+    expect(await states()).toEqual({ [a]: 'paid', [b]: 'paid', [c]: 'cancelled', [d]: 'pending', [e]: 'failed', [late.responseId]: 'cancelled' })
     // Nobody is sent back to pay for a place that is gone, by the return link or by the tab they left open.
-    const { supportCode } = orders[2], closedFlow = { title: 'Workshop', slug: 'workshop' }
+    const { supportCode } = orders[2]
     expect(await comeBack(waiting)).toEqual({ state: 'closed', supportCode, payment: { state: 'cancelled' }, closedFlow })
     expect(await api(base + '/responses', guests[2])).toMatchObject({ payment: { state: 'cancelled', endedCheckout: waiting }, closedFlow })
     expect(await comeBack(refused)).toEqual({ state: 'unconfirmed', canEnd: true, placeGone: true, supportCode: orders[4].supportCode })
+    // Stripe delivers the sale again: the checkout it could not end the first time ends now.
     unreachable.delete(refused)
+    expect(await pay(last, sale)).toBe('duplicate')
+    expect(await states()).toMatchObject({ [e]: 'cancelled' })
     // Money taken before Stripe could be asked is never hidden.
     expect(await pay(quick)).toBe('applied')
     expect(await states()).toMatchObject({ [c]: 'cancelled', [d]: 'paid' })
     // None of these visits opened a checkout of its own.
-    expect(references.size).toBe(5)
+    expect(references.size).toBe(6)
   } finally { await worker.runtime.dispose() }
 }, 60_000)

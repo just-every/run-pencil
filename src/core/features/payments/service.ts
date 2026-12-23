@@ -315,7 +315,8 @@ export class PaymentService {
       return { status: 400, outcome: 'amount-mismatch' }
     }
     const outcome = await this.repository.applyEvent(event, payment, transition, new Date().toISOString(), sessionId)
-    if (outcome === 'applied' && transition.to === 'paid') await this.endOvertaken(payment.responseId)
+    // Stripe delivers again when an answer took too long. The second delivery ends what the first could not.
+    if (outcome !== 'unchanged' && transition.to === 'paid') await this.endOvertaken(payment.responseId)
     return { status: 200, outcome }
   }
 

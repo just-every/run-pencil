@@ -62,8 +62,8 @@ export class PaymentRepository {
     return (await this.db.prepare(`SELECT ${columns} FROM ${table} JOIN responses r ON r.id=p.response_id
       JOIN flow_revisions v ON v.id=r.revision_id AND v.admission_close_reason='target'
       WHERE r.revision_id=(SELECT revision_id FROM responses WHERE id=?) AND r.is_test=0 AND p.response_id!=?
-        AND p.state IN ('pending','failed') AND p.checkout_session_id IS NOT NULL
-      ORDER BY p.created_at LIMIT 20`).bind(responseId, responseId).all<PaymentRow>()).results
+        AND p.state IN ('pending','failed') AND p.checkout_session_id IS NOT NULL AND p.checkout_expires_at>?
+      ORDER BY p.created_at LIMIT 20`).bind(responseId, responseId, new Date().toISOString()).all<PaymentRow>()).results
   }
 
   async ledger(workspaceId: string, state?: string) {
