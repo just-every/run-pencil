@@ -484,7 +484,7 @@ People also write in through your own contact form. The agent can act on the mes
 3. **No more email.** Pass `{ responseId }` to `pencil.flows.stop_email` under `pencil.audience.write`. It records the same opt-out as the link in each email. When the person asked somewhere else, by phone or in an answer to another tool's letter, pass their exact `{ email }` instead. Pencil keeps somebody it has never written to as an opted-out contact, so a later list or invitation leaves them alone. It never deletes answers, and only a person can record renewed consent. No tool tells the others: record the same stop in your calendar, your sales tool and your billing.
 4. **Delete my data.** Tell the owner or an Admin. They erase the person in **Privacy requests**. Name the message by its form and time.
 
-A response with more than one address refuses with `ambiguous_address`. Leave that one to the owner. Neither tool permits a reply. To answer the writer, [hand the request to your help desk](#hand-a-request-to-your-help-desk). Do that before recording an opt-out, because an opt-out withholds the address.
+A response with more than one address refuses with `ambiguous_address`. Call the tool again with the exact `{ email }` of the person who wrote. An agent that may [read sign-ups](#carry-sign-ups-to-your-other-tools) finds the addresses they gave there. If it is not clear which one is theirs, ask the owner, who sees them in the form’s **Submission inbox**. Neither tool permits a reply. To answer the writer, [hand the request to your help desk](#hand-a-request-to-your-help-desk). Do that before recording an opt-out, because an opt-out withholds the address.
 
 ## Help a buyer stop
 
