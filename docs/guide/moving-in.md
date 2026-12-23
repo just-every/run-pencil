@@ -52,7 +52,7 @@ Open the form in Google Forms, choose **Responses → More → Download response
 
 The CSV you download in Google Forms carries its own offset after every time, such as `2:02:00 PM GMT-5`. Pencil reads it, so those files need no time zone. A CSV downloaded from the response Sheet has local times only, and needs the time zone of that Sheet. Open the Sheet, choose **File → Settings**, and note the time zone. In Pencil, choose its corresponding IANA time zone. Before importing, compare the first and last timestamp preview in Pencil with the response Sheet.
 
-Pencil infers date order from timestamps when their values make it clear, such as a day greater than 12 or a year-first value. If timestamps do not establish one order, choose it explicitly: day/month/year (DMY), month/day/year (MDY) or year/month/day (YMD). Conflicting or invalid dates are listed as errors. Correct daylight-saving gaps or overlaps in the source; Pencil does not shift an ambiguous local time.
+Pencil infers date order from timestamps when their values make it clear, such as a day greater than 12 or a year-first value. If timestamps do not establish one order, choose it explicitly: day/month/year (DMY), month/day/year (MDY) or year/month/day (YMD). Conflicting or invalid dates are listed as errors. A time in the hour that comes twice when clocks go back is listed too: write its offset after it in the file, such as `11/1/2026 1:20:33 GMT-8`. Pencil never guesses which one it was.
 
 With a Google definition, a checkbox CSV cell can hold several selections as whole labels, joined by a semicolon in the Forms download and by comma and space in the Sheet. Pencil splits a cell only when whole labels of the definition fill it in exactly one way, so a label may itself hold a comma. A cell that can be read in two ways is reported for correction. An **Other** text after a semicolon is kept beside the selections. After a comma nobody can tell where the text begins: move it to a column of its own, leave the selections, and map the new column to that question's **Other** write-in. With CSV-only import there is no complete option list; choose only observed whole values. Combined checkbox cells stay opaque whole values because their separate selections cannot be reliably recovered without the definition. Repeated column headings also need an explicit mapping for each column; Pencil does not guess which same-named question you intended.
 
@@ -125,7 +125,7 @@ Choose a question, timestamp or **Skip** for every CSV column. Repeated headings
 
 Every value Pencil cannot read is listed by row and column. No row is skipped silently. Three problems are common in older Typeform exports:
 
-- **An option that was renamed.** Write the label the definition has in those rows.
+- **An option that was renamed.** Write the label the definition has in those rows. When the question has an **Other** choice this is no error: such answers are kept as Other text, and the report counts them.
 - **An option the form no longer offers.** Add it to the question's `choices` in the definition, import, then remove it from the draft.
 - **A short text answer over 200 characters.** Change that field's `type` to `long_text` in the definition.
 

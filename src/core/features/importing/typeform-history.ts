@@ -71,7 +71,7 @@ export async function overlaps(db: D1Database, workspaceId: string, source: 'goo
     if (!last || !asked.some(step => prompt(step) !== undefined) || asked.every(step => step.sourceId.startsWith('csv:')) && asked.some(step => prompt(step) !== step.prompt)) return []
     let twice = 0
     for (const time of submitted()) if (time <= last) twice++
-    return twice ? [{ location: '/responses/overlap', label: title, sourceType: 'earlier import', state: 'changed' as const, change: `${twice} answers may come in twice`, reason: `“${title}” already holds imported answers up to ${local(last)}. These files give no response ID Pencil can match, so every row here goes to a separate form. If this is a later export of that form, remove the answers up to and including that time and review again.` }] : []
+    return twice ? [{ location: '/responses/overlap', label: title, sourceType: 'earlier import', state: 'changed' as const, change: `Answers that may come in twice: ${twice}`, reason: `“${title}” already holds imported answers up to ${local(last)}. These files give no response ID Pencil can match, so every row here goes to a separate form. If this is a later export of that form, remove the answers up to and including that time and review again.` }] : []
   })
 }
 

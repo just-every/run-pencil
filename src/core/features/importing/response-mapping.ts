@@ -94,7 +94,7 @@ export function* mapResponses(rows: Iterable<CsvRow>, headers: string[], form: I
     errors.push(...parsed.errors)
     const hidden: ResponseContext['hidden'] = {}
     const { cells, row } = parsed, answers: Record<string, unknown> = {}, before = errors.length, malformed = parsed.errors.length > 0
-    let startedAt: string | null = null, submittedAt: string | null = null
+    let startedAt: string | null = null, submittedAt: string | null = null, timeRefused = false
     const assigned = new Set<string>()
     const separate = new Map<string, { ids: string[]; otherText?: string }>()
     for (const mapping of columns) {
@@ -142,7 +142,7 @@ export function* mapResponses(rows: Iterable<CsvRow>, headers: string[], form: I
           assigned.add(step.id)
           if (value !== '') answers[step.id] = answer(value, step, google)
         }
-      } catch (error) { errors.push({ row, column: label, message: advice((error as Error).message) }) }
+      } catch (error) { if (mapping.target === 'submittedAt') timeRefused = true; errors.push({ row, column: label, message: advice((error as Error).message) }) }
     }
     for (const [id, part] of separate) {
       const step = byId.get(id)!, other = otherChoiceId(step), whole = answers[id]
@@ -155,7 +155,7 @@ export function* mapResponses(rows: Iterable<CsvRow>, headers: string[], form: I
       } else if (whole === undefined && part.ids.length) answers[id] = choiceValue(step, part.ids, part.otherText)
     }
     for (const [id, value] of Object.entries(answers)) { const issue = mappedAnswerIssue(byId.get(id)!, value); if (issue) errors.push({ row, column: byId.get(id)!.prompt, message: advice(issue) }) }
-    if (!submittedAt) errors.push({ row, column: 'Submission time', message: 'Map a nonempty original submission timestamp; times are never invented.' })
+    if (!submittedAt && !timeRefused) errors.push({ row, column: 'Submission time', message: 'Map a nonempty original submission timestamp; times are never invented.' })
     if (startedAt && submittedAt && startedAt > submittedAt) errors.push({ row, column: 'Start time', message: 'Start is after submission.' })
     if (!malformed && errors.length === before && submittedAt) yield { row, startedAt, submittedAt, answers, ...(Object.keys(hidden).length ? { context: { hidden, discarded: 0, identityMode: hiddenFields.some(field => field.category === 'identifying') ? 'identified' as const : 'anonymous' as const } } : {}) }
   }

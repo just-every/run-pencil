@@ -60,7 +60,7 @@ contract(['IMPORT-002'], 'a CSV downloaded in Google Forms itself is read as it 
   // A later export holds the same rows again. The review says so before anything is stored, and the rest comes in without a warning.
   const newRow = ['2027/02/19 9:00:00 AM GMT+1', 'Blue'], twice = (review: Awaited<ReturnType<typeof f.review>>) => review.report.filter(item => item.location === '/responses/overlap')
   const whole = { ...input, csv: quoteCsv([['Timestamp', 'Colors'], ...rows, newRow]) }, overlapping = await f.review(whole)
-  expect(twice(overlapping)).toEqual([expect.objectContaining({ label: 'Colors', change: '3 answers may come in twice', reason: expect.stringContaining('up to 2027-02-17 20:32:00 (UTC)') })])
+  expect(twice(overlapping)).toEqual([expect.objectContaining({ label: 'Colors', change: 'Answers that may come in twice: 3', reason: expect.stringContaining('up to 2027-02-17 20:32:00 (UTC)') })])
   expect(twice(await f.review({ ...whole, csv: quoteCsv([['Timestamp', 'Colors'], newRow]) }))).toEqual([])
   expect(twice(await f.review({ ...whole, definition: whole.definition.replace('"questionId":"colors"', '"questionId":"another"') }))).toEqual([])
   const flat: ImportInput = { source: 'google-forms', definition: '', csv: input.csv, google: {} }
@@ -68,6 +68,12 @@ contract(['IMPORT-002'], 'a CSV downloaded in Google Forms itself is read as it 
   expect(twice(await f.review({ ...flat, csv: whole.csv }))).toHaveLength(1)
   expect(twice(await f.review({ ...flat, csv: whole.csv.replace('Colors', 'Other colors') }))).toEqual([])
   expect((await f.commit(whole, overlapping)).job.state).toBe('completed')
+  // A refusal says what to write: the offset of an hour that came twice, and the row whose link carries a password.
+  const night = (time: string) => f.review({ ...input, csv: quoteCsv([['Timestamp', 'Colors'], [time, 'Red']]), google: { timeZone: 'America/Los_Angeles', dateOrder: 'MDY' } })
+  expect((await night('11/1/2026 1:20:33')).rowErrors).toEqual([expect.objectContaining({ message: expect.stringContaining('GMT-7 for the first, GMT-8 for the second') })])
+  expect((await night('11/1/2026 1:20:33 GMT-8')).google!.firstTimestamp!.utc).toBe('2026-11-01T09:20:33.000Z')
+  const linked = await f.call('/api/app/imports/review', { ...flat, csv: quoteCsv([['Timestamp', 'Colors'], rows[2], ['2027/02/19 9:00:00 AM GMT+1', 'https://meet.example.test/j/1?pwd=not-a-real-one']]) }), said = await linked.text()
+  expect(linked.status).toBe(400); expect(said).toContain('row 3'); expect(said).not.toContain('not-a-real-one')
   // A Sheet's local times still name no zone, and none is assumed.
   expect((await f.review({ ...input, csv: quoteCsv([['Timestamp', 'Colors'], ['2026/07/08 8:18:06 PM', 'Red']]) })).rowErrors[0].message).toMatch(/no default zone is assumed/)
 })

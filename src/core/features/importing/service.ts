@@ -9,6 +9,7 @@ import { jotformSource } from './jotform-source'
 import { prepareImport } from './prepare'
 import { earlierImports, erasedSources, overlaps, typeformScope } from './typeform-history'
 import { sha256 } from '../../../base/import-kit/src/provenance/identity'
+import { assertNoCredentials } from '../../../base/import-kit/src/provenance/credentials'
 import { createCanonicalHasher } from '../../../base/import-kit/src/provenance/canonical-hash'
 import { firstPreparationPlan } from './preparation-plan'
 import { cancelPrivatePreparation, publishedCancellation, requireCancellationAuthority } from './cancellation'
@@ -27,6 +28,16 @@ async function requireReviewedPlan(prepared: ReturnType<typeof prepareImport>, c
   const plan = await planD1ImportStream(prepared.source, prepared.mapping, context)
   if (plan.fingerprint !== fingerprint) throw new ValidationError('The mapping changed. Review the new report before importing.')
   // The plan belongs only to this check; do not retain its pages beside preparation.
+}
+/** One answer with a key or password in its link stops the whole file. Say which rows, never what they hold. */
+function credentialRefusal(error: unknown, prepared?: ReturnType<typeof prepareImport>) {
+  if (!(error instanceof Error && /CREDENTIAL_IN_DURABLE/.test(error.message))) return error
+  const places: string[] = []
+  for (const record of prepared?.source.records ?? []) {
+    try { assertNoCredentials(record.payload) } catch { places.push(record.kind === 'form' ? 'the form definition' : `row ${record.payload && (record.payload as { row: number }).row}`) }
+    if (places.length === 10) break
+  }
+  return new ValidationError(`Pencil never keeps a link that carries a password, key or access token. ${places.length ? `Found in ${places.join(', ')}${places.length === 10 ? ' and perhaps more' : ''}. ` : ''}Remove that part of the link in the files, then review again. Nothing was written.`)
 }
 const readable = (input: ImportInput) => input.source === 'jotform' ? jotformSource(input) : input
 export class FormImports {
@@ -51,13 +62,13 @@ export class FormImports {
   }
   private async prepared(given: ImportInput, releaseUpload?: () => void) {
     const input = readable(given), history = await this.history(input), payloadHasher = createCanonicalHasher()
-    let prepared: ReturnType<typeof prepareImport>, context: ReturnType<typeof d1RequestContext>, plan
+    let prepared: ReturnType<typeof prepareImport> | undefined, context: ReturnType<typeof d1RequestContext>, plan
     try {
       prepared = prepareImport(input, this.actor.workspaceId, payloadHasher.hash, history)
       releaseUpload?.()
       context = d1RequestContext(importContext(this.database, this.actor, prepared.namespace))
       plan = await planD1ImportStream(prepared.source, prepared.mapping, context)
-    } catch (error) { if (error instanceof Error && /CREDENTIAL_IN_DURABLE/.test(error.message)) throw new ValidationError('Credential-bearing input cannot be retained. Remove credentials from the source files before review.'); throw error }
+    } catch (error) { throw credentialRefusal(error, prepared) }
     finally { payloadHasher.clear() }
     const existing = await this.existing(prepared.namespace, context)
     const count = await context.storage.database.prepare('SELECT COUNT(*) AS count FROM flows WHERE workspace_id = ?').bind(this.actor.workspaceId).first<{ count: number }>()
@@ -97,7 +108,7 @@ export class FormImports {
         await this.assets.save(this.actor.workspaceId,p.flowId,{hiddenFields:[],identityMode:'anonymous',linkPreview:{image:p.previewUpload}})
       }
       return await prepareD1ImportStream(p.source, p.mapping, { ...this.creationContext(context), reviewedFingerprint: fingerprint, operationKey: p.namespace })
-    } catch (error) { if (error instanceof Error && /CREDENTIAL_IN_DURABLE/.test(error.message)) throw new ValidationError('Credential-bearing input cannot be retained. Remove credentials from the source files before review.'); throw error }
+    } catch (error) { throw credentialRefusal(error) }
     finally { payloadHasher.clear() }
   }
   private creationContext(context: D1ImportContext): D1ImportContext {
