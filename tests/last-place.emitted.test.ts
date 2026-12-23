@@ -1,7 +1,7 @@
 import { createHmac, randomUUID } from 'node:crypto'
 import { expect } from 'vitest'
 import { contract } from '../src/test/contract'
-import { seconds } from '../src/base/agent-door/conformance/crypto.mjs'
+import { accessToken, seconds } from '../src/base/agent-door/conformance/crypto.mjs'
 import { signedWorker } from './helpers/signed-worker'
 import { workshop } from './helpers/checkout'
 import { orderForm, payOrder, placeOrders } from './agent-door/order-fixture.mjs'
@@ -120,6 +120,10 @@ contract(['PAY-001', 'PAY-005', 'RESP-009'], 'somebody who got part of the money
     await api(shop.path + '/publish', { expectedVersion: (await flow()).draftVersion, targetCompletedResponses: 1 })
     await noah
     expect((await flow()).currentLimits).toEqual({ targetCompletedResponses: 1, deadlineAt: null, counted: 0, finishedOnEarlier: 1 })
+    // An agent reads the places that are paid with the owner's payment read, and the limits themselves without it.
+    const seen = async (scope: string) => (await door.tool('pencil.flows.read', { flowId: shop.flowId }, { token: await accessToken(door, { scope }) })).result.structuredContent.flow.currentLimits
+    expect(await seen('pencil.flows.read pencil.payments.read')).toEqual({ targetCompletedResponses: 1, deadlineAt: null, counted: 0, finishedOnEarlier: 1 })
+    expect(await seen('pencil.flows.read')).toEqual({ targetCompletedResponses: 1, deadlineAt: null, counted: null, finishedOnEarlier: null })
     // So does Omar's, who sent his answers first and pays only now. A part refund of an older sale does not count it again.
     const [omar] = await placeOrders(api, door.request, shop, [{ email: 'omar@buyer.example', seats: 1, paid: false }])
     await api(shop.path + '/publish', { expectedVersion: (await flow()).draftVersion, targetCompletedResponses: 5 })
