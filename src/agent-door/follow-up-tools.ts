@@ -3,6 +3,7 @@ import type { JsonSchema, JsonSchemaObject, ToolContext, ToolDefinition } from '
 import { ToolRefusal } from './refusal'
 import { paymentAccess } from './payment-attempt'
 import type { PencilServices } from '../core/app/services'
+import { momentInWords } from '../core/shared/timeZone'
 import { followUpMessage, type SupportTicket } from '../core/features/submissions'
 import { followUpClass } from '../core/features/distribution/follow-up-authority'
 import type { Review } from '../core/features/distribution/follow-up-email'
@@ -51,7 +52,10 @@ export function followUpTools(services: PencilServices, operator: (ctx: ToolCont
   const write = {
     ...base, readOnly: false, scope: 'pencil.audience.write',
     revision: async (args: Args, ctx: ToolContext) => (await read(args, ctx)).version,
-    summary: followUpSummary,
+    summary: (args: Args, ctx: ToolContext) => native(async () => {
+      const { workspaceId } = await operator(ctx)
+      return followUpSummary(args, await services.reporting.requireFlow(workspaceId, String(args.flowId)), (await services.workspace.getSettings(workspaceId)).timeZone)
+    }),
   }
   const receipt = (args: Args, result: Awaited<ReturnType<typeof read>>) => ({ result,
     resources: [{ uri: `pencil://flows/${args.flowId}`, name: `Pencil form ${args.flowId}` }] })
@@ -117,12 +121,12 @@ export function followUpTools(services: PencilServices, operator: (ctx: ToolCont
   ]
 }
 
-function followUpSummary(args: Args) {
-  const items = [`Published revision: ${args.revisionId}`]
+function followUpSummary(args: Args, form: { title: string }, timeZone: string) {
+  const items = [`Form: ${form.title}`, `Published revision: ${args.revisionId}`]
   if (args.review) {
     const proposal = args.review as Review
     items.push(`One email to original contact ${proposal.contactId} (version ${proposal.contactVersion})`,
-      `Feedback follow-up only, before ${proposal.dueAt}, during sending hours`,
+      `Feedback follow-up only, before ${momentInWords(proposal.dueAt, timeZone)}, during sending hours`,
       `Subject: ${proposal.subject}`, proposal.body)
   } else if (args.ticket) {
     items.push(`Record support ticket ${(args.ticket as SupportTicket).id}. The request stays open and Pencil sends no follow-up email.`)
