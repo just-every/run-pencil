@@ -3,7 +3,7 @@ import { formAnswerContext } from '../../shared/calculationContext'
 import type { BranchSelection } from '../../shared/flowPolicies'
 import { visibilityCondition } from '../../shared/screenLayout'
 import { evaluateCondition } from '../../shared/conditions'
-import { answerIssue, isUnanswered } from '../../shared/answers'
+import { newAnswerIssue, isUnanswered } from '../../shared/answers'
 import { publicSteps, questionSettings, resolveNextStep, type StoredBranchRule, type StoredChoice, type StoredStep } from '../flows'
 import { respondentString } from '../../shared/respondentText'
 import { ValidationError } from '../../shared/errors'
@@ -73,6 +73,6 @@ export function validatePathAnswers(steps: StoredStep[], choices: StoredChoice[]
 }
 
 function validateQuestionValue(step: StoredStep, choices: StoredChoice[], value: unknown) {
-  const issue = answerIssue({ ...step, questionSettings: questionSettings(step, choices).value }, choices.map((choice) => choice.stableId), value)
+  const issue = newAnswerIssue({ ...step, questionSettings: questionSettings(step, choices).value }, choices.map((choice) => choice.stableId), value)
   if (issue) throw new ValidationError(`“${step.prompt}”: ${issue}`, [{ stepId: step.stableId, reason: issue }])
 }

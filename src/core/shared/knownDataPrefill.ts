@@ -1,5 +1,5 @@
 import type { ChoiceOption, FlowStep } from '../app/api'
-import { answerIssue, isUnanswered } from './answers'
+import { newAnswerIssue, isUnanswered } from './answers'
 import { ValidationError } from './errors'
 import manifest from '../../../seed.json' with { type: 'json' }
 
@@ -54,7 +54,7 @@ export function resolvePrefills(mappings: PrefillMapping[], fields: Record<strin
     const step = byId.get(mapping.stepId)
     if (!step || !supportsPrefill(step) || !Object.hasOwn(fields, mapping.field)) continue
     const value = fields[mapping.field]
-    if (typeof value !== 'string' || isUnanswered(value) || answerIssue(step, choiceIds.get(step.id) ?? [], value)) continue
+    if (typeof value !== 'string' || isUnanswered(value) || newAnswerIssue(step, choiceIds.get(step.id) ?? [], value)) continue
     prefills[step.id] = { value, locked: mapping.locked }
   }
   return prefills

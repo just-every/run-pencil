@@ -19,7 +19,7 @@ import { useEmbedProtocol, checkoutFallbackAvailable } from '../../embedding'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { RespondentPaymentNotice } from './RespondentPaymentNotice'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { answerIssue, isUnanswered } from '../../../shared/answers'
+import { newAnswerIssue, isUnanswered } from '../../../shared/answers'
 import { visiblePath } from '../../../shared/flowPath'
 import { QuestionInput } from '../../../shared/ui/QuestionInput'
 import { QuestionVideo } from '../../../shared/ui/QuestionVideo'
@@ -182,7 +182,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   const charge = quote && !('issue' in quote) ? quote.total : undefined
   const nextCandidate = screens[index + 1]?.steps[0]
   const questionScreens = screens.filter(entry => entry.steps[0]?.kind === 'question')
-  const answered = (step: typeof questionSteps[number]) => (!step.required && skipped.has(step.id) && isUnanswered(answers[step.id])) || (!isUnanswered(answers[step.id]) && !answerIssue(step, choicesForStep(flow.choices, step.id).map(choice => choice.id), answers[step.id]))
+  const answered = (step: typeof questionSteps[number]) => (!step.required && skipped.has(step.id) && isUnanswered(answers[step.id])) || (!isUnanswered(answers[step.id]) && !newAnswerIssue(step, choicesForStep(flow.choices, step.id).map(choice => choice.id), answers[step.id]))
   const units = (entry: typeof screens[number]) => entry.layout?.kind === 'page' ? 1 : entry.steps.filter(step => step.kind === 'question').length
   const progressTotal = questionScreens.reduce((total, entry) => total + units(entry), 0)
   const progressDone = questionScreens.reduce((total, entry) => total + (entry.layout?.kind === 'page' ? (entry.steps.every(answered) ? 1 : 0) : entry.steps.filter(answered).length), 0)
@@ -264,7 +264,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
     if (isCompletion) return
     if (!pendingFinal && current.kind === 'question') {
       const issues = Object.fromEntries((screen?.steps ?? [current]).filter(step=>step.kind==='question').flatMap(step=>{
-        const issue=answerIssue({...step,prompt:interpolateAnswerRecall(step.prompt,flow,answers,step.id)},choicesForStep(flow.choices,step.id).map(choice=>choice.id),answers[step.id],flow.formSettings?.text)
+        const issue=newAnswerIssue({...step,prompt:interpolateAnswerRecall(step.prompt,flow,answers,step.id)},choicesForStep(flow.choices,step.id).map(choice=>choice.id),answers[step.id],flow.formSettings?.text)
         return issue?[[step.id,issue]]:[]
       }))
       setFieldErrors(issues)
