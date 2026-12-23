@@ -85,7 +85,7 @@ contract(['IMPORT-002', 'IMPORT-003', 'IMPORT-004'], 'an agent moves a company i
         expect(left(unmapped, 'No column holds its answers')).toEqual([asked.prompt])
         expect(left(unmapped, 'Never imported')).toContain(heading)
         expect(unmapped.questions.find((item: any) => item.id === asked.id).answered).toBe(0)
-        const mapped = await call('imports.review', { ...renamed, columns: unmapped.columns.map(({ column, target, choice }: any) => ({ column, target: second.columns[column].target === asked.id ? asked.id : target, ...(choice ? { choice } : {}) })) })
+        const mapped = await call('imports.review', { ...renamed, columns: unmapped.columns.map((item: any) => second.columns[item.column].target === asked.id ? { ...item, target: asked.id } : item) })
         expect(mapped).toMatchObject({ addsToEarlierImport: true, questions: second.questions })
         expect(left(mapped, 'No column holds its answers')).toEqual([])
         const reworded = await call('imports.review', { ...renamed, definition: renamed.definition.replace(JSON.stringify(asked.prompt), JSON.stringify(heading)) })

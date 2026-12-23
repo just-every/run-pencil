@@ -88,7 +88,7 @@ export function mapGoogleFields(definition: Record<string, any>, scope: string, 
     for(const key of Object.keys(q)) if(!['questionId','required',qKind,'grading'].includes(key)) report(`${location}/questionItem/question/${key}`,title,'question property','unsupported','Property omitted',`${key} is not reproduced; native validation applies.`)
   }
   // Reject unknown overrides rather than silently accepting an unreviewed operator decision.
-  for(const selected of overrides) if(!selected.sourceId.startsWith('csv:')&&!form.steps.some(s=>s.sourceId===selected.sourceId)) throw new ValidationError('Question conversion refers to an omitted or unknown Google question.')
+  for(const selected of overrides) if(!selected.sourceId.startsWith('csv:')&&!form.steps.some(s=>s.sourceId===selected.sourceId)) throw new ValidationError(`google.questions names ${selected.sourceId}, which is no imported question of this definition. Use its questionId there: ${form.steps.filter(s=>s.kind==='question').map(s=>s.sourceId).join(', ')}.`)
   const completion:ImportStep={id:stableId(scope,'generated-completion'),sourceId:'generated-completion',sourceType:'generated',kind:'completion',questionType:null,prompt:'Thank you',helperText:null,required:false,settings:{},choices:[],next:null}
   form.steps.push(completion)
   report('/completion','Thank you','completion','changed','Native completion added','The Google confirmation message and response settings are not reproduced.')

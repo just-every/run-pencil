@@ -93,7 +93,8 @@ contract(['IMPORT-002'], 'a Google checkbox cell keeps its selections and its wr
     ['The teacher', 'Pace, and time to practice', 'The studio'], ['Pace, and time to practice'], ['The teacher', 'Pace, and time to practice'],
     [['The teacher', 'The studio', 'Other'], 'the tea, and the cake'], [['Other'], 'the tea, and the cake'], [['The teacher', 'The studio', 'Other'], 'the tea']])
   // Where the text begins cannot be known here, so the row waits for a person instead of losing a selection.
-  expect(await read(['The teacher, of course'])).toEqual([expect.stringMatching(/does not show where the text begins/)])
+  expect(await read(['The teacher, of course'])).toEqual([expect.stringMatching(/does not show where the text begins.*First choice;Second choice;their own words/)])
+  expect(await read(['The teacher;of course'])).toEqual([[['The teacher', 'Other'], 'of course']])
   expect(await read(['The teacher;the tea;the cake'])).toEqual([expect.stringMatching(/does not show where the text begins/)])
 }, 90_000)
 contract(['IMPORT-002', 'IMPORT-003'], 'a question is not taken for quiz or network metadata because of its title, and one that stays behind is named', async () => {

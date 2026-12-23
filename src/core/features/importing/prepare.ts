@@ -91,7 +91,7 @@ export function prepareImport(input: ImportInput, workspaceId: string, hashPaylo
       if (c.target === 'skip' || forbiddenColumns.includes(c.column)) continue
       if (c.target === 'startedAt' || c.target === 'submittedAt' && !/^timestamp$/i.test(headers[c.column].trim())) throw new ValidationError('Google response exports supply only the original Timestamp submission column; choose that column explicitly.')
       const question = form.steps.find(s => s.kind === 'question' && s.id === c.target)
-      if (c.choice && (!question || c.choice !== otherChoiceId(question))) throw new ValidationError('Google separate columns can map only to a defined Other write-in; fixed selections use one question column.')
+      if (c.choice && (!question || c.choice !== otherChoiceId(question))) throw new ValidationError(question && otherChoiceId(question) ? `For this question a column of its own holds only the Other text: use the choice ${otherChoiceId(question)}. Fixed selections stay together in one column without a choice.` : 'This question has no Other option, so a column maps to the question alone, without a choice.')
       const key = c.choice ? `${c.target}:${c.choice}` : c.target
       if (assigned.has(key)) throw new ValidationError('More than one column maps to this answer or timestamp. Review each column explicitly.')
       assigned.add(key)

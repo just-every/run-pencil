@@ -26,7 +26,7 @@ const files = {
   definition: { type: 'string', description: 'The form definition JSON exactly as the other product returns it. May be empty for google-forms with a csv. For jotform: {"form": answer of GET /form/{id}, "questions": answer of GET /form/{id}/questions}.' },
   csv: { type: 'string', description: 'The response export exactly as downloaded. Empty imports the form alone. For surveymonkey this is the responses-bulk JSON. For jotform it is the JSON answer of GET /form/{id}/submissions, or an array of those answers, not the table CSV.' },
   keepHidden: { type: 'array', items: text, description: 'Typeform hidden fields to keep on each answer and collect from future links, such as utm_source. Others are left out. Never keep one that carries a secret.' },
-  columns: { type: 'array', items: { type: 'object', additionalProperties: true }, description: 'Only to correct a mapping: the complete columns array from review, as {column, target, choice?}, with the target changed. skip leaves a column out.' },
+  columns: { type: 'array', items: { type: 'object', additionalProperties: true }, description: 'Only to correct a mapping: the complete columns array from review, with the target changed. skip leaves a column out.' },
   google: { type: 'object', additionalProperties: true, description: 'google-forms only: {timeZone, dateOrder: DMY, MDY or YMD, title, questions}.' },
 }
 const progress = object({ importId, title: text, flowId: nullable(nativeId), importedRevisionId: nullable(nativeId), state: text, done: count, total: count, error: nullable(text) })
@@ -42,6 +42,8 @@ const reviewOutput = object({
 
 function input(args: Args): ImportInput {
   const { fingerprint: _fingerprint, plannedAt, acceptDifferences: _accept, ...given } = args
+  // The review names each column by its header, and its array comes back as it was given.
+  if (Array.isArray(given.columns)) given.columns = given.columns.map(({ header: _header, ...column }) => column)
   const parsed = importFiles.superRefine(sourceInputIssue).safeParse({ definition: '', csv: '', ...given, ...(plannedAt ? { plannedAt } : {}) })
   if (!parsed.success) throw new ToolRefusal('invalid_arguments', parsed.error.issues.slice(0, 5).map(issue => `${issue.path.join('.') || 'files'}: ${issue.message}`).join(' '))
   return parsed.data as ImportInput
