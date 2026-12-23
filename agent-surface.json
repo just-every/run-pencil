@@ -138,6 +138,18 @@
       ]
     },
     {
+      "name": "pencil.flows.sign_ups",
+      "scope": "pencil.signups.read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "LEDG-001",
+        "PAY-001"
+      ]
+    },
+    {
       "name": "pencil.flows.buyer_orders",
       "scope": "pencil.orders.find",
       "readOnly": true,
@@ -1454,6 +1466,25 @@
           "facts": {
             "measure": 1,
             "kind": "payment_period"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sign-ups",
+      "tool": "pencil.flows.sign_ups",
+      "args": {
+        "flowId": {
+          "$fixture": "order",
+          "pointer": "/flowId"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 20,
+            "kind": "sign_ups"
           }
         }
       ]
