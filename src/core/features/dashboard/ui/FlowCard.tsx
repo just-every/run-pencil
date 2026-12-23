@@ -36,6 +36,7 @@ export function FlowCard({ flow, timeZone, refreshing = false, onSavingChange }:
   // Publishing starts a new count. Answers from before it, imported ones too, are still here.
   const earlier = flow.totalCompletedResponses - flow.completedResponses
   const meta = [
+    flow.closedAtLimit ? 'Limit reached' : undefined,
     flow.hasUnpublishedChanges ? 'Unpublished changes' : undefined,
     flow.completedResponses ? `${flow.completedResponses} ${flow.completedResponses === 1 ? 'response' : 'responses'}${flow.unpaidResponses ? `, ${flow.unpaidResponses} unpaid or refunded` : ''}` : undefined,
     earlier > 0 ? `${earlier} earlier ${earlier === 1 ? 'response' : 'responses'}` : undefined,
