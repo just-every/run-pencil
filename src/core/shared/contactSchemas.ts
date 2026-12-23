@@ -17,13 +17,19 @@ export type ContactFieldIssues = Record<string, string>
 export const contactText = (value: string) => value.trim().normalize('NFC')
 export const invalidContactText = (value: string) => /[\u0000-\u001f\u007f]/.test(value)
 
-export function objectIssues(schema: z.ZodType, value: unknown): ContactFieldIssues {
+/** Named, so that somebody who answers without the form's own fields can put it right at once. */
+const expectedFields = (schema: z.ZodObject) => {
+  const names = (optional: boolean) => Object.entries(schema.shape).filter(([, field]) => field.safeParse(undefined).success === optional).map(([name]) => name).join(', ')
+  return `Answer with these fields: ${names(false)}.${names(true) ? ` Optional: ${names(true)}.` : ''}`
+}
+
+export function objectIssues(schema: z.ZodObject, value: unknown): ContactFieldIssues {
   const result = schema.safeParse(value)
   if (result.success) return {}
   const issues: ContactFieldIssues = {}
   for (const issue of result.error.issues) {
     const field = String(issue.path[0] ?? '_form')
-    issues[field] ??= field === '_form' ? 'Use only the fields defined for this question.' : `Enter a valid ${field.replace(/([A-Z])/g, ' $1').toLowerCase()} within its length limit.`
+    issues[field] ??= field === '_form' ? expectedFields(schema) : `Enter a valid ${field.replace(/([A-Z])/g, ' $1').toLowerCase()} within its length limit.`
   }
   return issues
 }
