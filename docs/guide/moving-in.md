@@ -19,6 +19,14 @@ The old form keeps collecting until you change its links, so move in this order:
 3. Wait until nobody is part way through an old form. Then close it there, download a fresh export and import it with the same definition. Pencil adds only the answers that are not here yet.
 4. Import one last export. When its review says **0 new**, nobody you still expect is part way through, and you have your uploaded files, you can switch the old product off. An unfinished answer stays in the old product and is lost with it.
 
+**The address people see.** An imported form starts with a long address, `/f/imported-…`. Before you share it, open the form, choose a thank-you screen, then **Form address**, and give it a short one. Links to the earlier address keep working.
+
+**Values in your links.** Typeform links can carry values after `#`, such as `#utm_source=website`. Pencil reads them only after `?`. Write `?utm_source=website` in the new link, or the source is lost.
+
+**Links you cannot change.** Emails already sent and printed codes keep opening the old form. Do not just close it. Leave it open as a signpost: put the new address on its first screen, or in the message it shows once closed. Before you downgrade or cancel, ask the old product what that address will show on the cheaper or ended plan. If it stops working, those links stop with it.
+
+**A form that takes payment.** Earlier payments stay in Stripe, and you refund them there. Connect Stripe under **Settings → Payments**, then add a [payment step](build-a-form.md#take-a-payment) with your prices to the imported draft. Someone who submits and does not pay is saved, but no email tells you. Look under **Payments**.
+
 Leave the old product's emails and webhooks on until step 3. Imported answers send nothing from Pencil, so each answer is announced once, by the product that collected it.
 
 ## Before you start

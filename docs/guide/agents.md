@@ -100,7 +100,7 @@ Use this when the company already collects answers in Typeform, Google Forms or 
 3. **Prepare.** Call `pencil.imports.start` with the same input plus `fingerprint`, `plannedAt` and `acceptDifferences: true`. Tell the owner what changed or stayed behind. No form exists yet.
 4. **Bring in.** Call `pencil.imports.continue` with `importId` until `state` is `completed`. Each call works for about 12 seconds.
 5. **Prove it.** Read `pencil.flows.results` with `flowId` and `importedRevisionId`. Each question's `importedAnswered` must equal `answered` from the review, plus the counts of any later import of the same form.
-6. **Repair and publish.** The result is an ordinary draft. Fix paths named by `pencil.flows.preview`, then publish under company policy. Imported answers stay on their own closed revision.
+6. **Repair and publish.** The result is an ordinary draft. Fix paths named by `pencil.flows.preview`, then publish under company policy. Deleting a leftover step can wait for a person, and an edit made meanwhile makes that approval stale, so ask for deletions last. Imported answers stay on their own closed revision. Before anyone shares the link, have the owner [shorten the form's address](moving-in.md#hand-the-move-to-your-agent) and plan for links that cannot be changed.
 
 ```js
 const input = {
