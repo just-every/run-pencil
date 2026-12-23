@@ -131,7 +131,7 @@ Use `pencil.flows.set_messages({ flowId, expectedVersion, expected_revision, tex
 
 Publishing again ends the current `targetCompletedResponses` and `deadlineAt`, and the new publication counts from 0. Without a new number the form takes any number of people.
 
-1. Read `flow.currentLimits` with `pencil.flows.read`. It holds `targetCompletedResponses`, `deadlineAt` and `counted`, the places already taken. On a payment form `counted` holds only paid orders, including partly refunded ones.
+1. Read `flow.currentLimits` with `pencil.flows.read`. It holds `targetCompletedResponses`, `deadlineAt` and `counted`, the places already taken. On a payment form `counted` holds only paid orders, including partly refunded ones, and needs the owner’s `pencil.payments.read` as well. Without it `counted` and `finishedOnEarlier` are null: ask the owner how many places are sold.
 2. Pass `targetCompletedResponses` minus `counted`, not the original number, and the deadline again. With 12 places and 9 sold, pass 3. If the course is already full, do not publish it again to change a word.
 3. Check `endedLimits` in the answer. Its `counted` includes a sale made while the request waited for approval. The approval names the limits that end and, when the price changes, the price the open form charges.
 
