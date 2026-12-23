@@ -76,6 +76,8 @@ contract(['RESP-020', 'LANG-002'], 'an agent writes the form’s messages, and t
     await expect.poll(async () => (await api(`${path}/submissions/${responseId}`)).confirmation, { timeout: 5000 }).toEqual(withheld)
     const people = await door.tool('pencil.flows.sign_ups', { flowId }, { token: await accessToken(door, { scope: 'pencil.signups.read' }) })
     expect(people.result.structuredContent.items.map((item: { confirmation: object }) => item.confirmation)).toEqual([{ state: 'accepted', reason: null }, withheld])
+    // One confirmation that did not go out leaves the others counted as they went.
+    expect((await door.tool('pencil.flows.answer_mail', { flowId })).result.structuredContent.confirmations).toMatchObject({ accepted: 1, cancelled: 1 })
     expect(mail.map(message => message.to)).not.toContain('noor@example.test')
   } finally { await runtime.dispose() }
 }, 60_000)

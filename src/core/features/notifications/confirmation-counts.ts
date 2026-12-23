@@ -8,8 +8,8 @@ export const confirmationSql = `(SELECT json_object('state',${state},'reason',d.
 
 /** What became of one form's confirmation emails to respondents. Counts only: never an address or a response. */
 export async function confirmationCounts(db: D1Database, workspaceId: string, flowId: string): Promise<ConfirmationCounts> {
-  const { results } = await db.prepare(`SELECT ${state} AS state, count(*) AS total
-    FROM responses r JOIN confirmation_deliveries d ON d.response_id=r.id WHERE r.workspace_id=? AND r.flow_id=? GROUP BY state`)
-    .bind(workspaceId, flowId).all<{ state: keyof ConfirmationCounts; total: number }>()
-  return { accepted: 0, waiting: 0, failed: 0, unknown: 0, cancelled: 0, ...Object.fromEntries(results.map(row => [row.state, row.total])) }
+  const { results } = await db.prepare(`SELECT ${state} AS outcome, count(*) AS total
+    FROM responses r JOIN confirmation_deliveries d ON d.response_id=r.id WHERE r.workspace_id=? AND r.flow_id=? GROUP BY outcome`)
+    .bind(workspaceId, flowId).all<{ outcome: keyof ConfirmationCounts; total: number }>()
+  return { accepted: 0, waiting: 0, failed: 0, unknown: 0, cancelled: 0, ...Object.fromEntries(results.map(row => [row.outcome, row.total])) }
 }
