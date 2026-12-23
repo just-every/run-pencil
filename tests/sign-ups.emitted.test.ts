@@ -8,7 +8,7 @@ import { orderForm, placeOrders } from './agent-door/order-fixture.mjs'
 import stripe from './agent-door/stripe-network.mjs'
 
 const tool = 'pencil.flows.sign_ups', scope = 'pencil.signups.read'
-type Item = { responseId: string; optedOut: boolean; payment: object | null; answers: { type: string; value: unknown; labels: string[]; withheld: string | null }[] }
+type Item = { responseId: string; revisionId: string; optedOut: boolean; payment: object | null; answers: { type: string; value: unknown; labels: string[]; withheld: string | null }[] }
 
 contract(['LEDG-001', 'PAY-001'], 'one read gives an agent each person who signed up, whether they paid and who asked for no more email', async () => {
   const worker = await signedWorker(stripe.fetch)
@@ -16,7 +16,7 @@ contract(['LEDG-001', 'PAY-001'], 'one read gives an agent each person who signe
     const { api, door } = worker
     const db = await worker.runtime.getD1Database('DB')
     const call = async (name: string, args: object, grant = scope, options = {}) => door.tool(name, args, { token: await accessToken(door, { scope: grant }), ...options })
-    const read = async (args: object): Promise<{ items: Item[]; held: number; next: string | null; readAt: string }> => {
+    const read = async (args: object): Promise<{ items: Item[]; held: number; heldPaid?: number; next: string | null; readAt: string }> => {
       const answer = await call(tool, args)
       expect(errorCode(answer)).toBeNull()
       return answer.result.structuredContent
@@ -44,8 +44,9 @@ contract(['LEDG-001', 'PAY-001'], 'one read gives an agent each person who signe
       const answers = [{ given, family: 'Reed' }, address, may ? choices[1].id : { choiceIds: [choices[2].id], otherText: '4 March' }, true, may, ...(wait ? [] : ['guest-of-ed@guest.example'])]
       return (await api(base + '/responses', { ...session, idempotencyKey: randomUUID(), answers: answers.map((answer, i) => ({ stepId: steps[i].id, value: answer })) })).responseId as string
     }
-    const [[paid, unpaid], mia, jo, quick] = await Promise.all([
-      placeOrders(api, door.request, shop, [{ email: 'Priya@Buyer.example', seats: 2 }, { email: 'aria@buyer.example', seats: 1, paid: false }]),
+    const [[paid, unpaid, waiting], mia, jo, quick] = await Promise.all([
+      placeOrders(api, door.request, shop, [{ email: 'Priya@Buyer.example', seats: 2 }, { email: 'aria@buyer.example', seats: 1, paid: false },
+        { email: 'lee@buyer.example', seats: 1, honeypot: 'filled in by a browser' }]),
       submit('Mia', 'mia@guest.example', true), submit('Jo', 'jo@guest.example', false), submit('Ed', 'ed@guest.example', true, 0),
     ])
 
@@ -53,6 +54,9 @@ contract(['LEDG-001', 'PAY-001'], 'one read gives an agent each person who signe
     const orders = await read({ flowId: shop.flowId })
     const of = (id: string) => orders.items.find(item => item.responseId === id)!
     expect(orders.items).toHaveLength(2)
+    // Lee paid, but the sign-up waits for a person: the agent and the review both say that money came in.
+    expect(orders).toMatchObject({ held: 1, heldPaid: 1 })
+    expect(await api(`/api/app/revisions/${orders.items[0].revisionId}/quarantine`)).toMatchObject([{ id: waiting.order, quarantineReason: 'honeypot', paidAmount: 4800 }])
     expect(value(of(paid.order), 'email')).toMatchObject({ value: 'Priya@Buyer.example', withheld: null })
     expect(of(paid.order).payment).toMatchObject({ state: 'paid', evidence: 'recorded', capturedCents: 9600, refundedCents: 0 })
     expect(of(unpaid.order).payment).toMatchObject({ state: 'pending', evidence: 'unresolved', capturedCents: null, refundedCents: null, paidAt: null })

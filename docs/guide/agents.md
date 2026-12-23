@@ -452,7 +452,7 @@ do {
 
 Each item has the person’s answers in form order, across every publication of the form. `labels` holds the words of a choice, or the exact statement of a consent question. What the person wrote beside **Other** is in `otherText`, never among the labels.
 
-1. **Look at `held` first.** It counts sign-ups that Pencil holds as suspicious. They are not listed, but those people saw the ordinary thank-you page and may have paid. Only a person can [release them in Results](results.md#review-suspicious-submissions).
+1. **Look at `held` first.** It counts sign-ups that Pencil holds as suspicious. They are not listed, but those people saw the ordinary thank-you page and got no confirmation. `heldPaid` says how many of them have paid. Only a person can [release them in Results](results.md#review-suspicious-submissions), which sends the confirmation and counts the place, so tell the owner at once.
 2. **Check the payment.** `payment` is null when the person was asked for none, as on a path your company bills. Count a card payment only when `state` is `paid`, `evidence` is `recorded` and `environment` is `live`. A null amount is unknown, never zero. Do not keep a place for a `pending`, `expired` or `cancelled` order without asking the owner.
 3. **Carry each person once.** Use the `responseId` as the idempotency key or outside reference in the other tool. Reading again then adds nobody twice.
 4. **Look who heard nothing.** `confirmation` is what became of the form’s email to that person, by its `state`, with a `reason` when it did not go out. Tell the owner about each `failed`, `unknown` and `cancelled` one, first of all when the person paid. It is null when the form sends none, a payment is still open, or an invited person asked for no more email.

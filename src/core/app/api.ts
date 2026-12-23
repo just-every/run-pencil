@@ -196,7 +196,7 @@ export const api = {
   endCheckout: (slug: string, kind: 'return' | 'reminder', token: string) =>
     request<{ state: PaymentState }>(`/api/public/flows/${encodeURIComponent(slug)}/payments/end`, { method: 'POST', body: JSON.stringify({ kind, token }) }),
   paymentReturn: (slug: string, input: { token: string; outcome: 'success' | 'cancel' }) => request<PaymentReturnView>(`/api/public/flows/${encodeURIComponent(slug)}/payments/return`, { method: 'POST', body: JSON.stringify(input) }),
-  quarantinedResponses: (revisionId: string) => request<Array<{ id: string; quarantineReason: string | null; completedAt: string; answers: Array<{ stepId: string; value: unknown }> }>>(`/api/app/revisions/${encodeURIComponent(revisionId)}/quarantine`),
+  quarantinedResponses: (revisionId: string) => request<Array<{ id: string; quarantineReason: string | null; completedAt: string; paidAmount: number | null; answers: Array<{ stepId: string; value: unknown }> }>>(`/api/app/revisions/${encodeURIComponent(revisionId)}/quarantine`),
   releaseQuarantinedResponse: (responseId: string) => request<void>(`/api/app/responses/${encodeURIComponent(responseId)}/release`, { method: 'POST' }),
   deleteQuarantinedResponse: (responseId: string) => request<void>(`/api/app/responses/${encodeURIComponent(responseId)}/quarantine`, { method: 'DELETE' }),
   eraseReleasedResponse: (responseId: string) => request<void>(`/api/app/responses/${encodeURIComponent(responseId)}`, { method: 'DELETE' }),
