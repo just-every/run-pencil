@@ -55,7 +55,7 @@ contract(['LEDG-001', 'PAY-001'], 'one read gives an agent each person who signe
     const of = (id: string) => orders.items.find(item => item.responseId === id)!
     expect(orders.items).toHaveLength(2)
     // Lee paid, but the sign-up waits for a person: the agent and the review both say that money came in.
-    expect(orders).toMatchObject({ held: 1, heldPaid: 1 })
+    expect(orders).toMatchObject({ held: 1, heldPaid: 1, timeZone: (await api('/api/app/workspace')).timeZone })
     expect(await api(`/api/app/revisions/${orders.items[0].revisionId}/quarantine`)).toMatchObject([{ id: waiting.order, quarantineReason: 'honeypot', paidAmount: 4800 }])
     expect(value(of(paid.order), 'email')).toMatchObject({ value: 'Priya@Buyer.example', withheld: null })
     expect(of(paid.order).payment).toMatchObject({ state: 'paid', evidence: 'recorded', capturedCents: 9600, refundedCents: 0 })
