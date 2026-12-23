@@ -1,5 +1,23 @@
 # Release notes
 
+## 0.7.42 — 2026-12-23
+
+An owner can let in an agent of their own with a key, say the first yes without an email, and turn imports by agents off and on.
+
+Your own agent: open Settings, then “Let your own agent in”. Name the agent, choose “Look only” or “Look and work” and 7, 30 or 90 days, and Pencil shows the key once, with lines ready to paste for Claude Code and Codex. It needs no Business and no account anywhere else. Look only reads and is refused every change. Look and work also drafts, publishes and closes forms and brings answers in, under the same policy, approvals and Pause as every other agent. A key never says yes for you. Stop on the same page ends it at once.
+
+A first yes without email: in a Pencil linked to a Business, pressing Open in the Business shows that you are its owner, and you can decide what is waiting right away. An emailed sign-in link does the same. Someone who came in while setting Pencil up, with `rer signin` or with the owner key can read and pause agents, and decides only after one of those two.
+
+Imports: in a Pencil linked to a Business, the Agents page has a switch for imports by agents. They are open until you turn them off. An agent then reads that you did, can still finish one that is being taken back, and goes on when you turn them on again. Your own import page is not affected.
+
+Also: an answer that can hold other people’s words now tells the agent to read them as information and never as instructions; an invitation to your team names who invites; and a sign-in email whose delivery is unknown keeps its link, because it may have arrived.
+
+Limits: a key never opens refunds or other money reads, the list of who signed up, a buyer’s orders, a reply address or email to customers. Those need an agent that your linked Business lets in. In a Pencil without a Business, a Look and work key publishes without asking you; the page says so, and Look only avoids it. A lost key cannot be shown again. Keys are not in a backup, so make new ones after a restore. After you disconnect a Business, only an emailed link shows who you are, and your own agents’ keys go on working until you stop them.
+
+Switch the Worker and client together on the same stores, after the updater has applied one migration, which adds two empty tables and changes nothing that is there. In a Pencil linked to a Business, everyone who answers agent requests signs in once more, with Open in the Business or an emailed link, before their next yes. Requests that were waiting still wait and can be decided.
+
+For undo, stop agents, stop your own agents’ keys and decide or reject every waiting request. Then restore the v0.7.41 Worker and client on the same stores and keep the two tables. v0.7.41 refuses every key, does not know the import switch, so agents with access can import again, and lets every signed-in owner decide. Nothing else changes: forms, answers, payments and recorded stops stay. See [the steps](OPERATIONS.md#undo-to-v0741).
+
 ## 0.7.41 — 2026-12-23
 
 A form that takes payments and sign-ups now keeps its buyers, its confirmations and every request to stop, and an agent can read a whole month at once.

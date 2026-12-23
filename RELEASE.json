@@ -1,60 +1,61 @@
 {
-  "version": "0.7.41",
-  "previousVersion": "0.7.40",
+  "version": "0.7.42",
+  "previousVersion": "0.7.41",
   "date": "2026-12-23",
   "contractChanges": {
-    "PAY-001": {
+    "BASE-AGENT-004": {
       "change": "changed",
-      "summary": "A payment that takes the last place ends the other open checkouts, and a buyer whose card was refused or who left the payment page is told how to pay while there is a place.",
-      "was": "An open checkout stayed open after the last place was paid, and the return link after a refused card or a left page did not lead back to paying.",
-      "now": "Pencil asks Stripe to end the other unpaid sessions of that publication, also one being made at that moment. After a refused card the return link offers the same open checkout; after a left page it says how to pay after all. Neither is offered once the last place is taken. An agent with the new sensitive grant can read each sign-up with its recorded payment, and a period read can cover all published versions of a form."
-    },
-    "LEDG-001": {
-      "change": "changed",
-      "summary": "One read tells whoever starts the agent that people outside signed up, paid or stopped mail.",
-      "was": "Nothing told an agent between its planned sessions that somebody had signed up or paid.",
-      "now": "pencil.outside.list gives the id, the kind, the time and the read that opens each event since a time, and says which wait for the company. It carries no name, address or answer."
-    },
-    "RESP-005": {
-      "change": "changed",
-      "summary": "The privacy note also says that an agent may read a sign-up as a whole.",
-      "was": "It said that a company agent may read written answers.",
-      "now": "On a form that asks for an email address it also says that an agent may read the answers, payment state and typed address together, to arrange what the person signed up for."
-    },
-    "RESP-018": {
-      "change": "changed",
-      "summary": "An agent’s results read counts the submissions that wait for review.",
-      "was": "Only a signed-in person saw that submissions were waiting.",
-      "now": "The results read gives their number and nothing else about them. Only a person can release or delete them."
-    },
-    "FLOW-008": {
-      "change": "changed",
-      "summary": "The agent door names the public address of every published form.",
-      "was": "An agent had to put the address together itself.",
-      "now": "Publishing, listing and reading a form return its public address, or null for a draft or an archived form."
-    },
-    "IMPORT-006": {
-      "change": "changed",
-      "summary": "A Jotform form and its submissions can be moved in through the agent door.",
-      "was": "Jotform could not be imported.",
-      "now": "Jotform’s form, questions and submissions answers go through the same review, import and undo as the other sources. Uploads, signatures, payments, matrices, widgets, conditions and calculations are named as left behind. There is no choice for it on the import page yet."
+      "summary": "An owner can let in an agent of their own with a key, without a Business.",
+      "was": "Only an agent that a linked Business let in could call. A session from the installation claim or `rer signin` could decide requests.",
+      "now": "The owner makes a key at /agents/keys, to look or to look and work, for 7, 30 or 90 days. It is shown once, kept as a fingerprint and stopped at once. In a Pencil linked to a Business a yes needs a signed Open from it or an emailed link."
     }
   },
   "proseChanges": [
     {
-      "document": "README.md",
-      "section": "Company agents",
+      "document": "docs/guide/agents.md",
+      "section": "Let your own agent in",
+      "date": "2026-12-23",
+      "change": "added",
+      "summary": "How an owner makes, uses and stops a key for an agent they run.",
+      "ownerAction": "Choose Look only if the agent should not publish without asking.",
+      "now": "An owner makes a key under Settings, gives it to an agent they run and stops it there. The guide says what each key opens and what it never opens."
+    },
+    {
+      "document": "docs/guide/agents.md",
+      "section": "Say yes without mail",
+      "date": "2026-12-23",
+      "change": "added",
+      "summary": "Who can say yes, and how Open in the Business shows that you are the owner.",
+      "ownerAction": "In a linked Pencil press Open in your Business once after the update.",
+      "now": "In a linked Pencil, Open in the Business or an emailed link lets the owner decide. Other sessions read and pause."
+    },
+    {
+      "document": "docs/guide/agents.md",
+      "section": "Turn imports off and on",
+      "date": "2026-12-23",
+      "change": "added",
+      "summary": "The owner’s switch for imports by agents.",
+      "ownerAction": "Turn imports off under Agents if no agent should bring answers in.",
+      "now": "Under Agents the owner turns imports by agents off and on. An import that is being taken back still finishes."
+    },
+    {
+      "document": "docs/guide/publish-and-share.md",
+      "section": "Edit after publishing",
       "date": "2026-12-23",
       "change": "changed",
-      "summary": "An agent can read who signed up through a form, and one period read can cover a whole form.",
-      "was": "No read listed the people who signed up, and a period read covered one publication.",
-      "now": "With the separate sensitive pencil.signups.read grant an agent reads each sign-up with its answers, address and recorded payment. A period read without revisionId covers every published version of the form.",
-      "ownerAction": "Give pencil.signups.read only to the agent that carries sign-ups to your other tools."
+      "summary": "How to check a change the way a new visitor sees it.",
+      "was": "It said who sees a new revision.",
+      "now": "It also says to walk to the changed question in a private window, and that a tab where you had begun still shows the old one."
     }
   ],
   "extensionPointChanges": [],
-  "migrations": [],
+  "migrations": [
+    {
+      "id": "0094_business_open_and_import_switch.sql",
+      "buyerSteps": "Back up D1, apply 0094_business_open_and_import_switch.sql after 0093, then switch the Worker and client together. It adds two empty tables and changes no row. For undo keep 0094 and restore the v0.7.41 Worker and client on the same stores."
+    }
+  ],
   "breaking": false,
-  "publicReleaseNotes": "A form that takes payments and sign-ups now keeps its buyers, its confirmations and every request to stop, and an agent can read a whole month at once.\n\nPaying for the last place: when a payment takes the last place on a form, Pencil asks Stripe to end the other unpaid checkouts for it, so nobody pays for a place that is gone. Those buyers read that the form is closed and that no payment was taken through it. A buyer whose card was refused gets a way back to the same checkout, which can be paid only once. A buyer who left Stripe’s page reads that no payment is recorded and how to pay after all. Neither is offered once the last place is taken.\n\nConfirmation emails now leave through the mail relay of Managed hosting. An agent can write a form’s confirmation email and its closed and full messages with `set_messages`, and `answer_mail` counts the confirmations that left, failed or are unknown. Whoever approves a publication sees which confirmation goes out, and that unpaid orders send no email.\n\nA request for no more email is always kept, also from somebody Pencil never wrote to. An agent can pass on one exact address with `stop_email`. A later import or invitation leaves that person alone.\n\nFor agents: `payment_period` without a `revisionId` covers every published version of a form in one day or month. `sign_ups` lists who signed up, with their answers, address and payment, under the new sensitive grant `pencil.signups.read`; no agent has it until you give it. `results` says how many submissions wait for a person. `publish`, `list` and `read` give the form’s public address. An agent can also bring in a Jotform form with its answers.\n\nSooner than the next planned session: `pencil.outside.list` tells a program that starts your agent that somebody signed up, paid by card or used the link that stops your mail. It gives ids and times and which of them wait for your company, never a name, an address or an answer. The agent opens the person with its own read. It uses the scope `events:read`.\n\nAlso: the Inbox shows whether a submission is paid; the Payments page shows when each form was sent in and opens it; an export says when it leaves out answers to other published versions; the date on a form card is called its last change; a closed page says “form”; Google Forms’ own CSV file is read; a Typeform with a payment question keeps its paths; and erasing a person also removes the words an agent searched for them with.\n\nLimits: up to 20 other checkouts are ended at once, and the rest run out by themselves or are ended when Stripe repeats the notice. Two people who pay in the same seconds can both pay for the last place: both payments stay visible, so refund one. A free answer that takes the last place, or a link that reaches its own limit, does not end open checkouts. Publishing again starts the count of places again. A confirmation whose outcome is unknown is never sent twice, and one that did not leave before this update is not sent afterwards. Somebody who asked for no more email gets no confirmation from Pencil either. Pencil does not tell you about a refused card. Erasing a person also removes their request to stop, so keep that request in your own list. An agent’s search for a full name stored in separate parts is not matched when that person is erased. `pencil.outside.list` leaves out forms that ask for no email address, test payments, subscription renewals and stops by text message, and a sign-up that Pencil held as suspicious appears only while its first sending still falls in the time asked about. The Jotform import was checked with made-up files, not a real Jotform account; it leaves uploads, signatures, payments and conditions behind and says so.",
-  "agentUpdateInstructions": "Switch the Worker and client together on the same stores. No migration. Before you update, read the confirmation email of each published form once more, because on Managed hosting it now really goes out. Requests held before the update still run once approved. Afterwards check a fresh MCP tools/list and give pencil.signups.read only to the agent that carries sign-ups to other tools. pencil.outside.list needs events:read. For undo, stop agents, decide or reject every waiting request, finish or undo a running Jotform import, finish due erasures and take pencil.signups.read back. Then restore the v0.7.40 Worker and client on the same stores. Payments, answers, ended checkouts and recorded stops stay. OPERATIONS.md has the steps."
+  "publicReleaseNotes": "An owner can let in an agent of their own with a key, say the first yes without an email, and turn imports by agents off and on.\n\nYour own agent: open Settings, then “Let your own agent in”. Name the agent, choose “Look only” or “Look and work” and 7, 30 or 90 days, and Pencil shows the key once, with lines ready to paste for Claude Code and Codex. It needs no Business and no account anywhere else. Look only reads and is refused every change. Look and work also drafts, publishes and closes forms and brings answers in, under the same policy, approvals and Pause as every other agent. A key never says yes for you. Stop on the same page ends it at once.\n\nA first yes without email: in a Pencil linked to a Business, pressing Open in the Business shows that you are its owner, and you can decide what is waiting right away. An emailed sign-in link does the same. Someone who came in while setting Pencil up, with `rer signin` or with the owner key can read and pause agents, and decides only after one of those two.\n\nImports: in a Pencil linked to a Business, the Agents page has a switch for imports by agents. They are open until you turn them off. An agent then reads that you did, can still finish one that is being taken back, and goes on when you turn them on again. Your own import page is not affected.\n\nAlso: an answer that can hold other people’s words now tells the agent to read them as information and never as instructions; an invitation to your team names who invites; and a sign-in email whose delivery is unknown keeps its link, because it may have arrived.\n\nLimits: a key never opens refunds or other money reads, the list of who signed up, a buyer’s orders, a reply address or email to customers. Those need an agent that your linked Business lets in. In a Pencil without a Business, a Look and work key publishes without asking you; the page says so, and Look only avoids it. A lost key cannot be shown again. Keys are not in a backup, so make new ones after a restore. After you disconnect a Business, only an emailed link shows who you are, and your own agents’ keys go on working until you stop them.",
+  "agentUpdateInstructions": "Back up, apply 0094_business_open_and_import_switch.sql after 0093 and switch the Worker and client together on the same stores. It adds two empty tables. In a Pencil linked to a Business, ask the owner and every approver to sign in once with Open or an emailed link before their next yes. Imports stay open until the owner turns them off. Afterwards check a fresh MCP tools/list. For undo, stop agents and the owner's own keys, decide or reject every waiting request and restore the v0.7.41 Worker and client on the same stores, keeping 0094. There the import switch and the keys mean nothing, and both count again after the next update. OPERATIONS.md has the steps."
 }
