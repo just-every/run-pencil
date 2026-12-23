@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { formatUsd, paymentStateLabels, paymentMethodLabel, type PaymentState } from '../../../shared/payments'
+import { api } from '../../../app/api'
+import { shortDateTime } from '../../../shared/ui/shortDate'
 import { PaymentComparison } from './PaymentComparison'
 import { PaymentPeriod } from './PaymentPeriod'
 import './payments.css'
 
-type Row = {attempt:number;endUnconfirmed:boolean;conflict:string|null;responseId:string;provider:string;id:string|null;state:PaymentState;amount:number;total:number|null;refundedAmount:number;methodType:string|null;methodLast4:string|null;subscriptionStatus:string|null;at:string}
+type Row = {flowId:string;submittedAt:string;attempt:number;endUnconfirmed:boolean;conflict:string|null;responseId:string;provider:string;id:string|null;state:PaymentState;amount:number;total:number|null;refundedAmount:number;methodType:string|null;methodLast4:string|null;subscriptionStatus:string|null;at:string}
 async function read<T>(path:string,data?:unknown):Promise<T> {
   const response=await fetch(path,{credentials:'same-origin',...(data===undefined ? {} : {method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)})})
   const body=await response.json() as T & {message?:string}
@@ -17,6 +19,8 @@ export function PaymentsPage() {
   const [rows,setRows]=useState<Row[]>([]),[state,setState]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false)
   const [selected,setSelected]=useState<Row>(),[amount,setAmount]=useState('10.00'),[confirmed,setConfirmed]=useState(false)
   const load=async()=>{const result=await read<{payments:Row[]}>(`/api/app/payments${state?'?state='+encodeURIComponent(state):''}`);setRows(result.payments);return result.payments}
+  const [zone,setZone]=useState<string>()
+  useEffect(()=>{void api.workspace().then(workspace=>setZone(workspace.timeZone)).catch(()=>undefined)},[])
   useEffect(()=>{void load().catch(error=>setNotice(error.message))},[state])
   const act=async(action:()=>Promise<void>)=>{setBusy(true);setNotice('');try{await action()}catch(error){setNotice(error instanceof Error?error.message:'Payment request failed.')}finally{setBusy(false)}}
   return <main className="payments-page"><header><h1>Payments</h1><p>Stripe payments and refunds. Billing management belongs to Stripe’s customer portal.</p><a className="quiet-button focus-ring" href="/app/payment-support">Check one checkout by support code</a></header>
@@ -26,7 +30,7 @@ export function PaymentsPage() {
       <a className="secondary-button focus-ring" href={`/api/app/payments?format=csv${state?'&state='+encodeURIComponent(state):''}`}>Export orders</a><button className="secondary-button focus-ring" disabled={busy} onClick={()=>void act(async()=>{await load()})}>Refresh payments</button></div>
     {notice?<p role="status">{notice}</p>:null}
     <section aria-label="Payment ledger" className="payments-list">{rows.map(row=><article className="payments-row" key={row.responseId}>
-      <div><strong>{paymentStateLabels[row.state]}</strong><p>{row.provider} · <code>{row.id??'Checkout unconfirmed'}</code></p>
+      <div><strong>{paymentStateLabels[row.state]}</strong><p>Submitted {shortDateTime(row.submittedAt,zone)} · <a href={`/app/flows/${encodeURIComponent(row.flowId)}/inbox?followUp=${encodeURIComponent(row.responseId)}`}>Open the submission</a></p><p>{row.provider} · <code>{row.id??'Checkout unconfirmed'}</code></p>
         {!row.id || row.endUnconfirmed ? <p>Check Stripe for response <code>{row.responseId}</code>, attempt {row.attempt}. {row.endUnconfirmed ? 'Ending this checkout is unconfirmed.' : ''}</p> : null}
         {row.conflict ? <p role="alert">Conflicting Stripe evidence. Keep collection on hold and reconcile this attempt. Reference <code>{row.conflict}</code></p> : null}<p>{paymentMethodLabel(row.methodType)}{row.methodLast4?` · ending ${row.methodLast4}`:''}</p>{row.subscriptionStatus?<p>Subscription: {row.subscriptionStatus}</p>:null}</div>
       <div><p>{row.total===null?'Quoted':'Charged'} {formatUsd(row.total??row.amount)}</p><p>Refunded {formatUsd(row.refundedAmount)}</p>{['paid','partially_refunded'].includes(row.state)?<button className="quiet-button focus-ring" onClick={()=>{setSelected(row);setConfirmed(false)}}>Refund payment</button>:null}</div>
@@ -36,7 +40,7 @@ export function PaymentsPage() {
       try{const refund=await read<{message:string}>(`/api/app/payments/${encodeURIComponent(selected.responseId)}/refund`,{amount:Math.round(Number(amount)*100),confirm:confirmed});setSelected(undefined);setNotice(refund.message)}
       finally{const current=await load();setConfirmed(false);setSelected(open=>open&&current.find(row=>row.responseId===open.responseId&&['paid','partially_refunded'].includes(row.state)))}
     })}}>
-      <h2>Confirm refund</h2><p>Stripe payment <code>{selected.id}</code>. Remaining {formatUsd((selected.total??selected.amount)-selected.refundedAmount)}.</p>
+      <h2>Confirm refund</h2><p>Order submitted {shortDateTime(selected.submittedAt,zone)}. Stripe payment <code>{selected.id}</code>. Remaining {formatUsd((selected.total??selected.amount)-selected.refundedAmount)}.</p>
       <label>Refund amount (USD)<input className="text-input" type="number" min="0.01" max={((selected.total??selected.amount)-selected.refundedAmount)/100} step="0.01" required value={amount} onChange={event=>{setAmount(event.target.value);setConfirmed(false)}} /></label>
       <label className="payment-choice"><input type="checkbox" required checked={confirmed} onChange={event=>setConfirmed(event.target.checked)} />I confirm a refund of {formatUsd(Math.round(Number(amount)*100))}</label>
       <div className="payments-tools"><button className="primary-button focus-ring" disabled={busy||!confirmed}>Issue refund</button><button type="button" className="secondary-button focus-ring" onClick={()=>setSelected(undefined)}>Cancel refund</button></div>

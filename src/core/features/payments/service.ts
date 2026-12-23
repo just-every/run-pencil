@@ -42,7 +42,7 @@ export class PaymentService {
     const rows=await this.repository.ledger(workspaceId,state)
     if(rows.length>1000)throw new ValidationError('This payment view exceeds 1,000 rows. Export responses or narrow the status.')
     return rows.map(row => ({
-      responseId: row.responseId, provider: 'stripe', id: row.paymentIntentId ?? row.checkoutSessionId,
+      responseId: row.responseId, flowId: row.flowId, submittedAt: row.submittedAt, provider: 'stripe', id: row.paymentIntentId ?? row.checkoutSessionId,
       state: row.state, amount: row.amount, total: row.total, refundedAmount: row.refundedAmount,
       methodType: row.methodType, methodLast4: row.methodLast4, subscriptionStatus: row.subscriptionStatus,
       at: row.stateChangedAt, attempt: row.attempt, conflict: row.conflict,

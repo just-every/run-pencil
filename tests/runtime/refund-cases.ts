@@ -20,7 +20,9 @@ export function refundCases(door: Door) {
     await stripe.setChargeRefundedModel(intent, model)
     const refunds = async () => (await stripe.state()).refunds.filter(row => row.payment_intent === intent)
     const ledger = async () => {
-      const row = (await (await door.call('/api/app/payments')).json() as { payments: Array<{ responseId: string; state: string; refundedAmount: number }> }).payments.find(row => row.responseId === responseId)!
+      const row = (await (await door.call('/api/app/payments')).json() as { payments: Array<{ responseId: string; flowId: string; submittedAt: string; state: string; refundedAmount: number }> }).payments.find(row => row.responseId === responseId)!
+      // The owner must be able to tell whose payment a refund button is about to give back.
+      expect(await env.DB.prepare('SELECT flow_id AS flowId, completed_at AS submittedAt FROM responses WHERE id=?').bind(responseId).first()).toEqual({ flowId: row.flowId, submittedAt: row.submittedAt })
       return { state: row.state, refunded: row.refundedAmount }
     }
     const refund = async (amount: number) => {

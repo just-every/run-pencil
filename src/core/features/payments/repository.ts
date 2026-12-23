@@ -57,7 +57,7 @@ export class PaymentRepository {
   }
 
   async ledger(workspaceId: string, state?: string) {
-    return (await this.db.prepare(`SELECT ${columns} FROM ${table} JOIN responses r ON r.id=p.response_id WHERE r.workspace_id=? ${state ? 'AND p.state=?' : ''} ORDER BY p.created_at DESC LIMIT 1001`).bind(...(state ? [workspaceId,state] : [workspaceId])).all<PaymentRow>()).results
+    return (await this.db.prepare(`SELECT ${columns}, r.flow_id AS flowId, r.completed_at AS submittedAt FROM ${table} JOIN responses r ON r.id=p.response_id WHERE r.workspace_id=? ${state ? 'AND p.state=?' : ''} ORDER BY p.created_at DESC LIMIT 1001`).bind(...(state ? [workspaceId,state] : [workspaceId])).all<PaymentRow & { flowId: string; submittedAt: string }>()).results
   }
 
   period(secret: string, input: Parameters<typeof readPeriod>[2]) {
