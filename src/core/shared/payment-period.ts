@@ -1,7 +1,8 @@
 /** PAY-005 recorded money for one UTC day or month. Shared by the server, its
  * signed read and the native Payments view so the export matches the ledger. */
 export type PeriodMode = 'test' | 'live'
-export type PeriodSelection = { flowId: string; revisionId: string; period: string; mode: PeriodMode }
+/** Without a revisionId the selection covers every published revision of the form. */
+export type PeriodSelection = { flowId: string; revisionId?: string; period: string; mode: PeriodMode }
 export type MovementCategory = 'capture' | 'refund' | 'refund_reversal' | 'adjustment' | 'unattributed'
 /** provider_event: the provider's own event time. recorded_at: when Pencil
  * recorded a correction. last_change: an upgraded historical row dated by the

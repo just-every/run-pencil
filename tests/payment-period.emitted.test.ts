@@ -13,7 +13,7 @@ contract(['PAY-001', 'PAY-005'], 'a scoped manager reads recorded money for a UT
   const { x, worker, db, api, door, pick, r, webhookSecret, flow } = await setup()
   try {
     const call = async (args: object, claims = {}, options = {}) => door.tool(tool, args, { token: await accessToken(door, { scope, ...claims }), ...options })
-    const signed = async (selection: Selection, claims = {}) => {
+    const signed = async (selection: Omit<Selection, 'revisionId'>, claims = {}) => {
       let answer = await call({ selection }, claims), parts = 1
       while (answer.result?.structuredContent?.status === 'partial') {
         answer = await call({ selection, continuation: answer.result.structuredContent.next }, claims)
@@ -80,6 +80,20 @@ contract(['PAY-001', 'PAY-005'], 'a scoped manager reads recorded money for a UT
     await db.prepare("DELETE FROM response_payments WHERE response_id='old_4'").run()
     expect(await both(pick('2025-01'))).toMatchObject({ captures: { count: 297 }, unattributed: { count: 1, cents: 1900 },
       refunds: { count: 1, cents: 100, orderBeforePeriod: { count: 0, cents: 0 } }, recordedNetCents: 297 * 1900 - 100 })
+
+    // Changing a form publishes another version. One read still gives the form's whole month, and a sale in any version ends its continuation.
+    const { revisionId: published, ...form } = pick('2025-01'), other = '01JG0000000000000000000000'
+    const single = await signed(pick('2025-01')), open = (await call({ selection: form })).result.structuredContent
+    expect(open).toMatchObject({ status: 'partial', selection: form })
+    await db.batch([
+      db.prepare(`INSERT INTO flow_revisions(id,flow_id,number,state,title,is_current,published_at,created_at,updated_at)
+        SELECT ?,flow_id,101,state,title,0,published_at,created_at,updated_at FROM flow_revisions WHERE id=?`).bind(other, published),
+      db.prepare("UPDATE responses SET revision_id=? WHERE id='old_10'").bind(other),
+    ])
+    expect(errorCode(await call({ selection: form, continuation: open.next }))).toBe('VALIDATION_ERROR')
+    expect(await signed(pick('2025-01'))).toMatchObject({ captures: { count: single.captures.count - 1 } })
+    expect(await signed(form)).toMatchObject({ selection: form, captures: single.captures, refunds: single.refunds, recordedNetCents: single.recordedNetCents })
+    expect(errorCode(await call({ selection: { ...form, flowId: published } }))).toBe('NOT_FOUND')
 
     // Selection and grant refusals say nothing about money.
     for (const incorrect of ['pencil.payments.read', 'pencil.orders.read', 'pencil.flows.read pencil.responses.read']) {

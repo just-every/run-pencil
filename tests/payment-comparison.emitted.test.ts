@@ -67,6 +67,10 @@ contract(['PAY-005'], 'a delegated manager compares only linked orders and loses
     expect(await read()).toEqual(wrong)
     const separate = await read({ ...args, selection: { ...selection, revisionId: other } })
     expect(separate).toMatchObject({ netCents: -400, differences: [{ recordedCents: 0, providerCents: 400 }] })
+    // The whole form is both publications together, still without the marked test and the other mode.
+    const { revisionId: _one, ...form } = selection
+    const whole = await read({ ...args, selection: form as typeof selection })
+    expect([whole.netCents, whole.differences.length]).toEqual([wrong.netCents + separate.netCents, wrong.differences.length + 1])
 
     // Two kinds of difference on one order share a label.
     x.charges = [a, charge('old_2', r.created)]

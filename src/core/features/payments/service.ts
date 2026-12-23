@@ -86,7 +86,7 @@ export class PaymentService {
     const key = await crypto.subtle.importKey('raw', encode.encode('pencil-comparison:' + this.options.secret),
       { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
     const differences = await Promise.all(report.differences.map(async ({ paymentIntentId, kind, recordedCents, providerCents }) => {
-      const subject = JSON.stringify([workspaceId, principal, flowId, revisionId, period, mode, paymentIntentId])
+      const subject = JSON.stringify([workspaceId, principal, flowId, revisionId ?? null, period, mode, paymentIntentId])
       const order = hex(await crypto.subtle.sign('HMAC', key, encode.encode(subject))).slice(0, 32)
       return { order, kind, recordedCents, providerCents }
     }))

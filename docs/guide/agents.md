@@ -15,7 +15,7 @@ The agent can list and read forms, create and duplicate drafts, edit questions a
 | Current owner with `pencil.payments.read` · `pencil.flows.payment_outcomes` | [Payment aggregates](#check-recorded-payments) by offer, provider mode and state. No individual answers or payer identities. |
 | Current owner with sensitive `pencil.orders.read` · `pencil.flows.payment_attempt` | [One incoming checkout](#check-one-payment-attempt) by exact buyer support code. No payer identity, answers or contact permission. |
 | Current owner with sensitive `pencil.orders.find` · `pencil.flows.buyer_orders` | [One buyer’s orders](#find-a-buyers-order-and-refund-it) by the exact address they gave, their support code or the message they sent through a form: items, dates, amounts and state. No other answers, address, payment method or provider reference. |
-| Current owner with sensitive `pencil.movements.read` · `pencil.flows.payment_period` | [Money Pencil recorded](#check-money-recorded-in-a-day-or-month) for one publication, mode and UTC day or month. Local totals by default. Explicitly [compare linked orders](#compare-linked-orders-with-stripe) for differences without payer details, answers or provider references. |
+| Current owner with sensitive `pencil.movements.read` · `pencil.flows.payment_period` | [Money Pencil recorded](#check-money-recorded-in-a-day-or-month) for a form or one publication of it, mode and UTC day or month. Local totals by default. Explicitly [compare linked orders](#compare-linked-orders-with-stripe) for differences without payer details, answers or provider references. |
 
 Restrict both answer grants to agents you trust with personal information. Withholding sensitive access alone leaves ordinary text available, including submitted short or long text from prefilled questions and Other write-ins. Private saves and quarantined responses stay out. Never join question pages by position, label an answer with payment status or infer a payer from inclusion, absence, text or matching totals. A form can have paths that skip payment.
 
@@ -273,7 +273,7 @@ Use this to answer “how much came in on 1 February?” or “what went back in
 const tool =
   "pencil.flows.payment_period"
 const selection = {
-  flowId, revisionId,
+  flowId,
   period: "2026-02",
   mode: "live"
 }
@@ -288,7 +288,7 @@ while (page.status === "partial") {
 }
 ```
 
-1. `period` is a whole UTC day (`YYYY-MM-DD`) or month (`YYYY-MM`). The window runs from its first instant up to, not including, the next day or month. `mode` is `live` or `test`. Use the publication's own `revisionId`; an earlier published revision of the form still works.
+1. `period` is a whole UTC day (`YYYY-MM-DD`) or month (`YYYY-MM`). The window runs from its first instant up to, not including, the next day or month. `mode` is `live` or `test`. Without `revisionId` the totals cover every published version of the form, so a form you changed and published again in the month still gives one figure. Add a `revisionId` for one version alone; an earlier published one still works.
 2. A long history arrives in parts. Pass `next` unchanged as `continuation` with the identical selection and the same delegation. Totals appear only on `complete`. A refusal means the period changed, the continuation expired after 15 minutes, or authority changed: discard everything from that read and start again without `continuation`. A late refund, an erasure, a marked test or a changed mode inside the window forces that restart.
 3. If approval is required, the person reviews the request at `/agents`. Repeat the same arguments with the returned `requestState` as the same sponsor, agent, specialist and client. A newer token works: the read repeats under the scopes and consent it was asked with. The approval keeps no money figures.
 
@@ -312,7 +312,7 @@ The local read returns no orders, payers, answers, support codes, provider or in
 
 Check the installed guide, OAuth resource metadata and fresh MCP `tools/list` at the intended origin separately from the reported installation version. Listing requires a catch-all rule for `sensitive` or `*` in the adopted signed policy. A narrowed rule alone cannot supply it. A catch-all can block execution. Listing grants no access.
 
-Use the same sensitive grant, current owner delegation and consent. Check that the installed tool lists `compare` and that company policy permits the sensitive `payment_comparison` request. Choose one published revision, the connected mode and a whole UTC day or month. Use the `tool` and `selection` above in a fresh request without a continuation.
+Use the same sensitive grant, current owner delegation and consent. Check that the installed tool lists `compare` and that company policy permits the sensitive `payment_comparison` request. Choose the form, or one published revision of it, the connected mode and a whole UTC day or month. Use the `tool` and `selection` above in a fresh request without a continuation.
 
 ```js
 const result = await call(tool, {
