@@ -2,7 +2,7 @@ import { closedFlowFor } from '../../shared/closedFlow'
 import { ulid } from 'ulid'
 import { evaluateCalculations } from '../../shared/calculations'
 import { completionRedirect } from '../../shared/completionRedirect'
-import { FlowClosedError, NotFoundError } from '../../shared/errors'
+import { FlowClosedError, NotFoundError, type ClosedFlow } from '../../shared/errors'
 import { revisionBranchSelection, revisionReviewEnabled } from '../../shared/flowPolicies'
 import { formSettings, hiddenAnswers, normalizeHidden, type ResponseContext } from '../../shared/hiddenFields'
 import { presentationOrder, presentFlow } from '../../shared/presentationOrder'
@@ -49,6 +49,14 @@ export class PaymentResponses {
     return { responseId: response.id, idempotent, disposition: response.state, completionStepId: null, redirectUrl: null, ...support(payment), payment: receipt }
   }
 
+  /** The closed page for a buyer whose ended checkout this form would not let them start again. */
+  private async closedTo(response: ResponseRow): Promise<ClosedFlow | undefined> {
+    if ((await this.responses.checkoutAdmission(response.id)).replaceable) return undefined
+    const [flow, revision] = await Promise.all([this.flows.findFlow(response.flowId), this.flows.findRevisionById(response.revisionId)])
+    if (!flow || !revision) throw new NotFoundError('This response is no longer available.')
+    return closedFlowFor(revision, flow.slug)
+  }
+
   // Another invitation session cannot take over an open or unresolved attempt.
   // Even after a verified end, replaying a submission only reports that end.
   async settle(response: ResponseRow, input: PaymentSubmission, rebind?: Rebind) {
@@ -62,10 +70,13 @@ export class PaymentResponses {
       if (rebind || (!replay && !(settled(payment) && input.replaceCheckout === payment.checkoutSessionId))) throw uncertainCheckout()
       return this.checkoutReceipt(response, input.slug, true, payment.attempt)
     }
-    if (!input.replaceCheckout || replay) return {
-      responseId: response.id, idempotent: true, disposition: response.state, completionStepId: null, redirectUrl: null,
-      ...(!rebind && replay ? support(payment) : {}),
-      payment: { state: payment.state, endedCheckout: payment.checkoutSessionId },
+    if (!input.replaceCheckout || replay) {
+      const closedFlow = await this.closedTo(response)
+      return {
+        responseId: response.id, idempotent: true, disposition: response.state, completionStepId: null, redirectUrl: null,
+        ...(!rebind && replay ? support(payment) : {}), ...(closedFlow ? { closedFlow } : {}),
+        payment: { state: payment.state, endedCheckout: payment.checkoutSessionId },
+      }
     }
     if (input.replaceCheckout !== payment.checkoutSessionId) throw uncertainCheckout()
     return this.replace(response, payment, input, rebind)
@@ -91,9 +102,8 @@ export class PaymentResponses {
     if (!replaced) {
       const current = await this.payments.forResponse(response.id)
       if (!rebind && current?.attempt === payment.attempt && settled(current)) return this.checkoutReceipt(response, input.slug, true, current.attempt)
-      const latestFlow = await this.flows.findFlow(flow.id), latestRevision = await this.flows.findRevisionById(revision.id)
-      if (!latestFlow || !['open', 'closed'].includes(latestFlow.status) || latestRevision?.admissionClosedAt || (latestRevision?.deadlineAt && Date.parse(latestRevision.deadlineAt) <= Date.now())
-        || (latestRevision?.targetCompletedResponses != null && await this.responses.countAdmittedResponses(revision.id) >= latestRevision.targetCompletedResponses)) throw new FlowClosedError(closedFlowFor(revision, flow.slug))
+      const closed = await this.closedTo(response)
+      if (closed) throw new FlowClosedError(closed)
       throw uncertainCheckout()
     }
     if (next) return this.checkoutReceipt(response, flow.slug, false, next.attempt)
@@ -114,7 +124,12 @@ export class PaymentResponses {
     const read = () => this.returnPayment(input.slug, input.token)
     const payment = await this.returnPayment(input.slug, input.token, true)
     if (payment.conflict || (!settled(payment) && !ended(payment))) {
-      return { state: 'unconfirmed' as const, canEnd: canEnd(payment), ...support(payment) }
+      // Stripe's signed event says the card was refused. The same open session can take only one payment, so the buyer may go back to it.
+      // After a success link, a newer payment may still be waiting for its event: stay with the caution.
+      // Once somebody else has the last place, nobody is sent back to pay for it.
+      const { placeGone } = await this.responses.checkoutAdmission(payment.responseId)
+      const refused = !placeGone && input.outcome === 'cancel' && payment.state === 'failed' && !payment.conflict ? await this.payments.checkout(payment, input.slug).catch(() => undefined) : undefined
+      return { state: 'unconfirmed' as const, canEnd: canEnd(payment), ...support(payment), ...(placeGone ? { placeGone } : {}), ...(refused?.checkoutUrl ? { checkoutUrl: refused.checkoutUrl } : {}) }
     }
     const response = await this.responses.findResponse(payment.responseId)
     if (!response) throw uncertainCheckout()
@@ -127,6 +142,11 @@ export class PaymentResponses {
       { choices: { ...fresh.choices, ...context.presentedOrder?.choices }, blocks: { ...fresh.blocks, ...context.presentedOrder?.blocks } }), hiddenContext: context }
     const values = answers.map(answer => ({ stepId: answer.stepId, value: runtimeAnswerValue(steps.find(step => step.stableId === answer.stepId), JSON.parse(answer.valueJson)) }))
     if (ended(payment)) {
+      const closed = await this.closedTo(response)
+      if (closed) {
+        const latest = await read()
+        if (ended(latest)) return { state: 'closed' as const, ...support(latest), payment: { state: latest.state }, closedFlow: closed }
+      }
       const sessionToken = crypto.randomUUID().replaceAll('-', '') + crypto.randomUUID().replaceAll('-', '')
       const loadTime = await issueLoadTime(this.loadTimeSecret, revision.id)
       const rotated = await this.responses.rotateSessionToken(response.id, payment.attempt,

@@ -167,7 +167,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
       <button type="button" className="secondary-button focus-ring" onClick={() => setLeft(false)}>Back to review</button>
     </article>
   </main>
-  if (closedFlow) return <PublicClosedPage config={config} flow={closedFlow} landing={landing} embedded={embedded} />
+  if (closedFlow) return <PublicClosedPage config={config} flow={closedFlow} landing={landing} embedded={embedded} endedCheckout={replaceCheckout ? { supportCode } : undefined} />
   const current = completedStepId ? flow.steps.find((step) => step.id === completedStepId && step.kind === 'completion') : screen?.steps[0]
   if (!current) return <main className="pencil-canvas respondent-shell"><p className="status-note" data-tone="error">This published flow has no visible steps.</p></main>
   const questionSteps = path.filter((step) => step.kind === 'question')
@@ -197,6 +197,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
     if (receipt.payment?.endedCheckout) {
       setPendingFinal(undefined)
       setReplaceCheckout(receipt.payment.endedCheckout)
+      if (receipt.closedFlow) { setUnconfirmedClosedFlow(undefined); setClosedFlow(receipt.closedFlow) }
       return
     }
     if (receipt.payment?.checkoutUrl) {

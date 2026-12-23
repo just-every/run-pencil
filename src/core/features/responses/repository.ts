@@ -19,6 +19,17 @@ type SessionInsert = typeof respondentSessions.$inferInsert
 export type ResponseErasureInput = { workspaceId: string; responseId: string; operatorId: string; sessionId?: string }
 export type ResponseErasure = (database: D1Database, input: ResponseErasureInput, statements: D1Sql[]) => Promise<D1Result<unknown>[]>
 
+const targetReached = `r.state != 'quarantined' AND v.target_completed_responses IS NOT NULL
+  AND (SELECT COUNT(*) FROM responses held WHERE held.revision_id = v.id AND ${admittedResponseSql('held')}) >= v.target_completed_responses`
+/** Whether a retained unpaid response r of revision v and flow f could be submitted again now. */
+function replacementAdmissionSql(now: string) {
+  const collectorOpen = collectorAdmissionSql('held_collector.collector_id', 'r.flow_id', now)
+  return { sql: `(f.status IN ('open', 'closed') AND v.admission_closed_at IS NULL AND (v.deadline_at IS NULL OR v.deadline_at > ?)
+    AND NOT (${targetReached})
+    AND NOT EXISTS (SELECT 1 FROM response_collector held_collector WHERE held_collector.response_id = r.id AND NOT ${collectorOpen.sql}))`,
+    params: [now, ...collectorOpen.params] }
+}
+
 function changes(result: D1Result<unknown> | undefined) {
   return result?.meta.changes ?? 0
 }
@@ -208,6 +219,16 @@ export class ResponseRepository {
         AND ${noConflict('p.response_id')} AND NOT ${unresolvedEvent('p.response_id')}) RETURNING id`).bind(sessionTokenHash, responseId, attempt).first()
   }
 
+  /** PAY-001: what a buyer may still do. A new checkout needs a form that would accept this response again. An open
+   * checkout started in time stays payable, unless its publication's last place went to somebody else. */
+  async checkoutAdmission(responseId: string) {
+    const admission = replacementAdmissionSql(new Date().toISOString())
+    const row = await this.binding.prepare(`SELECT ${admission.sql} AS replaceable, (coalesce(v.admission_close_reason, '') = 'target' OR (${targetReached})) AS placeGone
+      FROM responses r JOIN flow_revisions v ON v.id = r.revision_id JOIN flows f ON f.id = r.flow_id WHERE r.id = ?`)
+      .bind(...admission.params, responseId).first<{ replaceable: number; placeGone: number }>()
+    return { replaceable: !!row?.replaceable, placeGone: !!row?.placeGone }
+  }
+
   /** PAY-001: a cancelled or expired attempt is replaced under RESP-012's key, so one session (or invitation) keeps one
    * response. Final admission is rechecked as for a first submission, and only an unpaid end can be replaced. With no
    * payment step on the new path the response completes as an ordinary one. */
@@ -223,7 +244,7 @@ export class ResponseRepository {
     now: string
   }) {
     const auditId = crypto.randomUUID(), replaced = 'EXISTS (SELECT 1 FROM audit_entries WHERE id = ?)', id = input.response.id
-    const collectorOpen = collectorAdmissionSql('held_collector.collector_id', 'r.flow_id', input.now)
+    const admission = replacementAdmissionSql(input.now)
     const statements: D1PreparedStatement[] = [
       this.binding.prepare(`INSERT INTO audit_entries (id, workspace_id, kind, actor_operator_id, subject_type, subject_id, details_json, created_at)
         SELECT ?, r.workspace_id, 'response.payment-replaced', NULL, 'response', r.id, json_object('attempt', ?), ?
@@ -232,14 +253,12 @@ export class ResponseRepository {
           AND EXISTS (SELECT 1 FROM response_payments p JOIN checkout_attempts a ON a.response_id=p.response_id AND a.attempt=p.attempt
             WHERE p.response_id=r.id AND p.attempt=? AND p.checkout_session_id=? AND a.session_id=p.checkout_session_id
             AND p.state IN ('cancelled','expired') AND a.ended_at IS NOT NULL AND p.payment_intent_id IS NULL)
-          AND f.status IN ('open', 'closed') AND v.admission_closed_at IS NULL AND (v.deadline_at IS NULL OR v.deadline_at > ?)
-          AND (r.state = 'quarantined' OR v.target_completed_responses IS NULL OR (SELECT COUNT(*) FROM responses held WHERE held.revision_id = v.id AND ${admittedResponseSql('held')}) < v.target_completed_responses)
-          AND NOT EXISTS (SELECT 1 FROM response_collector held_collector WHERE held_collector.response_id = r.id AND NOT ${collectorOpen.sql})
+          AND ${admission.sql}
           ${input.rebind ? `AND EXISTS (SELECT 1 FROM respondent_sessions s JOIN session_collector sc ON sc.session_id=s.id
             JOIN invitation_launch_collector lc ON lc.collector_id=sc.collector_id JOIN invitation_participants i ON i.launch_id=lc.launch_id
             WHERE s.id=? AND s.revision_id=r.revision_id AND s.session_token_hash=? AND s.completed_at IS NULL AND s.expires_at>?
               AND i.id=r.participant_id AND i.token=? AND i.response_status!='completed')` : ''}`)
-        .bind(auditId, input.attempt + 1, input.now, id, input.response.sessionTokenHash, input.attempt, input.session, input.now, ...collectorOpen.params, ...(input.rebind ? [input.rebind.sessionId, input.rebind.sessionTokenHash, input.now, input.rebind.invitationToken] : [])),
+        .bind(auditId, input.attempt + 1, input.now, id, input.response.sessionTokenHash, input.attempt, input.session, ...admission.params, ...(input.rebind ? [input.rebind.sessionId, input.rebind.sessionTokenHash, input.now, input.rebind.invitationToken] : [])),
       input.payment
         ? this.binding.prepare(`UPDATE response_payments SET step_id = ?, completion_step_id = ?, livemode = ?, state = 'pending', attempt = ?, amount = ?, lines_json = ?, checkout_settings_json = ?, checkout_session_id = NULL, checkout_url = NULL,
             checkout_expires_at = NULL, payment_intent_id = NULL, provider_amount = NULL, return_token_hash = ?, state_changed_at = ?, updated_at = ? WHERE response_id = ? AND ${replaced}`)

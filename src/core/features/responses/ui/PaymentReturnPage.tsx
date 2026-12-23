@@ -4,6 +4,7 @@ import type { PublicSeedConfig } from '../../../shared/config'
 import { useRespondentFocus } from '../../../shared/ui/useRespondentFocus'
 import { BrandIdentity, brandStyle } from '../../brand'
 import { CheckoutStatus } from './CheckoutStatus'
+import { PublicClosedPage } from './PublicClosedPage'
 import { RespondentFlowPage } from './RespondentFlowPage'
 
 export function PaymentReturnPage({ config, slug, token, outcome }: { config: PublicSeedConfig; slug: string; token: string; outcome: 'success' | 'cancel' }) {
@@ -22,7 +23,8 @@ export function PaymentReturnPage({ config, slug, token, outcome }: { config: Pu
   }, [slug, token, outcome, attempt])
   useRespondentFocus(view?.state ?? error, Boolean(error), 'payment-return-title')
   if (view?.state === 'unconfirmed') return <CheckoutStatus config={config} slug={slug} token={token}
-    kind="return" supportCode={view.supportCode} canEnd={view.canEnd} refresh={() => { setView(undefined); setAttempt(value => value + 1) }} />
+    kind="return" supportCode={view.supportCode} canEnd={view.canEnd} left={outcome === 'cancel'} placeGone={view.placeGone} checkoutUrl={view.checkoutUrl} refresh={() => { setView(undefined); setAttempt(value => value + 1) }} />
+  if (view?.state === 'closed') return <PublicClosedPage config={config} flow={view.closedFlow} endedCheckout={{ supportCode: view.supportCode }} />
   if (view?.state === 'open') return <RespondentFlowPage key={view.sessionToken} config={config} slug={slug} initialFlow={view.flow} resume={view} payment={{ ...view.payment, supportCode: view.supportCode, notice: view.payment.state === 'expired' ? 'This checkout expired unpaid. Your answers are saved. Review them before starting a new checkout.' : 'This checkout ended unpaid. Your answers are saved. Review them before starting a new checkout.' }} />
   if (view?.state === 'completed') return <RespondentFlowPage config={config} slug={slug} initialFlow={{ ...view.flow, completedStepId: view.completionStepId }} restoredAnswers={view.answers} payment={{ ...view.payment, supportCode: view.supportCode }} />
   return <main className="pencil-canvas respondent-shell brand-surface" style={brandStyle(config)}><article className="respondent-card respondent-note-sheet"><BrandIdentity config={config} />
