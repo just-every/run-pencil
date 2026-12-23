@@ -87,6 +87,15 @@ Pick the type that matches how people should answer. The types are:
 | **Number** | A number. | **Minimum**, **Maximum**, **Decimal places**. |
 | **Date** | A calendar date, with no time zone. | **Earliest date**, **Latest date**. |
 | **Consent** | A tick box next to a statement you write. | **Consent statement** |
+| **CSAT**, **Emoji rating** | A step from 1 to 5. | None. |
+| **CES** | A step from 1 to 7. | None. |
+| **Thumbs rating** | Thumbs up or thumbs down. | None. |
+| **Full name** | A given name and a family name, in two fields. | None. |
+| **Phone** | A US number with its area code, or a number from elsewhere that begins with + and the country code. A local number without the area code is refused. | None. |
+| **Postal address** | Street, city, state, postal code and country, each in its own field. | None. |
+| **URL** | A web address that begins with `http://` or `https://`. | None. |
+| **USD amount** | An amount of money in US dollars. It charges nobody. | None. |
+| **Matrix grid** | One or more choices for each row of a table. | The rows, the shared scale. |
 
 Nobody starts with an answer picked. A **No**, a **0** or a rating only counts once the person has chosen it. A required **Consent** question can only be answered by accepting.
 

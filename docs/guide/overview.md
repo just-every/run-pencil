@@ -4,7 +4,7 @@ Pencil is a self-hosted form builder for one business. You build short forms tha
 
 ## What you get
 
-- **Short, adaptive forms.** A form is an optional welcome screen, a handful of questions, and a named completion screen. There are 13 question types, from short text and email to ratings, NPS, dates and consent. See [Build a form](build-a-form.md).
+- **Short, adaptive forms.** A form is an optional welcome screen, a handful of questions, and a named completion screen. There are 23 question types, from short text and email to names, phone numbers, ratings, NPS, dates and consent. See [Build a form](build-a-form.md).
 - **Answer paths.** Send people to different questions depending on what they said, and check the whole route in a preview before anyone sees it. See [Answer paths](branching.md).
 - **Numbered revisions.** Publishing makes an immutable revision. You can keep editing a new draft while the live form stays exactly as it was. See [Publish and share](publish-and-share.md).
 - **A public link, a script or an iframe.** Put the form on its own page or inside your website. See [Publish and share](publish-and-share.md).
@@ -18,7 +18,7 @@ Pencil is a self-hosted form builder for one business. You build short forms tha
 - **Your own branding.** Your business name, supporting line, accent colour and logo on your public forms.
 - **A way in from another form builder.** Import a Typeform form and its responses, or start with a Google Forms response CSV and an optional form-definition JSON, into an editable draft. See [Moving in](moving-in.md).
 - **Backup and restore.** Export product data, excluding credentials, sessions and private settings, and restore into an empty database. `rer export`/`rer import` are local; hosted D1 recovery uses a separate script, requires all writers stopped and an independently provisioned migration-only target. See [Backup and restore](backup.md).
-- **Paid forms.** Not in release 0.7.0. The current, unreleased source adds one-time USD Stripe Checkout payments, including calculated amounts, through a restricted key only the owner connects; Connect OAuth is not built and PAY-001 is partial. Proved only against a loopback Stripe stand-in in CI; the real Stripe test-mode run was local and is not committed; no live charge, tax or legal acceptance is claimed. Subscriptions, invoicing and other providers are not built.
+- **Paid forms.** Take a payment in US dollars through Stripe Checkout: a fixed price, a price per choice, a calculated amount, a monthly or yearly subscription, or a donation. Only the owner connects Stripe, with a restricted key; Connect OAuth, invoicing and other providers are not built. Payments are proved in the project’s checks against a local Stripe stand-in; no live charge, tax or legal acceptance is claimed. See [Take a payment](build-a-form.md#take-a-payment).
 
 ## Who it is for
 
@@ -48,4 +48,4 @@ The dashboard line **Ask → Signal → Act** describes the whole loop: build a 
 
 ## About this release
 
-The source in this repository is version 0.7.0. Nothing in these pages claims a live service, a measured hosting capacity, or proof that email reaches an inbox. Those depend on your own deployment and your own mail provider. The [changelog on GitHub](../../CHANGELOG.md) lists what each version changed, and the product requirements are in [CONTRACT.md](../../CONTRACT.md). Pencil is MIT licensed, and the licence is in [LICENSE](../../LICENSE).
+The number of the version you are reading about is at the top of the changelog. Nothing in these pages claims a live service, a measured hosting capacity, or proof that email reaches an inbox. Those depend on your own deployment and your own mail provider. The [changelog on GitHub](../../CHANGELOG.md) lists what each version changed, and the product requirements are in [CONTRACT.md](../../CONTRACT.md). Pencil is MIT licensed, and the licence is in [LICENSE](../../LICENSE).
