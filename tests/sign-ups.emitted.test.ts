@@ -28,18 +28,19 @@ contract(['LEDG-001', 'PAY-001'], 'one read gives an agent each person who signe
     for (const step of [
       { kind: 'question', questionType: 'full_name', prompt: 'Your name', required: true },
       { kind: 'question', questionType: 'email', prompt: 'Your email', required: true },
-      { kind: 'question', questionType: 'single_choice', prompt: 'Which day?', required: true, choices: [{ label: '4 March', value: 'a' }, { label: '10 March', value: 'b' }] },
+      { kind: 'question', questionType: 'single_choice', prompt: 'Which day?', required: true, choices: [{ label: '4 March', value: 'a' }, { label: '10 March', value: 'b' }, { label: 'Another day', value: 'other' }] },
       { kind: 'question', questionType: 'consent', prompt: 'News', required: false, questionSettings: { statement: 'Email me about later courses.' } },
       { kind: 'question', questionType: 'consent', prompt: 'May we write?', required: false, questionSettings: { purpose: 'feedback_follow_up', statement: 'Please email me about this.' } },
       { kind: 'completion', questionType: null, prompt: 'Thank you' },
     ]) await api(`/api/app/flows/${openDay}/draft/steps`, { step, expectedVersion: (await draft()).flow.draftVersion })
     const { steps, choices, flow } = await draft()
-    await api(`/api/app/flows/${openDay}/publish`, { expectedVersion: flow.draftVersion })
+    await api(`/api/app/flows/${openDay}/draft`, { expectedVersion: flow.draftVersion, stepId: steps[2].id, prompt: 'Which day?', required: true, questionSettings: { otherChoiceId: choices[2].id } }, 'PUT')
+    await api(`/api/app/flows/${openDay}/publish`, { expectedVersion: (await draft()).flow.draftVersion })
     const base = '/api/public/flows/' + slug
     const submit = async (given: string, address: string, may: boolean, wait = 5100) => {
       const session = await api(base + '/sessions', { source: 'direct', deviceClass: 'desktop' })
       await new Promise(resolve => setTimeout(resolve, wait))
-      const answers = [{ given, family: 'Reed' }, address, choices[1].id, true, may]
+      const answers = [{ given, family: 'Reed' }, address, may ? choices[1].id : { choiceIds: [choices[2].id], otherText: '4 March' }, true, may]
       return (await api(base + '/responses', { ...session, idempotencyKey: randomUUID(), answers: answers.map((answer, i) => ({ stepId: steps[i].id, value: answer })) })).responseId as string
     }
     const [[paid, unpaid], mia, jo, quick] = await Promise.all([
@@ -62,6 +63,8 @@ contract(['LEDG-001', 'PAY-001'], 'one read gives an agent each person who signe
     expect(value(person(mia), 'full_name')!.value).toBe('Mia Reed')
     expect(value(person(mia), 'email')).toMatchObject({ value: 'mia@guest.example', withheld: null })
     expect(value(person(mia), 'single_choice')!.labels).toEqual(['10 March'])
+    // What Jo wrote reads like a day the company offers. It stays Jo's own words.
+    expect(value(person(jo), 'single_choice')).toMatchObject({ labels: ['Another day'], otherText: '4 March' })
     expect(value(person(mia), 'consent')).toMatchObject({ value: true, labels: ['Email me about later courses.'] })
     expect(person(mia).payment).toBeNull()
     expect(value(person(jo), 'email')).toMatchObject({ value: null, withheld: 'not-granted' })
