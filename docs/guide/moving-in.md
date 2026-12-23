@@ -19,6 +19,8 @@ The old form keeps collecting until you change its links, so move in this order:
 3. Wait until nobody is part way through an old form. Then close it there, download a fresh export and import it with the same definition. From Typeform and Jotform, Pencil adds only the answers that are not here yet. From Google Forms and SurveyMonkey, first [remove the rows you already brought in](#what-you-get).
 4. Import one last export. When its review says **0 new**, or for Google Forms and SurveyMonkey no row is later than the last one here, nobody you still expect is part way through, and you have your uploaded files, you can switch the old product off. An unfinished answer stays in the old product and is lost with it.
 
+**People who asked for no more mail.** A form import does not bring over who unsubscribed. Export that list from the old product and [import it into Audience](invitations.md#bring-a-stop-list) before your first invitation.
+
 **The address people see.** An imported form starts with a long address, `/f/imported-…`. Before you share it, open the form, choose a thank-you screen, then **Form address**, and give it a short one. Links to the earlier address keep working.
 
 **Values in your links.** Typeform links can carry values after `#`, such as `#utm_source=website`. Pencil reads them only after `?`. Write `?utm_source=website` in the new link, or the source is lost.

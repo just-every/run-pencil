@@ -16,9 +16,15 @@ Read these limits first:
 2. Enter **Contact name** and **Contact email**, and add any custom fields.
 3. Choose **Save contact**. Saving sends no mail. Use **Edit** beside a saved contact to change details. Email comparisons ignore case; an existing address is refused without changing either contact.
 
-Search contacts by name or email across the whole audience, and use the previous/next controls to page through results. The screen labels the number on the loaded page, not an invented total. For CSV, choose a **Contact CSV file** or paste into **Uploaded CSV**. The header maps `name` and `email`, and an optional `time_zone` column takes an IANA time zone name such as `America/New_York` (leave a cell empty for none); other columns become custom fields. Choose **Preview contact import**, review each numbered row, then **Import reviewed contacts**. The final report distinguishes added, matching, updated, invalid and over-limit rows. Case variants and repeats within the file match instead of creating duplicates. Matches are skipped unless you explicitly select **Update matching contacts' name and fields**. The report never echoes saved values: the CSV visible above it is only what you uploaded. Files are parsed for the request and not retained.
+Search contacts by name or email across the whole audience, and use the previous/next controls to page through results. The screen labels the number on the loaded page, not an invented total. For CSV, choose a **Contact CSV file** or paste into **Uploaded CSV**. The header maps `name` and `email`, and an optional `time_zone` column takes an IANA time zone name such as `America/New_York` (leave a cell empty for none); an `opted_out` or `unsubscribed` column [keeps people off your mail](#bring-a-stop-list); other columns become custom fields. Choose **Preview contact import**, review each numbered row, then **Import reviewed contacts**. The final report distinguishes added, matching, updated, invalid and over-limit rows. Case variants and repeats within the file match instead of creating duplicates. Matches are skipped unless you explicitly select **Update matching contacts' name and fields**. The report never echoes saved values: the CSV visible above it is only what you uploaded. Files are parsed for the request and not retained.
 
 Save a segment in Audience with a name and one or more rules. All rules must match. Name, email domain, and custom-field rules support **is**, **contains**, and **is set**. Consent rules support **is** with **Eligible** or **Opted out**. Email domain means a domain, never a person's exact email. Each segment shows its current contact count; editing contacts changes that count.
+
+### Bring a stop list
+
+Import the people who asked your old tool for no more mail before you invite anyone. Give the CSV the columns `name`, `email` and `opted_out` (or `unsubscribed`). Empty, `no`, `false` and `0` mean the person may get mail. Anything else, such as `yes` or a date, records an opt-out, also for a contact you already have. The name may be empty in those rows. The preview marks them **opted out** before you import. An import never takes an opt-out back.
+
+Pencil keeps every other column as a custom field that stops no mail. If your old tool has a column such as `status` or `subscribed`, make an `opted_out` column from it first.
 
 ## Send invitations
 
