@@ -1129,7 +1129,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "43982c3c752f2d4aa7794772dddb7e3000211affb599368c347180364a2374da",
+      "sha256": "9e98dd1eb3fd084740aff6e85f3db61600d46f8b3094e56fc092ac35ffdd9cd9",
       "executable": false
     },
     "migrations/core/0000_seeded_flowly_data_spine.sql": {
@@ -1517,7 +1517,7 @@
       "executable": false
     },
     "migrations/core/0094_business_open_and_import_switch.sql": {
-      "sha256": "f2ff2e8485fefe5e25b28c0f934e237aeadfa4f90c1ae014188d06e2e547b1a1",
+      "sha256": "09eb0daa8c19598b1192945eba742486a7fda108505a8edf8d1781efe9e3410b",
       "executable": false
     },
     "migrations/released-rewrites.json": {

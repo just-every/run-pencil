@@ -1,5 +1,6 @@
 -- The owner's signed Open and the owner's switch for imports. Base's 0050 and 0053, applied once.
 -- Two tables, two indexes and two triggers. No existing row or column changes, and an earlier Pencil ignores them.
+-- Unlike Base's, agent_door_standing_approvals keeps its row number: Pencil's backup reads and restores each table by it.
 -- Installation-local, short-lived authorizations, never owner sign-in links.
 -- Older erasure plans reject new FK dependents even when empty. Check the
 -- owner in the redemption transaction and forget grants on owner deletion.
@@ -27,7 +28,7 @@ CREATE TABLE IF NOT EXISTS agent_door_standing_approvals (
   granted_by_approval TEXT NOT NULL,
   revoked_at TEXT,
   revoked_by TEXT
-) WITHOUT ROWID;
+);
 CREATE UNIQUE INDEX IF NOT EXISTS agent_door_standing_active
   ON agent_door_standing_approvals(business, installation, surface) WHERE revoked_at IS NULL;
 CREATE TRIGGER IF NOT EXISTS agent_door_standing_revoke_only
