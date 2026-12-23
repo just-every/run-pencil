@@ -34,8 +34,11 @@ contract(['RESP-020', 'LANG-002'], 'an agent writes the form’s messages, and t
     const pending = await door.tool('pencil.flows.publish', { ...guard(saved.draftVersion), targetCompletedResponses: 1, idempotency_key: randomUUID() })
     const { approvals } = await door.personJson('/agents/api/approvals')
     expect(JSON.stringify(approvals)).toContain('Emails each respondent: “Your place” to the address given in “Your email”, with a copy of answers')
+    // They read the words themselves, not only that there are some.
+    expect(approvals[0].summary.items).toEqual(expect.arrayContaining(['The email says: “We have your answers.”',
+      'Once it is full the page says: “This course is full.”', 'Once it is closed the page says: “See you next summer.”']))
     expect((await door.decideApproval(pending)).body.approval.state).toBe('executed')
-    const session = await api('/api/public/flows/places/sessions', { source: 'direct', deviceClass: 'desktop' })
+    const session =await api('/api/public/flows/places/sessions', { source: 'direct', deviceClass: 'desktop' })
     await new Promise(resolve => setTimeout(resolve, manifest.limits.abuse.minimumSecondsFromFormLoadToSubmit * 1000))
     await api('/api/public/flows/places/responses', { sessionId: session.sessionId, sessionToken: session.sessionToken,
       loadTime: session.loadTime, idempotencyKey: randomUUID(), answers: [{ stepId: step.id, value: 'maya@example.test' }] })
@@ -61,6 +64,15 @@ contract(['RESP-020', 'LANG-002'], 'an agent writes the form’s messages, and t
     expect(JSON.stringify(sent)).not.toContain('X-Pencil')
     const read = await door.tool('pencil.flows.answer_mail', { flowId })
     expect(read.result.structuredContent.confirmations).toEqual({ accepted: 1, waiting: 0, failed: 0, unknown: 0, cancelled: 0 })
+
+    // A closing time that has passed keeps the form shut. The approver reads that, and what the page will say.
+    const seasonOver = await call('set_messages', { ...guard((await api(path + '/draft')).flow.draftVersion), text: { closedMessage: 'The season is over.' } })
+    const shut = await door.tool('pencil.flows.publish', { ...guard(seasonOver.draftVersion), deadlineAt: '2020-01-01T00:00:00Z', idempotency_key: randomUUID() })
+    const waiting = (await door.personJson('/agents/api/approvals')).approvals.find((item: { state: string }) => item.state === 'pending')
+    expect(waiting.summary.items).toEqual(['Publish a form revision', expect.stringContaining('Closes on '),
+      'Stays shut: the closing time has already passed, so nobody new can start. Whoever has an earlier version open may still finish it. The form is open now, and this closes it.', '/f/places will say: “The season is over.”'])
+    expect((await door.decideApproval(shut)).body.approval.state).toBe('executed')
+    expect((await (await door.request('/api/public/flows/places', {})).json()).closedFlow.message).toBe('The season is over.')
 
     // Noor asked for no more email, so she hears nothing. The owner and the agent see that it was her, and why.
     await api('/api/app/distribution/contacts/import', { csv: 'name,email,unsubscribed\n,noor@example.test,yes', commit: true })

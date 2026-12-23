@@ -3,7 +3,7 @@ import { ToolRefusal } from './refusal'
 import type { JsonSchema, JsonSchemaObject } from '../base/agent-door/types.ts'
 import type { PencilServices } from '../core/app/services'
 import { formSettings } from '../core/shared/hiddenFields'
-import { respondentTextDefaults, respondentTextLimits, type RespondentText, type RespondentTextKey } from '../core/shared/respondentText'
+import { respondentString, respondentTextDefaults, respondentTextLimits, type RespondentText, type RespondentTextKey } from '../core/shared/respondentText'
 import type { ConfirmationSettings } from '../core/shared/confirmationSettings'
 
 type Builder = PencilServices['flows']
@@ -42,6 +42,22 @@ export function describeConfirmation(draft: Pick<Draft, 'steps' | 'formSettings'
   if (!settings?.enabled) return []
   const question = draft.steps.find(step => step.id === settings.emailStepId)
   return [`${confirmationLine}“${settings.subject}” to ${question ? `the address given in “${question.prompt}”` : 'the invited person'}${settings.includeAnswers ? ', with a copy of answers' : ''}`, ...(problem ? [`The confirmation will not arrive: ${problem}`] : [])]
+}
+
+const quoted = (says: string, words: string) => ({ says, line: `${says}“${words}”` })
+/** The form's own words, so that nobody approves an email or a page they have not read. Each line starts with `says`. */
+export function wordsToApprove(draft: Pick<Draft, 'formSettings'>) {
+  const { confirmation, text } = draft.formSettings ?? {}
+  return [...(confirmation?.enabled ? [quoted('The email says: ', confirmation.body)] : []),
+    ...(text?.limitMessage?.trim() ? [quoted('Once it is full the page says: ', text.limitMessage.trim())] : []),
+    ...(text?.closedMessage?.trim() ? [quoted('Once it is closed the page says: ', text.closedMessage.trim())] : [])]
+}
+
+export const staysShut = 'Stays shut: '
+/** A publication whose closing time has passed lets nobody new in. It only changes what the closed page says. */
+export function describeShut(draft: Pick<Draft, 'flow' | 'formSettings'>) {
+  return [`${staysShut}the closing time has already passed, so nobody new can start. Whoever has an earlier version open may still finish it.${draft.flow.status === 'open' ? ' The form is open now, and this closes it.' : ''}`,
+    `/f/${draft.flow.slug} will say: “${respondentString(draft.formSettings?.text, 'closedMessage')}”`]
 }
 
 export function proposedMessages(args: Record<string, unknown>) {

@@ -9,7 +9,7 @@ import { contextRead, readContext } from './response-context'
 import type { ContextQuery } from '../core/features/reporting/response-context'
 import { importTools } from './import-tools'
 import { answerMail, answerMailChoice, answerMailRead, answerMailWrite, describeAnswerMail } from './answer-mail'
-import { confirmationLine, describeConfirmation, proposedMessages, respondentMessagesWrite, setRespondentMessages } from './respondent-messages'
+import { confirmationLine, describeConfirmation, describeShut, proposedMessages, respondentMessagesWrite, setRespondentMessages, staysShut, wordsToApprove } from './respondent-messages'
 import type { NotificationMode } from '../core/features/notifications/repository'
 import { orderTools } from './order-tools'
 import { signUpTools } from './sign-up-tools'
@@ -422,8 +422,9 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
         return published()
       },
       details: async (args, ctx) => {
-        if (await heldWithout(opensAt, ctx)) return []
         const current = await draft(services, resolve, ctx.person.id, String(args.flowId)), { flow, steps } = current
+        if (args.deadlineAt && Date.parse(String(args.deadlineAt)) <= Date.now() && !await heldWithout(staysShut, ctx)) return describeShut(current)
+        if (await heldWithout(opensAt, ctx)) return []
         const charge = paymentSettings(steps.find(item => item.kind === 'payment') ?? { kind: 'question', questionSettings: null })
         const { minimum, maximum } = charge ?? {}
         const questions = steps.filter(item => item.kind === 'question')
@@ -434,13 +435,15 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
         // Without the number taken: another sale while this waits must not undo the request.
         const counting = ending || (flow.currentLimits && args.targetCompletedResponses)
           ? [`${countLine}Earlier responses are not part of the new count.${ending ? ` What ends now: ${ending}.` : ''}`] : []
+        const words: string[] = []
+        for (const { says, line } of wordsToApprove(current)) if (!await heldWithout(says, ctx)) words.push(line)
         return [`${opensAt}/f/${flow.slug}`, ...(counting.length && await heldWithout(countLine, ctx) ? [] : counting), ...(await heldWithout(mailLine, ctx) ? [] : [`${mailLine}${describeAnswerMail(person.email, await publicationMail(person, flow, args))}`]),
           ...questions.slice(0, 20).map(item => `Asks: ${item.prompt}`),
           ...(questions.length > 20 ? [`Asks ${questions.length - 20} more questions`] : []),
           ...(charge ? [`Takes payment through Stripe: ${priceWords(minimum!, maximum!)}. Buyers are refused while Stripe is not connected in Settings, Payments.`,
             ...(changed && !await heldWithout(priceLine, ctx) ? [`${priceLine}${priceWords(now.minimumCents, now.maximumCents)}. People who have already paid keep that price.`] : []),
             ...(await heldWithout(unpaidLine, ctx) ? [] : [`${unpaidLine}Find them on the Payments page.`])] : []),
-          ...(await heldWithout(confirmationLine, ctx) ? [] : describeConfirmation(current, services.notifications.respondentProblem))]
+          ...(await heldWithout(confirmationLine, ctx) ? [] : describeConfirmation(current, services.notifications.respondentProblem)), ...words]
       },
       run: async (args, flows, person, ctx) => {
         const { flow } = await draft(services, resolve, person.id, String(args.flowId))
