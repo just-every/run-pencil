@@ -515,10 +515,10 @@ export class ResponseRepository {
   }
 
   /** Places taken on earlier publications after this one opened, by people who already had the form open, paid later or hold an invitation to it.
-   * A place is taken when the answer is released and, on a payment form, paid. */
+   * A place is taken when the answer is released and, on a payment form, paid. A refund, or one that failed, does not take it again. */
   async countFinishedOnEarlier(workspaceId: string, flowId: string, revisionId: string) {
     const row = await this.binding.prepare(`SELECT COUNT(*) AS total FROM responses admitted WHERE admitted.workspace_id = ? AND admitted.flow_id = ? AND admitted.revision_id <> ? AND admitted.source <> 'imported'
-      AND max(admitted.completed_at, COALESCE(admitted.released_at, ''), COALESCE((SELECT CASE WHEN p.refunded_amount > 0 THEN (SELECT min(m.occurred_at) FROM payment_movements m WHERE m.response_id = p.response_id AND m.amount > 0) ELSE p.state_changed_at END FROM response_payments p WHERE p.response_id = admitted.id), '')) >= (SELECT published_at FROM flow_revisions WHERE id = ?)
+      AND max(admitted.completed_at, COALESCE(admitted.released_at, ''), COALESCE((SELECT CASE WHEN EXISTS (SELECT 1 FROM payment_movements m WHERE m.response_id = p.response_id AND m.amount < 0) THEN (SELECT min(m.occurred_at) FROM payment_movements m WHERE m.response_id = p.response_id AND m.amount > 0) ELSE p.state_changed_at END FROM response_payments p WHERE p.response_id = admitted.id), '')) >= (SELECT published_at FROM flow_revisions WHERE id = ?)
       AND ${admittedResponseSql('admitted')}`).bind(workspaceId, flowId, revisionId, revisionId).first<{ total: number }>()
     return row?.total ?? 0
   }
