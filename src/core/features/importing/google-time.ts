@@ -9,6 +9,7 @@ const offsetOf = (label: string) => {
   if (+(hours ?? 0) > 14 || +(minutes ?? 0) > 59) throw new Error('Invalid GMT offset after the clock time.')
   return (sign === '-' ? -1 : 1) * (+(hours ?? 0) * 60 + +(minutes ?? 0)) * 60_000
 }
+const gmt = (offset: number) => { const minutes = Math.abs(offset) / 60_000; return `GMT${offset < 0 ? '-' : '+'}${Math.floor(minutes / 60)}${minutes % 60 ? `:${String(minutes % 60).padStart(2, '0')}` : ''}` }
 export function googleTime(csv: string, columns: ColumnMapping[], settings: GoogleSettings, review: GoogleReview) {
   const evidence = new Set<Order>()
   for (const row of csvRows(csv)) {
@@ -38,7 +39,8 @@ export function googleTime(csv: string, columns: ColumnMapping[], settings: Goog
       offsets.set(date, [...values])
     }
     const matches = offsets.get(date)!.map(offset => local - offset).filter(instant => wall(localParts(instant)) === local)
-    if (matches.length !== 1) throw new Error(matches.length ? 'Ambiguous local time during a time-zone overlap; correct the source timestamp.' : 'Nonexistent local time during a time-zone transition; correct the source timestamp.')
+    if (matches.length > 1) throw new Error(`This time came twice, because the clocks went back. Write its offset after it in the file: ${matches.sort((a, b) => a - b).map(instant => gmt(local - instant)).join(' for the first, ')} for the second.`)
+    if (!matches.length) throw new Error('This time never came, because the clocks went forward. Check the Sheet time zone, or write the time’s own offset after it in the file, such as GMT-5.')
     return matches[0]
   }
   return (value: string, submitted = false): string => {
