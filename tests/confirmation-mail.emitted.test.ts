@@ -54,7 +54,7 @@ contract(['RESP-020', 'LANG-002'], 'an agent writes the form’s messages, and t
     expect(flow.currentLimits).toEqual(limits)
     const again = await door.tool('pencil.flows.publish', { ...guard(flow.draftVersion), targetCompletedResponses: 5, idempotency_key: randomUUID() })
     expect(JSON.stringify(await door.personJson('/agents/api/approvals')))
-      .toContain('Counts from 0. Earlier responses do not count toward a completion target. Current limits that end: completion target 1.')
+      .toContain('Counts from 0. Earlier responses are not part of the new count. What ends now: Closes after 1 completed response.')
     const decided = (await door.decideApproval(again)).body.approval
     expect(decided).toMatchObject({ state: 'executed' })
     expect((await door.tool('pencil.flows.read', { flowId })).result.structuredContent.flow.currentLimits).toEqual({ ...limits, targetCompletedResponses: 5, counted: 0 })

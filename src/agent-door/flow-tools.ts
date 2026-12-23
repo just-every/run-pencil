@@ -133,7 +133,7 @@ const rule = object({ id, sourceStepId: id,
   position: { type: 'integer', minimum: 0 },
 }, ['sourceStepId', 'predicateKind', 'expectedValue', 'destinationStepId', 'position'])
 const resultObject: JsonSchema = { type: 'object', additionalProperties: true }
-const flowRecord: JsonSchema = { type: 'object', properties: { id, title: text(200), slug: text(120), draftVersion: version, currentPublishedRevisionId: nullable(id), currentLimits: { ...nullable(object({ targetCompletedResponses: nullable(position), deadlineAt: nullable(instant), counted: count })), description: 'Limits of the current publication. counted is the places taken on it: released responses, on a payment form only paid ones, without marked tests. Publishing again ends both limits and counts from 0.' }, hasUnpublishedChanges: { type: 'boolean' }, publicUrl: { type: ['string', 'null'], description: 'The address people open to answer. Null for drafts and archives.' }, status: { enum: ['draft', 'open', 'closed', 'archived'] } }, required: ['id', 'title', 'slug', 'draftVersion', 'currentPublishedRevisionId', 'hasUnpublishedChanges', 'status'], additionalProperties: true }
+const flowRecord: JsonSchema = { type: 'object', properties: { id, title: text(200), slug: text(120), draftVersion: version, currentPublishedRevisionId: nullable(id), currentLimits: { ...nullable(object({ targetCompletedResponses: nullable(position), deadlineAt: nullable(instant), counted: count })), description: 'Limits of the current publication. counted is the places taken on it: released responses, on a payment form only paid ones, without marked tests. Publishing again ends both limits and counts from 0.' }, currentPrice: { ...nullable(object({ minimumCents: count, maximumCents: count })), description: 'What the current publication charges, in US cents. Null when it takes no payment.' }, hasUnpublishedChanges: { type: 'boolean' }, publicUrl: { type: ['string', 'null'], description: 'The address people open to answer. Null for drafts and archives.' }, status: { enum: ['draft', 'open', 'closed', 'archived'] } }, required: ['id', 'title', 'slug', 'draftVersion', 'currentPublishedRevisionId', 'hasUnpublishedChanges', 'status'], additionalProperties: true }
 /** Where people answer, spelled out so nobody has to build or guess it. */
 const publicAddress = (slug: string, ctx: ToolContext) => new URL(`/f/${encodeURIComponent(slug)}`, ctx.origin).href
 const withAddress = <T extends { slug: string; currentPublishedRevisionId: string | null }>(flow: T, ctx: ToolContext) =>
@@ -182,7 +182,10 @@ async function heldWithout(line: string, ctx: ToolContext) {
     AND NOT EXISTS(SELECT 1 FROM json_each(saved,'$.summary.items') item WHERE item.value LIKE ?)`)
     .bind(ctx.operationId, `${line}%`).first())
 }
-const countLine = 'Counts from 0. '
+const countLine = 'Counts from 0. ', priceLine = 'The open form charges '
+const closesAfter = (places: number) => `Closes after ${places} completed ${places === 1 ? 'response' : 'responses'}`
+const closesOn = (deadlineAt: string, zone: string) => `Closes on ${momentInWords(deadlineAt, zone)}`
+const priceWords = (minimum: number, maximum: number) => `${formatUsd(minimum)}${maximum === minimum ? '' : ` to ${formatUsd(maximum)}`}`
 const opensAt = 'Opens to anyone at ', mailLine = 'New answers: ', unpaidLine = 'Unpaid orders send no email. '
 
 export function flowTools(services: PencilServices, resolve: ResolveFlowOperator, readTexts?: ReadTexts, importSetting?: string): ToolDefinition[] {
@@ -248,8 +251,8 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
       }
       // A request held before v0.7.42 repeats the words its person saw. D1 allows a LIKE pattern of 50 bytes.
       const closes = async (now: string, before: string) => { items.push(await heldWithout(now.slice(0, 40), ctx) ? before : now) }
-      if ('deadlineAt' in args) await closes(args.deadlineAt ? `Closes on ${momentInWords(String(args.deadlineAt), await workspaceZone(ctx))}` : 'No deadline', `Deadline: ${String(args.deadlineAt ?? 'none')}`)
-      if ('targetCompletedResponses' in args) await closes(args.targetCompletedResponses ? `Closes after ${args.targetCompletedResponses} completed ${args.targetCompletedResponses === 1 ? 'response' : 'responses'}` : 'No limit on completed responses', `Completion target: ${String(args.targetCompletedResponses ?? 'none')}`)
+      if ('deadlineAt' in args) await closes(args.deadlineAt ? closesOn(String(args.deadlineAt), await workspaceZone(ctx)) : 'No deadline', `Deadline: ${String(args.deadlineAt ?? 'none')}`)
+      if ('targetCompletedResponses' in args) await closes(args.targetCompletedResponses ? closesAfter(Number(args.targetCompletedResponses)) : 'No limit on completed responses', `Completion target: ${String(args.targetCompletedResponses ?? 'none')}`)
       if (spec.details) items.push(...await spec.details(args, ctx))
       return { target: { ...(target ? { id: target.id } : {}), name: target?.title ?? String(args.title ?? spec.title) }, items }
     } } : {}),
@@ -419,14 +422,16 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
         const questions = steps.filter(item => item.kind === 'question')
         const person = await operator(resolve, ctx.person.id)
         const { targetCompletedResponses: places = null, deadlineAt = null } = flow.currentLimits ?? {}
-        const ending = [places === null ? null : `completion target ${places}`, deadlineAt && `deadline ${deadlineAt}`].filter(Boolean).join(', ')
+        const ending = [places === null ? null : closesAfter(places), deadlineAt && closesOn(deadlineAt, await workspaceZone(ctx))].filter(Boolean).join('. ')
+        const now = flow.currentPrice, changed = charge && now && (now.minimumCents !== minimum || now.maximumCents !== maximum)
         // Without the number taken: another sale while this waits must not undo the request.
         const counting = ending || (flow.currentLimits && args.targetCompletedResponses)
-          ? [`${countLine}Earlier responses do not count toward a completion target.${ending ? ` Current limits that end: ${ending}.` : ''}`] : []
+          ? [`${countLine}Earlier responses are not part of the new count.${ending ? ` What ends now: ${ending}.` : ''}`] : []
         return [`${opensAt}/f/${flow.slug}`, ...(counting.length && await heldWithout(countLine, ctx) ? [] : counting), ...(await heldWithout(mailLine, ctx) ? [] : [`${mailLine}${describeAnswerMail(person.email, await publicationMail(person, flow, args))}`]),
           ...questions.slice(0, 20).map(item => `Asks: ${item.prompt}`),
           ...(questions.length > 20 ? [`Asks ${questions.length - 20} more questions`] : []),
-          ...(charge ? [`Takes payment through Stripe: ${formatUsd(minimum!)}${maximum === minimum ? '' : ` to ${formatUsd(maximum!)}`}. Buyers are refused while Stripe is not connected in Settings, Payments.`,
+          ...(charge ? [`Takes payment through Stripe: ${priceWords(minimum!, maximum!)}. Buyers are refused while Stripe is not connected in Settings, Payments.`,
+            ...(changed && !await heldWithout(priceLine, ctx) ? [`${priceLine}${priceWords(now.minimumCents, now.maximumCents)}. People who have already paid keep that price.`] : []),
             ...(await heldWithout(unpaidLine, ctx) ? [] : [`${unpaidLine}Find them on the Payments page.`])] : []),
           ...(await heldWithout(confirmationLine, ctx) ? [] : describeConfirmation(current, services.notifications.respondentProblem))]
       },
