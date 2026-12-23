@@ -579,6 +579,11 @@ export class FlowService {
     return { revisionId, path: `/f/${encodeURIComponent(flow.slug)}?identity=${encodeURIComponent(token)}` }
   }
 
+  /** A deadline already holds at its instant. This lets every list and page show the form as closed too. */
+  async closeExpired(now: string) {
+    for (const id of await this.repository.listExpiredRevisions(now, 100)) await this.repository.closeExpiredRevision(id, now)
+  }
+
   async getPublicFlow(slug: string, accessToken?:string, identityLink?: string, secret?: string) {
     const resolved = await this.repository.getCurrentPublicSnapshot(slug)
     const flow = resolved?.flow
