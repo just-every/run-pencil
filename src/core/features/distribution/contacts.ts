@@ -50,8 +50,13 @@ export class DistributionContacts {
     ])
     if (!results[0].meta.changes) throw new NotFoundError('This contact is not in your workspace.')
   }
-  /** An opt-out asked for in a form response, recorded for its sponsor on the contact with that exact address. */
+  /** An opt-out asked for in a form response or elsewhere, recorded for its sponsor on the contact with that exact address.
+   * Somebody Pencil has never written to is kept as an opted-out contact, so that no later list or invitation reaches them. */
   async stop(workspaceId: string, email: string, actor: string, source: string) {
+    const now = new Date().toISOString()
+    await this.db.prepare(`INSERT INTO distribution_contacts(id,workspace_id,name,email,opted_out_at,created_at,updated_at)
+      SELECT ?1,?2,'Asked for no more email',?3,?4,?4,?4 WHERE NOT EXISTS(SELECT 1 FROM distribution_contacts WHERE workspace_id=?2 AND lower(trim(email))=?3)
+      ON CONFLICT DO NOTHING`).bind(ulid(), workspaceId, email, now).run()
     const { results } = await this.db.prepare('SELECT id FROM distribution_contacts WHERE workspace_id=? AND lower(trim(email))=?').bind(workspaceId, email).all<{ id: string }>()
     for (const { id } of results) await this.consent({ workspaceId, contactId: id, actor, source, renewed: false })
     return results.length > 0

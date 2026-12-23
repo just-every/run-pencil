@@ -86,7 +86,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | DIST-002 | Embed | published | partial | `tests/e2e/public-flow.spec.ts`; `tests/e2e/script-embed.spec.ts`; `tests/e2e/calculations.spec.ts`; `tests/e2e/closed-flow.spec.ts` |
 | DIST-003 | Invitations | published | done | `tests/invitation-jobs.emitted.test.ts`; `tests/runtime/distribution.worker.test.ts` |
 | DIST-004 | Reminders | published | done | `migrations/core/0088_flow_admissions.sql`; `tests/reminder-recovery.emitted.test.ts`; `migrations/core/0087_reminder_recovery.sql`; `tests/invitation-jobs.emitted.test.ts`; `tests/resume-reminders.emitted.test.ts`; `tests/runtime/distribution.worker.test.ts` |
-| DIST-005 | Opt-out | published | done | `tests/training-week.emitted.test.ts`; `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/distribution.worker.test.ts` |
+| DIST-005 | Opt-out | published | done | `tests/invitation-jobs.emitted.test.ts`; `tests/training-week.emitted.test.ts`; `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/distribution.worker.test.ts` |
 | DIST-006 | Mail retry | published | done | `tests/runtime/distribution.worker.test.ts`; `tests/runtime/feedback-digest.worker.test.ts`; `tests/runtime/notifications.worker.test.ts` |
 | DIST-007 | Adapter isolation | published | done | `tests/runtime/base-auth.worker.test.ts` |
 | DIST-008 | Terminal delivery | published | done | `tests/e2e/mail-recovery.spec.ts`; `tests/runtime/distribution.worker.test.ts` |
