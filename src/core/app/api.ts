@@ -84,6 +84,8 @@ export type FlowResults = {
   revision: PublicFlow['revision']
   starts: number
   allRevisions: boolean
+  /** Released responses kept with the form's other publications and imports, whatever the filter. */
+  responsesOnOtherRevisions: number
   cutoff: string
   rateNumerator: number
   rateDenominator: number

@@ -111,6 +111,7 @@ export function ResultsPage() {
         setResponseFilter({})
         setRefresh(value => value + 1)
       }} /> : null}
+      {selectedRevision === undefined && results && results.responsesOnOtherRevisions > 0 ? <p className="status-note">{results.responsesOnOtherRevisions} earlier {results.responsesOnOtherRevisions === 1 ? 'response is' : 'responses are'} kept with an earlier version of this form or its import. This page shows the current version only. <button className="quiet-button focus-ring" type="button" onClick={() => { setSelectedRevision('all'); setTesting(false); setTestSaved(false) }}>Show all responses</button></p> : null}
       {testSaved ? <p className="status-note" role="status">Test response recorded. It’s marked in Results.</p> : null}
       {comparing ? <RevisionComparison key={`${flowId}:${refresh}`} flowId={flowId} onClose={() => setComparing(false)} /> : null}
       {unpublished ? <section className="quiet-panel results-unpublished"><h2 className="display">Not published yet</h2><Link className="primary-button focus-ring" to="/app/flows/$flowId/builder" params={{ flowId }}>Open builder</Link></section> : null}
