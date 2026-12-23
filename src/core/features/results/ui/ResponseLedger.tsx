@@ -69,7 +69,7 @@ export function ResponseLedger({ flowId, timeZone, questions, onChanged, exportS
     setExporting(true); setError(undefined); setExportNotice(undefined)
     try {
       const result = await downloadResponses(flowId, { ...filter, offset: undefined }, format, includeAutomatedExclusions)
-      setExportNotice(`${result.total} ${includeAutomatedExclusions ? 'responses' : 'released responses'} exported at ${result.cutoff}. ${result.includedQuarantined} automated exclusions included; ${result.excludedQuarantined} quarantined responses excluded.`)
+      setExportNotice(`${result.total} ${includeAutomatedExclusions ? 'responses' : 'released responses'} exported at ${result.cutoff}. ${result.includedQuarantined} automated exclusions included; ${result.excludedQuarantined} quarantined responses excluded.${filter.revisionId && contextRevisions.length > 1 ? ` This file holds revision ${contextRevisions.find(revision => revision.id === filter.revisionId)?.number ?? ''} only. Answers to other revisions, including answers you imported, are not in it. To export them too, choose All published revisions under Published revision.` : ''}`)
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Export failed.') } finally { setExporting(false) }
   }
   const hiddenFields = contextRevisions.filter(revision => !filter.revisionId || revision.id === filter.revisionId).flatMap(revision => revision.hiddenFields).filter((field, index, fields) => fields.findIndex(candidate => candidate.id === field.id) === index)
