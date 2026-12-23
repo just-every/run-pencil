@@ -27,6 +27,8 @@ The old form keeps collecting until you change its links, so move in this order:
 
 **A form that takes payment.** Earlier payments stay in Stripe, and you refund them there. Connect Stripe under **Settings → Payments**, then add a [payment step](build-a-form.md#take-a-payment) with your prices to the imported draft. Someone who submits and does not pay is saved, but no email tells you. Look under **Payments**.
 
+**People who asked for no more email.** Their wish does not come along with a form or its answers. Before you send anything from Pencil, get the list of unsubscribed people from the old product, and look for others who asked in the words of an answer. Your agent records each address with `pencil.flows.stop_email`, also for somebody Pencil has never written to. Or add the person in **Audience** and choose [**Record opt-out**](invitations.md#opt-outs-and-consent). A contact CSV does not record it. Later lists and invitations then leave them alone.
+
 Leave the old product's emails and webhooks on until step 3. Imported answers send nothing from Pencil, so each answer is announced once, by the product that collected it.
 
 ## Before you start
