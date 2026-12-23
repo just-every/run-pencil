@@ -174,7 +174,7 @@ async function heldWithout(line: string, ctx: ToolContext) {
     AND NOT EXISTS(SELECT 1 FROM json_each(saved,'$.summary.items') item WHERE item.value LIKE ?)`)
     .bind(ctx.operationId, `${line}%`).first())
 }
-const opensAt = 'Opens to anyone at ', mailLine = 'New answers: '
+const opensAt = 'Opens to anyone at ', mailLine = 'New answers: ', unpaidLine = 'Unpaid orders send no email. '
 
 export function flowTools(services: PencilServices, resolve: ResolveFlowOperator, readTexts?: ReadTexts): ToolDefinition[] {
   const context = async (ctx: ToolContext) => {
@@ -402,7 +402,8 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
         return [`${opensAt}/f/${flow.slug}`, ...(await heldWithout(mailLine, ctx) ? [] : [`${mailLine}${describeAnswerMail(person.email, await publicationMail(person, flow, args))}`]),
           ...questions.slice(0, 20).map(item => `Asks: ${item.prompt}`),
           ...(questions.length > 20 ? [`Asks ${questions.length - 20} more questions`] : []),
-          ...(charge ? [`Takes payment through Stripe: ${formatUsd(minimum!)}${maximum === minimum ? '' : ` to ${formatUsd(maximum!)}`}. Buyers are refused while Stripe is not connected in Settings, Payments.`] : [])]
+          ...(charge ? [`Takes payment through Stripe: ${formatUsd(minimum!)}${maximum === minimum ? '' : ` to ${formatUsd(maximum!)}`}. Buyers are refused while Stripe is not connected in Settings, Payments.`,
+            ...(await heldWithout(unpaidLine, ctx) ? [] : [`${unpaidLine}Find them on the Payments page.`])] : [])]
       },
       run: async (args, flows, person, ctx) => {
         const { flow } = await draft(services, resolve, person.id, String(args.flowId))
