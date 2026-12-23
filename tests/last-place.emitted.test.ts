@@ -4,6 +4,8 @@ import { contract } from '../src/test/contract'
 import { seconds } from '../src/base/agent-door/conformance/crypto.mjs'
 import { signedWorker } from './helpers/signed-worker'
 import { workshop } from './helpers/checkout'
+import { orderForm, placeOrders } from './agent-door/order-fixture.mjs'
+import stripe from './agent-door/stripe-network.mjs'
 
 contract(['PAY-001', 'RESP-009'], 'the paid last place ends the other open checkouts, and one already paid still counts', async () => {
   const references = new Map<string, URLSearchParams>(), expired: string[] = [], alreadyPaid = new Set<string>(), unreachable = new Set<string>()
@@ -86,5 +88,23 @@ contract(['PAY-001', 'RESP-009'], 'the paid last place ends the other open check
     await api(path + '/close', {})
     expect(await pay(inTime.payment.checkoutSessionId)).toBe('applied')
     expect(await states()).toMatchObject({ [inTime.responseId]: 'paid', [beaten.responseId]: 'cancelled' })
+  } finally { await worker.runtime.dispose() }
+}, 60_000)
+
+contract(['PAY-001', 'PAY-005', 'RESP-009'], 'somebody who got part of the money back keeps their place', async () => {
+  const worker = await signedWorker(stripe.fetch)
+  try {
+    const { api, door } = worker, shop = await orderForm(api)
+    const flow = async () => (await api(shop.path + '/draft')).flow
+    await api(shop.path + '/publish', { expectedVersion: (await flow()).draftVersion, targetCompletedResponses: 2 })
+    const [first] = await placeOrders(api, door.request, shop, [{ email: 'priya@buyer.example', seats: 2 }])
+    await api('/api/app/payments/' + first.order + '/refund', { amount: 4800, confirm: true })
+    await placeOrders(api, door.request, shop, [{ email: 'aria@buyer.example', seats: 1 }])
+    expect((await flow()).status).toBe('closed')
+    // The whole amount back gives the place back.
+    expect((await door.personRequest(shop.path + '/reopen', { method: 'POST', body: '{}' })).status).toBe(400)
+    await api('/api/app/payments/' + first.order + '/refund', { amount: 4800, confirm: true })
+    await api(shop.path + '/reopen', {})
+    expect((await flow()).status).toBe('open')
   } finally { await worker.runtime.dispose() }
 }, 60_000)
