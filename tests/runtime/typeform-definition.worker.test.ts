@@ -206,6 +206,11 @@ test('a paid Typeform keeps its path when the payment question stays behind, and
   const leads = (prompt: string) => steps.find(step => step.id === steps.find(item => item.prompt === prompt)!.nextStepId)?.prompt ?? null
   expect(leads('Your name')).toBe('I accept the terms')
   expect(leads('I accept the terms')).toBe('Booked')
+  const payment = (items: { location: string; reason: string }[]) => items.find(item => item.location === '/fields/2')!.reason
+  expect(payment(report.report)).toContain('its own payment step, in US dollars')
+  const euros = structuredClone(paid)
+  euros.fields[2].properties!.currency = 'EUR'
+  expect(payment((await f.review({ source: 'typeform', definition: JSON.stringify(euros), csv: '' })).report)).toContain('charges in EUR')
   // A jump that depended on the missing answer breaks the path at its own place, never at the first question.
   const conditional = { ...paid, title: 'Conditional intake', logic: [{ type: 'field', ref: 'pay', actions: [jump('booked', 'thankyou', { op: 'is', vars: [{ type: 'field', value: 'pay' }, { type: 'constant', value: true }] }), jump('not_booked')] }] }
   const reviewed = await f.review({ source: 'typeform', definition: JSON.stringify(conditional), csv: '' })
