@@ -45,7 +45,7 @@ export function CollectorsPanel({ flowId, timeZone }: { flowId: string; timeZone
     {error ? <p role="alert" className="status-note" data-tone="error">{error}</p> : null}{notice ? <p role="status" className="status-note">{notice}</p> : null}
     <div className="collector-list">{named.map(collector => <article className="quiet-panel collector-card" key={collector.id}>
       <h3>{collector.name}</h3><p>{channelLabels[collector.channel as CollectorChannel]} · <strong>{collector.state}</strong></p>
-      <p>{collector.released} released · {collector.retained} retained{collector.remaining !== null ? ` · ${collector.remaining} places remaining` : ' · no collector response limit'}</p>
+      <p>{collector.released} released · {collector.retained} retained{collector.remaining !== null ? ` · ${collector.remaining} places remaining on this link` :' · no collector response limit'}</p>
       {collector.deadlineAt ? <p>Closes {new Intl.DateTimeFormat(undefined, { timeZone, dateStyle: 'medium', timeStyle: 'short' }).format(new Date(collector.deadlineAt))} ({timeZone})</p> : null}
       <label className="inspector-field">{collector.name} link<input readOnly className="text-input" value={new URL(collector.publicPath!, location.origin).href} onFocus={event => event.target.select()} /></label>
       <QrKioskControls flowId={flowId} collectorId={collector.id} publicPath={collector.publicPath!} label={collector.name} />

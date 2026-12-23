@@ -172,7 +172,7 @@ export const api = {
   previewDraft: (flowId: string, answers: Record<string, unknown>, hidden?:Record<string,unknown>) =>
     request<{ preview: true; draftVersion: number; screens: Array<{ stepId: string; evaluations: Array<{ ruleId: string; matched: boolean; destinationStepId: string; trace?: ConditionTrace }>; selectedRuleId: string | null; nextStepId: string | null }>; complete: boolean; reason?: string }>(`/api/app/flows/${encodeURIComponent(flowId)}/draft/preview`, { method: 'POST', body: JSON.stringify({ answers, hidden }) }),
   publishDraft: (flowId: string, input: { expectedVersion: number; deadlineAt?: string | null; targetCompletedResponses?: number | null }) =>
-    request<{ kind: 'published'; revision: { id: string; number: number }; draftVersion: number } | { kind: 'conflict'; latestVersion: number }>(`/api/app/flows/${encodeURIComponent(flowId)}/publish`, { method: 'POST', body: JSON.stringify(input) }),
+    request<{ kind: 'published'; revision: { id: string; number: number }; draftVersion: number; status: string } | { kind: 'conflict'; latestVersion: number }>(`/api/app/flows/${encodeURIComponent(flowId)}/publish`, { method: 'POST', body: JSON.stringify(input) }),
   closeFlow: (flowId: string) => request<void>(`/api/app/flows/${encodeURIComponent(flowId)}/close`, { method: 'POST' }),
   reopenFlow: (flowId: string) => request<void>(`/api/app/flows/${encodeURIComponent(flowId)}/reopen`, { method: 'POST' }),
   archiveFlow: (flowId: string) => request<void>(`/api/app/flows/${encodeURIComponent(flowId)}/archive`, { method: 'POST' }),

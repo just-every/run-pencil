@@ -94,7 +94,10 @@ export function FlowBuilderPage() {
   const [timeZone, setTimeZone] = useState<string>()
   const [timeZoneError, setTimeZoneError] = useState<string>()
   const [deadline, setDeadline] = useState('')
-  const [target, setTarget] = useState('')
+  // The places of the form stay until the owner types another number, or empties the field for no limit.
+  const [typedTarget, setTarget] = useState<string>()
+  const currentTarget = String(draft?.flow.currentLimits?.targetCompletedResponses ?? '')
+  const target = typedTarget ?? currentTarget, targetChanged = target !== currentTarget
   const publicationZone = useMemo(() => {
     if (!timeZone) return { name: 'the workspace time zone', error: undefined }
     try { return { name: timeZoneName(timeZone, deadline), error: undefined } }
@@ -135,11 +138,11 @@ export function FlowBuilderPage() {
   const stepDirty = !!selected && (prompt !== selected.prompt || helperText !== (selected.helperText ?? '') || required !== selected.required || nextStepId !== selected.nextStepId || questionType !== selected.questionType || settingsText !== (selected.questionSettings ? JSON.stringify(selected.questionSettings, null, 2) : '') || JSON.stringify(choices) !== JSON.stringify((draft?.choices ?? []).filter((choice) => choice.stepId === selected.id).map((choice) => ({ id: choice.id, value: choice.value, label: choice.label }))))
   const branchDirty = !!selected && JSON.stringify(rules.map((rule, position) => ({ ...rule, position }))) !== JSON.stringify(stepRules(draft!, selected.id))
   const dirty = stepDirty || branchDirty || settingsDirty || calculationDirty || redirectDirty || shareDirty || chatDirty || alertsDirty
-  useProtectUnsavedChanges(dirty || !!deadline || !!target)
+  useProtectUnsavedChanges(dirty || !!deadline || targetChanged)
   const updateSetting = (name: string, value: string) => { const settings = settingsText ? JSON.parse(settingsText) : {}; if (value === '') delete settings[name]; else settings[name] = Number(value); setSettingsText(Object.keys(settings).length ? JSON.stringify(settings, null, 2) : '') }
   const settings = settingsText ? JSON.parse(settingsText) as Record<string, unknown> : {}
 
-  const reloadAfterMutation = async (work: () => Promise<{ kind: string; step?: { id: string } }>) => {
+  const reloadAfterMutation = async (work: () => Promise<{ kind: string; status?: string; step?: { id: string } }>) => {
     if (!draft) return
     setSaving(true)
     setNotice(undefined)
@@ -149,8 +152,8 @@ export function FlowBuilderPage() {
       if (result.kind === 'conflict') {
         setNotice({ tone: 'error', message: 'Another operator saved first. The latest draft has been reloaded.' })
       } else {
-        if (result.kind === 'published') { setDeadline(''); setTarget(''); setSharing(true) }
-        setNotice({ tone: 'success', message: result.kind === 'published' ? 'Published. New visitors see this version.' : 'Saved.' })
+        if (result.kind === 'published') { setDeadline(''); setTarget(undefined); setSharing(true) }
+        setNotice({ tone: 'success', message: result.kind !== 'published' ? 'Saved.' : result.status === 'closed' ? 'Published, but closed: every place is taken. Publish with more places to open it.' : 'Published. New visitors see this version.' })
       }
       await load()
       router.clearCache({ filter: match => match.routeId === '/app/' })
@@ -252,12 +255,10 @@ export function FlowBuilderPage() {
 
   if (!draft) return <section aria-label="Load draft">{notice?.tone === 'error' ? <LoadProblem message={notice.message} notFound={notice.notFound} retryLabel="Retry loading draft" onRetry={() => { setNotice(undefined); void load() }} /> : <><Link className="quiet-button focus-ring" to="/app"><ArrowLeft aria-hidden="true" size={15} /> All flows</Link><p className="status-note">Loading draft…</p></>}</section>
   // A published flow whose draft equals its published revision, with no new deadline or target, has nothing to publish: the button says so and makes no revision.
-  const nothingToPublish = draft.flow.status !== 'draft' && !draft.flow.hasUnpublishedChanges && !dirty && !deadline && !target
+  const nothingToPublish = draft.flow.status !== 'draft' && !draft.flow.hasUnpublishedChanges && !dirty && !deadline && !targetChanged
   const limits = draft.flow.currentLimits
-  const endingLimits = !nothingToPublish && limits ? [
-    limits.targetCompletedResponses === null ? undefined : `after ${limits.targetCompletedResponses} completed ${limits.targetCompletedResponses === 1 ? 'response' : 'responses'} (${limits.counted} so far)`,
-    limits.deadlineAt && timeZone ? `on ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(new Date(limits.deadlineAt))}` : undefined,
-  ].filter(Boolean).join(' or ') : ''
+  const places = limits?.targetCompletedResponses ?? null, tooMany = places === null ? 0 : limits!.counted - places
+  const endingDeadline = !nothingToPublish && limits?.deadlineAt && timeZone ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(new Date(limits.deadlineAt)) : ''
   const selectedIndex = selected ?draft.steps.findIndex((step) => step.id === selected.id) : -1
 
   return (
@@ -275,7 +276,8 @@ export function FlowBuilderPage() {
         </div>
       </header>
       {notice && (notice.tone !== 'success' || !dirty) ? <p className="status-note" data-tone={notice.tone} role={notice.tone === 'error' ? 'alert' : 'status'}>{notice.message}</p> : null}
-      {endingLimits ? <p className="status-note">The live version closes {endingLimits}. Publishing ends this and counts from 0. Set the next limit in Publication options.</p> : null}
+      {places !== null && (!nothingToPublish || tooMany > 0) ? <p className="status-note" data-tone={tooMany > 0 ? 'error' : undefined}>{limits!.counted} of {places} {places === 1 ? 'place' : 'places'} taken, on all versions of this form together.{tooMany > 0 ? ` That is ${tooMany} too many. Nobody’s place was changed: refund ${tooMany === 1 ? 'one' : 'some'}, or set more places in Publication options.` : ' Publishing keeps this count. Change the number in Publication options.'}</p> : null}
+      {endingDeadline ? <p className="status-note">The live version closes on {endingDeadline}. Publishing ends this. Set the next deadline in Publication options.</p> : null}
       {sharing && draft.flow.status !== 'archived' ? <><FlowSharePanel key={`share-${draftRead}`} draft={draft} disabled={saving || stepDirty || branchDirty || settingsDirty || calculationDirty || redirectDirty || chatDirty || alertsDirty} onDirtyChange={setShareDirty} onSave={async settings => { setSaving(true); try { const result = await api.saveFormSettings(flowId, settings, draft.flow.draftVersion); if (result.kind === 'conflict') throw new Error('Another operator saved first. Reload before saving the link preview.'); await load(); setNotice({ tone: 'success', message: 'Link preview saved to the draft. Publish to apply it.' }) } finally { setSaving(false) } }} /><details className="retention-settings"><summary className="focus-ring">Retention and legal hold</summary><RetentionPanel key={`retention-${draft.flow.id}`} flowId={flowId} /></details><AccessSettings key={`access-${draft.flow.id}`} draft={draft} disabled={saving||stepDirty||branchDirty||settingsDirty||calculationDirty||redirectDirty||shareDirty||chatDirty||alertsDirty} onSaved={load}/>{['open', 'closed'].includes(draft.flow.status) ? <>{timeZone ? <details className="named-collectors-disclosure"><summary>Manage named collectors</summary><CollectorsPanel flowId={draft.flow.id} timeZone={timeZone} /></details> : null}<DistributionPanel flowId={draft.flow.id} /></> : null}</> : null}
       {dirty ? <p className="status-note" role="status">{chatDirty ? 'Unsaved chat changes.' : alertsDirty ? 'Unsaved alert changes.' : shareDirty ? 'Unsaved link-preview changes.' : calculationDirty ? 'Unsaved calculation changes.' : settingsDirty ? 'Unsaved hidden-field changes.' : stepDirty ? 'Unsaved step changes.' : 'Unsaved answer-path changes.'} Save or discard before switching steps, changing structure, previewing or publishing. <button className="quiet-button" disabled={saving} type="button" onClick={() => { setPanelDiscard(value=>value+1); void load() }}>Discard changes</button></p> : null}
 
@@ -383,7 +385,7 @@ export function FlowBuilderPage() {
           </> : <p className="status-note">Select or add a step to edit it.</p>}
         </aside>
       </div>
-      <details hidden={sharing} className="quiet-panel publication-options" aria-label="Publication limits"><summary className="focus-ring">Publication options</summary><p className="muted">Optional limits for the next publication. Deadlines use {publicationZone.name} and retain that zone if settings change. <Link to="/app/settings">Change time zone in Settings</Link>.</p>{publicationZone.error ? <p role="alert">{publicationZone.error}</p> : null}<div className="ledger-filters"><label className="inspector-field">Close at{timeZone ? ` (${publicationZone.name})` : ''}<input disabled={saving || !timeZone} className="text-input" type="datetime-local" value={deadline} onChange={(event) => setDeadline(event.target.value)} /></label><label className="inspector-field">Completed response target<input disabled={saving} className="text-input" type="number" min={1} step={1} placeholder="No target" value={target} onChange={(event) => setTarget(event.target.value)} /></label></div>
+      <details hidden={sharing} className="quiet-panel publication-options" aria-label="Publication limits"><summary className="focus-ring">Publication options</summary><p className="muted">Optional limits for the next publication. Deadlines use {publicationZone.name} and retain that zone if settings change. <Link to="/app/settings">Change time zone in Settings</Link>.</p>{publicationZone.error ? <p role="alert">{publicationZone.error}</p> : null}<div className="ledger-filters"><label className="inspector-field">Close at{timeZone ? ` (${publicationZone.name})` : ''}<input disabled={saving || !timeZone} className="text-input" type="datetime-local" value={deadline} onChange={(event) => setDeadline(event.target.value)} /></label><label className="inspector-field">Completed response target<input disabled={saving} className="text-input" type="number" min={1} step={1} placeholder="No target" value={target} onChange={(event) => setTarget(event.target.value)} />{draft.flow.status === 'draft' ? null : <span className="muted">All places of this form. Every version shares one count.</span>}</label></div>
       <div className="revision-value-settings">
       <HiddenFieldsSettings key={draftRead} settings={draft.formSettings ?? {hiddenFields:[],identityMode:'anonymous'}} onDirtyChange={setSettingsDirty} disabled={saving||stepDirty||branchDirty||calculationDirty||redirectDirty||chatDirty||alertsDirty||draft.flow.status==='archived'} onSave={async settings=>{setSaving(true);try {const result=await api.saveFormSettings(flowId,settings,draft.flow.draftVersion);if(result.kind==='conflict')throw new Error('Another operator saved first. Reload the draft before saving hidden fields.');await load();setNotice({tone:'success',message:'Saved.'})}finally{setSaving(false)}}} />
       {draft.steps.some(step=>step.kind==='completion'&&step.questionSettings?.redirect)?<RedirectOriginsSettings key={`redirects-${draftRead}`} origins={draft.formSettings?.redirectOrigins ?? []} onDirtyChange={setRedirectDirty} disabled={saving||stepDirty||branchDirty||settingsDirty||calculationDirty||chatDirty||alertsDirty||draft.flow.status==='archived'} onSave={async redirectOrigins=>{setSaving(true);try{const result=await api.saveFormSettings(flowId,{...draft.formSettings!,redirectOrigins},draft.flow.draftVersion);if(result.kind==='conflict')throw new Error('Another operator saved first. Reload before saving redirect origins.');await load();setNotice({tone:'success',message:'Saved.'})}finally{setSaving(false)}}}/>:null}
