@@ -33,9 +33,12 @@ export function FlowCard({ flow, timeZone, refreshing = false, onSavingChange }:
   const activity = Number.isNaN(date.valueOf()) ? 'No recorded change' : `Form last changed ${shortDateTime(date, timeZone)}`
   const draft = flow.status === 'draft'
   const { audience } = flow
+  // Publishing starts a new count. Answers from before it, imported ones too, are still here.
+  const earlier = flow.totalCompletedResponses - flow.completedResponses
   const meta = [
     flow.hasUnpublishedChanges ? 'Unpublished changes' : undefined,
     flow.completedResponses ? `${flow.completedResponses} ${flow.completedResponses === 1 ? 'response' : 'responses'}` : undefined,
+    earlier > 0 ? `${earlier} earlier ${earlier === 1 ? 'response' : 'responses'}` : undefined,
     activity,
     audience.launchedParticipants === 0 ? undefined : audience.eligibleParticipants === 0 ? '0 / 0 eligible participants' : `${audience.completedParticipants ?? 0} / ${audience.eligibleParticipants} eligible participants completed`,
   ].filter(Boolean)

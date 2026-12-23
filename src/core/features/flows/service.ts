@@ -284,8 +284,11 @@ export class FlowService {
     const flow = await this.requireWorkspaceFlow(workspaceId, flowId)
     const revision = revisionId ? await this.repository.findRevisionById(revisionId) : await this.repository.findCurrentPublishedRevision(flow.id)
     if (!revision || revision.flowId !== flow.id || revision.state !== 'published') throw new NotFoundError('This flow has no matching published revision.')
-    const summary = await this.responseRepository.getResults({workspaceId,flowId,filter:{...filter,revisionId:allRevisions ? undefined : revision.id}})
-    return { flow:{id:flow.id,title:flow.title,slug:flow.slug,status:flow.status}, revision:this.publicRevision(revision), allRevisions, ...summary }
+    const [summary, counts] = await Promise.all([
+      this.responseRepository.getResults({workspaceId,flowId,filter:{...filter,revisionId:allRevisions ? undefined : revision.id}}),
+      this.responseRepository.getDashboardCounts(workspaceId, flowId, revision.id)])
+    return { flow:{id:flow.id,title:flow.title,slug:flow.slug,status:flow.status}, revision:this.publicRevision(revision), allRevisions, ...summary,
+      responsesOnOtherRevisions: counts ? counts.totalCompletedResponses - counts.completedResponses : 0 }
   }
 
   async updateBuilderDraft(input: { operatorId?: string; workspaceId: string; flowId: string; stepId: string; prompt: string; required: boolean; expectedVersion: number; helperText?: string | null; nextStepId?: string | null; questionSettings?: Record<string, unknown> | null; questionType?: QuestionType | null; choices?: Array<{ id?: string; newId?: string; value: string; label: string }>; rules?: BranchInput[] }) {

@@ -73,4 +73,15 @@ contract(['RSLT-001', 'RSLT-002', 'RSLT-003', 'IMPORT-004', 'LEDG-001', 'BASE-PU
     await mkdir(process.env.PENCIL_CAPTURE_DIR, { recursive: true })
     await page.screenshot({ path: join(process.env.PENCIL_CAPTURE_DIR, `${info.project.name}-imported-results.png`), fullPage: true })
   }
+  // Publishing starts a new count. The list and Results still name the imported answer and lead to it.
+  await call(`${path}/publish`, { expectedVersion: (await call<{ flow: { draftVersion: number } }>(`${path}/draft`)).flow.draftVersion })
+  await page.goto('/app')
+  await expect(page.locator('.flow-card').filter({ has: page.locator(`a[href="/app/flows/${imported.review.flowId}/results"]`) }).locator('.flow-card-meta')).toContainText('Open · 1 earlier response · ')
+  await page.goto(`/app/flows/${imported.review.flowId}/results`)
+  await expect(metric('Responses').locator('strong')).toHaveText('0')
+  await expect(page.getByText('1 earlier response is kept with an earlier version of this form or its import.')).toBeVisible()
+  await page.getByRole('button', { name: 'Show all responses' }).click()
+  await expect(metric('Responses').locator('strong')).toHaveText('1')
+  await expect(answers.getByText('Hello', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Show all responses' })).toHaveCount(0)
 })
