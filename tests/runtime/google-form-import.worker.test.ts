@@ -71,6 +71,25 @@ contract(['IMPORT-002'], 'a CSV downloaded in Google Forms itself is read as it 
   // A Sheet's local times still name no zone, and none is assumed.
   expect((await f.review({ ...input, csv: quoteCsv([['Timestamp', 'Colors'], ['2026/07/08 8:18:06 PM', 'Red']]) })).rowErrors[0].message).toMatch(/no default zone is assumed/)
 })
+contract(['IMPORT-002'], 'a Google checkbox cell keeps its selections and its write-in, also where an option’s label holds a comma', async () => {
+  const f = await googleHttp(), title = 'What did you enjoy?'
+  const definition = JSON.stringify({ info: { title: 'Workshop' }, items: [{ itemId: 'liked-item', title, questionItem: { question: { questionId: 'liked', choiceQuestion: { type: 'CHECKBOX', options: [{ value: 'The teacher' }, { value: 'Pace, and time to practice' }, { value: 'The studio' }, { value: 'Other', isOther: true }] } } } }] })
+  const read = async (cells: string[], extra: string[] = []) => {
+    const input: ImportInput = { source: 'google-forms', definition, csv: quoteCsv([['Timestamp', title, 'Write-in'], ...cells.map((cell, i) => [`2027/01/${10 + i} 10:00:00`, cell, extra[i] ?? ''])]), google: { timeZone: 'UTC' } }
+    const first = await f.review(input), question = first.questions[0], names = new Map(question.choices.map(choice => [choice.id, choice.label]))
+    const mapped = { ...input, columns: first.columns.map(column => column.column === 2 ? { column: 2, target: question.id, choice: String(question.settings.otherChoiceId) } : column) }, review = await f.review(mapped)
+    if (review.rowErrors.length) return review.rowErrors.map(error => error.message)
+    await f.commit(mapped, review)
+    const stored = (await env.DB.prepare('SELECT a.value_json value FROM responses r JOIN response_answers a ON a.response_id=r.id WHERE r.flow_id=? ORDER BY r.completed_at').bind(review.flowId).all<{ value: string }>()).results.map(row => JSON.parse(row.value))
+    return stored.map(value => Array.isArray(value) ? value.map(id => names.get(id)) : [value.choiceIds.map((id: string) => names.get(id)), value.otherText])
+  }
+  expect(await read(['The teacher, Pace, and time to practice, The studio', 'Pace, and time to practice', 'The teacher;Pace, and time to practice', 'The teacher;The studio;the tea, and the cake', 'the tea, and the cake', 'The teacher, The studio'], ['', '', '', '', '', 'the tea'])).toEqual([
+    ['The teacher', 'Pace, and time to practice', 'The studio'], ['Pace, and time to practice'], ['The teacher', 'Pace, and time to practice'],
+    [['The teacher', 'The studio', 'Other'], 'the tea, and the cake'], [['Other'], 'the tea, and the cake'], [['The teacher', 'The studio', 'Other'], 'the tea']])
+  // Where the text begins cannot be known here, so the row waits for a person instead of losing a selection.
+  expect(await read(['The teacher, of course'])).toEqual([expect.stringMatching(/does not show where the text begins/)])
+  expect(await read(['The teacher;the tea;the cake'])).toEqual([expect.stringMatching(/does not show where the text begins/)])
+}, 90_000)
 contract(['IMPORT-002', 'IMPORT-004'], 'CSV-only public route preserves whole labels, prepares privately and resumes custody; revoked sessions cannot continue', async () => {
   const f = await googleHttp(), input: ImportInput = { source: 'google-forms', definition: '', csv: quoteCsv([['Timestamp', 'Answer', 'Email Address'], ...Array.from({ length: 23 }, (_, i) => ['23/04/2026 ' + String(i).padStart(2, '0') + ':10:11', i === 0 ? answerCanary : `Historical answer ${i}`, skippedIdentity])]), google: { title: 'Flat historical form', timeZone: 'Australia/Brisbane', questions: [{ sourceId: 'csv:1', type: 'short_text' }] } }
   const checkbox: ImportInput = { ...input, csv: quoteCsv([['Timestamp', 'Colors', 'Workspace preference', 'Email address remarks'], ['23/04/2026 09:10:11', 'Red', 'Shared office', 'Work email preferred'], ['24/04/2026 09:10:11', 'Blue', 'Private office', 'Personal email preferred'], ['25/04/2026 09:10:11', 'Red, Blue', 'Remote', 'Either address']]), google: { ...input.google, questions: [{ sourceId: 'csv:1', type: 'multiple_choice', choices: ['Red', 'Blue'] }] } }
