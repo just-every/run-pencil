@@ -40,6 +40,12 @@ export function mapFields(definition: Record<string, any>, scope: string, forbid
     if (['picture_choice', 'checkbox'].includes(type) && !(Array.isArray(properties.choices) && properties.choices.length)) { item.state = 'unsupported'; item.reason = 'A choice field without choices has no native representation. The field and its answers are omitted.'; return }
     if (type === 'statement' && steps.length === 0 && !kind && !inGroup) kind = 'welcome'
     const questionType = kind ? null : mapped[type]
+    if (!kind && type === 'payment') {
+      const currency = String(properties.currency ?? '').toUpperCase()
+      item.state = 'unsupported'; item.change = 'Payment question omitted'
+      item.reason = `${currency && currency !== 'USD' ? `This form charges in ${currency}. Pencil’s payment step charges only in US dollars, so it cannot take this payment.` : 'Pencil takes payment with its own payment step, in US dollars through Stripe Checkout. Add that step to the draft and set its prices there: none are copied.'} Earlier payments stay in Stripe. To keep the exported amounts as text, change this field’s type to long_text in the definition, then delete that step from the draft and join the path around it before publishing.`
+      return
+    }
     if (!kind && !questionType) { item.state = 'unsupported'; item.reason = type === 'statement' ? 'Only an opening statement has a native screen. It has no answers. Add its text to the next question.' : 'No native question representation. The field and its answers are omitted. To keep the answers as text, change this field’s type to long_text in the definition, then delete that step from the draft and join the path around it before publishing.'; omittedChildren(properties.fields, `${location}/properties/fields`); return }
     const choices = choiceTypes.includes(type) && Array.isArray(properties.choices) ? properties.choices.map((c: any, i: number) => ({ id: stableId(scope, `${sourceId}:choice:${c.ref ?? c.id ?? i}`), sourceId: String(c.ref ?? c.id ?? i), label: String(c.label ?? '') })) : []
     const settings: Record<string, unknown> = {}
