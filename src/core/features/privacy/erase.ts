@@ -11,15 +11,15 @@ export async function erasePrivacyData(db: D1Database, workspaceId: string, oper
   // Also retire pending invitations when the request precedes enrollment.
   if (selected.identifier.kind === 'email') await db.batch(await excludeMailbox(db, workspaceId, selected.identifier.value))
   // The answers tell which of an agent's saved searches were about this person, so these go first.
-  await db.batch(eraseAnswerSearches(selected.responses.map(row => row.id), selected.identifier.kind === 'email' ? selected.identifier.value : null)
-    .map(({ sql, params }) => db.prepare(sql).bind(...params)))
+  const emails = (JSON.parse(selected.known) as { kind: string; value: string }[]).filter(item => item.kind === 'email').map(item => item.value)
+  const searches = await eraseAnswerSearches(db, selected.responses.map(row => row.id), emails)
+  if (searches.length) await db.batch(searches)
   // Each response keeps DATA-002's imported-capture tombstones and live authority predicates.
   for (const response of selected.responses) {
     const input = { workspaceId, operatorId, sessionId, responseId: response.id, state: response.state, now }
     await eraseResponseAndImportCustody(db, input, responseErasureStatements(input, crypto.randomUUID()))
   }
   for (const contact of selected.contacts) await eraseContact(db, workspaceId, contact.id, operatorId)
-  const emails = (JSON.parse(selected.known) as { kind: string; value: string }[]).filter(item => item.kind === 'email').map(item => item.value)
   const participants = JSON.stringify(selected.participants.map(row => row.id))
   const sessions = JSON.stringify(selected.sessionIds)
   await db.batch([
