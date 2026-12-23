@@ -216,6 +216,40 @@ contract(['AUD-006','DIST-004'], 'held invitations and their reminders check pub
   } finally { await worker.runtime.dispose() }
 }, 60000)
 
+contract(['DIST-005'], 'a stop told to another tool reaches Pencil before Pencil ever wrote to that person', async () => {
+  const { worker, api, door, scope, mail, proposal, invite } = await fixture()
+  try {
+    const stop = (args: object) => door.tool(name('stop_email'), { ...args, idempotency_key: randomUUID() })
+    const stopped = await stop({ email: ' Cleo@Example.test ' })
+    expect(stopped.result?.structuredContent, errorCode(stopped)).toEqual({ stopped: true })
+    // The owner's own list and invitation, and the agent's invitation, all leave the person alone.
+    const [cleo] = await api(contacts)
+    expect(cleo).toMatchObject({ email: 'cleo@example.test' })
+    expect(cleo.optedOutAt).not.toBeNull()
+    const preview = await api(contacts + '/import', { csv: 'name,email\nCleo,CLEO@example.test\n', updateMatches: true, commit: true })
+    expect(preview.counts).toMatchObject({ added: 0, updated: 1 })
+    expect((await api(contacts))[0].optedOutAt).toBe(cleo.optedOutAt)
+    await api(`/api/app/flows/${scope.flowId}/distribution`, { contactIds: [cleo.id], commandKey: randomUUID() })
+    expect((await invite(proposal('cleo@example.test'))).result.isError).toBe(true)
+    expect(mail).toHaveLength(0)
+    expect(errorCode(await stop({ email: 'cleo' }))).toBe('invalid_arguments')
+    expect(errorCode(await stop({ email: 'cleo@example.test', responseId: cleo.id }))).toBe('invalid_arguments')
+    // A person who decides sees whom it is about. Erasing that person clears the decision too.
+    await door.adopt({ ...heldPolicy(), rules: [{ id: 'every-write', class: '*', do: 'approval', approver: ['sponsor'], wait: 'PT8H' }] })
+    const held = await stop({ email: 'drew@example.test' })
+    const { approval } = await api('/agents/api/approvals/' + held.result._meta['com.runeditrun/approval'].id)
+    expect(approval.summary.items).toEqual(['Stop email to one person', 'No more email to drew@example.test'])
+    expect((await door.decideApproval(held)).body.approval.state).toBe('executed')
+    const db = await worker.runtime.getD1Database('DB')
+    const kept = () => db.prepare("SELECT count(*) AS n FROM agent_door_approvals WHERE saved LIKE '%drew@%' OR result LIKE '%drew@%'").first<{ n: number }>()
+    await stop({ email: 'drew@example.test' }) // asked again and still undecided
+    expect((await kept())!.n).toBeGreaterThan(0)
+    await api('/api/app/privacy/erase', { identifier: 'drew@example.test', confirm: true })
+    expect(await kept()).toEqual({ n: 0 })
+    expect((await api(contacts)).map((row: { email: string }) => row.email)).toEqual(['cleo@example.test'])
+  } finally { await worker.runtime.dispose() }
+}, 60000)
+
 contract(['AUD-006','DIST-004'], 'manager renewal preserves the job but re-pairing cannot revive old authority', async () => {
   const { worker, api, door, mail, proposal, invite, status, tick } = await fixture()
   try {

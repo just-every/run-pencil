@@ -69,8 +69,8 @@ contract(['LEDG-001', 'PAY-001'], 'one read gives an agent each person who signe
 
     // Later only what changed: a released sign-up, a stop and a refund.
     await api(`/api/app/responses/${quick}/release`, {})
-    const contact = await api('/api/app/distribution/contacts', { name: 'Mia', email: 'mia@guest.example' })
-    await db.prepare('UPDATE distribution_contacts SET opted_out_at=? WHERE id=?').bind(new Date().toISOString(), contact.id).run()
+    const stopped = await call('pencil.flows.stop_email', { responseId: mia, idempotency_key: randomUUID() }, 'pencil.audience.write')
+    expect(stopped.result?.structuredContent, errorCode(stopped)).toEqual({ responseId: mia, stopped: true }) // nobody had a contact for Mia
     const later = await read({ flowId: openDay, changedSince: second.readAt })
     expect([later.held, ...later.items.map(item => [item.responseId, item.optedOut, value(item, 'email')!.withheld])].sort())
       .toEqual([0, [mia, true, 'opted-out'], [quick, false, null]].sort())

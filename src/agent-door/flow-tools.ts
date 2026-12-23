@@ -340,7 +340,7 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
     make({ ...contextRead, classes: ['sensitive'],
       run: (args, _flows, person, ctx) => readContext(services, person.workspaceId, args as ContextQuery, ctx) }),
     make({ ...audienceRead, run: (args, _flows, person, ctx) => audience(services, person.workspaceId, args, ctx) }),
-    make({ ...stopWrite, run: (args, _flows, person, ctx) => stopEmail(services, person.workspaceId, String(args.responseId), ctx) }),
+    make({ ...stopWrite, run: (args, _flows, person, ctx) => stopEmail(services, person.workspaceId, args, ctx) }),
     ...signUpTools(services, ctx => operator(resolve, ctx.person.id), native),
     ...orderTools(services, ctx => operator(resolve, ctx.person.id)),
     ...importTools(ctx => operator(resolve, ctx.person.id), native),

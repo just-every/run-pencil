@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { nativeId as id } from './ids'
 import type { Recipient } from '../core/features/distribution/invitation-jobs'
 import { writerEmail } from './order-tools'
@@ -45,9 +46,17 @@ export const inviteWrite = {
 }
 
 export const stopWrite = {
-  verb: 'stop_email', title: 'Stop email to the person behind a response', scope: 'pencil.audience.write',
-  description: 'When someone asks in a form response to get no more email, pass its responseId from response_context. Records their opt-out on the contact with that address, exactly as the link in each invitation does: invitations, reminders, follow-ups and confirmations stop. The address is never shown. stopped false means no contact has it, so Pencil has nobody to invite. Never use it to delete data, and only a person can undo it with renewed consent. This sends nothing.',
-  clauses: ['DIST-005'], inputSchema: object({ responseId: id }), outputSchema: object({ responseId: id, stopped: flag }),
+  verb: 'stop_email', title: 'Stop email to one person', scope: 'pencil.audience.write',
+  description: 'When someone asks for no more email, record it here. Pass the responseId from response_context when they asked in a form response, or their exact email when they asked anywhere else: by phone, in a letter, in another tool. Records their opt-out on the contact with that address, exactly as the link in each invitation does: invitations, reminders, follow-ups and confirmations stop. Somebody Pencil has never written to is kept as an opted-out contact, so no later list or invitation reaches them. A responseId never shows its address. Never use it to delete data, and only a person can undo it with renewed consent. This sends nothing. Record the stop in your other tools too: none of them tells the others.',
+  clauses: ['DIST-005'], inputSchema: { ...object({ responseId: id, email: { type: 'string', minLength: 3, maxLength: 320 } }, []),
+    oneOf: [{ required: ['responseId'], not: { required: ['email'] } }, { required: ['email'], not: { required: ['responseId'] } }] },
+  outputSchema: object({ responseId: id, stopped: flag }, ['stopped']),
+  details: async (args: Args) => args.email === undefined ? [] : [`No more email to ${stopAddress(args)}`],
+}
+const stopAddress = ({ email }: Args) => {
+  const identity = z.email().safeParse(String(email).trim().toLowerCase())
+  if (!identity.success) throw new ToolRefusal('invalid_arguments', 'Give the complete email address.')
+  return identity.data
 }
 
 export async function scopedJob(services: PencilServices, ctx: ToolContext, workspaceId: string, flowId: string, revisionId: string, value: string) {
@@ -95,7 +104,10 @@ export async function inviteContact(services: PencilServices, workspaceId: strin
   return { revisionId: launch.revisionId, launchId: launch.id, invited: launch.counts.invited }
 }
 
-export async function stopEmail(services: PencilServices, workspaceId: string, responseId: string, ctx: ToolContext) {
-  const stopped = await services.distribution.contacts.stop(workspaceId, await writerEmail(services, workspaceId, responseId), ctx.person.id, `Form response, recorded by ${ctx.agent.name}`.slice(0, 200))
-  return { responseId, stopped }
+export async function stopEmail(services: PencilServices, workspaceId: string, args: Args, ctx: ToolContext) {
+  const responseId = args.responseId as string | undefined
+  const address = responseId ? await writerEmail(services, workspaceId, responseId) : stopAddress(args)
+  const stopped = await services.distribution.contacts.stop(workspaceId, address, ctx.person.id,
+    `${responseId ? 'Form response' : 'Asked outside Pencil'}, recorded by ${ctx.agent.name}`.slice(0, 200))
+  return { ...(responseId && { responseId }), stopped }
 }
