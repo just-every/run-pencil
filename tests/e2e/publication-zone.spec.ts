@@ -44,9 +44,10 @@ contract(['WS-001','FLOW-005','FLOW-010','BASE-PUBLIC-003'], 'branch and publica
   expect((await published).postDataJSON()).toMatchObject({ deadlineAt: '2036-01-15T02:00:00.000Z', targetCompletedResponses: 20 })
   await expect(page.getByText('Published. New visitors see this version.', { exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Share this flow' })).toBeVisible()
-  // Whoever publishes again reads what stays and what ends, before they press Publish.
+  // The places show on every visit. Whoever publishes again reads what stays and what ends, before they press Publish.
   const ending = page.getByText('The live version closes on', { exact: false }), places = page.getByText('0 of 20 places taken, on all versions of this form together.', { exact: false })
   await expect(ending).toHaveCount(0)
+  await expect(places).toBeVisible()
   await page.getByRole('button', { name: 'Edit steps', exact: true }).click()
   await expect(target).toHaveValue('20')
   await target.fill('5')
