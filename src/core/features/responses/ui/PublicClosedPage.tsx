@@ -21,7 +21,7 @@ export function PublicClosedPage({ config, flow, landing, embedded, recovery, en
     {landing ? <header className="respondent-landing-header"><span className="eyebrow">{config.publicFlowBusinessName}</span><a className="secondary-button focus-ring" href="/signin">Operator sign in</a></header> : null}
     <article className="respondent-card respondent-note-sheet" aria-labelledby="closed-title">
       <BrandIdentity config={config} />
-      <h1 className="display" id="closed-title" tabIndex={-1}>{held ? held.places === 1 ? 'The last place is being paid for.' : `The last ${held.places} places are being paid for.` : flow.collectionClosed ? 'This collection link is closed.' : 'This form is closed.'}</h1>
+      <h1 className="display" id="closed-title" tabIndex={-1}>{held ? 'No place is free right now.' : flow.collectionClosed ? 'This collection link is closed.' : 'This form is closed.'}</h1>
       <p className="respondent-helper">{flow.title}</p>
       <p>{flow.message ? <LinkedText text={flow.message} recall={text => text} /> : (flow.collectionClosed ? 'Thank you for your interest. This collection link is no longer accepting responses.' : respondentTextDefaults.closedMessage)}</p>
       {endedCheckout ? <><p role="status">Your checkout ended unpaid. No payment was taken through it. Your submitted answers are still saved.</p><SupportCode code={endedCheckout.supportCode} /></> : null}
