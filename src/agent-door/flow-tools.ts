@@ -145,7 +145,8 @@ const withAddress = <T extends { slug: string; currentPublishedRevisionId: strin
 const listedFlow: JsonSchema = { ...flowRecord, properties: { ...flowRecord.properties as Record<string, JsonSchema>,
   completedResponses: { ...count, description: 'Released responses on the current publication only.' },
   unpaidResponses: { ...count, description: 'How many of completedResponses never paid or were refunded in full. Only for the owner with pencil.payments.read.' },
-  totalCompletedResponses: { ...count, description: 'Released responses on every publication of this form.' } } }
+  totalCompletedResponses: { ...count, description: 'Released responses on every publication of this form.' },
+  heldResponses: { ...count, description: 'Submissions on any publication that wait until a person releases or deletes them in Results. Tell your sponsor when it is above zero.' } } }
 const draftOutput: JsonSchema = { type: 'object', properties: { flow: flowRecord, revision: resultObject, steps: { type: 'array', items: resultObject }, choices: { type: 'array', items: resultObject }, branchRules: { type: 'array', items: resultObject }, stepIds: { type: 'array', items: id } }, required: ['flow', 'revision', 'steps', 'choices', 'branchRules', 'stepIds'], additionalProperties: true }
 const standard = (measure = 1): ClassAndFacts[] => [{ class: 'standard', facts: { measure } }]
 const live = (): ClassAndFacts[] => [{ class: 'live', facts: { measure: 1, service: 'pencil.forms' } }]
