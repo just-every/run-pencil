@@ -26,23 +26,25 @@ async function loadBuild(directory) {
       return realFetch(input, init);
     };
     // A scenario that spans days names its own time. The Worker and its local
-    // database then read that clock, never the machine's.
+    // database then read that clock, never the machine's. It stands still until
+    // the scenario moves it: if it ran on during a request, a slow one could
+    // start an order in the next second, after the end the scenario expects.
     const RealDate = Date;
-    let shift = 0;
-    const now = () => RealDate.now() + shift;
+    let clock;
+    const now = () => clock;
     const setClock = (time, env) => {
       if (!time) return env;
-      shift = Number(time) - RealDate.now();
+      clock = Number(time);
       globalThis.Date = new Proxy(RealDate, {
         construct: (target, args, self) => Reflect.construct(target, args.length ? args : [now()], self),
         get: (target, key) => key === 'now' ? now : Reflect.get(target, key),
       });
-      const sql = query => query.replaceAll("'now'", "'" + new Date().toISOString() + "'").replaceAll('unixepoch()', String(Math.floor(now() / 1000)));
+      const sql = query => query.replaceAll("'now'", "'" + new Date().toISOString() + "'").replaceAll('unixepoch()', String(Math.floor(clock / 1000)));
       return { ...env, DB: new Proxy(env.DB, { get: (db, key) => key === 'prepare' ? query => db.prepare(sql(query))
         : typeof db[key] === 'function' ? db[key].bind(db) : db[key] }) };
     };
     export default { ...worker, async scheduled(controller, env, execution) {
-      return worker.scheduled(controller, shift ? setClock(controller.scheduledTime, env) : env, execution);
+      return worker.scheduled(controller, clock === undefined ? env : setClock(controller.scheduledTime, env), execution);
     }, async fetch(request, env, execution) {
       env = setClock(request.headers.get('X-Test-Clock'), env);
       if (new URL(request.url).pathname === '/__test/fetch-options') return Response.json(redirects);
