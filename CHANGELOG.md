@@ -1,5 +1,25 @@
 # Release notes
 
+## 0.7.46 — 2026-12-24
+
+On a payment form with limited places, a held place is no longer sold again because time has passed. Until now, when Stripe said nothing for three days, Pencil gave the last place to somebody else. If the first buyer had paid, two people were charged for one place, and both were told that they had it.
+
+The place now stays held until Stripe says how the payment ended, or until the owner offers it again. Pencil keeps asking Stripe by itself. As soon as Stripe says that nobody paid, the place is free without a press. Ordinary checkouts that nobody pays are free after 35 minutes, as before.
+
+The owner: an hour after the time to pay, or 14 days after a bank payment started, **Payments** shows the order under **Payment not confirmed**, the builder says how many held places wait, and every owner gets an email, at most one a day for each form and question. You can ask Stripe again, record a payment whose signed message never arrived, or offer the place again.
+
+A payment counts when Stripe’s signed message arrives, as before. New: it also counts when you ask about such an order and Stripe’s own records prove it. Everything has to agree: this checkout and order, one charge over the full amount in US dollars in the same mode, every refund, and no dispute. The audit names who asked. If anything is open, unread or different, nothing is recorded and the place stays held. The timer never records a payment, and neither does anybody’s word.
+
+If you offered a place again and the first buyer had paid after all, their order counts and stands first under **Paid without a place**. Their confirmation email waits until there is a place for them, and their page says that the payment arrived but the place was taken. Pencil refunds nothing by itself.
+
+Agents: `flow.currentLimits.unconfirmed` says how many held places wait. Two new tools have two new grants, which no existing grant includes. `pencil.flows.open_places` (sensitive, `pencil.places.read`) lists the orders without names, addresses or answers. `pencil.flows.settle_place` (`pencil.places.write`) asks Stripe about one, or offers its place again. Both decisions are in the money class, so your company policy decides who approves, and access that ends while Stripe is asked records nothing.
+
+Limits: an order that Stripe never settles stays held until somebody decides, so do not ignore the email. A dispute or an open refund keeps an order unrecorded until it is over, or until you send Stripe’s event to Pencil again. A payment that was partly refunded before it was recorded counts, but gets no confirmation email. All of this is tested with a stand-in for Stripe, not with real payments.
+
+Update: back up, apply `0095_unconfirmed_places.sql`, then switch the Worker and client together on the same stores. The update sends no mail and changes no order, payment, refund or count. Places that v0.7.45 had already given up stay free. Orders that already wait are listed at once, and the first email about them comes a day later if they still wait.
+
+Undo: **v0.7.45 gives a held place away after three days without an answer, also when it was paid.** Stop agents, settle the orders under **Payment not confirmed** and **Paid without a place** or close their forms, then restore the v0.7.45 Worker and client on the same stores and keep 0095. See [the steps](OPERATIONS.md#undo-to-v0745).
+
 ## 0.7.45 — 2026-12-24
 
 On a payment form with limited places, a place is now held for whoever is paying for it. Until now two people who paid in the same seconds were both charged for the last place, and both were kept.
