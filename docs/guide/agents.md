@@ -131,9 +131,11 @@ Use `pencil.flows.set_messages({ flowId, expectedVersion, expected_revision, tex
 
 All publications of a form share one count of places. Publishing again keeps `targetCompletedResponses` and the places already taken, and ends `deadlineAt`.
 
-1. Read `flow.currentLimits` with `pencil.flows.read`. `targetCompletedResponses` is all places of the form and `counted` the ones taken, on every publication together. When any publication took payment, `counted` needs the owner’s `pencil.payments.read` as well. Without it `counted` is null: ask the owner how many places are sold.
+1. Read `flow.currentLimits` with `pencil.flows.read`. `targetCompletedResponses` is all places of the form and `counted` the ones taken, on every publication together. `held` is the places people are paying for right now: not sold, and not free either. When any publication took payment, `counted` and `held` need the owner’s `pencil.payments.read` as well. Without it both are null: ask the owner how many places are sold.
 2. To change a word, leave `targetCompletedResponses` out and pass the deadline again. To change the number, pass all places together, not the places left: with 12 places and 9 sold, pass 15 for three more. `null` removes the limit. A number below the places already taken is refused.
 3. Check `status` and `currentLimits` in the answer. `status` is `closed` when every place is taken: the change is published, but nobody can start until there are more places. The approval names the places, the deadline that ends and, when the price changes, the price the open form charges.
+
+When `counted` and `held` together reach the target, the form is not full: people read that someone is paying for the last place and when to try again. A held place is sold, or free again, within 35 minutes. Only a bank payment or an end Stripe has not confirmed takes longer.
 
 A `counted` above `targetCompletedResponses` is that many places too many, for example on a form oversold before publications shared one count. Tell the owner. Nothing that was sold is changed, and nothing more is sold. For a separate count, [duplicate the form](publish-and-share.md#close-automatically).
 
