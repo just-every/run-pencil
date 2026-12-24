@@ -376,7 +376,9 @@ contract(['PAY-001', 'PAY-005', 'RESP-009'], 'somebody who got part of the money
     const [mia, aria] = await placeOrders(api, door.request, shop, [{ email: 'mia@buyer.example', seats: 1, paid: false }, { email: 'aria@buyer.example', seats: 1, paid: false }])
     await setPlaces(worker, shop.path, 2)
     await payOrder(door.request, shop, aria)
-    expect((await flow()).status).toBe('closed')
+    // The list of forms says why it is closed.
+    const listed = async () => (await api('/api/app/dashboard')).find((form: { id: string }) => form.id === shop.flowId)
+    expect(await listed()).toMatchObject({ status: 'closed', closedAtLimit: true })
     // A privacy request asks Stripe to end an open checkout, and is done even when Stripe refuses.
     const ending = `/v1/checkout/sessions/cs_test_${mia.order}_1/expire`, before = asked.filter(path => path === ending).length
     expect(await api('/api/app/privacy/erase', { identifier: 'mia@buyer.example', confirm: true })).toMatchObject({ completed: true, counts: { responses: 1 } })
@@ -385,7 +387,7 @@ contract(['PAY-001', 'PAY-005', 'RESP-009'], 'somebody who got part of the money
     expect((await door.personRequest(shop.path + '/reopen', { method: 'POST', body: '{}' })).status).toBe(400)
     await api('/api/app/payments/' + first.order + '/refund', { amount: 4800, confirm: true })
     await api(shop.path + '/reopen', {})
-    expect((await flow()).status).toBe('open')
+    expect(await listed()).toMatchObject({ status: 'open', closedAtLimit: false })
     // Noah had the form open when it was published again. His place is the last one of the form, whichever publication he saw.
     const noah = placeOrders(api, door.request, shop, [{ email: 'noah@buyer.example', seats: 1 }])
     await new Promise(resolve => setTimeout(resolve, 1000))
