@@ -1,4 +1,4 @@
-import { admittedResponseSql, heldResponseSql } from './responses'
+import { admittedResponseSql, heldResponseSql, sqlInstant, unconfirmedSql } from './responses'
 
 /** Recorded with a publication whose limit is the number of places of the whole form (FLOW-016). */
 export const sharedPlaces = { 'flow.places.v1': 'all-publications' } as const
@@ -31,6 +31,9 @@ export const placesGoneSql = (flow: string) => current(flow, `live.admission_clo
 /** The places held on every publication of a form, for people who are paying now. None of them is a taken place. */
 export const heldPlacesSql = (flow: string) => `(SELECT count(*) FROM flow_revisions pub JOIN responses held ON held.revision_id = pub.id
   WHERE pub.flow_id = ${flow} AND held.source != 'imported' AND ${heldResponseSql('held')})`
+/** The held places of a form that wait for Stripe's word or the owner's decision. */
+export const unconfirmedPlacesSql = (flow: string) => `(SELECT count(*) FROM flow_revisions pub JOIN responses held ON held.revision_id = pub.id
+  WHERE pub.flow_id = ${flow} AND held.source != 'imported' AND ${heldResponseSql('held')} AND ${unconfirmedSql('held.id')})`
 const allHeld = `live.target_completed_responses IS NOT NULL AND live.target_completed_responses <= ${takenPlacesSql('live.flow_id', countedBy('live'))} + ${heldPlacesSql('live.flow_id')}`
 /** The form has places, and every one that is not taken is held. */
 export const placesHeldSql = (flow: string) => current(flow, allHeld)
@@ -44,6 +47,15 @@ export const heavilyHeldSql = (flow: string) => current(flow, `live.target_compl
   AND 2 * (${heldPlacesSql('live.flow_id')} + 1) > live.target_completed_responses - ${takenPlacesSql('live.flow_id', countedBy('live'))}`)
 /** More places are taken than the form has. */
 export const overfullSql = (flow: string) => current(flow, `live.target_completed_responses < ${takenPlacesSql('live.flow_id', countedBy('live'))}`)
+
+/** RESP-009: the paid orders beyond the places of their form. First the ones whose place was offered again, then the
+ * ones paid last. `form` chooses the current publications v to look at. */
+export const placelessSql = (form: string) => `SELECT id FROM (SELECT kept.id, over.extra, row_number() OVER (PARTITION BY kept.flow_id ORDER BY page.offered_at IS NOT NULL DESC,
+    coalesce((SELECT min(m.occurred_at) FROM payment_movements m WHERE m.response_id=kept.id AND m.amount>0), p.state_changed_at) DESC, p.state_changed_at DESC, kept.id DESC) AS last
+  FROM responses kept JOIN response_payments p ON p.response_id=kept.id LEFT JOIN checkout_attempts page ON page.response_id=p.response_id AND page.attempt=p.attempt
+  JOIN (SELECT v.flow_id, ${takenPlacesSql('v.flow_id')} - (${placesSql('v')}) AS extra FROM flow_revisions v
+    WHERE ${form} AND v.is_current=1 AND v.state='published' AND v.target_completed_responses IS NOT NULL) over ON over.flow_id=kept.flow_id AND over.extra>0
+  WHERE p.state IN ('paid','partially_refunded') AND ${admittedResponseSql('kept')}) WHERE last<=extra`
 
 /** A full form closes on every publication. `when` ties it to the change that took the place. */
 export function closeFullRevisions(db: D1Database, flow: { sql: string; params: string[] }, now: string, when: string, ...params: string[]) {
@@ -62,16 +74,33 @@ export function closeFullForm(db: D1Database, flow: { sql: string; params: strin
   ]
 }
 
-/** The rule of the alert that every owner gets when an order is paid and the form has no place for it. */
-export const withoutPlace = { id: 'places', name: 'Paid without a place' } as const
+/** The rules of the alerts that every owner gets about a place: an order was paid and the form has no place for it, Stripe
+ * does not say how a checkout ended, or Stripe says that it was paid and its signed message never came. */
+export const placeAlerts = { places: 'Paid without a place', unconfirmed: 'Payment not confirmed', unrecorded: 'Paid, but not recorded' } as const
+export type PlaceAlert = keyof typeof placeAlerts
+const ownsSql = (operator: string) => `EXISTS (SELECT 1 FROM operator_auth_links l JOIN oa_operators a ON a.id=l.auth_id WHERE l.operator_id=${operator} AND a.role='owner' AND a.status='active')`
 /** Runs in the batch that took the money or released the order, so the alert exists as soon as the fact does. Nothing is refunded here. */
 export function alertPaidWithoutPlace(db: D1Database, responseId: string, now: string, when: string, ...params: string[]) {
   return db.prepare(`INSERT OR IGNORE INTO answer_alert_deliveries(id,response_id,rule_id,rule_name,operator_id,status,idempotency_key,available_at,created_at,updated_at)
-    SELECT lower(hex(randomblob(16))),r.id,'${withoutPlace.id}','${withoutPlace.name}',o.id,'pending','places:'||lower(hex(randomblob(16))),?,?,?
+    SELECT lower(hex(randomblob(16))),r.id,'places','${placeAlerts.places}',o.id,'pending','places:'||lower(hex(randomblob(16))),?,?,?
     FROM responses r JOIN operators o ON o.workspace_id=r.workspace_id
     WHERE r.id=? AND r.state='released' AND r.is_test=0 AND EXISTS (SELECT 1 FROM response_payments p WHERE p.response_id=r.id AND p.state='paid')
-      AND EXISTS (SELECT 1 FROM operator_auth_links l JOIN oa_operators a ON a.id=l.auth_id WHERE l.operator_id=o.id AND a.role='owner' AND a.status='active')
+      AND ${ownsSql('o.id')}
       AND ${overfullSql('r.flow_id')} AND ${when}`).bind(now, now, now, responseId, ...params)
+}
+
+/** One email a day at most for each form and question, about the order that has waited longest. */
+export function alertUnconfirmedPlaces(db: D1Database, now: string) {
+  return db.prepare(`INSERT OR IGNORE INTO answer_alert_deliveries(id,response_id,rule_id,rule_name,operator_id,status,idempotency_key,available_at,created_at,updated_at)
+    SELECT lower(hex(randomblob(16))),late.id,late.rule,CASE late.rule WHEN 'unrecorded' THEN '${placeAlerts.unrecorded}' ELSE '${placeAlerts.unconfirmed}' END,o.id,'pending','places:'||lower(hex(randomblob(16))),?,?,?
+    FROM (SELECT r.id,r.flow_id,r.workspace_id,asked.rule,row_number() OVER (PARTITION BY r.flow_id,asked.rule ORDER BY asked.started_at,r.id) AS turn
+      FROM (SELECT page.response_id,page.started_at,page.offered_at,CASE WHEN page.answer='paid' THEN 'unrecorded' ELSE 'unconfirmed' END AS rule
+        FROM response_payments p JOIN checkout_attempts page ON page.response_id=p.response_id AND page.attempt=p.attempt
+        WHERE p.state IN ('pending','failed','processing') AND page.ended_at IS NULL) asked JOIN responses r ON r.id=asked.response_id
+      WHERE r.is_test=0 AND r.notification_eligible=1 AND (asked.offered_at IS NULL OR asked.rule='unrecorded') AND ${unconfirmedSql('r.id')} AND ${limitedSql('r')}) late
+    JOIN operators o ON o.workspace_id=late.workspace_id AND ${ownsSql('o.id')}
+    WHERE late.turn=1 AND NOT EXISTS (SELECT 1 FROM answer_alert_deliveries told JOIN responses other ON other.id=told.response_id
+      WHERE other.flow_id=late.flow_id AND told.rule_id=late.rule AND told.operator_id=o.id AND told.created_at>${sqlInstant("'-1 day'")})`).bind(now, now, now)
 }
 
 /** The flow that a response belongs to. */

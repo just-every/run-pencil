@@ -37,7 +37,7 @@ export class PaymentResponses {
   async checkoutReceipt(response: { id: string; state: 'released' | 'quarantined' }, slug: string, idempotent: boolean, attempt: number) {
     const payment = await this.payments.forResponse(response.id)
     if (!payment || payment.attempt !== attempt) throw uncertainCheckout()
-    if (payment.conflict) throw uncertainCheckout(payment.supportCode)
+    if (payment.conflict || await this.payments.placeless(response.id)) throw uncertainCheckout(payment.supportCode)
     let receipt = await this.payments.checkout(payment, slug)
     // The last place can be paid for while this checkout was being made. Whoever sees it second ends it.
     if (receipt.checkoutUrl && (await this.responses.checkoutAdmission(response.id)).placeGone) {
@@ -195,6 +195,8 @@ export class PaymentResponses {
     const receipt = await completionReceipt(this.flows, this.responses, response)
     const latest = await read()
     if (!settled(latest)) throw uncertainCheckout()
+    // The last page of the form may promise the place. Whoever paid without one hears that instead.
+    if (await this.payments.placeless(response.id)) return { state: 'unconfirmed' as const, canEnd: false, withoutPlace: true, ...support(latest) }
     return { state: 'completed' as const, ...support(latest), payment: { state: latest.state }, flow: flowView, answers: values,
       completionStepId: receipt.completionStepId, redirectUrl: latest.state === 'paid' ? receipt.redirectUrl : null }
   }

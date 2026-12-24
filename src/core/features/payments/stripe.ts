@@ -18,6 +18,7 @@ export type StripeRefund = {
 type PeriodObject = { id: string; created: number; livemode?: boolean; amount: number; currency: string; status: string; payment_intent: string | null }
 export type PeriodCharge = PeriodObject & { paid: boolean; captured: boolean; amount_captured: number }
 export type PeriodRefund = PeriodObject
+export type IntentCharge = PeriodCharge & { amount_refunded: number; payment_method_details?: { type?: string; card?: { last4?: string }; us_bank_account?: { last4?: string } } }
 
 
 export type CheckoutSession = { metadata?: Record<string, string>; client_reference_id?: string | null; id: string; url: string | null; amount_total: number | null; expires_at: number; livemode: boolean; status: string | null; payment_status: string; payment_intent: string | null }
@@ -79,6 +80,13 @@ export function stripeClient(origin: string, secretKey: string) {
         throw new StripeRequestError(502, 'invalid-refunded-charge')
       }
       return charge.amount_refunded
+    },
+    async chargesForIntent(intent: string) {
+      const page = await call<{ data?: IntentCharge[] }>('GET', `/v1/charges?limit=100&payment_intent=${encodeURIComponent(intent)}`)
+      if (!Array.isArray(page.data) || page.data.some(row => row.payment_intent !== intent || !Number.isSafeInteger(row.created) || !Number.isSafeInteger(row.amount_refunded))) {
+        throw new StripeRequestError(502, 'invalid-charge-list')
+      }
+      return page.data
     },
     async refundsForIntent(intent: string) {
       const rows: StripeRefund[] = []

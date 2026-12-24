@@ -15,7 +15,7 @@ import type { PencilDatabase } from '../../platform/db/repository'
 import { flowRevisions, flows, respondentSessions, responseAnswers, responses, revisionMetricCounters } from '../../platform/db/schema'
 import { holdMinutes } from '../../shared/payments'
 import { admittedResponseSql, openCheckoutSql, sqlInstant, unpaidResponseSql } from '../payments/admission'
-import { alertPaidWithoutPlace, closeFullForm, flowById, flowOfResponse, heavilyHeldSql, heldPlacesSql, noFreePlaceSql, placesGoneSql, placesHeldSql, placesSql, takenPlacesSql } from '../payments/admission'
+import { alertPaidWithoutPlace, closeFullForm, flowById, flowOfResponse, heavilyHeldSql, heldPlacesSql, noFreePlaceSql, placesGoneSql, placesHeldSql, placesSql, takenPlacesSql, unconfirmedPlacesSql } from '../payments/admission'
 import { checkoutAttempt, noConflict, unresolvedEvent, paymentInsertStatement, type PaymentAttempt } from '../payments'
 
 type SessionInsert = typeof respondentSessions.$inferInsert
@@ -548,11 +548,12 @@ export class ResponseRepository {
     return changes(result)
   }
 
-  /** RESP-009: all places of a form (null without a limit), the ones taken and the ones held, on every publication together. */
+  /** RESP-009: all places of a form (null without a limit), the ones taken and the ones held, on every publication together, and
+   * how many of the held ones wait for Stripe's word long after their checkout. */
   async places(flowId: string) {
-    const row = await this.binding.prepare(`SELECT ${placesSql('r')} AS total, ${takenPlacesSql('r.flow_id')} AS taken, ${heldPlacesSql('r.flow_id')} AS held
-      FROM flow_revisions r WHERE r.flow_id = ? AND r.state = 'published' AND r.is_current = 1`).bind(flowId).first<{ total: number | null; taken: number; held: number }>()
-    return row ?? { total: null, taken: 0, held: 0 }
+    const row = await this.binding.prepare(`SELECT ${placesSql('r')} AS total, ${takenPlacesSql('r.flow_id')} AS taken, ${heldPlacesSql('r.flow_id')} AS held, ${unconfirmedPlacesSql('r.flow_id')} AS unconfirmed
+      FROM flow_revisions r WHERE r.flow_id = ? AND r.state = 'published' AND r.is_current = 1`).bind(flowId).first<{ total: number | null; taken: number; held: number; unconfirmed: number }>()
+    return row ?? { total: null, taken: 0, held: 0, unconfirmed: 0 }
   }
 
   async placesGone(flowId: string) {

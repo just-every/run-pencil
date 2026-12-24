@@ -4,6 +4,7 @@ import { api } from '../../../app/api'
 import { shortDateTime } from '../../../shared/ui/shortDate'
 import { PaymentComparison } from './PaymentComparison'
 import { PaymentPeriod } from './PaymentPeriod'
+import { UnconfirmedPlaces, type OpenPlace } from './UnconfirmedPlaces'
 import './payments.css'
 
 type Row = {withoutPlace:boolean;flowTitle:string;flowId:string;submittedAt:string;attempt:number;endUnconfirmed:boolean;conflict:string|null;responseId:string;provider:string;id:string|null;state:PaymentState;amount:number;total:number|null;refundedAmount:number;methodType:string|null;methodLast4:string|null;subscriptionStatus:string|null;at:string}
@@ -16,9 +17,9 @@ async function read<T>(path:string,data?:unknown):Promise<T> {
 
 /** Reached from a response's existing payment record; financial mutations remain owner-only on the server. */
 export function PaymentsPage() {
-  const [rows,setRows]=useState<Row[]>([]),[state,setState]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false)
+  const [rows,setRows]=useState<Row[]>([]),[open,setOpen]=useState<OpenPlace[]>([]),[state,setState]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false)
   const [selected,setSelected]=useState<Row>(),[amount,setAmount]=useState('10.00'),[confirmed,setConfirmed]=useState(false)
-  const load=async()=>{const result=await read<{payments:Row[]}>(`/api/app/payments${state?'?state='+encodeURIComponent(state):''}`);setRows(result.payments);return result.payments}
+  const load=async()=>{const result=await read<{payments:Row[];openPlaces:OpenPlace[]}>(`/api/app/payments${state?'?state='+encodeURIComponent(state):''}`);setRows(result.payments);setOpen(result.openPlaces);return result.payments}
   const [zone,setZone]=useState<string>()
   useEffect(()=>{void api.workspace().then(workspace=>setZone(workspace.timeZone)).catch(()=>undefined)},[])
   useEffect(()=>{void load().catch(error=>setNotice(error.message))},[state])
@@ -29,11 +30,14 @@ export function PaymentsPage() {
   const homeless=rows.filter(row=>row.withoutPlace)
   return <main className="payments-page"><header><h1>Payments</h1><p>Stripe payments and refunds. Billing management belongs to Stripe’s customer portal.</p><a className="quiet-button focus-ring" href="/app/payment-support">Check one checkout by support code</a></header>
     {homeless.length?<section className="payments-list" aria-label="Paid without a place"><h2>Paid without a place</h2>
-      <p role="alert">{homeless.length===1?'One order was':`${homeless.length} orders were`} paid after the last place was gone. Nothing was refunded. Refund, or set more places in the form’s Publication options. Pencil does not write to the buyer about either, so tell them yourself.</p>
+      <p role="alert">{homeless.length===1?'One order was':`${homeless.length} orders were`} paid after the last place was gone. Nothing was refunded. Refund, or set more places in the form’s Publication options. A confirmation email that has not gone out yet waits until the order has a place. Pencil does not write to the buyer about either, so tell them yourself.</p>
       {homeless.map(row=><article className="payments-row" key={row.responseId}><div><strong>{row.flowTitle}</strong><p>Submitted {shortDateTime(row.submittedAt,zone)} · <a href={`/app/flows/${encodeURIComponent(row.flowId)}/inbox?followUp=${encodeURIComponent(row.responseId)}`}>Open the submission</a></p></div>
         <button className="primary-button focus-ring" disabled={busy} onClick={()=>void act(async()=>{
           try{setNotice((await read<{message:string}>(`/api/app/payments/${encodeURIComponent(row.responseId)}/refund`,{amount:remaining(row),confirm:true})).message)}finally{await load()}
         },true)}>Refund {formatUsd(remaining(row))} in full</button></article>)}</section>:null}
+    <UnconfirmedPlaces places={open} zone={zone} busy={busy} settle={(order,offerAgain)=>void act(async()=>{
+      try{setNotice((await read<{message:string}>(`/api/app/payments/${encodeURIComponent(order)}/place`,{offerAgain})).message)}finally{await load()}
+    },true)} />
     {notice&&top?<p role="status">{notice}</p>:null}
     <PaymentPeriod />
     <h2>Orders by current state</h2>

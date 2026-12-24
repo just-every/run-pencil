@@ -7,6 +7,8 @@ import type { IntegrationConnections, PaymentConnection } from '../../platform/c
 import type { OrderSelection } from './orders'
 import type { EventMatch, PaymentAttempt, PaymentRepository, PaymentRow } from './repository'
 import { refundWebhook, requestRefund } from './refunds'
+import { settlePlace, type SettlePlace } from './settle-place'
+import { answerOf } from './unconfirmed'
 import { canEnd, checkoutUrl, ended, matchesSession, settled, uncertainCheckout, validSessionId } from './checkout'
 import { StripeRequestError, stripeApiVersion, stripeClient, stripeSignatureValid, type CheckoutSession } from './stripe'
 
@@ -51,6 +53,16 @@ export class PaymentService {
       endUnconfirmed: !settled(row) && !ended(row) && (!!row.endingAt || row.state === 'cancelled' || row.state === 'expired'),
     }))
   }
+
+  /** The orders whose place somebody has to decide about: Stripe does not say how they ended, or they were paid without one. */
+  openPlaces(workspaceId: string, order?: string, agent?: { operatorId: string; delegation: D1Sql }) { return this.repository.openPlaces(workspaceId, order, agent) }
+  placeless(responseId: string) { return this.repository.placeless(responseId) }
+  settlePlace(input: SettlePlace) {
+    return settlePlace({ repository: this.repository, apiOrigin: this.options.apiOrigin, connection: () => this.connections.payment().catch(() => undefined),
+      end: payment => this.endCheckout(payment), apply: (event, connection) => this.apply(event, connection) }, input)
+  }
+  /** Tells every owner about places that Stripe leaves open. The minute timer calls it after asking Stripe. */
+  alertUnconfirmed(now: string) { return this.repository.alertUnconfirmed(now) }
 
   async refund(workspaceId:string,responseId:string,amount:number) {
     const load=async()=>{
@@ -209,7 +221,9 @@ export class PaymentService {
         const stripe = stripeClient(this.options.apiOrigin, connection.secretKey)
         // After a lost reply or "already expired", read only this session.
         const remote = await stripe.expireCheckoutSession(id).catch(() => stripe.retrieveCheckoutSession(id).catch(() => undefined))
-        if (remote && remote.id === id && matchesSession(remote, payment) && remote.status === 'expired' && remote.payment_status === 'unpaid') {
+        const known = remote && remote.id === id && matchesSession(remote, payment) ? remote : undefined
+        await this.repository.recordAnswer(payment, answerOf(known))
+        if (known?.status === 'expired' && known.payment_status === 'unpaid') {
           if (!await repo.cancel(payment, until)) {
             // A lost compare-and-set can only report independently committed
             // evidence for the original session, never the provider reply.
@@ -247,6 +261,11 @@ export class PaymentService {
     try { parsed = JSON.parse(payload) } catch { return { status: 400, outcome: 'invalid-event' } }
     const event = stripeEvent(parsed)
     if (!event) return { status: 400, outcome: 'invalid-event' }
+    return this.apply(event, connection)
+  }
+
+  /** What Stripe reported, by a signed event or by its answer about one page, checked against the order before it changes anything. */
+  private async apply(event: StripeEvent, connection: PaymentConnection): Promise<{ status: 200 | 400; outcome: string }> {
     const object = event.data.object, text = (key: string) => typeof object[key] === 'string' ? object[key] as string : undefined
     const metadata = (object.metadata && typeof object.metadata === 'object' ? object.metadata : {}) as Record<string, unknown>
     const byAttempt = (): Extract<EventMatch, { kind: 'attempt' }> | undefined => typeof metadata.pencil_response === 'string' && /^\d+$/.test(String(metadata.pencil_attempt)) ? { kind: 'attempt', responseId: metadata.pencil_response, attempt: Number(metadata.pencil_attempt) } : undefined

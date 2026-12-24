@@ -5,13 +5,15 @@ import { formSettings, hiddenAnswers, type ResponseContext } from '../../shared/
 import { variableAnswers } from '../../shared/calculationContext'
 import { type AnswerAlertRule } from '../../shared/answerAlerts'
 import { NotFoundError, ValidationError } from '../../shared/errors'
-import { unsettledResponseSql, withoutPlace } from '../payments/admission'
+import { placeAlerts, unconfirmedSql, unsettledResponseSql, type PlaceAlert } from '../payments/admission'
 import { retryInstant } from '../distribution'
 import { readNotificationBrand } from './brand'
 import { composeResponseNotification, notificationSenderError } from './compose'
 import { safeNotificationReceipt } from './failure'
 
 const responseEligible = `r.state='released' AND r.notification_eligible=1 AND r.source IN ('direct','embed','invitation') AND NOT ${unsettledResponseSql('r.id')}`
+/** An alert about a checkout that Stripe leaves open goes out only while it is open. Every other one needs a settled order. */
+const alertEligible = `CASE WHEN d.rule_id IN ('unconfirmed','unrecorded') THEN r.notification_eligible=1 AND ${unconfirmedSql('r.id')} ELSE (${responseEligible}) END`
 const recipientEligible = `o.workspace_id=r.workspace_id AND NOT EXISTS(SELECT 1 FROM operator_auth_links l JOIN oa_operators a ON a.id=l.auth_id WHERE l.operator_id=o.id AND a.status='inactive')`
 type Candidate = {id:string;workspaceId:string;settingsJson:string;contextJson:string;updatedAt:string;paymentState:string|null}
 type Due = {id:string;key:string;responseId:string;workspaceId:string;flowId:string;flowTitle:string;ruleId:string;ruleName:string;email:string;timeZone:string;submittedAt:string;attempts:number;firstAttempt:string|null}
@@ -84,7 +86,7 @@ export class AnswerAlerts {
     while(true) {
       const due=await this.db.prepare(`SELECT d.id,d.idempotency_key AS key,r.id AS responseId,r.workspace_id AS workspaceId,r.flow_id AS flowId,v.title AS flowTitle,d.rule_id AS ruleId,d.rule_name AS ruleName,o.email,w.time_zone AS timeZone,r.completed_at AS submittedAt,d.attempts,d.first_attempt_at AS firstAttempt
         FROM answer_alert_deliveries d JOIN responses r ON r.id=d.response_id JOIN flow_revisions v ON v.id=r.revision_id JOIN operators o ON o.id=d.operator_id JOIN workspaces w ON w.id=r.workspace_id
-        WHERE d.id>? AND d.status='pending' AND d.armed=1 AND d.available_at<=? AND (d.last_attempt_at IS NULL OR d.last_attempt_at<>?) AND ${responseEligible} AND ${recipientEligible} ORDER BY d.id LIMIT 50`).bind(cursor,now,now).all<Due>()
+        WHERE d.id>? AND d.status='pending' AND d.armed=1 AND d.available_at<=? AND (d.last_attempt_at IS NULL OR d.last_attempt_at<>?) AND ${alertEligible} AND ${recipientEligible} ORDER BY d.id LIMIT 50`).bind(cursor,now,now).all<Due>()
       if(!due.results.length)break
       cursor=due.results.at(-1)!.id
       for(const row of due.results) {
@@ -96,7 +98,7 @@ export class AnswerAlerts {
         const claimed=await this.db.batch([
           this.db.prepare(`INSERT OR IGNORE INTO answer_alert_attempts(id,delivery_id,ordinal,event,created_at)
             SELECT ?,d.id,d.attempts+1,'started',? FROM answer_alert_deliveries d JOIN responses r ON r.id=d.response_id JOIN operators o ON o.id=d.operator_id
-            WHERE d.id=? AND d.status='pending' AND d.armed=1 AND d.attempts=? AND ${responseEligible} AND ${recipientEligible}`).bind(claim,now,row.id,row.attempts),
+            WHERE d.id=? AND d.status='pending' AND d.armed=1 AND d.attempts=? AND ${alertEligible} AND ${recipientEligible}`).bind(claim,now,row.id,row.attempts),
           this.db.prepare(`UPDATE answer_alert_deliveries SET status='sending',attempts=attempts+1,first_attempt_at=COALESCE(first_attempt_at,?),last_attempt_at=?,updated_at=?
             WHERE id=? AND status='pending' AND EXISTS(SELECT 1 FROM answer_alert_attempts a WHERE a.id=? AND a.ordinal=answer_alert_deliveries.attempts+1) RETURNING attempts,first_attempt_at AS firstAttempt`).bind(now,now,now,row.id,claim),
         ])
@@ -112,10 +114,10 @@ export class AnswerAlerts {
     try {
       if(notificationSenderError(this.from,this.mailProvider)??this.configurationFailure)throw new Error('Mail configuration unavailable.')
       const brand=await readNotificationBrand(this.db,row.workspaceId)
-      const message=composeResponseNotification({...brand,submittedAt:row.submittedAt,timeZone:row.timeZone,...(row.ruleId===withoutPlace.id
-        ?{flowTitle:row.flowTitle,withoutPlace:true,resultsUrl:new URL('/app/payments',this.origin).href}
+      const message=composeResponseNotification({...brand,submittedAt:row.submittedAt,timeZone:row.timeZone,...(Object.hasOwn(placeAlerts,row.ruleId)
+        ?{flowTitle:row.flowTitle,place:row.ruleId as PlaceAlert,resultsUrl:new URL('/app/payments',this.origin).href}
         :{flowTitle:`${row.flowTitle} — ${row.ruleName}`,resultsUrl:new URL(`/app/flows/${encodeURIComponent(row.flowId)}/results`,this.origin).href})})
-      const live=await this.db.prepare(`SELECT o.email FROM answer_alert_deliveries d JOIN responses r ON r.id=d.response_id JOIN operators o ON o.id=d.operator_id WHERE d.id=? AND d.status='sending' AND d.armed=1 AND d.attempts=? AND ${responseEligible} AND ${recipientEligible}
+      const live=await this.db.prepare(`SELECT o.email FROM answer_alert_deliveries d JOIN responses r ON r.id=d.response_id JOIN operators o ON o.id=d.operator_id WHERE d.id=? AND d.status='sending' AND d.armed=1 AND d.attempts=? AND ${alertEligible} AND ${recipientEligible}
         AND EXISTS(SELECT 1 FROM answer_alert_attempts a WHERE a.id=? AND a.delivery_id=d.id AND a.ordinal=d.attempts AND a.event='started')`).bind(row.id,row.attempts,claim).first<{email:string}>()
       if(!live) {await this.db.prepare(`UPDATE answer_alert_deliveries SET status='cancelled',reason='Response or recipient is no longer eligible.',updated_at=? WHERE id=? AND status='sending' AND attempts=?`).bind(now,row.id,row.attempts).run();return}
       outcome='unknown'

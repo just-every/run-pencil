@@ -1,7 +1,7 @@
 import { createHmac, randomUUID } from 'node:crypto'
 import { expect, vi } from 'vitest'
 import { contract } from '../src/test/contract'
-import { accessToken, seconds } from '../src/base/agent-door/conformance/crypto.mjs'
+import { accessToken, autonomousPolicy, heldPolicy, seconds } from '../src/base/agent-door/conformance/crypto.mjs'
 import { signedWorker } from './helpers/signed-worker'
 import { stripePages, workshop } from './helpers/checkout'
 import { orderForm, payOrder, placeOrders } from './agent-door/order-fixture.mjs'
@@ -235,6 +235,64 @@ contract(['PAY-001', 'PAY-005', 'RESP-009'], 'an order paid without a place reac
   } finally { await shop.close() }
 }, 60_000)
 
+contract(['PAY-001', 'PAY-005', 'RESP-009'], 'a last place stays held for days while Stripe is silent, and Stripe or the owner decides about it', async () => {
+  const shop = await limited(1)
+  try {
+    const { api, door, stripe, mail, path } = shop, places = 'pencil.flows.open_places', settle = 'pencil.flows.settle_place'
+    const agent = async (tool: string, args: object, scope: string) => door.tool(tool, args, { token: await accessToken(door, { scope }) })
+    const open = async () => (await agent(places, {}, 'pencil.places.read')).result.structuredContent.places
+    const decide = async (decision: string, more: object = {}, rows = open()) => { const [{ order, revision }] = await rows
+      return agent(settle, { order, decision, expected_revision: revision, idempotency_key: randomUUID(), ...more }, 'pencil.places.write') }
+    const [rival] = await shop.visitors(1), days = async (count: number) => { for (let day = 0; day < count; day++) { shop.wait(1439); await shop.minute() } }
+    // Paid in time, but Stripe's signed message never comes. Nobody else gets the place, on whatever day.
+    const first = await shop.order()
+    shop.wait(20)
+    expect(stripe.pay(first.page)).toBe(true)
+    shop.wait(18)
+    await shop.minute()
+    expect(await open()).toEqual([])
+    await days(4)
+    expect(await shop.flow()).toMatchObject({ status: 'open', currentLimits: { counted: 0, held: 1, unconfirmed: 1 } })
+    expect((await shop.submit(rival)).body.message).toBe('A payment for the last place is being confirmed. Try again later.')
+    expect(mail.map(({ to, subject }) => ({ to, subject }))).toEqual([{ to: shop.email, subject: expect.stringContaining('paid, but not recorded on Workshop') }])
+    expect(await open()).toMatchObject([{ order: first.id, question: 'unconfirmed', place: 'held', stripe: 'paid', amountCents: 1900 }])
+    // An earlier payment grant neither lists nor decides, and nobody gives away a place that Stripe calls paid.
+    expect((await agent(places, {}, 'pencil.payments.read pencil.orders.find pencil.refunds.write')).status).toBe(403)
+    expect((await decide('offer_again', { reason: 'Seen in Stripe.' })).result.structuredContent).toMatchObject({ outcome: 'paid' })
+    expect(await shop.flow()).toMatchObject({ status: 'closed', currentLimits: { counted: 1, held: 0, unconfirmed: 0 } })
+    expect([await open(), await shop.event(first.page), stripe.refunds]).toEqual([[], 'unchanged', []])
+    // Stripe cannot be reached at all. The place waits, and the owner's yes gives it to somebody else.
+    await shop.publish({ targetCompletedResponses: 2 })
+    const second = await shop.order()
+    expect(stripe.pay(second.page)).toBe(true)
+    stripe.unreachable.add(second.page)
+    await days(4)
+    expect(await open()).toMatchObject([{ order: second.id, place: 'held', stripe: 'no_answer' }])
+    expect((await decide('ask_stripe')).result.structuredContent).toMatchObject({ outcome: 'unanswered' })
+    const waiting = await open()
+    await door.adopt(heldPolicy())
+    const asked = await decide('offer_again', { reason: 'The owner saw no payment in Stripe.' }, waiting)
+    expect(await shop.places()).toEqual({ counted: 1, held: 1 })
+    expect((await door.decideApproval(asked)).body.approval.state).toBe('executed')
+    await door.adopt(autonomousPolicy())
+    expect(await shop.places()).toEqual({ counted: 1, held: 0 })
+    const third = await shop.order()
+    expect(stripe.pay(third.page)).toBe(true)
+    expect(await shop.event(third.page)).toBe('applied')
+    // The first of them did pay. The order counts, the one whose place was offered again has none, and one request refunds it.
+    stripe.unreachable.clear()
+    expect(await shop.event(second.page)).toBe('applied')
+    const [late] = await open()
+    expect(late).toMatchObject({ order: second.id, question: 'paid_without_place', place: 'none' })
+    const seen = async (page: string) => (await shop.send(shop.base + '/payments/return', { outcome: 'success', token: new URL(stripe.pages.get(page)!.form.get('success_url')!).searchParams.get('payment-key') })).body
+    expect([await seen(second.page), await seen(third.page)]).toMatchObject([{ state: 'unconfirmed', withoutPlace: true, canEnd: false }, { state: 'completed' }])
+    expect((await agent('pencil.flows.refund_order', { order: late.order, amountCents: 1900, reason: 'No place left.', expected_revision: late.revision, idempotency_key: randomUUID() }, 'pencil.refunds.write'))
+      .result.structuredContent).toMatchObject({ status: 'succeeded' })
+    expect([await open(), await shop.places(), stripe.refunds.length]).toEqual([[], { counted: 2, held: 0 }, 1])
+    expect((await api(path + '/draft')).flow.status).toBe('closed')
+  } finally { await shop.close() }
+}, 60_000)
+
 contract(['PAY-001', 'RESP-009'], 'the paid last place ends the other open checkouts, and one already paid still counts', async () => {
   const references = new Map<string, URLSearchParams>(), expired: string[] = [], alreadyPaid = new Set<string>(), unreachable = new Set<string>()
   let whileCreating = async () => {}
@@ -397,8 +455,8 @@ contract(['PAY-001', 'PAY-005', 'RESP-009'], 'somebody who got part of the money
     expect(await flow()).toMatchObject({ status: 'closed', currentLimits: { targetCompletedResponses: 2, deadlineAt: null, counted: 2 } })
     // An agent reads the places that are paid with the owner's payment read, and the limits themselves without it.
     const seen = async (scope: string) => (await door.tool('pencil.flows.read', { flowId: shop.flowId }, { token: await accessToken(door, { scope }) })).result.structuredContent.flow.currentLimits
-    expect(await seen('pencil.flows.read pencil.payments.read')).toEqual({ targetCompletedResponses: 2, deadlineAt: null, counted: 2, held: 0 })
-    expect(await seen('pencil.flows.read')).toEqual({ targetCompletedResponses: 2, deadlineAt: null, counted: null, held: null })
+    expect(await seen('pencil.flows.read pencil.payments.read')).toEqual({ targetCompletedResponses: 2, deadlineAt: null, counted: 2, held: 0, unconfirmed: 0 })
+    expect(await seen('pencil.flows.read')).toEqual({ targetCompletedResponses: 2, deadlineAt: null, counted: null, held: null, unconfirmed: null })
     // Omar sends his answers and pays only after the next publication: an open checkout holds a place, and takes it only then. A part refund keeps it.
     await api(shop.path + '/publish', { expectedVersion: (await flow()).draftVersion, targetCompletedResponses: 5 })
     const [omar] = await placeOrders(api, door.request, shop, [{ email: 'omar@buyer.example', seats: 1, paid: false }])

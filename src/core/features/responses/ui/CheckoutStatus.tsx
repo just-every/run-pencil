@@ -31,10 +31,11 @@ export function forgetOpenCheckout(slug: string) {
   try { window.localStorage.removeItem(openKey(slug)) } catch { /* This browser keeps nothing. */ }
 }
 
-/** left: the buyer came back over Stripe's own cancel link. placeGone: somebody else paid for the last place. */
-export function CheckoutStatus({ config, slug, token, kind, canEnd, left, placeGone, supportCode, checkoutUrl, refresh }: {
+/** left: the buyer came back over Stripe's own cancel link. placeGone: somebody else paid for the last place.
+ * withoutPlace: this order is paid, and the form has no place for it. */
+export function CheckoutStatus({ config, slug, token, kind, canEnd, left, placeGone, withoutPlace, supportCode, checkoutUrl, refresh }: {
   config: PublicSeedConfig; slug: string; token: string; kind: 'return' | 'reminder'
-  canEnd: boolean; left?: boolean; placeGone?: boolean; supportCode?: string; checkoutUrl?: string; refresh?: () => void
+  canEnd: boolean; left?: boolean; placeGone?: boolean; withoutPlace?: boolean; supportCode?: string; checkoutUrl?: string; refresh?: () => void
 }) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -67,7 +68,9 @@ export function CheckoutStatus({ config, slug, token, kind, canEnd, left, placeG
       {message ? <p role="status">{message}</p> : checkoutUrl && kind === 'return' ?
         <p role="status">Stripe reports that your last payment did not go through. Your answers are saved. You can try again with the same or another card. This checkout can be paid only once.</p> : checkoutUrl ?
         <p>Your answers are saved. Check the original order and total on Stripe before paying. If you already tried to pay, check with the business first.</p> :
-        <p role="status">{left && placeGone
+        <p role="status">{withoutPlace
+          ? 'Your payment arrived, but the last place was already taken. Do not pay again. The business decides whether you get a place or your money back. Contact them with this order.'
+          : left && placeGone
           ? `The last place on this form is taken. Do not pay. If you already tried to pay, check with the business.${canEnd ? ' If you did not, end this checkout.' : ''}`
           : left && canEnd
             ? 'You left the payment page and no payment is recorded. If you already tried to pay, check with the business first. If you did not, end this checkout to go back to your saved answers. You can pay from there.'

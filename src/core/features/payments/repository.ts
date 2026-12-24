@@ -5,10 +5,11 @@ import { CheckoutRepository, unresolvedEvent } from './checkout-repository'
 import { RefundRepository } from './refund-repository'
 import { openScoreFollowUp } from '../submissions'
 import { holdMinutes, type CheckoutOptions, type PaymentLine, type PaymentState } from '../../shared/payments'
-import { admittedResponseSql, heldResponseSql, openCheckoutSql } from './admission/responses'
-import { alertPaidWithoutPlace, closeFullForm, flowById, flowOfResponse, limitedSql, placesGoneSql, placesSql, takenPlacesSql } from './admission/places'
+import { heldResponseSql, openCheckoutSql } from './admission/responses'
+import { alertPaidWithoutPlace, alertUnconfirmedPlaces, closeFullForm, flowById, flowOfResponse, limitedSql, placelessSql, placesGoneSql, placesSql, takenPlacesSql } from './admission/places'
 import { readPeriod } from './period'
 import { comparePeriod } from './comparison'
+import { offerAgain, readOpenPlaces, recordAnswer, type StripeAnswer } from './unconfirmed'
 
 export type PaymentRow = {
   supportCode: string | null; unresolved: number
@@ -61,7 +62,8 @@ export class PaymentRepository {
    * no place left. Or, outside the event of one order: the page had its time, or more people are paying than places are
    * left, and whoever came last gives way. That happens when the owner sets a lower limit, and to checkouts from before
    * they held a place. Few enough for the provider calls of one request: the oldest first, and after them the ones whose
-   * end is not confirmed yet. Stripe is asked about those each minute for a quarter of an hour, then every ten minutes. */
+   * end is not confirmed yet. Stripe is asked about those each minute for a quarter of an hour, then every ten minutes,
+   * whoever was asked about longest ago first, also after the owner offered the place again. Not once it said paid. */
   async overtaken(form?: { responseId: string } | { flowId: string }) {
     const flow = form && ('flowId' in form ? flowById(form.flowId) : flowOfResponse(form.responseId))
     const now = Date.now(), at = (minutes: number) => new Date(now - minutes * 60_000).toISOString()
@@ -74,9 +76,9 @@ export class PaymentRepository {
       SELECT ${columns} FROM ${table} JOIN responses r ON r.id=p.response_id
       WHERE ${flow ? `r.revision_id IN (SELECT id FROM flow_revisions WHERE flow_id=${flow.sql}) AND ` : ''}r.is_test=0
         AND p.state IN ('pending','failed') AND p.checkout_session_id IS NOT NULL AND ((${placesGoneSql('r.flow_id')} AND p.checkout_expires_at>?)
-          ${all ? `OR (${openCheckoutSql('r.id')} AND (a.ending_at IS NULL OR a.ending_at>? OR ?=1) AND ${limitedSql('r')}
+          ${all ? `OR ((${openCheckoutSql('r.id')} OR (a.offered_by_owner=1 AND a.ended_at IS NULL AND p.payment_intent_id IS NULL)) AND a.answer IS NOT 'paid' AND (a.ending_at IS NULL OR a.ending_at>? OR ?=1) AND ${limitedSql('r')}
             AND (a.started_at<=? OR EXISTS (SELECT 1 FROM queue JOIN free ON free.flow_id=queue.flow_id WHERE queue.id=r.id AND queue.turn>max(free.places,0))))` : ''})
-      ORDER BY a.ending_at IS NOT NULL, p.created_at LIMIT 20`)
+      ORDER BY a.ending_at IS NOT NULL, a.asked_at, p.created_at LIMIT 20`)
       .bind(...all ? flow?.params ?? [] : [], ...flow?.params ?? [], at(0), ...all ? [at(15), Math.floor(now / 60_000) % 10 === 0 ? 1 : 0, at(holdMinutes)] : []).all<PaymentRow>()).results
   }
 
@@ -88,15 +90,21 @@ export class PaymentRepository {
     return row ? { flowId: row.flowId, expiresAt: Math.floor(Date.parse(row.startedAt) / 1000) + holdMinutes * 60, limited: !!row.limited } : undefined
   }
 
-  /** RESP-009: paid orders beyond the places of their form, the ones paid last. Nobody chose this, and only the owner can settle it. */
+  /** RESP-009: paid orders beyond the places of their form. Nobody chose this, and only the owner can settle it. */
   async withoutPlace(workspaceId: string) {
-    return (await this.db.prepare(`SELECT id FROM (SELECT r.id, over.extra, row_number() OVER (PARTITION BY r.flow_id ORDER BY
-        coalesce((SELECT min(m.occurred_at) FROM payment_movements m WHERE m.response_id=r.id AND m.amount>0), p.state_changed_at) DESC, p.state_changed_at DESC, r.id DESC) AS last
-      FROM responses r JOIN response_payments p ON p.response_id=r.id
-      JOIN (SELECT v.flow_id, ${takenPlacesSql('v.flow_id')} - (${placesSql('v')}) AS extra FROM flow_revisions v JOIN flows f ON f.id=v.flow_id
-        WHERE f.workspace_id=? AND v.is_current=1 AND v.state='published' AND v.target_completed_responses IS NOT NULL) over ON over.flow_id=r.flow_id AND over.extra>0
-      WHERE p.state IN ('paid','partially_refunded') AND ${admittedResponseSql('r')}) WHERE last<=extra`).bind(workspaceId).all<{ id: string }>()).results.map(row => row.id)
+    return (await this.db.prepare(placelessSql('v.flow_id IN (SELECT id FROM flows WHERE workspace_id=?)')).bind(workspaceId).all<{ id: string }>()).results.map(row => row.id)
   }
+
+  /** Whether this paid order is one of them. */
+  async placeless(responseId: string) {
+    return !!await this.db.prepare(`SELECT 1 FROM (${placelessSql('v.flow_id=(SELECT flow_id FROM responses WHERE id=?)')}) WHERE id=?`).bind(responseId, responseId).first()
+  }
+
+  /** The orders whose place somebody has to decide about. */
+  openPlaces(workspaceId: string, order?: string, agent?: Parameters<typeof readOpenPlaces>[3]) { return readOpenPlaces(this.db, workspaceId, order, agent) }
+  recordAnswer(payment: PaymentRow, answer: StripeAnswer | null) { return recordAnswer(this.db, payment, answer) }
+  offerAgain(...input: [payment: PaymentRow, operatorId: string, refunded: boolean, guard?: D1Sql]) { return offerAgain(this.db, ...input) }
+  alertUnconfirmed(now: string) { return alertUnconfirmedPlaces(this.db, now).run() }
 
   /** Checkouts somebody could still pay on, for the responses or the contact an erasure is about to remove. */
   async payable(workspaceId: string, erased: { responseIds: string[] } | { contactId: string }) {

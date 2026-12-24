@@ -7,14 +7,22 @@ export const admittedResponseSql = (alias: string) => `${alias}.state = 'release
 /** An instant in SQL, in the same form as a stored one. */
 export const sqlInstant = (shift: string) => `strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ${shift})`
 /** An unpaid order that somebody can still pay for, or has paid without word from Stripe yet. It ends with the page:
- * a page counts until Stripe confirms its end, at most for the three days in which Stripe repeats an event. A create
+ * a page counts until Stripe confirms its end, however long that takes, or until the owner offers its place again. A create
  * without an answer counts for as long as its page could be paid. A bank payment on its way counts until it is settled.
  * Restored orders carry no return key, so their pages hold nothing. */
 export const openCheckoutSql = (responseId: string) => `EXISTS (SELECT 1 FROM response_payments owed
   LEFT JOIN checkout_attempts page ON page.response_id = owed.response_id AND page.attempt = owed.attempt
-  WHERE owed.response_id = ${responseId} AND ((owed.state = 'processing' AND owed.state_changed_at > ${sqlInstant("'-14 days'")})
+  WHERE owed.response_id = ${responseId} AND page.offered_at IS NULL AND (owed.state = 'processing'
     OR (owed.state IN ('pending','failed') AND owed.payment_intent_id IS NULL AND owed.return_token_hash IS NOT NULL AND page.ended_at IS NULL
-      AND page.started_at > ${sqlInstant(`CASE WHEN page.session_id IS NULL THEN '-${holdMinutes + 5} minutes' ELSE '-3 days' END`)})))`
+      AND page.started_at > CASE WHEN page.session_id IS NULL THEN ${sqlInstant(`'-${holdMinutes + 5} minutes'`)} ELSE '' END)))`
+/** An order whose time to pay is long over while Stripe has not said how it ended: an hour after the page, or 14 days for
+ * a bank payment. The owner's decision to offer the place again does not end the question, only the hold. */
+export const unconfirmedSql = (responseId: string) => `EXISTS (SELECT 1 FROM response_payments owed
+  JOIN checkout_attempts page ON page.response_id = owed.response_id AND page.attempt = owed.attempt
+  WHERE owed.response_id = ${responseId} AND page.ended_at IS NULL AND (page.offered_at IS NULL OR page.offered_by_owner = 1)
+    AND ((owed.state = 'processing' AND owed.state_changed_at <= ${sqlInstant("'-14 days'")})
+      OR (owed.state IN ('pending','failed') AND owed.payment_intent_id IS NULL AND owed.return_token_hash IS NOT NULL
+        AND page.session_id IS NOT NULL AND page.started_at <= ${sqlInstant(`'-${holdMinutes + 60} minutes'`)})))`
 /** A place that is held and not taken: an open checkout, or a paid order that waits in quarantine for the owner. */
 export const heldResponseSql = (alias: string) => `${alias}.is_test = 0 AND (${openCheckoutSql(`${alias}.id`)} OR (${alias}.state = 'quarantined'
   AND EXISTS (SELECT 1 FROM response_payments kept WHERE kept.response_id = ${alias}.id AND kept.state IN ('paid','partially_refunded'))))`

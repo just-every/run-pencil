@@ -1,7 +1,7 @@
 import { createHmac, randomUUID } from 'node:crypto'
 import type { signedWorker } from './signed-worker'
 
-type Page = { id: string; form: URLSearchParams; body: string; expires: number; status: 'open' | 'complete' | 'expired'; payment: 'unpaid' | 'paid' }
+type Page = { id: string; form: URLSearchParams; body: string; expires: number; status: 'open' | 'complete' | 'expired'; payment: 'unpaid' | 'paid'; paidAt?: number; bankRefused?: boolean }
 
 /** Stripe Checkout as an order meets it: every page keeps its own state by the clock of the test, and Stripe's own rules
  * hold. A page ends 30 minutes to 24 hours after it was made, a finished one cannot be ended, and a key repeats one request. */
@@ -10,7 +10,8 @@ export function stripePages() {
   const now = () => Math.floor(Date.now() / 1000)
   const settle = (page: Page) => { if (page.status === 'open' && now() >= page.expires) page.status = 'expired'; return page }
   const view = (page: Page) => Response.json({ id: page.id, status: settle(page).status, payment_status: page.payment, livemode: false,
-    url: page.status === 'open' ? 'https://checkout.stripe.com/c/pay/' + page.id : null, expires_at: page.expires, client_reference_id: page.form.get('client_reference_id') })
+    url: page.status === 'open' ? 'https://checkout.stripe.com/c/pay/' + page.id : null, expires_at: page.expires, client_reference_id: page.form.get('client_reference_id'),
+    payment_intent: page.status === 'complete' ? 'pi_' + page.id : null, amount_subtotal: amount(page), amount_total: amount(page), currency: 'usd' })
   const refused = () => Response.json({ error: { type: 'invalid_request_error' } }, { status: 400 })
   const amount = (page: Page) => Number(page.form.get('line_items[0][price_data][unit_amount]')) * Number(page.form.get('line_items[0][quantity]'))
   return {
@@ -33,7 +34,14 @@ export function stripePages() {
         return Response.json({ id: 're_' + refunds.length, charge: 'ch_' + intent, payment_intent: intent, amount: Number(form.get('amount')), currency: 'usd', status: 'succeeded',
           created: now(), metadata: { pencil_refund_attempt: form.get('metadata[pencil_refund_attempt]') } })
       }
-      if (url.pathname === '/v1/refunds') return Response.json({ data: [], has_more: false })
+      if (url.pathname === '/v1/refunds') return Response.json({ has_more: false, data: refunds.flatMap((refund, i) => refund.intent !== url.searchParams.get('payment_intent') ? []
+        : { id: 're_' + (i + 1), charge: 'ch_' + refund.intent, payment_intent: refund.intent, amount: refund.amount, currency: 'usd', status: 'succeeded', created: now(), metadata: {} }) })
+      if (url.pathname === '/v1/charges') {
+        const intent = url.searchParams.get('payment_intent')!, page = pages.get(intent.slice(3))!, status = page.payment === 'paid' ? 'succeeded' : page.bankRefused ? 'failed' : 'pending'
+        if (unreachable.has(page.id)) return new Response(null, { status: 503 })
+        return Response.json({ data: [{ id: 'ch_' + intent, payment_intent: intent, created: page.paidAt, livemode: false, currency: 'usd', status, paid: status === 'succeeded', captured: true, amount: amount(page), amount_captured: status === 'succeeded' ? amount(page) : 0,
+          amount_refunded: refunds.filter(refund => refund.intent === intent).reduce((sum, refund) => sum + refund.amount, 0), payment_method_details: { type: 'card', card: { last4: '4242' } } }], has_more: false })
+      }
       if (url.pathname.startsWith('/v1/charges/ch_')) {
         const id = url.pathname.slice('/v1/charges/'.length), intent = id.slice(3)
         return Response.json({ id, payment_intent: intent, amount_refunded: refunds.filter(refund => refund.intent === intent).reduce((sum, refund) => sum + refund.amount, 0) })
@@ -48,13 +56,13 @@ export function stripePages() {
     pay(id: string, payment: Page['payment'] = 'paid') {
       const page = settle(pages.get(id)!)
       if (page.status !== 'open') return false
-      page.status = 'complete'; page.payment = payment
+      page.status = 'complete'; page.payment = payment; page.paidAt = now()
       return true
     },
-    /** Stripe's signed message about the page, as a request to the webhook. */
+    /** Stripe's signed message about the page, as a request to the webhook. It names the time of the payment, however late it comes. */
     event(id: string, secret: string, type = 'checkout.session.completed') {
-      const page = pages.get(id)!, created = now()
-      const body = JSON.stringify({ id: 'evt_' + randomUUID(), created, type, livemode: false, data: { object: { id, status: settle(page).status, payment_status: page.payment,
+      const page = pages.get(id)!, created = now(), at = page.payment === 'paid' && page.paidAt ? page.paidAt : created
+      const body = JSON.stringify({ id: 'evt_' + randomUUID(), created: at, type, livemode: false, data: { object: { id, status: settle(page).status, payment_status: page.payment,
         payment_intent: page.status === 'complete' ? 'pi_' + id : null, amount_subtotal: amount(page), amount_total: amount(page), client_reference_id: page.form.get('client_reference_id') } } })
       return { method: 'POST', body, headers: { 'Content-Type': 'application/json',
         'Stripe-Signature': 't=' + created + ',v1=' + createHmac('sha256', secret).update(created + '.' + body).digest('hex') } }

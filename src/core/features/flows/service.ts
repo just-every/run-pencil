@@ -267,8 +267,8 @@ export class FlowService {
   /** All places of the form, the ones taken and the ones held for people who are paying, on every publication together, with the deadline of the current one. */
   private async currentLimits({ flow, published }: Pick<Awaited<ReturnType<FlowService['requireDraftSnapshot']>>, 'flow' | 'published'>) {
     if (!published || (flow.status !== 'open' && flow.status !== 'closed')) return null
-    const { total, taken, held } = await this.responseRepository.places(flow.id)
-    return { targetCompletedResponses: total, deadlineAt: published.deadlineAt, counted: taken, held }
+    const { total, taken, held, unconfirmed } = await this.responseRepository.places(flow.id)
+    return { targetCompletedResponses: total, deadlineAt: published.deadlineAt, counted: taken, held, unconfirmed }
   }
 
   async getBuilderDraft(workspaceId: string, flowId: string) {

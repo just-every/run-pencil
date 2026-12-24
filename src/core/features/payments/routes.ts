@@ -31,7 +31,7 @@ export function registerPaymentRoutes(app: Hono<WorkerEnvironment>) {
       const columns=['responseId','provider','id','state','amount','total','refundedAmount','methodType','methodLast4','subscriptionStatus','at'] as const
       return c.body([columns.join(','),...rows.map(row=>columns.map(key=>cell(row[key])).join(','))].join('\r\n'),200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="payments.csv"'})
     }
-    return c.json({payments:rows})
+    return c.json({payments:rows,openPlaces:(await c.get('services').payments.openPlaces(c.get('operatorSession').workspaceId)).places})
   })
   // PAY-005 recorded money for one publication, mode and UTC day or month.
   // Positions stay sealed in the request body, never in a URL.
@@ -48,6 +48,12 @@ export function registerPaymentRoutes(app: Hono<WorkerEnvironment>) {
   app.post('/api/app/payments/:responseId/refund',validateInput('json',z.object({amount:z.number().int().positive(),confirm:z.literal(true)}).strict()),async c=>{
     await requireConnectionOwner(c)
     return c.json(await c.get('services').payments.refund(c.get('operatorSession').workspaceId,c.req.param('responseId'),c.req.valid('json').amount))
+  })
+  // Asks Stripe about one order whose checkout is long over, and with `offerAgain` gives up its place while Stripe says nothing.
+  app.post('/api/app/payments/:responseId/place',validateInput('json',z.strictObject({offerAgain:z.boolean()})),async c=>{
+    await requireConnectionOwner(c)
+    const { workspaceId, operatorId } = c.get('operatorSession')
+    return c.json(await c.get('services').payments.settlePlace({ workspaceId, operatorId, order: c.req.param('responseId'), offerAgain: c.req.valid('json').offerAgain }))
   })
   app.post('/api/app/payments/reconcile',validateInput('json',z.object({period:z.string().max(10)}).strict()),async c=>{
     await requireConnectionOwner(c)

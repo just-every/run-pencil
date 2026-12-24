@@ -1,4 +1,4 @@
-import { unpaidResponseSql } from '../payments/admission'
+import { placelessSql, unpaidResponseSql } from '../payments/admission'
 import { prepareConfirmation, type ConfirmationCandidate } from './confirmation-prepare'
 export const confirmationLive=`r.state='released' AND r.notification_eligible=1 AND r.source IN ('direct','embed','invitation') AND NOT ${unpaidResponseSql('r.id')}
  AND json_extract(v.form_settings_json,'$.confirmation.enabled')=1
@@ -18,12 +18,15 @@ export async function auditConfirmation(db:D1Database,workspaceId:string,status:
  await db.prepare(`INSERT INTO audit_entries(id,workspace_id,kind,actor_operator_id,subject_type,subject_id,details_json,created_at)
  VALUES(?,?,'respondent.confirmation',NULL,'confirmation',NULL,?,?)`).bind(crypto.randomUUID(),workspaceId,JSON.stringify({status,reason}),now).run()
 }
+/** The words may promise the place. A paid order beyond the places of its form waits for the owner: the email goes out once
+ * there is a place for it, and never after a full refund. */
+const hasPlace=`r.id NOT IN (${placelessSql('v.flow_id=r.flow_id')})`
 export async function materializeConfirmations(db:D1Database,now:string,origin='http://localhost') {
  const rows=await db.prepare(`SELECT r.id,r.workspace_id AS workspaceId,r.revision_id AS revisionId,r.response_context_json AS contextJson,
  v.form_settings_json AS settingsJson,v.policy_snapshot_json AS policyJson,
  (SELECT p.email_snapshot FROM invitation_participants p WHERE p.id=r.participant_id AND r.source='invitation') AS participantEmail
  FROM responses r JOIN flow_revisions v ON v.id=r.revision_id WHERE ${confirmationLive}
- AND NOT EXISTS(SELECT 1 FROM confirmation_deliveries d WHERE d.response_id=r.id) ORDER BY r.completed_at,r.id LIMIT 50`).all<ConfirmationCandidate>()
+ AND NOT EXISTS(SELECT 1 FROM confirmation_deliveries d WHERE d.response_id=r.id) AND ${hasPlace} ORDER BY r.completed_at,r.id LIMIT 50`).all<ConfirmationCandidate>()
  for(const row of rows.results) {
   let prepared:{recipient:string;messageJson:string}|null=null,reason:string|null=null,status='pending'
   try {
@@ -33,7 +36,7 @@ export async function materializeConfirmations(db:D1Database,now:string,origin='
   // Async graph/brand preparation cannot recreate erased work. SQLite serializes this guard and insert.
   const inserted=await db.prepare(`INSERT OR IGNORE INTO confirmation_deliveries(id,response_id,recipient,message_json,status,available_at,reason,armed,created_at,updated_at)
  SELECT 'confirmation:'||r.id,r.id,?,?,?, ?,?,1,?,? FROM responses r JOIN flow_revisions v ON v.id=r.revision_id
- WHERE r.id=? AND ${confirmationLive} AND v.form_settings_json=? AND r.response_context_json=?
+ WHERE r.id=? AND ${confirmationLive} AND ${hasPlace} AND v.form_settings_json=? AND r.response_context_json=?
  AND (? IS NULL OR EXISTS(SELECT 1 FROM (SELECT ? AS recipient) d WHERE ${confirmationRecipient}))`)
    .bind(prepared?.recipient??null,prepared?.messageJson??null,status,now,reason,now,now,row.id,row.settingsJson,row.contextJson,prepared?.recipient??null,prepared?.recipient??null).run()
   if(inserted.meta.changes && status!=='pending') await auditConfirmation(db,row.workspaceId,status,reason,now)

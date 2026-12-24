@@ -377,7 +377,8 @@ contract(['LOGIC-003', 'PAY-001', 'NOTIFY-003', 'DIST-017', 'GOV-003'], 'exclude
       const session = collected ? await accepted<Session>(await admission(), 201) : await q.start()
       return q.submit([{ stepId: q.quantity.id, value: 2 }, { stepId: q.discount.id, value: false }], session, collected ? { collectorKey: collector.publicKey } : {})
     }
-    const orders = await Promise.all([place(), place(), place(), place()])
+    // Two of the four came over the link with two places, so both of its places are held while they pay.
+    const orders = await Promise.all([place(false), place(), place(), place(false)])
     const publicPayment = async (id: string) => (await q.ledger()).responses.find(row => row.id === id)!.payment!
     const sessionFor = async (id: string) => (await stripe.state()).sessions[(await payment(id))!.session]
     const fail = await stripeEvent('checkout.session.async_payment_failed', await sessionFor(orders[0].receipt.responseId))
@@ -386,7 +387,7 @@ contract(['LOGIC-003', 'PAY-001', 'NOTIFY-003', 'DIST-017', 'GOV-003'], 'exclude
     expect(await publicPayment(orders[0].receipt.responseId)).toMatchObject({ state: 'failed' })
     expect((await q.ledger()).total).toBe(4)
     expect(await notified(orders[0].receipt.responseId)).toBe(0)
-    expect((await admission()).status).toBe(201)
+    expect((await admission()).status).toBe(409)
     const collectorView = async () => (await accepted<Array<{ id: string; state: string; released: number }>>(await q.call(`${q.base}/collectors`))).find(row => row.id === collector.id)!
     expect(await collectorView()).toMatchObject({ state: 'open', released: 0 })
 
@@ -404,7 +405,8 @@ contract(['LOGIC-003', 'PAY-001', 'NOTIFY-003', 'DIST-017', 'GOV-003'], 'exclude
         SEED_ADMIN_EMAIL: 'owner@example.test', MAIL_PROVIDER: 'sendgrid', MAIL_API_KEY: 'synthetic-mail-edge-key', MAIL_FROM: 'no-reply@example.test', AI_ENABLED: 'false',
       })
     }
-    const ownMail = () => mail.filter(message => JSON.stringify(message.personalizations).includes(`${q.operatorId}@example.test`))
+    // The held checkouts are months old for the database, so the owner is also told that Stripe never confirmed them.
+    const ownMail = () => mail.filter(message => JSON.stringify(message.personalizations).includes(`${q.operatorId}@example.test`) && !JSON.stringify(message).includes('ayment not confirmed on'))
     const cohorts = async () => (await env.DB.prepare('SELECT m.response_id FROM digest_members m JOIN digest_deliveries d ON d.id=m.delivery_id WHERE d.flow_id=? AND d.operator_id=? ORDER BY m.response_id').bind(qid, q.operatorId).all<{ response_id: string }>()).results.map(row => row.response_id)
     try {
       await tick('2026-10-01T09:00:00.000Z')
@@ -419,7 +421,7 @@ contract(['LOGIC-003', 'PAY-001', 'NOTIFY-003', 'DIST-017', 'GOV-003'], 'exclude
       expect(await deliver(settled)).toMatchObject({ outcome: 'duplicate' })
       expect(await publicPayment(orders[1].receipt.responseId)).toMatchObject({ state: 'paid' })
       expect(await collectorView()).toMatchObject({ state: 'open', released: 1 })
-      expect((await admission()).status).toBe(201)
+      expect((await admission()).status).toBe(409)
       await tick('2026-10-02T09:00:00.000Z')
       await tick('2026-10-02T09:00:00.000Z')
       expect(await cohorts()).toEqual([orders[1].receipt.responseId])
@@ -436,6 +438,8 @@ contract(['LOGIC-003', 'PAY-001', 'NOTIFY-003', 'DIST-017', 'GOV-003'], 'exclude
       expect(await deliver(refund)).toMatchObject({ outcome: 'applied' })
       expect(await deliver(refund)).toMatchObject({ outcome: 'duplicate' })
       expect(await publicPayment(orders[1].receipt.responseId)).toMatchObject({ state: 'refunded' })
+      expect(await collectorView()).toMatchObject({ state: 'open', released: 1 })
+      expect((await admission()).status).toBe(201)
       expect((await q.ledger()).total).toBe(4)
       expect(ownMail()).toHaveLength(1)
       expect(await notified(orders[1].receipt.responseId)).toBe(0)

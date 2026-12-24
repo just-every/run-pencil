@@ -185,6 +185,31 @@
       ]
     },
     {
+      "name": "pencil.flows.open_places",
+      "scope": "pencil.places.read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PAY-001",
+        "RESP-009"
+      ]
+    },
+    {
+      "name": "pencil.flows.settle_place",
+      "scope": "pencil.places.write",
+      "readOnly": false,
+      "classes": [
+        "live",
+        "money"
+      ],
+      "clauses": [
+        "PAY-001",
+        "RESP-009"
+      ]
+    },
+    {
       "name": "pencil.flows.invite",
       "scope": "pencil.audience.write",
       "readOnly": false,
