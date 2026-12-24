@@ -45,7 +45,7 @@
 .payment-support-result p { margin: 6px 0; }
 
 .payment-period { display: grid; gap: 12px; min-width: 0; border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
-.payment-period h2, .payments-page > h2 { font-size: 20px; font-weight: 600; }
+.payment-period h2, .payments-page > h2, .payments-list > h2 { font-size: 20px; font-weight: 600; }
 .payment-period p { margin: 4px 0; }
 .payment-period .payments-tools input.text-input { width: min(100%, 18rem); min-width: 0; }
 .payment-period__totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 8px; margin: 8px 0; }

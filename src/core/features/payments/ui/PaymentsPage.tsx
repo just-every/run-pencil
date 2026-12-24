@@ -22,7 +22,9 @@ export function PaymentsPage() {
   const [zone,setZone]=useState<string>()
   useEffect(()=>{void api.workspace().then(workspace=>setZone(workspace.timeZone)).catch(()=>undefined)},[])
   useEffect(()=>{void load().catch(error=>setNotice(error.message))},[state])
-  const act=async(action:()=>Promise<void>)=>{setBusy(true);setNotice('');try{await action()}catch(error){setNotice(error instanceof Error?error.message:'Payment request failed.')}finally{setBusy(false)}}
+  // The answer appears where the owner pressed: at the top for an order without a place, else above the ledger.
+  const [top,setTop]=useState(false)
+  const act=async(action:()=>Promise<void>,atTop=false)=>{setBusy(true);setNotice('');setTop(atTop);try{await action()}catch(error){setNotice(error instanceof Error?error.message:'Payment request failed.')}finally{setBusy(false)}}
   const remaining=(row:Row)=>(row.total??row.amount)-row.refundedAmount
   const homeless=rows.filter(row=>row.withoutPlace)
   return <main className="payments-page"><header><h1>Payments</h1><p>Stripe payments and refunds. Billing management belongs to Stripe’s customer portal.</p><a className="quiet-button focus-ring" href="/app/payment-support">Check one checkout by support code</a></header>
@@ -31,12 +33,13 @@ export function PaymentsPage() {
       {homeless.map(row=><article className="payments-row" key={row.responseId}><div><strong>{row.flowTitle}</strong><p>Submitted {shortDateTime(row.submittedAt,zone)} · <a href={`/app/flows/${encodeURIComponent(row.flowId)}/inbox?followUp=${encodeURIComponent(row.responseId)}`}>Open the submission</a></p></div>
         <button className="primary-button focus-ring" disabled={busy} onClick={()=>void act(async()=>{
           try{setNotice((await read<{message:string}>(`/api/app/payments/${encodeURIComponent(row.responseId)}/refund`,{amount:remaining(row),confirm:true})).message)}finally{await load()}
-        })}>Refund {formatUsd(remaining(row))} in full</button></article>)}</section>:null}
+        },true)}>Refund {formatUsd(remaining(row))} in full</button></article>)}</section>:null}
+    {notice&&top?<p role="status">{notice}</p>:null}
     <PaymentPeriod />
     <h2>Orders by current state</h2>
     <div className="payments-tools"><label>Status<select aria-label="Status" className="text-input" value={state} onChange={event=>setState(event.target.value)}><option value="">All statuses</option>{Object.entries(paymentStateLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
       <a className="secondary-button focus-ring" href={`/api/app/payments?format=csv${state?'&state='+encodeURIComponent(state):''}`}>Export orders</a><button className="secondary-button focus-ring" disabled={busy} onClick={()=>void act(async()=>{await load()})}>Refresh payments</button></div>
-    {notice?<p role="status">{notice}</p>:null}
+    {notice&&!top?<p role="status">{notice}</p>:null}
     <section aria-label="Payment ledger" className="payments-list">{rows.map(row=><article className="payments-row" key={row.responseId}>
       <div><strong>{paymentStateLabels[row.state]}</strong><p>Submitted {shortDateTime(row.submittedAt,zone)} · <a href={`/app/flows/${encodeURIComponent(row.flowId)}/inbox?followUp=${encodeURIComponent(row.responseId)}`}>Open the submission</a></p><p>{row.provider} · <code>{row.id??'Checkout unconfirmed'}</code></p>
         {!row.id || row.endUnconfirmed ? <p>Check Stripe for response <code>{row.responseId}</code>, attempt {row.attempt}. {row.endUnconfirmed ? 'Ending this checkout is unconfirmed.' : ''}</p> : null}

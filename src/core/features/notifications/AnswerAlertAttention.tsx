@@ -10,7 +10,7 @@ export function AnswerAlertAttention({flowId}:{flowId:string}) {
   return <section aria-label="Answer alert attention"><h3>Answer alerts</h3><p>Matching rules appear here for your account. Email contains no answer text.</p>
     {error?<p role="alert">{error}</p>:null}{notice?<p role="status">{notice}</p>:null}
     {!items?<p aria-busy="true">Loading answer alerts…</p>:items.length?<ul>{items.map(item=><li key={item.id}><strong>{item.ruleName}</strong> · {item.flowTitle} · {item.status}{item.readAt?' · Read':' · Unread'}
-      {item.ruleId==='places'?<p>This order was paid after the last place was gone. <a href="/app/payments">Refund it, or keep it</a></p>:null}
+      {item.ruleId==='places'?<p>This order was paid after the last place was gone. <a className="quiet-button focus-ring" href="/app/payments">Refund it, or keep it</a></p>:null}
       {item.reason?<p>{item.reason}</p>:null}
       {!item.readAt?<button className="quiet-button focus-ring" disabled={busy} type="button" onClick={()=>void act(item,'read')}>Mark alert as read</button>:null}
       {['failed','unknown'].includes(item.status)?<button className="secondary-button focus-ring" disabled={busy} type="button" onClick={()=>{if(item.status!=='unknown'||window.confirm('The previous alert outcome is unknown. Sending again may duplicate email. Send again?'))void act(item,'retry')}}>Retry alert email</button>:null}
