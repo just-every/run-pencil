@@ -1,3 +1,4 @@
+import { LinkedText } from '../../../shared/ui/LinkedText'
 import { useRespondentFocus } from '../../../shared/ui/useRespondentFocus'
 import { BrandIdentity } from '../../brand'
 import { brandStyle } from '../../brand'
@@ -22,7 +23,7 @@ export function PublicClosedPage({ config, flow, landing, embedded, recovery, en
       <BrandIdentity config={config} />
       <h1 className="display" id="closed-title" tabIndex={-1}>{held ? held.places === 1 ? 'The last place is being paid for.' : `The last ${held.places} places are being paid for.` : flow.collectionClosed ? 'This collection link is closed.' : 'This form is closed.'}</h1>
       <p className="respondent-helper">{flow.title}</p>
-      <p>{flow.message ?? (flow.collectionClosed ? 'Thank you for your interest. This collection link is no longer accepting responses.' : respondentTextDefaults.closedMessage)}</p>
+      <p>{flow.message ? <LinkedText text={flow.message} recall={text => text} /> : (flow.collectionClosed ? 'Thank you for your interest. This collection link is no longer accepting responses.' : respondentTextDefaults.closedMessage)}</p>
       {endedCheckout ? <><p role="status">Your checkout ended unpaid. No payment was taken through it. Your submitted answers are still saved.</p><SupportCode code={endedCheckout.supportCode} /></> : null}
       {own ? <p>You have an unpaid checkout open in this browser. It holds a place for you.</p> : null}
       {own || (held && !recovery) ? <div className="respondent-actions">

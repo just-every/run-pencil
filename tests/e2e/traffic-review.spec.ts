@@ -15,7 +15,7 @@ async function trainingForm(page:import('@playwright/test').Page,withOther=false
   const flow=await call<{id:string;slug:string}>('/api/app/flows',{title:'Workshop evaluation',slug:'workshop-'+crypto.randomUUID().slice(0,8)})
   const root=`/api/app/flows/${flow.id}`
   for(const step of [{kind:'question',questionType:'short_text',prompt:'What should we improve?',required:true},...(withOther?[{kind:'question',questionType:'full_name',prompt:'Your name',required:true}]:[]),
-    {kind:'completion',questionType:null,prompt:'Thank you for helping the next workshop.'}]) {
+    {kind:'completion',questionType:null,prompt:'Thank you for helping the next workshop.',...(withOther?{helperText:'The next dates are at https://workshop.example/dates.'}:{})}]) {
     const draft=await call<BuilderDraft>(root+'/draft')
     await call(root+'/draft/steps',{expectedVersion:draft.flow.draftVersion,step})
   }
@@ -45,6 +45,7 @@ contract(['RSLT-013','RESP-016'],'an operator reviews and releases a retained bo
   await page.locator('input[name=company-website]').fill('automated.example',{force:true})
   await page.getByRole('button',{name:'Submit response',exact:true}).click()
   await expect(page.getByRole('heading',{name:'Thank you for helping the next workshop.'})).toBeVisible()
+  await expect(page.getByRole('link',{name:'https://workshop.example/dates',exact:true})).toHaveAttribute('href','https://workshop.example/dates')
   const before=await f.call<TrafficReport>(f.root+'/traffic?revisionId='+f.revisionId)
   expect(before.totals).toEqual({views:1,starts:1,submissions:0})
   await page.goto(`/app/flows/${f.flow.id}/results`)
