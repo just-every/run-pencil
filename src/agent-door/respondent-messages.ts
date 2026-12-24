@@ -27,7 +27,7 @@ const mail = (settings: ConfirmationSettings | undefined) => settings?.enabled
 
 export const respondentMessagesWrite = {
   verb: 'set_messages', title: 'Save what respondents read and receive', clauses: ['LANG-002', 'RESP-020'],
-  description: 'Change the draft’s closed-form and full-form messages, button labels, and the one confirmation email a respondent gets after completion (after payment on a payment form). Plain text. Only what you pass changes: an empty text returns to Pencil’s default and confirmation null turns the email off. Somebody who asked to stop email gets none. Nothing is live or sent until publish. Publishing starts a new count for targetCompletedResponses.',
+  description: 'Change the draft’s closed-form and full-form messages, button labels, and the one confirmation email a respondent gets after completion (after payment on a payment form). Plain text. Only what you pass changes: an empty text returns to Pencil’s default and confirmation null turns the email off. Somebody who asked to stop email gets none. Nothing is live or sent until publish. Publishing keeps the places and their count, and ends the deadline unless you pass it again.',
   inputSchema: object({ flowId: id, expectedVersion: { type: 'integer', minimum: 0 }, text: object(texts, []),
     confirmation: { anyOf: [confirmation, { type: 'null' }] } }, ['flowId', 'expectedVersion']),
   outputSchema: object({ draftVersion: { type: 'integer', minimum: 0 }, text: object(texts, []),
