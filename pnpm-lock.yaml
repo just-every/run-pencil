@@ -26,7 +26,7 @@ importers:
         version: 5.3.0
       '@hono/zod-validator':
         specifier: ^0.9.0
-        version: 0.9.0(hono@4.13.16)(zod@4.6.6)
+        version: 0.9.0(hono@4.13.26)(zod@4.6.6)
       '@tanstack/react-router':
         specifier: 1.170.41
         version: 1.170.41(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -43,8 +43,8 @@ importers:
         specifier: ^0.45.2
         version: 0.45.2(@cloudflare/workers-types@5.20260831.1)(@types/sql.js@1.4.11)(sql.js@1.15.0)
       hono:
-        specifier: ^4.13.16
-        version: 4.13.16
+        specifier: ^4.13.26
+        version: 4.13.26
       lucide-react:
         specifier: ^0.542.0
         version: 0.542.0(react@19.2.8)
@@ -2053,8 +2053,8 @@ packages:
   highlight.js@10.7.3:
     resolution: {integrity: sha512-tzcUFauisWKNHaRkN4Wjl/ZA07gENAjFl3J/c480dprkGTg5EQstgaNFqBfUqCq54kZRIEcreTsAgF/m2quD7A==}
 
-  hono@4.13.16:
-    resolution: {integrity: sha512-AOLOEhvrV+iH92xXCnFr/5+3KjPKcI3xP63XJtX5spAnkznPdHijlIsUTpi7/9EhWqrTCekw5c5zh1K+YsVw7A==}
+  hono@4.13.26:
+    resolution: {integrity: sha512-VHFrQfA69ha3J0bpxZ0P0GgoKVv6vMH6kmhYC5jmWfRrDt3z5GspR7UrCSyDAc63reI9VvsfdWvPUXjzNU3xYQ==}
     engines: {node: '>=16.9.0'}
 
   html-encoding-sniffer@4.0.0:
@@ -3548,9 +3548,9 @@ snapshots:
 
   '@fontsource/dm-serif-display@5.3.0': {}
 
-  '@hono/zod-validator@0.9.0(hono@4.13.16)(zod@4.6.6)':
+  '@hono/zod-validator@0.9.0(hono@4.13.26)(zod@4.6.6)':
     dependencies:
-      hono: 4.13.16
+      hono: 4.13.26
       zod: 4.6.6
 
   '@img/colour@1.1.0': {}
@@ -4570,7 +4570,7 @@ snapshots:
 
   highlight.js@10.7.3: {}
 
-  hono@4.13.16: {}
+  hono@4.13.26: {}
 
   html-encoding-sniffer@4.0.0:
     dependencies:
