@@ -41,7 +41,9 @@ export class PaymentService {
   async ledger(workspaceId: string, state?: string) {
     const rows=await this.repository.ledger(workspaceId,state)
     if(rows.length>1000)throw new ValidationError('This payment view exceeds 1,000 rows. Export responses or narrow the status.')
+    const withoutPlace=new Set(await this.repository.withoutPlace(workspaceId))
     return rows.map(row => ({
+      withoutPlace: withoutPlace.has(row.responseId), flowTitle: row.flowTitle,
       responseId: row.responseId, flowId: row.flowId, submittedAt: row.submittedAt, provider: 'stripe', id: row.paymentIntentId ?? row.checkoutSessionId,
       state: row.state, amount: row.amount, total: row.total, refundedAmount: row.refundedAmount,
       methodType: row.methodType, methodLast4: row.methodLast4, subscriptionStatus: row.subscriptionStatus,
@@ -149,10 +151,17 @@ export class PaymentService {
     const { token, hash } = await this.returnToken(payment.responseId, payment.attempt)
     if (!connection || payment.returnTokenHash !== hash || connection.secretKey.includes('_live_') !== Boolean(payment.livemode)) return
     const back = (outcome: 'success' | 'cancel') => `${this.options.appOrigin}/f/${encodeURIComponent(slug)}?payment-return=${outcome}&payment-key=${token}`
-    const input = { lines: JSON.parse(payment.linesJson), checkout: JSON.parse(payment.checkoutSettingsJson),
+    const open = { lines: JSON.parse(payment.linesJson), checkout: JSON.parse(payment.checkoutSettingsJson),
       successUrl: back('success'), cancelUrl: back('cancel'), responseId: payment.responseId, attempt: payment.attempt,
       idempotencyKey: `pencil-checkout:${payment.responseId}:${payment.attempt}` }
-    const operation = await sha256(JSON.stringify([stripeApiVersion, this.options.apiOrigin, connection.secretKey, input]))
+    const hashed = (input: object) => sha256(JSON.stringify([stripeApiVersion, this.options.apiOrigin, connection.secretKey, input]))
+    // Where places are limited, Stripe closes the page when the hold ends. A limit set or lifted since a lost reply
+    // changes nothing for that page: Stripe answers its key only to the request it first got.
+    const page = await this.repository.pageEnd(payment), ending = page && { ...open, expiresAt: page.expiresAt }
+    const earlier = payment.operationHash
+    const input = ending && (earlier ? earlier === await hashed(ending) : page.limited) ? ending : open
+    if (input === ending && ending.expiresAt * 1000 <= Date.now()) return
+    const operation = await hashed(input)
     const repo = this.repository.checkout
     const until = await repo.claim(payment, operation)
     if (!until) return
@@ -181,6 +190,13 @@ export class PaymentService {
       || !['pending','failed'].includes(latest.state) || !latest.returnTokenHash || !latest.checkoutExpiresAt
       || !(Date.parse(latest.checkoutExpiresAt) > Date.now()) || !checkoutUrl(latest.checkoutUrl, this.options.apiOrigin)) throw uncertainCheckout(latest.supportCode)
     return { state: latest.state, checkoutUrl: latest.checkoutUrl, checkoutSessionId: id }
+  }
+
+  /** An unpaid page that can still be ended, with its form and whether places are limited there. */
+  async endable(sessionId: string) {
+    const payment = await this.repository.match({ kind: 'session', sessionId })
+    const page = payment && canEnd(payment) ? await this.repository.pageEnd(payment) : undefined
+    return payment && page ? { payment, flowId: page.flowId, limited: page.limited } : undefined
   }
 
   async endCheckout(payment: PaymentRow, guard?: D1Sql) {
@@ -265,7 +281,7 @@ export class PaymentService {
     const payable: PaymentState[] = ['pending', 'failed', 'expired', 'cancelled']
     const handled = event.type === 'checkout.session.completed' ? object.payment_status === 'paid' ? session('paid', [...payable, 'processing'], { paymentIntentId, ...amounts }) : object.payment_status==='unpaid' ? session('processing',payable,{paymentIntentId}) : undefined
       : event.type === 'checkout.session.async_payment_succeeded' ? session('paid', [...payable, 'processing'], { paymentIntentId, ...amounts })
-      : event.type === 'checkout.session.async_payment_failed' ? session('failed', ['pending','processing'])
+      : event.type === 'checkout.session.async_payment_failed' ? session('failed', ['pending','processing'], { paymentIntentId })
       : event.type === 'checkout.session.expired' && object.status === 'expired' && object.payment_status === 'unpaid' ? session('expired', ['pending', 'failed'])
       : event.type === 'payment_intent.payment_failed' && byAttempt() ? { match: byAttempt()!, transition: { to: 'failed' as const, from: ['pending' as const] } }
       : undefined
@@ -319,7 +335,8 @@ export class PaymentService {
       }catch{return {status:400,outcome:'invoice-unavailable'}}
     }
     const checkout=JSON.parse(payment.checkoutSettingsJson) as {ach?:boolean;customDonation?:boolean;minimum?:number;maximum?:number}
-    if(handled.transition.to==='processing' && !checkout.ach)return {status:200,outcome:'ignored'}
+    // A bank payment that failed for good holds no place. Its first message can still arrive after the last one.
+    if(handled.transition.to==='processing' && (!checkout.ach || payment.state==='failed' && payment.paymentIntentId))return {status:200,outcome:'ignored'}
     const quotedAmount=checkout.customDonation ? Number.isSafeInteger(amounts.providerAmount) && amounts.providerAmount!>=checkout.minimum! && amounts.providerAmount!<=checkout.maximum! : amounts.providerAmount===payment.amount
     if (transition.to === 'paid' && (!quotedAmount || (object.currency !== undefined && object.currency !== 'usd')
       || ![amounts.providerAmount, amounts.discount, amounts.tax, amounts.total].every(value => Number.isSafeInteger(value) && value! >= 0)
@@ -335,7 +352,8 @@ export class PaymentService {
 
   /** The last place is gone: nobody else should still be able to pay for it. An end that Stripe does not
    * confirm stays visible as unconfirmed, and a settlement that got there first still counts. Without a form it covers
-   * every form: the minute timer ends what is left when there were many, or an answer without payment took the place. */
+   * every form: the minute timer ends what is left when there were many, or an answer without payment took the place.
+   * It also ends the pages whose time is over, so that a place is free again even when Stripe's event never comes. */
   async endOvertaken(form?: Parameters<PaymentRepository['overtaken']>[0]) {
     await Promise.allSettled((await this.repository.overtaken(form)).map(payment => this.endCheckout(payment)))
   }

@@ -1,7 +1,23 @@
+import { holdMinutes } from '../../../shared/payments'
+
 /** RESP-008 and RESP-009 on payment forms: a response holds an admission place only once Stripe has paid it. A part
  * refund keeps the place, a full refund gives it back. NOT IN would exceed D1's expression depth in reminder claims. */
 export const unpaidResponseSql = (responseId: string) => `EXISTS (SELECT 1 FROM response_payments unpaid WHERE unpaid.response_id = ${responseId} AND unpaid.state IN ('pending','processing','failed','expired','cancelled','refunded'))`
 export const admittedResponseSql = (alias: string) => `${alias}.state = 'released' AND ${alias}.is_test = 0 AND NOT ${unpaidResponseSql(`${alias}.id`)}`
+/** An instant in SQL, in the same form as a stored one. */
+export const sqlInstant = (shift: string) => `strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ${shift})`
+/** An unpaid order that somebody can still pay for, or has paid without word from Stripe yet. It ends with the page:
+ * a page counts until Stripe confirms its end, at most for the three days in which Stripe repeats an event. A create
+ * without an answer counts for as long as its page could be paid. A bank payment on its way counts until it is settled.
+ * Restored orders carry no return key, so their pages hold nothing. */
+export const openCheckoutSql = (responseId: string) => `EXISTS (SELECT 1 FROM response_payments owed
+  LEFT JOIN checkout_attempts page ON page.response_id = owed.response_id AND page.attempt = owed.attempt
+  WHERE owed.response_id = ${responseId} AND ((owed.state = 'processing' AND owed.state_changed_at > ${sqlInstant("'-14 days'")})
+    OR (owed.state IN ('pending','failed') AND owed.payment_intent_id IS NULL AND owed.return_token_hash IS NOT NULL AND page.ended_at IS NULL
+      AND page.started_at > ${sqlInstant(`CASE WHEN page.session_id IS NULL THEN '-${holdMinutes + 5} minutes' ELSE '-3 days' END`)})))`
+/** A place that is held and not taken: an open checkout, or a paid order that waits in quarantine for the owner. */
+export const heldResponseSql = (alias: string) => `${alias}.is_test = 0 AND (${openCheckoutSql(`${alias}.id`)} OR (${alias}.state = 'quarantined'
+  AND EXISTS (SELECT 1 FROM response_payments kept WHERE kept.response_id = ${alias}.id AND kept.state IN ('paid','partially_refunded'))))`
 /** Not paid in full, or part of it went back. The place is kept, but no new message to the team starts from such an order. */
 export const unsettledResponseSql = (responseId: string) => `EXISTS (SELECT 1 FROM response_payments unsettled WHERE unsettled.response_id = ${responseId} AND unsettled.state != 'paid')`
 /** Answers are read together, and followed up, only while nothing of the payment went back. */

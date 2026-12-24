@@ -39,7 +39,8 @@ export const loadPublicFlow = createServerFn({ method: 'GET' })
     let flow: Awaited<ReturnType<typeof services.flows.getPublicFlow>> | undefined
     try {
       flow=await services.flows.getPublicFlow(data.slug,undefined,data.identityLink,platform.configuration.sessionSecret)
-      await services.collectors.requireOpen(flow.flow.id,data.source,data.collectorKey)
+      const link=await services.collectors.requireOpen(flow.flow.id,data.source,data.collectorKey)
+      if(link.responseLimit!==null)await services.responses.requireFree({id:flow.flow.id,title:flow.flow.title,slug:flow.flow.slug},link.id)
       return { state: 'open' as const, flow, collectorKey:data.collectorKey }
     } catch (error) {
       const {IdentityLinkError}=await import('../features/flows/identity-link')

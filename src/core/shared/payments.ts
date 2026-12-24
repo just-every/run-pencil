@@ -12,6 +12,10 @@ export type PaymentState = 'pending' | 'paid' | 'failed' | 'expired' | 'cancelle
 /** What an operator sees of a response's payment. Card or bank numbers are never stored. */
 export type LedgerPayment = { responseId?: string; refundedAmount?: number; methodType?: string | null; methodLast4?: string | null; subscriptionStatus?: string | null; mode?: string | null; state: PaymentState; amount: number; providerAmount: number | null; discount?: number | null; tax?: number | null; total?: number | null; checkoutSessionId: string | null; paymentIntentId: string | null; stateChangedAt: string; attempt: number }
 
+/** PAY-001: a checkout page of a form with limited places can be paid this long. Stripe allows 30 minutes to 24 hours
+ * from the moment it makes the page, and the rest leaves room for a create whose reply was lost. */
+export const holdMinutes = 35
+
 /** Stripe's US-dollar charge floor is $0.50 and its ceiling $999,999.99. */
 export const supportCodePattern = /^PC-[0-9A-F]{32}$/
 export const paymentLimits = { minimum: 50, maximum: 99_999_999, products: 20, options: 20, quantity: 999, nameCharacters: 250 } as const

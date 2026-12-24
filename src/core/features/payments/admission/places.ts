@@ -1,4 +1,4 @@
-import { admittedResponseSql } from './responses'
+import { admittedResponseSql, heldResponseSql } from './responses'
 
 /** Recorded with a publication whose limit is the number of places of the whole form (FLOW-016). */
 export const sharedPlaces = { 'flow.places.v1': 'all-publications' } as const
@@ -28,6 +28,23 @@ export const formFullSql = (flow: string) => current(flow, full)
 /** No publication of the form may give a place away now: it is full, or closed because it was. */
 export const placesGoneSql = (flow: string) => current(flow, `live.admission_close_reason IS 'target' OR (${full})`)
 
+/** The places held on every publication of a form, for people who are paying now. None of them is a taken place. */
+export const heldPlacesSql = (flow: string) => `(SELECT count(*) FROM flow_revisions pub JOIN responses held ON held.revision_id = pub.id
+  WHERE pub.flow_id = ${flow} AND held.source != 'imported' AND ${heldResponseSql('held')})`
+const allHeld = `live.target_completed_responses IS NOT NULL AND live.target_completed_responses <= ${takenPlacesSql('live.flow_id', countedBy('live'))} + ${heldPlacesSql('live.flow_id')}`
+/** The form has places, and every one that is not taken is held. */
+export const placesHeldSql = (flow: string) => current(flow, allHeld)
+/** Nobody can start a checkout or send free answers now: the places are gone, or held until a checkout ends. */
+export const noFreePlaceSql = (flow: string) => current(flow, `live.admission_close_reason IS 'target' OR (${allHeld})`)
+/** Whether places are limited where this response came in: on its form, or on its link. */
+export const limitedSql = (response: string) => `(${current(`${response}.flow_id`, 'live.target_completed_responses IS NOT NULL')}
+  OR EXISTS (SELECT 1 FROM response_collector owner JOIN collectors link ON link.id = owner.collector_id WHERE owner.response_id = ${response}.id AND link.response_limit IS NOT NULL))`
+/** One more open checkout would hold more than half of the places that are not taken. */
+export const heavilyHeldSql = (flow: string) => current(flow, `live.target_completed_responses IS NOT NULL
+  AND 2 * (${heldPlacesSql('live.flow_id')} + 1) > live.target_completed_responses - ${takenPlacesSql('live.flow_id', countedBy('live'))}`)
+/** More places are taken than the form has. */
+export const overfullSql = (flow: string) => current(flow, `live.target_completed_responses < ${takenPlacesSql('live.flow_id', countedBy('live'))}`)
+
 /** A full form closes on every publication. `when` ties it to the change that took the place. */
 export function closeFullRevisions(db: D1Database, flow: { sql: string; params: string[] }, now: string, when: string, ...params: string[]) {
   return db.prepare(`UPDATE flow_revisions SET admission_closed_at = ?, admission_close_reason = 'target', updated_at = ?
@@ -43,6 +60,18 @@ export function closeFullForm(db: D1Database, flow: { sql: string; params: strin
         AND admission_closed_at IS NOT NULL AND admission_close_reason = 'target') AND ${when}`)
       .bind(now, now, ...flow.params, ...params),
   ]
+}
+
+/** The rule of the alert that every owner gets when an order is paid and the form has no place for it. */
+export const withoutPlace = { id: 'places', name: 'Paid without a place' } as const
+/** Runs in the batch that took the money or released the order, so the alert exists as soon as the fact does. Nothing is refunded here. */
+export function alertPaidWithoutPlace(db: D1Database, responseId: string, now: string, when: string, ...params: string[]) {
+  return db.prepare(`INSERT OR IGNORE INTO answer_alert_deliveries(id,response_id,rule_id,rule_name,operator_id,status,idempotency_key,available_at,created_at,updated_at)
+    SELECT lower(hex(randomblob(16))),r.id,'${withoutPlace.id}','${withoutPlace.name}',o.id,'pending','places:'||lower(hex(randomblob(16))),?,?,?
+    FROM responses r JOIN operators o ON o.workspace_id=r.workspace_id
+    WHERE r.id=? AND r.state='released' AND r.is_test=0 AND EXISTS (SELECT 1 FROM response_payments p WHERE p.response_id=r.id AND p.state='paid')
+      AND EXISTS (SELECT 1 FROM operator_auth_links l JOIN oa_operators a ON a.id=l.auth_id WHERE l.operator_id=o.id AND a.role='owner' AND a.status='active')
+      AND ${overfullSql('r.flow_id')} AND ${when}`).bind(now, now, now, responseId, ...params)
 }
 
 /** The flow that a response belongs to. */

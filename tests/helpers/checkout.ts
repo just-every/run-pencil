@@ -1,5 +1,66 @@
-import { randomUUID } from 'node:crypto'
+import { createHmac, randomUUID } from 'node:crypto'
 import type { signedWorker } from './signed-worker'
+
+type Page = { id: string; form: URLSearchParams; body: string; expires: number; status: 'open' | 'complete' | 'expired'; payment: 'unpaid' | 'paid' }
+
+/** Stripe Checkout as an order meets it: every page keeps its own state by the clock of the test, and Stripe's own rules
+ * hold. A page ends 30 minutes to 24 hours after it was made, a finished one cannot be ended, and a key repeats one request. */
+export function stripePages() {
+  const pages = new Map<string, Page>(), keys = new Map<string, Page>(), refunds: Array<{ intent: string; amount: number }> = [], unreachable = new Set<string>()
+  const now = () => Math.floor(Date.now() / 1000)
+  const settle = (page: Page) => { if (page.status === 'open' && now() >= page.expires) page.status = 'expired'; return page }
+  const view = (page: Page) => Response.json({ id: page.id, status: settle(page).status, payment_status: page.payment, livemode: false,
+    url: page.status === 'open' ? 'https://checkout.stripe.com/c/pay/' + page.id : null, expires_at: page.expires, client_reference_id: page.form.get('client_reference_id') })
+  const refused = () => Response.json({ error: { type: 'invalid_request_error' } }, { status: 400 })
+  const amount = (page: Page) => Number(page.form.get('line_items[0][price_data][unit_amount]')) * Number(page.form.get('line_items[0][quantity]'))
+  return {
+    pages, refunds, unreachable,
+    async fetch(request: Request) {
+      const url = new URL(request.url)
+      if (url.origin !== 'https://api.stripe.com') throw Error('Unexpected destination')
+      if (url.pathname === '/v1/checkout/sessions') {
+        const body = await request.text(), key = request.headers.get('Idempotency-Key')!, prior = keys.get(key)
+        if (prior) return prior.body === body ? view(prior) : refused()
+        const form = new URLSearchParams(body), expires = Number(form.get('expires_at') ?? now() + 86_400)
+        if (expires < now() + 1800 || expires > now() + 86_400) return refused()
+        const page: Page = { id: 'cs_page_' + (pages.size + 1), form, body, expires, status: 'open', payment: 'unpaid' }
+        pages.set(page.id, page); keys.set(key, page)
+        return view(page)
+      }
+      if (url.pathname === '/v1/refunds' && request.method === 'POST') {
+        const form = new URLSearchParams(await request.text()), intent = form.get('payment_intent')!
+        refunds.push({ intent, amount: Number(form.get('amount')) })
+        return Response.json({ id: 're_' + refunds.length, charge: 'ch_' + intent, payment_intent: intent, amount: Number(form.get('amount')), currency: 'usd', status: 'succeeded',
+          created: now(), metadata: { pencil_refund_attempt: form.get('metadata[pencil_refund_attempt]') } })
+      }
+      if (url.pathname === '/v1/refunds') return Response.json({ data: [], has_more: false })
+      if (url.pathname.startsWith('/v1/charges/ch_')) {
+        const id = url.pathname.slice('/v1/charges/'.length), intent = id.slice(3)
+        return Response.json({ id, payment_intent: intent, amount_refunded: refunds.filter(refund => refund.intent === intent).reduce((sum, refund) => sum + refund.amount, 0) })
+      }
+      const [, id, end] = url.pathname.match(/^\/v1\/checkout\/sessions\/(cs_\w+)(\/expire)?$/)!
+      if (unreachable.has(id)) return new Response(null, { status: 503 })
+      const page = settle(pages.get(id)!)
+      if (end) { if (page.status !== 'open') return refused(); page.status = 'expired' }
+      return view(page)
+    },
+    /** The buyer presses Pay. Stripe takes the order only while the page is open. A bank payment is paid days later. */
+    pay(id: string, payment: Page['payment'] = 'paid') {
+      const page = settle(pages.get(id)!)
+      if (page.status !== 'open') return false
+      page.status = 'complete'; page.payment = payment
+      return true
+    },
+    /** Stripe's signed message about the page, as a request to the webhook. */
+    event(id: string, secret: string, type = 'checkout.session.completed') {
+      const page = pages.get(id)!, created = now()
+      const body = JSON.stringify({ id: 'evt_' + randomUUID(), created, type, livemode: false, data: { object: { id, status: settle(page).status, payment_status: page.payment,
+        payment_intent: page.status === 'complete' ? 'pi_' + id : null, amount_subtotal: amount(page), amount_total: amount(page), client_reference_id: page.form.get('client_reference_id') } } })
+      return { method: 'POST', body, headers: { 'Content-Type': 'application/json',
+        'Stripe-Signature': 't=' + created + ',v1=' + createHmac('sha256', secret).update(created + '.' + body).digest('hex') } }
+    },
+  }
+}
 
 export async function workshop({ api, door }: Awaited<ReturnType<typeof signedWorker>>) {
   const webhookSecret = 'whsec_' + randomUUID()

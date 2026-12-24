@@ -1,4 +1,4 @@
-import { unpaidResponseSql } from '../payments/admission'
+import { openCheckoutSql, unpaidResponseSql } from '../payments/admission'
 import type { CollectorSource } from './model'
 import { CollectorClosedError } from './service'
 export type CollectorSql = { sql: string; params: Array<string | number | null> }
@@ -13,18 +13,19 @@ export function throwCollectorAdmissionFailure(error: unknown): never {
   throw error
 }
 
-/** Expressions are trusted SQL identifiers from the calling repository, never input values. */
-export function collectorAdmissionSql(collectorExpression: string, flowExpression: string, now: string, sourceExpression?: string): CollectorSql {
+/** Expressions are trusted SQL identifiers from the calling repository, never input values. `holding` also counts the
+ * open checkouts of the link (PAY-001): the final submission may not promise a place that somebody is paying for. */
+export function collectorAdmissionSql(collectorExpression: string, flowExpression: string, now: string, sourceExpression?: string, holding = false): CollectorSql {
   return { sql: `EXISTS(SELECT 1 FROM collectors admission_collector
     WHERE admission_collector.id=${collectorExpression} AND admission_collector.flow_id=${flowExpression}
     ${sourceExpression ? `AND (admission_collector.system_source IS NULL OR admission_collector.system_source=${sourceExpression})` : ''}
     AND admission_collector.closed_at IS NULL
     AND (admission_collector.deadline_at IS NULL OR admission_collector.deadline_at>?)
     AND (admission_collector.response_limit IS NULL OR
-      (SELECT count(*) FROM response_collector held WHERE held.collector_id=admission_collector.id AND NOT ${unpaidResponseSql('held.response_id')})<admission_collector.response_limit))`, params: [now] }
+      (SELECT count(*) FROM response_collector held WHERE held.collector_id=admission_collector.id AND (NOT ${unpaidResponseSql('held.response_id')}${holding ? ` OR ${openCheckoutSql('held.response_id')}` : ''}))<admission_collector.response_limit))`, params: [now] }
 }
-export function sessionCollectorAdmissionSql(sessionExpression: string, flowExpression: string, now: string, sourceExpression?: string): CollectorSql {
-  const open = collectorAdmissionSql('session_attribution.collector_id', flowExpression, now, sourceExpression)
+export function sessionCollectorAdmissionSql(sessionExpression: string, flowExpression: string, now: string, sourceExpression?: string, holding = false): CollectorSql {
+  const open = collectorAdmissionSql('session_attribution.collector_id', flowExpression, now, sourceExpression, holding)
   return { sql: `EXISTS(SELECT 1 FROM session_collector session_attribution WHERE session_attribution.session_id=${sessionExpression} AND ${open.sql})`, params: open.params }
 }
 export function invitationCollectorAdmissionSql(launchExpression: string, flowExpression: string, now: string): CollectorSql {

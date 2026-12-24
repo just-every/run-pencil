@@ -3,7 +3,7 @@ import { api, type PaymentReturnView } from '../../../app/api'
 import type { PublicSeedConfig } from '../../../shared/config'
 import { useRespondentFocus } from '../../../shared/ui/useRespondentFocus'
 import { BrandIdentity, brandStyle } from '../../brand'
-import { CheckoutStatus } from './CheckoutStatus'
+import { CheckoutStatus, forgetOpenCheckout } from './CheckoutStatus'
 import { PublicClosedPage } from './PublicClosedPage'
 import { RespondentFlowPage } from './RespondentFlowPage'
 
@@ -17,6 +17,7 @@ export function PaymentReturnPage({ config, slug, token, outcome }: { config: Pu
     api.paymentReturn(slug, { token, outcome }).then(value => {
       if (!active) return
       if (value.state === 'completed' && value.redirectUrl) window.location.assign(value.redirectUrl)
+      if (value.state !== 'unconfirmed') forgetOpenCheckout(slug)
       setView(value)
     }).catch(reason => { if (active) setError(reason instanceof Error && /do not pay again/i.test(reason.message) ? reason.message : 'Your payment status could not load. Do not pay again. Check with the business.') })
     return () => { active = false }

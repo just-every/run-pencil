@@ -6,7 +6,7 @@ import { PaymentComparison } from './PaymentComparison'
 import { PaymentPeriod } from './PaymentPeriod'
 import './payments.css'
 
-type Row = {flowId:string;submittedAt:string;attempt:number;endUnconfirmed:boolean;conflict:string|null;responseId:string;provider:string;id:string|null;state:PaymentState;amount:number;total:number|null;refundedAmount:number;methodType:string|null;methodLast4:string|null;subscriptionStatus:string|null;at:string}
+type Row = {withoutPlace:boolean;flowTitle:string;flowId:string;submittedAt:string;attempt:number;endUnconfirmed:boolean;conflict:string|null;responseId:string;provider:string;id:string|null;state:PaymentState;amount:number;total:number|null;refundedAmount:number;methodType:string|null;methodLast4:string|null;subscriptionStatus:string|null;at:string}
 async function read<T>(path:string,data?:unknown):Promise<T> {
   const response=await fetch(path,{credentials:'same-origin',...(data===undefined ? {} : {method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)})})
   const body=await response.json() as T & {message?:string}
@@ -23,7 +23,15 @@ export function PaymentsPage() {
   useEffect(()=>{void api.workspace().then(workspace=>setZone(workspace.timeZone)).catch(()=>undefined)},[])
   useEffect(()=>{void load().catch(error=>setNotice(error.message))},[state])
   const act=async(action:()=>Promise<void>)=>{setBusy(true);setNotice('');try{await action()}catch(error){setNotice(error instanceof Error?error.message:'Payment request failed.')}finally{setBusy(false)}}
+  const remaining=(row:Row)=>(row.total??row.amount)-row.refundedAmount
+  const homeless=rows.filter(row=>row.withoutPlace)
   return <main className="payments-page"><header><h1>Payments</h1><p>Stripe payments and refunds. Billing management belongs to Stripe’s customer portal.</p><a className="quiet-button focus-ring" href="/app/payment-support">Check one checkout by support code</a></header>
+    {homeless.length?<section className="payments-list" aria-label="Paid without a place"><h2>Paid without a place</h2>
+      <p role="alert">{homeless.length===1?'One order was':`${homeless.length} orders were`} paid after the last place was gone. Nothing was refunded. Refund, or set more places in the form’s Publication options.</p>
+      {homeless.map(row=><article className="payments-row" key={row.responseId}><div><strong>{row.flowTitle}</strong><p>Submitted {shortDateTime(row.submittedAt,zone)} · <a href={`/app/flows/${encodeURIComponent(row.flowId)}/inbox?followUp=${encodeURIComponent(row.responseId)}`}>Open the submission</a></p></div>
+        <button className="primary-button focus-ring" disabled={busy} onClick={()=>void act(async()=>{
+          try{setNotice((await read<{message:string}>(`/api/app/payments/${encodeURIComponent(row.responseId)}/refund`,{amount:remaining(row),confirm:true})).message)}finally{await load()}
+        })}>Refund {formatUsd(remaining(row))} in full</button></article>)}</section>:null}
     <PaymentPeriod />
     <h2>Orders by current state</h2>
     <div className="payments-tools"><label>Status<select aria-label="Status" className="text-input" value={state} onChange={event=>setState(event.target.value)}><option value="">All statuses</option>{Object.entries(paymentStateLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>

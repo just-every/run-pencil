@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { api } from '../../../app/api'
 import type { PublicSeedConfig } from '../../../shared/config'
+import { holdMinutes } from '../../../shared/payments'
+import { validCheckoutUrl } from '../../embedding'
 import { useRespondentFocus } from '../../../shared/ui/useRespondentFocus'
 import { BrandIdentity, brandStyle } from '../../brand'
 
@@ -8,6 +10,25 @@ export function SupportCode({ code }: { code?: string }) {
   return code ? <p className="status-note">Payment support code
     <strong style={{ display: 'block', overflowWrap: 'anywhere', userSelect: 'all' }}>{code}</strong>
     {' '}Save this code for this checkout. Share only the code with the business, never your private link.</p> : null
+}
+
+const openKey = (slug: string) => `pencil:checkout:${slug}`
+/** PAY-001: the unpaid checkout this browser opened last on a form with limited places, for a second tab: it goes on with it,
+ * or ends it by starting another one. Only the page's own id and address stay here, and only while it can be paid. */
+export function openCheckout(slug: string): { id: string; url: string } | undefined {
+  try {
+    const kept = JSON.parse(window.localStorage.getItem(openKey(slug)) ?? 'null') as { id: string; url: string; until: number } | null
+    if (kept && kept.until > Date.now() && validCheckoutUrl(kept.url)) return { id: kept.id, url: kept.url }
+    forgetOpenCheckout(slug)
+  } catch { /* This browser keeps nothing. */ }
+}
+export function keepOpenCheckout(slug: string, checkout: { checkoutSessionId?: string; checkoutUrl?: string }) {
+  try {
+    if (checkout.checkoutSessionId) window.localStorage.setItem(openKey(slug), JSON.stringify({ id: checkout.checkoutSessionId, url: checkout.checkoutUrl, until: Date.now() + holdMinutes * 60_000 }))
+  } catch { /* This browser keeps nothing. */ }
+}
+export function forgetOpenCheckout(slug: string) {
+  try { window.localStorage.removeItem(openKey(slug)) } catch { /* This browser keeps nothing. */ }
 }
 
 /** left: the buyer came back over Stripe's own cancel link. placeGone: somebody else paid for the last place. */

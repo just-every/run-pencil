@@ -3,7 +3,8 @@ import { openScoreFollowUp } from '../submissions'
 import { resultSummary, type LedgerFilter } from '../reporting'
 import { responseErasureStatements } from './erasure'
 import { ungovernedSaveSql } from '../retention'
-import { ValidationError } from '../../shared/errors'
+import { heldFlowFor } from '../../shared/closedFlow'
+import { FlowClosedError, ValidationError } from '../../shared/errors'
 import { trafficDay } from '../../shared/trafficDay'
 import { bindSessionCollectorSql, collectorAdmissionSql, sessionCollectorAdmissionSql, throwCollectorAdmissionFailure } from '../collectors'
 import { and, count, eq, sql } from 'drizzle-orm'
@@ -12,22 +13,34 @@ import { eraseResponseLocalMail } from '../../platform/mail/erasure'
 import type { D1Sql } from '../../../base/import-kit/src/d1/types'
 import type { PencilDatabase } from '../../platform/db/repository'
 import { flowRevisions, flows, respondentSessions, responseAnswers, responses, revisionMetricCounters } from '../../platform/db/schema'
-import { admittedResponseSql, unpaidResponseSql } from '../payments/admission'
-import { closeFullForm, flowById, flowOfResponse, placesGoneSql, placesSql, takenPlacesSql } from '../payments/admission'
+import { holdMinutes } from '../../shared/payments'
+import { admittedResponseSql, openCheckoutSql, sqlInstant, unpaidResponseSql } from '../payments/admission'
+import { alertPaidWithoutPlace, closeFullForm, flowById, flowOfResponse, heavilyHeldSql, heldPlacesSql, noFreePlaceSql, placesGoneSql, placesHeldSql, placesSql, takenPlacesSql } from '../payments/admission'
 import { checkoutAttempt, noConflict, unresolvedEvent, paymentInsertStatement, type PaymentAttempt } from '../payments'
 
 type SessionInsert = typeof respondentSessions.$inferInsert
 export type ResponseErasureInput = { workspaceId: string; responseId: string; operatorId: string; sessionId?: string }
 export type ResponseErasure = (database: D1Database, input: ResponseErasureInput, statements: D1Sql[]) => Promise<D1Result<unknown>[]>
 
-/** Whether a retained unpaid response r of revision v and flow f could be submitted again now. */
+/** Whether a retained unpaid response r of revision v and flow f could be submitted again now. A new checkout holds a place again. */
 function replacementAdmissionSql(now: string) {
-  const collectorOpen = collectorAdmissionSql('held_collector.collector_id', 'r.flow_id', now)
+  const collectorOpen = collectorAdmissionSql('held_collector.collector_id', 'r.flow_id', now, undefined, true)
   return { sql: `(f.status IN ('open', 'closed') AND v.admission_closed_at IS NULL AND (v.deadline_at IS NULL OR v.deadline_at > ?)
-    AND (r.state = 'quarantined' OR NOT ${placesGoneSql('f.id')})
+    AND NOT ${noFreePlaceSql('f.id')}
     AND NOT EXISTS (SELECT 1 FROM response_collector held_collector WHERE held_collector.response_id = r.id AND NOT ${collectorOpen.sql}))`,
     params: [now, ...collectorOpen.params] }
 }
+
+/** PAY-001: nobody may keep a form empty by opening pages and leaving them. One network address may leave places unpaid
+ * for this many minutes in a day, and as many again for every order it pays. After that, half of the places left are
+ * out of its reach. Whoever pays, or closes the page soon, never meets this. */
+const unpaidMinutes = 70, holdPrefix = 'hold:'
+const heldLongEnoughSql = (flow: string) => `(${heavilyHeldSql(flow)} AND (SELECT total(CASE WHEN owed.state IN ('paid','processing','partially_refunded') AND owed.attempt = page.attempt THEN -${unpaidMinutes}
+    WHEN page.ended_at IS NOT NULL OR page.started_at <= ${sqlInstant(`'-${holdMinutes} minutes'`)}
+      THEN min(${holdMinutes}, (julianday(coalesce(page.ended_at, 'now')) - julianday(page.started_at)) * 1440) ELSE 0 END)
+  FROM public_rate_limit_windows opened JOIN checkout_attempts page ON page.response_id = substr(opened.id, ${holdPrefix.length + 1}, 26) AND page.attempt = CAST(substr(opened.id, ${holdPrefix.length + 28}) AS INTEGER)
+  JOIN response_payments owed ON owed.response_id = page.response_id
+  WHERE opened.scope = 'submission' AND opened.address_hash = ? AND page.session_id IS NOT NULL AND opened.expires_at > ${sqlInstant("'+0 minutes'")}) >= ${unpaidMinutes})`
 
 function changes(result: D1Result<unknown> | undefined) {
   return result?.meta.changes ?? 0
@@ -219,10 +232,12 @@ export class ResponseRepository {
    * checkout started in time stays payable, unless the last place of the form went to somebody else. */
   async checkoutAdmission(responseId: string) {
     const admission = replacementAdmissionSql(new Date().toISOString())
-    const row = await this.binding.prepare(`SELECT ${admission.sql} AS replaceable, ${placesGoneSql('f.id')} AS placeGone
+    const row = await this.binding.prepare(`SELECT ${admission.sql} AS replaceable, ${placesGoneSql('f.id')} AS placeGone,
+        (f.status NOT IN ('open', 'closed') OR v.admission_closed_at IS NOT NULL OR (v.deadline_at IS NOT NULL AND v.deadline_at <= ${sqlInstant("'+0 minutes'")})) AS shut,
+        (SELECT owner.collector_id FROM response_collector owner WHERE owner.response_id = r.id) AS collectorId
       FROM responses r JOIN flow_revisions v ON v.id = r.revision_id JOIN flows f ON f.id = r.flow_id WHERE r.id = ?`)
-      .bind(...admission.params, responseId).first<{ replaceable: number; placeGone: number }>()
-    return { replaceable: !!row?.replaceable, placeGone: !!row?.placeGone }
+      .bind(...admission.params, responseId).first<{ replaceable: number; placeGone: number; shut: number; collectorId: string | null }>()
+    return { replaceable: !!row?.replaceable, placeGone: !!row?.placeGone, shut: !!row?.shut, collectorId: row?.collectorId ?? null }
   }
 
   /** PAY-001: a cancelled or expired attempt is replaced under RESP-012's key, so one session (or invitation) keeps one
@@ -237,8 +252,10 @@ export class ResponseRepository {
     payment?: PaymentAttempt
     completionStepId: string
     rebind?: { invitationToken: string; sessionId: string; sessionTokenHash: string; idempotencyKey: string; reachedStepIds: string[] }
+    opener?: string
     now: string
   }) {
+    const opener = input.payment ? input.opener : undefined
     const auditId = crypto.randomUUID(), replaced = 'EXISTS (SELECT 1 FROM audit_entries WHERE id = ?)', id = input.response.id
     const admission = replacementAdmissionSql(input.now)
     const statements: D1PreparedStatement[] = [
@@ -249,18 +266,19 @@ export class ResponseRepository {
           AND EXISTS (SELECT 1 FROM response_payments p JOIN checkout_attempts a ON a.response_id=p.response_id AND a.attempt=p.attempt
             WHERE p.response_id=r.id AND p.attempt=? AND p.checkout_session_id=? AND a.session_id=p.checkout_session_id
             AND p.state IN ('cancelled','expired') AND a.ended_at IS NOT NULL AND p.payment_intent_id IS NULL)
-          AND ${admission.sql}
+          AND ${admission.sql} ${opener ? `AND NOT ${heldLongEnoughSql('f.id')}` : ''}
           ${input.rebind ? `AND EXISTS (SELECT 1 FROM respondent_sessions s JOIN session_collector sc ON sc.session_id=s.id
             JOIN invitation_launch_collector lc ON lc.collector_id=sc.collector_id JOIN invitation_participants i ON i.launch_id=lc.launch_id
             WHERE s.id=? AND s.revision_id=r.revision_id AND s.session_token_hash=? AND s.completed_at IS NULL AND s.expires_at>?
               AND i.id=r.participant_id AND i.token=? AND i.response_status!='completed')` : ''}`)
-        .bind(auditId, input.attempt + 1, input.now, id, input.response.sessionTokenHash, input.attempt, input.session, ...admission.params, ...(input.rebind ? [input.rebind.sessionId, input.rebind.sessionTokenHash, input.now, input.rebind.invitationToken] : [])),
+        .bind(auditId, input.attempt + 1, input.now, id, input.response.sessionTokenHash, input.attempt, input.session, ...admission.params, ...(opener ? [opener] : []), ...(input.rebind ? [input.rebind.sessionId, input.rebind.sessionTokenHash, input.now, input.rebind.invitationToken] : [])),
       input.payment
         ? this.binding.prepare(`UPDATE response_payments SET step_id = ?, completion_step_id = ?, livemode = ?, state = 'pending', attempt = ?, amount = ?, lines_json = ?, checkout_settings_json = ?, checkout_session_id = NULL, checkout_url = NULL,
             checkout_expires_at = NULL, payment_intent_id = NULL, provider_amount = NULL, return_token_hash = ?, state_changed_at = ?, updated_at = ? WHERE response_id = ? AND ${replaced}`)
           .bind(input.payment.stepId, input.payment.completionStepId, input.payment.livemode ? 1 : 0, input.payment.attempt, input.payment.amount, JSON.stringify(input.payment.lines), JSON.stringify(input.payment.checkout ?? {}), input.payment.returnTokenHash, input.now, input.now, id, auditId)
         : this.binding.prepare(`DELETE FROM response_payments WHERE response_id = ? AND ${replaced}`).bind(id, auditId),
       ...(input.payment ? [checkoutAttempt(this.binding, id, input.payment.attempt, input.now)] : []),
+      ...(opener ? [this.opened(id, input.payment!.attempt, opener, input.now)] : []),
       this.binding.prepare(`UPDATE checkout_attempts SET replaced_at=? WHERE response_id=? AND attempt=? AND ${replaced}`)
         .bind(input.now, id, input.attempt, auditId),
       this.binding.prepare(`UPDATE responses SET response_context_json = ?, completed_at = ?, updated_at = ?${input.rebind ? ', session_id = ?, session_token_hash = ?, idempotency_key = ?' : ''} WHERE id = ? AND ${replaced}`)
@@ -284,6 +302,45 @@ export class ResponseRepository {
       const results = await this.binding.batch(statements)
       return changes(results[0]) > 0
     } catch (error) { throwCollectorAdmissionFailure(error) }
+  }
+
+  /** Remembers for a day which address opened this checkout. The row of an erased order goes with the next minute. */
+  private opened(responseId: string, attempt: number, opener: string, now: string) {
+    return this.binding.prepare(`INSERT INTO public_rate_limit_windows (id, scope, address_hash, window_started_at, count, expires_at, created_at, updated_at)
+      SELECT ?, 'submission', ?, ?, 1, ?, ?, ? WHERE EXISTS (SELECT 1 FROM checkout_attempts page JOIN responses r ON r.id = page.response_id
+        JOIN flow_revisions live ON live.flow_id = r.flow_id AND live.is_current = 1 AND live.target_completed_responses IS NOT NULL
+        WHERE page.response_id = ? AND page.attempt = ? AND page.started_at = ?)`)
+      .bind(`${holdPrefix}${responseId}:${attempt}`, opener, `${now} ${responseId}`, new Date(Date.parse(now) + 86_400_000).toISOString(), now, now, responseId, attempt, now)
+  }
+
+  /** PAY-001: whether this address left too many places of the form unpaid to hold another one now. */
+  async heldLongEnough(flowId: string, opener: string) {
+    return !!await this.binding.prepare(`SELECT 1 FROM flows WHERE id = ? AND ${heldLongEnoughSql('flows.id')}`).bind(flowId, opener).first()
+  }
+
+  /** The places left of the form, or else of the link, while people who are paying hold every one of them, and the
+   * minutes until the first of their pages ends. Unknown when only payments Stripe has yet to confirm are left. */
+  async held(flowId: string, collectorId?: string) {
+    const first = (owner: string) => `(SELECT min(page.started_at) FROM responses held JOIN response_payments owed ON owed.response_id = held.id
+      JOIN checkout_attempts page ON page.response_id = owed.response_id AND page.attempt = owed.attempt
+      WHERE ${owner} AND owed.state IN ('pending','failed') AND held.is_test = 0 AND ${openCheckoutSql('held.id')} AND page.started_at > ${sqlInstant(`'-${holdMinutes + 2} minutes'`)})`
+    const ofLink = (response: string) => `(SELECT count(*) FROM response_collector owner WHERE owner.collector_id = c.id AND ${response})`
+    const taken = ofLink(`NOT ${unpaidResponseSql('owner.response_id')}`)
+    const row = await this.binding.prepare(`SELECT ${placesSql('r')} - ${takenPlacesSql('r.flow_id')} AS places, ${first('held.flow_id = r.flow_id')} AS opened
+      FROM flow_revisions r WHERE r.flow_id = ? AND r.state = 'published' AND r.is_current = 1 AND ${placesHeldSql('r.flow_id')} AND NOT ${placesGoneSql('r.flow_id')}`)
+      .bind(flowId).first<{ places: number; opened: string | null }>()
+      ?? (collectorId ? await this.binding.prepare(`SELECT c.response_limit - ${taken} AS places, ${first('held.id IN (SELECT response_id FROM response_collector WHERE collector_id = c.id)')} AS opened
+        FROM collectors c WHERE c.id = ? AND c.flow_id = ? AND ${taken} < c.response_limit AND ${taken} + ${ofLink(openCheckoutSql('owner.response_id'))} >= c.response_limit`)
+        .bind(collectorId, flowId).first<{ places: number; opened: string | null }>() : null)
+    if (!row) return undefined
+    // One minute more, for the timer that ends the page.
+    const left = row.opened === null ? null : holdMinutes - Math.floor((Date.now() - Date.parse(row.opened)) / 60_000)
+    return { places: row.places, minutes: left === null ? null : Math.min(holdMinutes, Math.max(1, left)) + 1 }
+  }
+
+  async requireFree(flow: { id: string; title: string; slug: string }, collectorId?: string) {
+    const held = await this.held(flow.id, collectorId)
+    if (held) throw new FlowClosedError(heldFlowFor(flow, held))
   }
 
   async findResponseByParticipant(participantId: string) {
@@ -310,6 +367,8 @@ export class ResponseRepository {
     reachedStepIds: string[]
     completionStepId?: string
     payment?: PaymentAttempt
+    /** Who opens the checkout, as the hash of the form and the network address. */
+    opener?: string
   })) {
     const response = input.response
     const answers = input.answers.map(answer => this.binding.prepare(`
@@ -321,7 +380,9 @@ export class ResponseRepository {
       return changes((await this.binding.batch([insert, ...answers, audit]))[0]) > 0
     }
     const released = response.state === 'released'
-    const collectorOpen = sessionCollectorAdmissionSql('s.id', 'f.id', input.completedAt, 's.source')
+    const collectorOpen = sessionCollectorAdmissionSql('s.id', 'f.id', input.completedAt, 's.source', true)
+    const opener = input.payment ? input.opener : undefined
+    // PAY-001: this one statement counts the places taken and held on every link and publication, and holds one more.
     const statements: D1PreparedStatement[] = [
       this.binding.prepare(`
         INSERT INTO responses (
@@ -338,15 +399,16 @@ export class ResponseRepository {
             AND EXISTS (SELECT 1 FROM session_collector sc JOIN invitation_launch_collector lc ON lc.collector_id=sc.collector_id WHERE sc.session_id=s.id AND lc.launch_id=p.launch_id))))
           AND f.id = ? AND f.status IN ('open', 'closed') AND r.admission_closed_at IS NULL
           AND (r.deadline_at IS NULL OR r.deadline_at > ?)
-          AND (? = 'quarantined' OR NOT ${placesGoneSql('f.id')})
-          AND ${collectorOpen.sql}
+          AND (? = 1 OR NOT ${noFreePlaceSql('f.id')})
+          AND ${collectorOpen.sql}${opener ? ` AND NOT ${heldLongEnoughSql('f.id')}` : ''}
       `).bind(
         response.id, response.workspaceId, response.flowId, response.revisionId, response.sessionId, input.sessionTokenHash, response.idempotencyKey,
         response.state, response.quarantineReason, released ? input.completedAt : null, response.completionMilliseconds, response.completedAt, response.createdAt, response.updatedAt, response.participantId ?? null, response.contextJson ?? '{}',
-        response.sessionId, response.revisionId, input.sessionTokenHash, input.completedAt, response.participantId ?? null, response.participantId ?? null, response.flowId, input.completedAt, response.state, ...collectorOpen.params,
+        response.sessionId, response.revisionId, input.sessionTokenHash, input.completedAt, response.participantId ?? null, response.participantId ?? null, response.flowId, input.completedAt, !released && !input.payment ? 1 : 0, ...collectorOpen.params, ...(opener ? [opener] : []),
       ),
-      // PAY-001: the pending payment commits with its response; it holds no admission place until paid.
+      // PAY-001: the pending payment commits with its response; it holds a place until its checkout ends, and takes it once paid.
       ...(input.payment ? [paymentInsertStatement(this.binding, response.id, input.payment, input.completedAt), checkoutAttempt(this.binding, response.id, input.payment.attempt, input.completedAt)] : []),
+      ...(opener ? [this.opened(response.id, input.payment!.attempt, opener, input.completedAt)] : []),
       ...answers,
       this.binding.prepare(`
         INSERT INTO response_outbox (id, workspace_id, response_id, kind, idempotency_key, payload_json, status, available_at, dispatched_at, failure_reason, created_at, updated_at, notification_eligible)
@@ -415,6 +477,7 @@ export class ResponseRepository {
         WHERE r.id = ? AND EXISTS (SELECT 1 FROM audit_entries WHERE id = ?)`).bind(`outbox-release-${input.responseId}`, `response.completed:${input.responseId}`, input.now, input.now, input.now, input.responseId, auditId),
       openScoreFollowUp(this.binding, input.responseId, input.now, 'EXISTS(SELECT 1 FROM audit_entries WHERE id=?)', auditId),
       ...closeFullForm(this.binding, flowOfResponse(input.responseId), input.now, 'EXISTS (SELECT 1 FROM audit_entries WHERE id = ?)', auditId),
+      alertPaidWithoutPlace(this.binding, input.responseId, input.now, 'EXISTS (SELECT 1 FROM audit_entries WHERE id = ?)', auditId),
     ])
     // Reporting triggers also write rows; identify the response transition itself.
     return results[1].results.length === 1 && results[1].results[0].id === input.responseId
@@ -479,16 +542,17 @@ export class ResponseRepository {
 
   async purgeExpiredRateWindows(now: string, limit = 1000) {
     const result = await this.binding.prepare(`DELETE FROM public_rate_limit_windows WHERE id IN (
-      SELECT id FROM public_rate_limit_windows WHERE expires_at <= ? ORDER BY expires_at, id LIMIT ?
+      SELECT id FROM public_rate_limit_windows WHERE expires_at <= ? OR (id LIKE '${holdPrefix}%'
+        AND NOT EXISTS (SELECT 1 FROM responses WHERE id = substr(public_rate_limit_windows.id, ${holdPrefix.length + 1}, 26))) ORDER BY expires_at, id LIMIT ?
     )`).bind(now, limit).run()
     return changes(result)
   }
 
-  /** RESP-009: all places of a form (null without a limit) and the ones taken, on every publication together. */
+  /** RESP-009: all places of a form (null without a limit), the ones taken and the ones held, on every publication together. */
   async places(flowId: string) {
-    const row = await this.binding.prepare(`SELECT ${placesSql('r')} AS total, ${takenPlacesSql('r.flow_id')} AS taken
-      FROM flow_revisions r WHERE r.flow_id = ? AND r.state = 'published' AND r.is_current = 1`).bind(flowId).first<{ total: number | null; taken: number }>()
-    return row ?? { total: null, taken: 0 }
+    const row = await this.binding.prepare(`SELECT ${placesSql('r')} AS total, ${takenPlacesSql('r.flow_id')} AS taken, ${heldPlacesSql('r.flow_id')} AS held
+      FROM flow_revisions r WHERE r.flow_id = ? AND r.state = 'published' AND r.is_current = 1`).bind(flowId).first<{ total: number | null; taken: number; held: number }>()
+    return row ?? { total: null, taken: 0, held: 0 }
   }
 
   async placesGone(flowId: string) {

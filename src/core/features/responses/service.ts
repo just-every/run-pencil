@@ -26,7 +26,7 @@ import { ConflictError, FlowClosedError, NotFoundError, RateLimitError, SessionU
 import type { ResponseRepository } from './repository'
 import { validatePathAnswers, type AnswerInput } from './path'
 import { uncertainCheckout } from '../payments'
-import type { PaymentResponses } from './payment-responses'
+import { leftUnpaid, type PaymentResponses } from './payment-responses'
 
 type DeviceClass = 'mobile' | 'tablet' | 'desktop'
 type PublicSource = 'direct' | 'embed'
@@ -107,6 +107,9 @@ export class ResponseService {
 
   async expireSessions(now: string, limit: number) { return (await this.expireSessionBatch(now, limit)).sessions }
 
+  /** PAY-001: refuses the page of a form, or of a link with its own limit, while people who are paying hold every place left. */
+  requireFree(flow: { id: string; title: string; slug: string }, collectorId?: string) { return this.repository.requireFree(flow, collectorId) }
+
   async expireRateWindows(now: string, limit: number) { return this.repository.purgeExpiredRateWindows(now, limit) }
 
   async enforcePublicRequestRateLimit(input: { clientAddress: string | undefined; scope: 'request' | 'session' | 'submission' }) {
@@ -130,6 +133,8 @@ export class ResponseService {
     if (flow.status === 'draft' || revision.admissionClosedAt || expired || await this.repository.placesGone(flow.id)) throw new FlowClosedError(closedFlowFor(revision, flow.slug))
     const collector = await this.collectors.requireInvitationOpen(flow.id, token)
       .catch(error => collectorFlowFailure(error, { title: revision.title, slug: flow.slug }))
+    // Whoever answered this invitation already comes back to their own checkout, and the place held by it.
+    if (!await this.repository.findResponseByParticipant(invitation.id)) await this.repository.requireFree({ id: flow.id, title: revision.title, slug: flow.slug }, collector.id)
     await this.access.require(formSettings(revision.formSettingsJson),revision.id,revision.title,flow.slug,accessToken)
     const { steps, choices, rules } = await this.flowRepository.getRevisionGraph(revision.id)
     const prefilledAnswers = invitation.responseStatus === 'completed' ? {} : resolvePrefills(formSettings(revision.formSettingsJson).prefill ?? [], await this.repository.invitationFields(invitation.id), publicSteps(steps), publicChoices(steps,choices))
@@ -150,6 +155,7 @@ export class ResponseService {
     }
     const collector = invitationContext?.collector ?? await this.collectors.requireOpen(flow.id, input.source, input.collectorKey)
       .catch(error => collectorFlowFailure(error, { title: revision.title, slug: flow.slug }))
+    if (!invitationContext && (revision.targetCompletedResponses !== null || collector.responseLimit !== null)) await this.repository.requireFree({ id: flow.id, title: revision.title, slug: flow.slug }, collector.id)
     const grant=await this.access.require(formSettings(revision.formSettingsJson),revision.id,revision.title,flow.slug,input.accessToken)
     let presentation:PresentationOrder
     try { presentation=presentationOrder({steps:publicSteps(steps),choices:publicChoices(steps,choices)},input.presentation) } catch(error) { throw new ValidationError((error as Error).message) }
@@ -245,12 +251,13 @@ export class ResponseService {
     return { responseId: id, revisionId: revision.id, completionStepId, test: true as const }
   }
 
-  async submitPublicResponse(input: IdentityInput & { slug: string; sessionId: string; sessionToken: string; idempotencyKey: string; replaceCheckout?: string; answers: AnswerInput[]; prefillProof?:string; hidden?:Record<string,unknown>; honeypot?: string; loadTime?: string; clientAddress?: string; invitationToken?: string }) {
+  async submitPublicResponse(input: IdentityInput & { slug: string; sessionId: string; sessionToken: string; idempotencyKey: string; replaceCheckout?: string; openCheckout?: string; answers: AnswerInput[]; prefillProof?:string; hidden?:Record<string,unknown>; honeypot?: string; loadTime?: string; clientAddress?: string; invitationToken?: string }) {
     await this.enforcePublicRequestRateLimit({ clientAddress: input.clientAddress, scope: 'submission' })
     if (!input.sessionToken) throw new SessionUnavailableError()
     const tokenHash = await this.hash(input.sessionToken)
+    const openerOf = (flowId: string) => this.opener(flowId, input.clientAddress)
     // The session bearer and the original command must both match on every retry.
-    const settle = (response: NonNullable<Awaited<ReturnType<ResponseRepository['findResponseBySession']>>>) => this.payments.settle(response, input)
+    const settle = async (response: NonNullable<Awaited<ReturnType<ResponseRepository['findResponseBySession']>>>) => this.payments.settle(response, { ...input, opener: await openerOf(response.flowId) })
     const receipt = async () => {
       const retained = await this.repository.findResponseBySessionToken(input.sessionId, tokenHash)
       if (!retained) return undefined
@@ -282,7 +289,7 @@ export class ResponseService {
     // RESP-008 on a payment form: an invitation admits one paid response, so its unpaid response is replaced, not duplicated.
     const invited = invitation && await this.repository.findResponseByParticipant(invitation.id)
     if (invited && input.invitationToken && await this.payments.payments.forResponse(invited.id)) {
-      return this.payments.settle(invited, input, { sessionId: session.id, sessionTokenHash: tokenHash, invitationToken: input.invitationToken })
+      return this.payments.settle(invited, { ...input, opener: await openerOf(flow.id) }, { sessionId: session.id, sessionTokenHash: tokenHash, invitationToken: input.invitationToken })
     }
     if (input.replaceCheckout) throw uncertainCheckout()
 
@@ -323,6 +330,9 @@ export class ResponseService {
     if (consents.length) hiddenContext.consents = consents
     const responseId = ulid()
     const payment = paymentStepId ? await this.payments.attempt(responseId, 1, steps, choices, { paymentStepId, completionStepId, accepted: acceptedAnswers }, hiddenContext.calculations ?? {}) : undefined
+    // A second tab of the same browser names the checkout that is still open there. It ends first, so one person holds one place.
+    if (payment && input.openCheckout) await this.payments.endOwn(flow.id, input.openCheckout)
+    const opener = payment ? await openerOf(flow.id) : undefined
     const elapsed = Math.max(0, Date.now() - loadedAt)
     const quarantineReason = input.honeypot?.trim() ? 'honeypot' : elapsed < minimumFillMilliseconds ? 'minimum-fill-time' : settings.responseQuality?.straightLining && hasStraightLinedMatrix(publicSteps(steps), publicChoices(steps, choices), acceptedAnswers) ? 'matrix-straight-lining' : null
     const state = quarantineReason ? 'quarantined' as const : 'released' as const
@@ -353,6 +363,7 @@ export class ResponseService {
       reachedStepIds,
       completionStepId,
       payment,
+      opener,
     })
     if (!created) {
       const concurrent = await this.repository.findResponseBySessionToken(session.id, tokenHash)
@@ -365,7 +376,9 @@ export class ResponseService {
       const remaining = await this.repository.findSubmissionContext(session.id, tokenHash)
       if (!remaining || remaining.session.expiresAt <= new Date().toISOString()) throw new SessionUnavailableError()
       await this.collectors.requireSessionOpen(flow.id, session.id, session.source)
+        .then(collector => this.repository.requireFree({ id: flow.id, title: revision.title, slug: flow.slug }, collector.id))
         .catch(error => collectorFlowFailure(error, { title: revision.title, slug: flow.slug }))
+      if (opener && await this.repository.heldLongEnough(flow.id, opener)) throw new RateLimitError(leftUnpaid)
       throw new ValidationError('This response session has already completed or cannot accept this submission.')
     }
     // PAY-001: the response is committed with payment pending; the respondent now pays on Stripe Checkout.
@@ -407,6 +420,15 @@ export class ResponseService {
     if (resolved.placesGone && flow.status === 'open') await this.flowRepository.closeFull(flow.id, new Date().toISOString())
     if (flow.status !== 'open' || revision.admissionClosedAt || expired || resolved.placesGone) throw new FlowClosedError(closedFlowFor(resolved.placesGone ? { ...revision, admissionCloseReason: revision.admissionCloseReason ?? 'target' } : revision, flow.slug))
     return { flow, revision, steps: resolved.steps, choices: resolved.choices, rules: resolved.rules }
+  }
+
+  /** Who opens a checkout, as far as PAY-001 bounds unpaid ones: the network address on this form, an IPv6 one by its /64.
+   * Without an address there is nothing to bound. */
+  private async opener(flowId: string, address: string | undefined) {
+    if (!address) return undefined
+    const [head, tail] = address.toLowerCase().split('::'), groups = head.split(':').filter(Boolean)
+    const network = address.includes(':') ? [...groups, ...Array(tail === undefined ? 0 : 8).fill('0')].slice(0, 4).map(group => group.replace(/^0+(?=.)/, '')).join(':') : address
+    return this.hash(`checkout-opener:${flowId}:${network}`)
   }
 
   private async hash(value: string) {

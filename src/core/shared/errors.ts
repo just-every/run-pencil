@@ -13,10 +13,11 @@ export class NotFoundError extends PencilError {
   }
 }
 
-export type ClosedFlow = { title: string; slug: string; collectionClosed?: boolean; message?: string }
+/** `held`: not closed. Every place left is held by somebody who is paying; `minutes` says when to look again, if that is known. */
+export type ClosedFlow = { title: string; slug: string; collectionClosed?: boolean; message?: string; held?: { places: number; minutes: number | null } }
 export class FlowClosedError extends PencilError {
   constructor(readonly flow: ClosedFlow) {
-    super('FLOW_CLOSED', 'This form is no longer accepting responses.')
+    super('FLOW_CLOSED', flow.held && flow.message || 'This form is no longer accepting responses.')
   }
 }
 

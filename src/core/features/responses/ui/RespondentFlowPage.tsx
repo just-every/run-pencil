@@ -24,6 +24,7 @@ import { visiblePath } from '../../../shared/flowPath'
 import { QuestionInput } from '../../../shared/ui/QuestionInput'
 import { QuestionVideo } from '../../../shared/ui/QuestionVideo'
 import { PublicClosedPage } from './PublicClosedPage'
+import { keepOpenCheckout, openCheckout } from './CheckoutStatus'
 import { api, ApiError, type ClosedFlow, type ChoiceOption, type PublicFlow, type SavedResponseState } from '../../../app/api'
 import type { PublicSeedConfig } from '../../../shared/config'
 
@@ -101,6 +102,8 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   const [reminderNotice, setReminderNotice] = useState('')
   const [cancelling, setCancelling] = useState(false)
   const canRequest = config.resumeReminders && invitationToken && !editToken && !embedded && !onKioskComplete
+  // Where places are limited, a second tab of the same person ends the checkout of the first one. A kiosk serves many people.
+  const ownsBrowser = flow.revision.targetCompletedResponses !== null && !onKioskComplete && !invitationToken
   const [supportCode, setSupportCode] = useState(payment?.supportCode)
   const savable = config.resumeByEmail !== false && !editToken && !onKioskComplete && !(invitationToken && flow.formSettings?.prefill?.length)
   const [checkoutFallback, setCheckoutFallback] = useState<string>()
@@ -197,10 +200,14 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
     if (receipt.payment?.endedCheckout) {
       setPendingFinal(undefined)
       setReplaceCheckout(receipt.payment.endedCheckout)
-      if (receipt.closedFlow) { setUnconfirmedClosedFlow(undefined); setClosedFlow(receipt.closedFlow) }
+      setUnconfirmedClosedFlow(undefined)
+      // Held is not closed: the answers stay on the screen, and the same button tries again.
+      if (receipt.closedFlow?.held) setError(receipt.closedFlow.message)
+      else if (receipt.closedFlow) setClosedFlow(receipt.closedFlow)
       return
     }
     if (receipt.payment?.checkoutUrl) {
+      if (ownsBrowser) keepOpenCheckout(slug, receipt.payment)
       if (checkoutReminder && canRequest && invitationToken && receipt.payment.checkoutSessionId) {
         const { sessionId, sessionToken } = attempt.input
         try {
@@ -289,7 +296,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
           return
         }
         const submittedAnswers = questionSteps.flatMap((step) => filled(answers[step.id]) ? [{ stepId: step.id, value: answers[step.id] }] : [])
-        const attempt = { input: { ...credentials, replaceCheckout, idempotencyKey: idempotencyKey.current, answers: submittedAnswers, prefillProof:initialFlow.prefillProof, hidden, identityLink:initialFlow.identityLink,removeIdentity, honeypot, loadTime: editToken?'':await view.token(), ...(invitationToken ? { invitationToken } : {}) } }
+        const attempt = { input: { ...credentials, replaceCheckout, ...(ownsBrowser && !replaceCheckout ? { openCheckout: openCheckout(slug)?.id } : {}), idempotencyKey: idempotencyKey.current, answers: submittedAnswers, prefillProof:initialFlow.prefillProof, hidden, identityLink:initialFlow.identityLink,removeIdentity, honeypot, loadTime: editToken?'':await view.token(), ...(invitationToken ? { invitationToken } : {}) } }
         setSupportCode(undefined)
         attemptedFinal = attempt
         setPendingFinal(attempt)

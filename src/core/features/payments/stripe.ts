@@ -35,11 +35,12 @@ export function stripeClient(origin: string, secretKey: string) {
     return body as T
   }
   return {
-    async createCheckoutSession(input: { lines: PaymentLine[]; checkout?: CheckoutOptions; successUrl: string; cancelUrl: string; responseId: string; attempt: number; idempotencyKey: string }) {
+    async createCheckoutSession(input: { lines: PaymentLine[]; checkout?: CheckoutOptions; successUrl: string; cancelUrl: string; responseId: string; attempt: number; idempotencyKey: string; expiresAt?: number }) {
       const recurring=input.checkout?.mode==='subscription' || (input.checkout?.mode==='donation' && !!input.checkout.interval)
       const form = new URLSearchParams({ mode: recurring ? 'subscription' : 'payment', success_url: input.successUrl, cancel_url: input.cancelUrl, client_reference_id: input.responseId,
         'metadata[pencil_response]': input.responseId, 'metadata[pencil_attempt]': String(input.attempt),
         'payment_intent_data[metadata][pencil_response]': input.responseId, 'payment_intent_data[metadata][pencil_attempt]': String(input.attempt) })
+      if (input.expiresAt) form.set('expires_at', String(input.expiresAt))
       form.set('payment_method_types[0]','card')
       if(input.checkout?.ach)form.set('payment_method_types[1]','us_bank_account')
       form.set('automatic_tax[enabled]', String(input.checkout?.automaticTax ?? false))

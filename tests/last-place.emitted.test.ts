@@ -1,11 +1,239 @@
 import { createHmac, randomUUID } from 'node:crypto'
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 import { contract } from '../src/test/contract'
 import { accessToken, seconds } from '../src/base/agent-door/conformance/crypto.mjs'
 import { signedWorker } from './helpers/signed-worker'
-import { workshop } from './helpers/checkout'
+import { stripePages, workshop } from './helpers/checkout'
 import { orderForm, payOrder, placeOrders } from './agent-door/order-fixture.mjs'
 import stripe from './agent-door/stripe-network.mjs'
+
+type Worker = Awaited<ReturnType<typeof signedWorker>>
+/** More people are paying than places are left, as in a store from before an open checkout held its place. */
+const setPlaces = async (worker: Worker, path: string, places: number) => (await worker.runtime.getD1Database('DB'))
+  .prepare('UPDATE flow_revisions SET target_completed_responses = ? WHERE flow_id = ? AND is_current = 1').bind(places, path.split('/').at(-1)).run()
+
+/** The workshop with limited places, on a clock the test moves. */
+async function limited(places: number, settings: object = {}) {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  const stripe = stripePages(), mail: Array<{ to: string; subject: string; text: string }> = []
+  const worker = await signedWorker(async request => {
+    if (new URL(request.url).origin === 'https://api.stripe.com') return stripe.fetch(request)
+    mail.push(await request.json() as typeof mail[number])
+    return new Response(null, { status: 202 })
+  })
+  const { api, door } = worker, shop = await workshop(worker), { path, base, webhookSecret } = shop
+  const flow = async () => (await api(path + '/draft')).flow
+  const publish = async (limits: object) => api(path + '/publish', { expectedVersion: (await flow()).draftVersion, ...limits })
+  if (Object.keys(settings).length) {
+    const step = (await api(path + '/draft')).steps.find((step: { kind: string }) => step.kind === 'payment')
+    await api(path + '/draft', { stepId: step.id, prompt: step.prompt, required: step.required, nextStepId: step.nextStepId, expectedVersion: (await flow()).draftVersion,
+      questionSettings: { ...step.questionSettings, payment: { ...step.questionSettings.payment, ...settings } } }, 'PUT')
+  }
+  await api(path + '/notifications', { mode: 'off' }, 'PUT')
+  await publish({ targetCompletedResponses: places })
+  // Every request comes from an address of its own, unless the test names one.
+  let visitor = 0
+  const send = async (url: string, body: object, headers = {}) => {
+    const reply = await worker.runtime.dispatchFetch('https://forms.example.test' + url, { method: 'POST', body: JSON.stringify(body), headers: { Host: 'forms.example.test',
+      Origin: 'https://forms.example.test', 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.' + ++visitor, 'X-Test-Clock': String(Date.now()), ...headers } })
+    return { status: reply.status, body: await reply.json() }
+  }
+  const wait = (minutes: number) => { vi.setSystemTime(Date.now() + minutes * 60_000) }
+  /** People who opened the form and may send their answers now. */
+  const visitors = async (people: number, collectorKey?: string) => {
+    const guests = await Promise.all(Array.from({ length: people }, async () => {
+      const { sessionId, sessionToken, loadTime } = await api(base + '/sessions', { source: 'direct', deviceClass: 'desktop', collectorKey })
+      return { ...await shopAnswers(shop), sessionId, sessionToken, loadTime, idempotencyKey: randomUUID() }
+    }))
+    wait(0.1)
+    return guests
+  }
+  const submit = (guest: object, headers = {}) => send(base + '/responses', guest, headers)
+  const order = async (headers = {}) => {
+    const [guest] = await visitors(1), { status, body } = await submit(guest, headers)
+    expect(status, JSON.stringify(body)).toBe(201)
+    return { guest, id: body.responseId as string, page: body.payment.checkoutSessionId as string }
+  }
+  return { ...worker, get runtime() { return worker.runtime }, ...shop, stripe, mail, flow, publish, send, wait, visitors, submit, order,
+    places: async () => { const { counted, held } = (await flow()).currentLimits; return { counted, held } },
+    view: async () => (await (await door.request(base, {})).json()).closedFlow,
+    event: async (page: string, type?: string) => (await (await door.request('/api/public/payments/stripe', stripe.event(page, webhookSecret, type))).json()).outcome,
+    leave: async (page: string) => (await send(base + '/payments/return', { outcome: 'cancel', token: new URL(stripe.pages.get(page)!.form.get('cancel_url')!).searchParams.get('payment-key') })).body,
+    states: async () => Object.fromEntries((await api('/api/app/payments')).payments.map((row: { responseId: string; state: string }) => [row.responseId, row.state])),
+    minute: async () => { wait(1); expect((await (await worker.runtime.getWorker()).scheduled({ scheduledTime: new Date() })).outcome).toBe('ok') },
+    async close() { vi.useRealTimers(); await worker.runtime.dispose() } }
+}
+async function shopAnswers({ start }: Awaited<ReturnType<typeof workshop>>) { return { answers: (await start()).answers } }
+
+contract(['PAY-001', 'RESP-009'], 'ten buyers on two links open checkouts for the last place, and one page is made', async () => {
+  const shop = await limited(2)
+  try {
+    const { api, path, base, stripe, door } = shop
+    const first = await shop.order()
+    expect(stripe.pay(first.page)).toBe(true)
+    expect(await shop.event(first.page)).toBe('applied')
+    const { publicKey } = await api(path + '/collectors', { name: 'Members', channel: 'web' })
+    const buyers = [...await shop.visitors(5), ...await shop.visitors(5, publicKey)], late = await shop.visitors(1)
+    const race = await Promise.all(buyers.map(guest => shop.submit(guest)))
+    expect(race.filter(reply => reply.status === 201)).toHaveLength(1)
+    const held = { places: 1, minutes: 36 }, message = 'Someone is paying for the last place right now. If they do not finish, the place is free again. Try again in 36 minutes.'
+    for (const reply of race.filter(reply => reply.status !== 201)) expect(reply).toMatchObject({ status: 409, body: { error: 'FLOW_CLOSED', message, closedFlow: { held } } })
+    expect(stripe.pages.size).toBe(2)
+    // The same click again is the same checkout. A new visitor reads the same truth, and the owner and the agent see both numbers.
+    const winner = race.findIndex(reply => reply.status === 201), page = race[winner].body.payment.checkoutSessionId
+    expect((await shop.submit(buyers[winner])).body.payment.checkoutSessionId).toBe(page)
+    expect(await shop.view()).toMatchObject({ message, held })
+    expect(await shop.places()).toEqual({ counted: 1, held: 1 })
+    const read = async (scope: string) => (await door.tool('pencil.flows.read', { flowId: path.split('/').at(-1) }, { token: await accessToken(door, { scope }) })).result.structuredContent.flow.currentLimits
+    expect(await read('pencil.flows.read pencil.payments.read')).toMatchObject({ targetCompletedResponses: 2, counted: 1, held: 1 })
+    expect(await read('pencil.flows.read')).toMatchObject({ counted: null, held: null })
+    // Another publication has the same places, and the same one is held.
+    expect(await shop.publish({})).toMatchObject({ status: 'open', currentLimits: { counted: 1, held: 1 } })
+    expect((await shop.submit(late[0])).status).toBe(409)
+    expect((await shop.send(base + '/sessions', { source: 'direct', deviceClass: 'desktop' })).status).toBe(409)
+    expect(stripe.pay(page)).toBe(true)
+    expect(await shop.event(page)).toBe('applied')
+    expect(await shop.flow()).toMatchObject({ status: 'closed', currentLimits: { counted: 2, held: 0 } })
+    expect(await shop.view()).not.toHaveProperty('held')
+    expect(shop.mail).toEqual([])
+  } finally { await shop.close() }
+}, 60_000)
+
+contract(['PAY-001', 'RESP-009'], 'a held place is free again when its page ends, and never while the page can be paid', async () => {
+  const shop = await limited(1)
+  try {
+    const { stripe } = shop, [waiting] = await shop.visitors(1)
+    const refused = async () => { const { status, body } = await shop.submit(waiting); expect(status).toBe(409); return body.closedFlow }
+    // Left by Stripe's cancel link: page and place end together, and the answers are still there.
+    const left = await shop.order()
+    expect(await refused()).toMatchObject({ held: { places: 1 } })
+    expect(await shop.leave(left.page)).toMatchObject({ state: 'open', payment: { state: 'cancelled' } })
+    expect([stripe.pay(left.page), await shop.places()]).toEqual([false, { counted: 0, held: 0 }])
+    // Stripe says that the page expired.
+    const expired = await shop.order()
+    // Whoever left first comes back while somebody else is paying: they read the same truth.
+    expect(await shop.leave(left.page)).toMatchObject({ state: 'closed', closedFlow: { held: { places: 1 } } })
+    shop.wait(35)
+    expect([stripe.pay(expired.page), await shop.event(expired.page, 'checkout.session.expired'), await shop.places()]).toEqual([false, 'applied', { counted: 0, held: 0 }])
+    // Left open, and Stripe's event never comes: the timer asks Stripe after 35 minutes.
+    const open = await shop.order()
+    for (const minutes of [10, 10, 10]) { shop.wait(minutes); await shop.minute(); expect(await shop.places()).toEqual({ counted: 0, held: 1 }) }
+    await shop.minute()
+    expect(await shop.states()).toMatchObject({ [open.id]: 'pending' })
+    await shop.minute()
+    expect([stripe.pay(open.page), await shop.states(), await shop.places()]).toMatchObject([false, { [open.id]: 'cancelled' }, { counted: 0, held: 0 }])
+    // Paid in the last second of the page. Stripe's event is ten minutes late, and the place is still theirs.
+    const last = await shop.order(), end = stripe.pages.get(last.page)!.expires * 1000
+    vi.setSystemTime(end - 1000)
+    expect(stripe.pay(last.page)).toBe(true)
+    for (let minute = 0; minute < 10; minute++) {
+      await shop.minute()
+      expect(await shop.places()).toEqual({ counted: 0, held: 1 })
+    }
+    expect((await shop.view()).message).toBe('A payment for the last place is being confirmed. Try again later.')
+    expect((await refused()).held).toEqual({ places: 1, minutes: null })
+    expect(await shop.event(last.page)).toBe('applied')
+    expect(await shop.flow()).toMatchObject({ status: 'closed', currentLimits: { counted: 1, held: 0 } })
+    // Stripe cannot be reached when the page ends: nobody gets the place until the end is certain.
+    await shop.publish({ targetCompletedResponses: 2 })
+    const unsure = await shop.order()
+    stripe.unreachable.add(unsure.page)
+    shop.wait(35)
+    await shop.minute()
+    expect(await shop.places()).toEqual({ counted: 1, held: 1 })
+    stripe.unreachable.clear()
+    await shop.minute()
+    expect(await shop.places()).toEqual({ counted: 1, held: 0 })
+  } finally { await shop.close() }
+}, 60_000)
+
+contract(['PAY-001', 'RESP-009'], 'a bank payment keeps its place until it is settled, and one person holds one place', async () => {
+  const shop = await limited(2, { ach: true })
+  try {
+    const { stripe } = shop, bank = await shop.order(), card = await shop.order()
+    // Both pay in the same instant.
+    expect([stripe.pay(bank.page, 'unpaid'), stripe.pay(card.page)]).toEqual([true, true])
+    expect(await Promise.all([shop.event(bank.page), shop.event(card.page)])).toEqual(['applied', 'applied'])
+    expect(await shop.places()).toEqual({ counted: 1, held: 1 })
+    shop.wait(3 * 1440)
+    await shop.minute()
+    expect(await shop.places()).toEqual({ counted: 1, held: 1 })
+    // The bank refuses for good. The place is free, and a late copy of the first message does not take it back.
+    expect(await shop.event(bank.page, 'checkout.session.async_payment_failed')).toBe('applied')
+    expect(await shop.places()).toEqual({ counted: 1, held: 0 })
+    await shop.event(bank.page)
+    expect(await shop.places()).toEqual({ counted: 1, held: 0 })
+    // A second tab names the checkout this browser still has open. That one ends, and the place moves with the person.
+    const tab = await (async () => { const guests = await shop.visitors(2), { body } = await shop.submit(guests[0]); return { page: body.payment.checkoutSessionId as string, second: guests[1] } })()
+    expect((await shop.submit(tab.second)).status).toBe(409)
+    const moved = await shop.submit({ ...tab.second, openCheckout: tab.page })
+    expect(moved.status).toBe(201)
+    expect([stripe.pay(tab.page), await shop.places()]).toEqual([false, { counted: 1, held: 1 }])
+    // What is already paid is never ended: it stays an order of its own.
+    await shop.publish({ targetCompletedResponses: 3 })
+    const paid = moved.body.payment.checkoutSessionId as string
+    expect(stripe.pay(paid)).toBe(true)
+    expect(await shop.event(paid)).toBe('applied')
+    const [again] = await shop.visitors(1)
+    expect((await shop.submit({ ...again, openCheckout: paid })).status).toBe(201)
+    expect(await shop.places()).toEqual({ counted: 2, held: 1 })
+  } finally { await shop.close() }
+}, 60_000)
+
+contract(['PAY-001', 'RESP-009'], 'nobody empties a form by leaving pages open, and whoever pays never meets that bound', async () => {
+  const shop = await limited(4)
+  try {
+    const { stripe } = shop, opener = { 'CF-Connecting-IP': '198.51.100.7' }
+    const many = async () => { const guests = await shop.visitors(4); return Promise.all(guests.map(guest => shop.submit(guest, opener))) }
+    const statuses = (replies: Array<{ status: number }>) => replies.map(reply => reply.status).sort()
+    expect(statuses(await many())).toEqual([201, 201, 201, 201])
+    shop.wait(35)
+    await shop.minute()
+    expect(await shop.places()).toEqual({ counted: 0, held: 0 })
+    // From then on, half of the places left are out of reach for this address, and everybody else can buy them.
+    const next = await many()
+    expect(statuses(next)).toEqual([201, 201, 429, 429])
+    expect(next.find(reply => reply.status === 429)!.body.message).toContain('the last places are kept for others')
+    const other = await shop.order()
+    expect(stripe.pay(other.page)).toBe(true)
+    expect(await shop.event(other.page)).toBe('applied')
+    expect(await shop.places()).toEqual({ counted: 1, held: 2 })
+    // A day later nothing of it is left.
+    shop.wait(1441)
+    await shop.minute()
+    const db = await shop.runtime.getD1Database('DB')
+    expect(await db.prepare("SELECT count(*) AS left FROM public_rate_limit_windows WHERE id LIKE 'hold:%'").first()).toEqual({ left: 0 })
+    // An office behind one address buys every place.
+    for (let place = 2; place <= 4; place++) {
+      const { page } = await shop.order(opener)
+      expect(stripe.pay(page)).toBe(true)
+      expect(await shop.event(page)).toBe('applied')
+    }
+    expect(await shop.flow()).toMatchObject({ status: 'closed', currentLimits: { counted: 4, held: 0 } })
+  } finally { await shop.close() }
+}, 60_000)
+
+contract(['PAY-001', 'PAY-005', 'RESP-009'], 'an order paid without a place reaches the owner at once, and one request refunds it', async () => {
+  const shop = await limited(2)
+  try {
+    const { api, stripe, mail, path } = shop, orders = [await shop.order(), await shop.order()]
+    await setPlaces(shop, path, 1)
+    // Both paid before anybody could end a page.
+    for (const { page } of orders) expect(stripe.pay(page)).toBe(true)
+    expect(await Promise.all(orders.map(({ page }) => shop.event(page)))).toEqual(['applied', 'applied'])
+    await expect.poll(() => mail.length, { timeout: 5000 }).toBe(1)
+    expect(mail[0]).toMatchObject({ to: shop.email, subject: expect.stringContaining('paid without a place on Workshop'), text: expect.stringContaining('Nothing was refunded.') })
+    expect(mail[0].text).toContain('https://forms.example.test/app/payments')
+    expect(JSON.stringify(mail)).not.toContain('Please pause my order')
+    const homeless = async () => (await api('/api/app/payments')).payments.filter((row: { withoutPlace: boolean }) => row.withoutPlace)
+    const [row, ...more] = await homeless()
+    expect([row.flowTitle, more, stripe.refunds]).toEqual(['Workshop', [], []])
+    expect(await api('/api/app/answer-alerts')).toMatchObject({ items: [{ ruleId: 'places', ruleName: 'Paid without a place', status: 'sent' }] })
+    await shop.minute()
+    await api('/api/app/payments/' + row.responseId + '/refund', { amount: row.total ?? row.amount, confirm: true })
+    expect([await homeless(), stripe.refunds.length, mail.length, await shop.places()]).toEqual([[], 1, 1, { counted: 1, held: 0 }])
+  } finally { await shop.close() }
+}, 60_000)
 
 contract(['PAY-001', 'RESP-009'], 'the paid last place ends the other open checkouts, and one already paid still counts', async () => {
   const references = new Map<string, URLSearchParams>(), expired: string[] = [], alreadyPaid = new Set<string>(), unreachable = new Set<string>()
@@ -41,7 +269,7 @@ contract(['PAY-001', 'RESP-009'], 'the paid last place ends the other open check
     const comeBack = (id: string) => api(base + '/payments/return', { outcome: 'cancel',
       token: new URL(references.get(id)!.get('cancel_url')!).searchParams.get('payment-key') })
     const { flow } = await api(path + '/draft')
-    await api(path + '/publish', { expectedVersion: flow.draftVersion, targetCompletedResponses: 2 })
+    await api(path + '/publish', { expectedVersion: flow.draftVersion, targetCompletedResponses: 20 })
     const guests = await Promise.all(Array.from({ length: 6 }, () => start()))
     await new Promise(resolve => setTimeout(resolve, 5100))
     const orders = await Promise.all(guests.slice(0, 5).map(guest => api(base + '/responses', guest)))
@@ -56,7 +284,7 @@ contract(['PAY-001', 'RESP-009'], 'the paid last place ends the other open check
     // The last place sells while Stripe is still making a sixth checkout. That one is ended before anybody can pay on it.
     const sale = 'evt_' + randomUUID(), closedFlow = { title: 'Workshop', slug: 'workshop' }
     let sold: string | undefined
-    whileCreating = async () => { sold = await pay(last, sale) }
+    whileCreating = async () => { await setPlaces(worker, path, 2); sold = await pay(last, sale) }
     const late = await api(base + '/responses', guests[5])
     expect(sold).toBe('applied')
     expect(late).toMatchObject({ payment: { state: 'cancelled', endedCheckout: 'cs_place_6' }, closedFlow })
@@ -90,7 +318,9 @@ contract(['PAY-001', 'RESP-009'], 'the paid last place ends the other open check
     expect(await (await publish({})).json()).toMatchObject({ status: 'open', currentLimits: { targetCompletedResponses: 4, counted: 3 } })
     paying.push(await start())
     await new Promise(resolve => setTimeout(resolve, 5100))
+    await setPlaces(worker, path, 20)
     const [inTime, beaten, erased, newcomer] = await Promise.all(paying.map(guest => api(base + '/responses', guest)))
+    await setPlaces(worker, path, 4)
     // Erasing somebody ends the checkout they could still pay on.
     await api('/api/app/responses/' + erased.responseId, undefined, 'DELETE')
     expect(expired.at(-1)).toBe(erased.payment.checkoutSessionId)
@@ -142,7 +372,10 @@ contract(['PAY-001', 'PAY-005', 'RESP-009'], 'somebody who got part of the money
     await api(shop.path + '/publish', { expectedVersion: (await flow()).draftVersion, targetCompletedResponses: 2 })
     const [first] = await placeOrders(api, door.request, shop, [{ email: 'priya@buyer.example', seats: 2 }])
     await api('/api/app/payments/' + first.order + '/refund', { amount: 4800, confirm: true })
-    const [mia] = await placeOrders(api, door.request, shop, [{ email: 'mia@buyer.example', seats: 1, paid: false }, { email: 'aria@buyer.example', seats: 1 }])
+    await setPlaces(worker, shop.path, 3)
+    const [mia, aria] = await placeOrders(api, door.request, shop, [{ email: 'mia@buyer.example', seats: 1, paid: false }, { email: 'aria@buyer.example', seats: 1, paid: false }])
+    await setPlaces(worker, shop.path, 2)
+    await payOrder(door.request, shop, aria)
     expect((await flow()).status).toBe('closed')
     // A privacy request asks Stripe to end an open checkout, and is done even when Stripe refuses.
     const ending = `/v1/checkout/sessions/cs_test_${mia.order}_1/expire`, before = asked.filter(path => path === ending).length
@@ -162,13 +395,13 @@ contract(['PAY-001', 'PAY-005', 'RESP-009'], 'somebody who got part of the money
     expect(await flow()).toMatchObject({ status: 'closed', currentLimits: { targetCompletedResponses: 2, deadlineAt: null, counted: 2 } })
     // An agent reads the places that are paid with the owner's payment read, and the limits themselves without it.
     const seen = async (scope: string) => (await door.tool('pencil.flows.read', { flowId: shop.flowId }, { token: await accessToken(door, { scope }) })).result.structuredContent.flow.currentLimits
-    expect(await seen('pencil.flows.read pencil.payments.read')).toEqual({ targetCompletedResponses: 2, deadlineAt: null, counted: 2 })
-    expect(await seen('pencil.flows.read')).toEqual({ targetCompletedResponses: 2, deadlineAt: null, counted: null })
-    // Omar sends his answers and pays only after the next publication: an open checkout holds no place until then. A part refund keeps it.
+    expect(await seen('pencil.flows.read pencil.payments.read')).toEqual({ targetCompletedResponses: 2, deadlineAt: null, counted: 2, held: 0 })
+    expect(await seen('pencil.flows.read')).toEqual({ targetCompletedResponses: 2, deadlineAt: null, counted: null, held: null })
+    // Omar sends his answers and pays only after the next publication: an open checkout holds a place, and takes it only then. A part refund keeps it.
     await api(shop.path + '/publish', { expectedVersion: (await flow()).draftVersion, targetCompletedResponses: 5 })
     const [omar] = await placeOrders(api, door.request, shop, [{ email: 'omar@buyer.example', seats: 1, paid: false }])
     await api(shop.path + '/publish', { expectedVersion: (await flow()).draftVersion })
-    expect((await flow()).currentLimits).toMatchObject({ targetCompletedResponses: 5, counted: 2 })
+    expect((await flow()).currentLimits).toMatchObject({ targetCompletedResponses: 5, counted: 2, held: 1 })
     await payOrder(door.request, shop, omar)
     expect((await flow()).currentLimits).toMatchObject({ counted: 3 })
     await api('/api/app/payments/' + omar.order + '/refund', { amount: 100, confirm: true })

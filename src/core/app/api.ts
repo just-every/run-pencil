@@ -121,7 +121,7 @@ export type Operator = {
   createdAt: string
 }
 
-export type ClosedFlow = { title: string; slug: string; collectionClosed?: boolean; message?: string }
+export type ClosedFlow = { title: string; slug: string; collectionClosed?: boolean; message?: string; held?: { places: number; minutes: number | null } }
 
 export class ApiError extends Error {
   constructor(readonly code: string, message: string, readonly status: number, readonly details?: Array<{ stepId: string; reason: string }>, readonly closedFlow?: ClosedFlow, readonly supportCode?: string) {
@@ -191,7 +191,7 @@ export const api = {
   resumeReminder: (slug: string, input: import('../features/distribution/resume-requests').OptIn | { kind: 'withdraw'; invitationToken: string }) =>
     request<{ requested?: boolean; cancelled?: boolean }>(`/api/public/flows/${encodeURIComponent(slug)}/resume/reminder`, { method: 'POST', body: JSON.stringify(input) }),
   resumeResponse: (slug: string, token: string) => request<SavedResponseState>(`/api/public/flows/${encodeURIComponent(slug)}/resume`, { method: 'POST', body: JSON.stringify({ token }) }),
-  submitResponse: (slug: string, input: import('../features/flows/identity-link').IdentityInput & { sessionId: string; sessionToken: string; loadTime: string; prefillProof?:string; replaceCheckout?: string; idempotencyKey: string; answers: Array<{ stepId: string; value: unknown }>; honeypot?: string; invitationToken?: string; hidden?:Record<string,unknown> }) =>
+  submitResponse: (slug: string, input: import('../features/flows/identity-link').IdentityInput & { sessionId: string; sessionToken: string; loadTime: string; prefillProof?:string; replaceCheckout?: string; openCheckout?: string; idempotencyKey: string; answers: Array<{ stepId: string; value: unknown }>; honeypot?: string; invitationToken?: string; hidden?:Record<string,unknown> }) =>
     request<{ responseId: string; idempotent: boolean; completionStepId: string | null; redirectUrl?: string | null; disposition: 'released' | 'quarantined'; supportCode?: string; closedFlow?: ClosedFlow; payment?: { state: PaymentState; endedCheckout?: string; checkoutUrl?: string; checkoutSessionId?: string } }>(`/api/public/flows/${encodeURIComponent(slug)}/responses`, { method: 'POST', body: JSON.stringify(input) }),
   endCheckout: (slug: string, kind: 'return' | 'reminder', token: string) =>
     request<{ state: PaymentState }>(`/api/public/flows/${encodeURIComponent(slug)}/payments/end`, { method: 'POST', body: JSON.stringify({ kind, token }) }),

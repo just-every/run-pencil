@@ -261,11 +261,11 @@ export class FlowService {
     }
   }
 
-  /** All places of the form and the ones taken, on every publication together, with the deadline of the current one. */
+  /** All places of the form, the ones taken and the ones held for people who are paying, on every publication together, with the deadline of the current one. */
   private async currentLimits({ flow, published }: Pick<Awaited<ReturnType<FlowService['requireDraftSnapshot']>>, 'flow' | 'published'>) {
     if (!published || (flow.status !== 'open' && flow.status !== 'closed')) return null
-    const { total, taken } = await this.responseRepository.places(flow.id)
-    return { targetCompletedResponses: total, deadlineAt: published.deadlineAt, counted: taken }
+    const { total, taken, held } = await this.responseRepository.places(flow.id)
+    return { targetCompletedResponses: total, deadlineAt: published.deadlineAt, counted: taken, held }
   }
 
   async getBuilderDraft(workspaceId: string, flowId: string) {
@@ -555,8 +555,8 @@ export class FlowService {
     })
     const flow = await this.requireWorkspaceFlow(input.workspaceId, input.flowId)
     if (!published) return draftConflict(flow.draftVersion)
-    // Published without a free place: nobody should still be able to pay for one.
-    if (flow.status === 'closed') await this.endOpenCheckouts?.(flow.id)
+    // Published without a free place, or with fewer places than people are paying for: nobody should still be able to pay for one that is not there.
+    if (flow.status === 'closed' || places !== null) await this.endOpenCheckouts?.(flow.id)
     return { kind: 'published' as const, revision: { id: draft.revision.id, number: draft.revision.number }, draftVersion: input.expectedVersion + 1, status: flow.status,
       currentLimits: await this.currentLimits({ flow, published: { ...snapshot.revision, deadlineAt } }) }
   }
@@ -610,6 +610,7 @@ export class FlowService {
     if (expired) await this.repository.closeExpiredRevision(revision.id, new Date().toISOString())
     if (resolved.placesGone && flow.status === 'open') await this.repository.closeFull(flow.id, new Date().toISOString())
     if (flow.status === 'closed' || revision.admissionClosedAt || expired || resolved.placesGone) throw new FlowClosedError(closedFlowFor(resolved.placesGone ? { ...revision, admissionCloseReason: revision.admissionCloseReason ?? 'target' } : revision, flow.slug))
+    if (revision.targetCompletedResponses !== null) await this.responseRepository.requireFree({ id: flow.id, title: revision.title, slug: flow.slug })
     if(formSettings(revision.formSettingsJson).access){
       if(!this.access)throw new ValidationError('Access verification is unavailable.')
       await this.access.require(formSettings(revision.formSettingsJson),revision.id,revision.title,flow.slug,accessToken)

@@ -50,7 +50,7 @@ contract(['RESP-020', 'LANG-002'], 'an agent writes the form’s messages, and t
     expect(closedFlow.message).toBe('This course is full.')
     // Every publication shares one count. The agent can read what is taken, and whoever approves sees the places.
     const { flow } = (await door.tool('pencil.flows.read', { flowId })).result.structuredContent
-    const limits = { targetCompletedResponses: 1, deadlineAt: null, counted: 1 }
+    const limits = { targetCompletedResponses: 1, deadlineAt: null, counted: 1, held: 0 }
     expect(flow.currentLimits).toEqual(limits)
     const again = await door.tool('pencil.flows.publish', { ...guard(flow.draftVersion), targetCompletedResponses: 5, deadlineAt: '2099-01-21T18:30:00-08:00', idempotency_key: randomUUID() })
     expect(JSON.stringify(await door.personJson('/agents/api/approvals')))

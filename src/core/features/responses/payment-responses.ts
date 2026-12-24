@@ -1,8 +1,8 @@
-import { closedFlowFor } from '../../shared/closedFlow'
+import { closedFlowFor, heldFlowFor } from '../../shared/closedFlow'
 import { ulid } from 'ulid'
 import { evaluateCalculations } from '../../shared/calculations'
 import { completionRedirect } from '../../shared/completionRedirect'
-import { FlowClosedError, NotFoundError, type ClosedFlow } from '../../shared/errors'
+import { FlowClosedError, NotFoundError, RateLimitError, type ClosedFlow } from '../../shared/errors'
 import { revisionBranchSelection, revisionReviewEnabled } from '../../shared/flowPolicies'
 import { formSettings, hiddenAnswers, normalizeHidden, type ResponseContext } from '../../shared/hiddenFields'
 import { presentationOrder, presentFlow } from '../../shared/presentationOrder'
@@ -17,7 +17,8 @@ import type { ResponseRepository } from './repository'
 const support = (payment: PaymentRow) => payment.supportCode ? { supportCode: payment.supportCode } : {}
 
 type ResponseRow = NonNullable<Awaited<ReturnType<ResponseRepository['findResponseBySession']>>>
-export type PaymentSubmission = { slug: string; idempotencyKey: string; replaceCheckout?: string; answers: AnswerInput[]; hidden?: Record<string, unknown> }
+export type PaymentSubmission = { slug: string; idempotencyKey: string; replaceCheckout?: string; answers: AnswerInput[]; hidden?: Record<string, unknown>; opener?: string }
+export const leftUnpaid = 'Several payments started from your network today were not finished, so the last places are kept for others. Try again tomorrow, or ask the business.'
 type Rebind = { sessionId: string; sessionTokenHash: string; invitationToken: string }
 const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('')
 /** PAY-001's respondent side of RESP-007, RESP-011 and RESP-012: commit pending, pay on Stripe Checkout, come back,
@@ -57,13 +58,26 @@ export class PaymentResponses {
     return { responseId: response.id, idempotent, disposition: response.state, completionStepId: null, redirectUrl: null, ...support(payment), payment: receipt }
   }
 
-  /** The closed page for a buyer whose ended checkout this form would not let them start again. */
+  /** The page for a buyer whose ended checkout this form would not let them start again: closed, or every place left is held for now. */
   private async closedTo(responseId: string): Promise<ClosedFlow | undefined> {
-    if ((await this.responses.checkoutAdmission(responseId)).replaceable) return undefined
+    const admission = await this.responses.checkoutAdmission(responseId)
+    if (admission.replaceable) return undefined
     const response = await this.responses.findResponse(responseId)
     const [flow, revision] = response ? await Promise.all([this.flows.findFlow(response.flowId), this.flows.findRevisionById(response.revisionId)]) : []
     if (!flow || !revision) throw new NotFoundError('This response is no longer available.')
+    if (!admission.shut) {
+      const held = await this.responses.held(flow.id, admission.collectorId ?? undefined)
+      if (held) return heldFlowFor({ title: revision.title, slug: flow.slug }, held)
+      // The place that was held a moment ago is free again.
+      if ((await this.responses.checkoutAdmission(responseId)).replaceable) return undefined
+    }
     return closedFlowFor(revision, flow.slug)
+  }
+
+  /** PAY-001: the checkout this browser left open on the same form ends before it opens another one. Not where places are unlimited. */
+  async endOwn(flowId: string, session: string) {
+    const open = await this.payments.endable(session)
+    if (open?.limited && open.flowId === flowId) await this.payments.endCheckout(open.payment).catch(() => { throw uncertainCheckout(open.payment.supportCode) })
   }
 
   private async endedReceipt(response: { id: string; state: 'released' | 'quarantined' }, payment: PaymentRow, idempotent: boolean, own: boolean) {
@@ -106,7 +120,7 @@ export class PaymentResponses {
     const next = path.paymentStepId ? await this.attempt(response.id, payment.attempt + 1, steps, choices, { ...path, paymentStepId: path.paymentStepId }, context.calculations ?? {}) : undefined
     const now = new Date().toISOString()
     const replaced = await this.responses.replaceUnpaidResponse({
-      response, attempt: payment.attempt, session: payment.checkoutSessionId!, contextJson: JSON.stringify(context), completionStepId: path.completionStepId, payment: next, now,
+      response, attempt: payment.attempt, session: payment.checkoutSessionId!, contextJson: JSON.stringify(context), completionStepId: path.completionStepId, payment: next, opener: input.opener, now,
       answers: path.accepted.map(answer => ({ id: ulid(), responseId: response.id, stepId: answer.stepId, valueJson: JSON.stringify(storedAnswerValue(steps.find(step => step.stableId === answer.stepId)!, answer.value)), createdAt: now, updatedAt: now })),
       ...(rebind ? { rebind: { ...rebind, idempotencyKey: input.idempotencyKey, reachedStepIds: path.reachedStepIds } } : {}),
     })
@@ -115,6 +129,7 @@ export class PaymentResponses {
       if (!rebind && current?.attempt === payment.attempt && settled(current)) return this.checkoutReceipt(response, input.slug, true, current.attempt)
       const closed = await this.closedTo(response.id)
       if (closed) throw new FlowClosedError(closed)
+      if (next && input.opener && await this.responses.heldLongEnough(flow.id, input.opener)) throw new RateLimitError(leftUnpaid)
       throw uncertainCheckout()
     }
     if (next) return this.checkoutReceipt(response, flow.slug, false, next.attempt)
@@ -130,10 +145,17 @@ export class PaymentResponses {
   }
 
   // The navigation outcome comes from a URL. Only persisted provider evidence
-  // decides what the buyer sees. Neither landing can initiate a provider call.
+  // decides what the buyer sees. A landing makes no provider call, with one exception: where places are limited, whoever
+  // leaves by the cancel link gives the place back, so that landing ends this one unpaid page. After a refused card the
+  // same page stays open for another try, and the place with it.
   async returnFromCheckout(input: { slug: string; token: string; outcome: 'success' | 'cancel' }) {
     const read = () => this.returnPayment(input.slug, input.token)
-    const payment = await this.returnPayment(input.slug, input.token, true)
+    let payment = await this.returnPayment(input.slug, input.token, true)
+    if (input.outcome === 'cancel' && payment.state === 'pending' && payment.checkoutSessionId && (await this.payments.endable(payment.checkoutSessionId))?.limited) {
+      // Without a yes from Stripe the page stays unconfirmed, and holds its place.
+      await this.payments.endCheckout(payment).catch(() => undefined)
+      payment = await this.returnPayment(input.slug, input.token, true)
+    }
     if (payment.conflict || (!settled(payment) && !ended(payment))) {
       // Stripe's signed event says the card was refused. The same open session can take only one payment, so the buyer may go back to it.
       // After a success link, a newer payment may still be waiting for its event: stay with the caution.
