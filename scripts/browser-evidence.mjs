@@ -41,7 +41,7 @@ export async function runPlaywrightJson(root, { project, shard } = {}) {
             }
             const wordpress = /(?:^|\/)script-embed\.spec\.ts$/.test(suite.file)
               && result.annotations?.find(item => item.type === 'wordpress-replay')?.description
-            if (typeof wordpress === 'string' && /^http=[1-5][0-9]{2} category=(?:CREATED|SESSION_UNAVAILABLE|CONFLICT|NOT_FOUND|FORBIDDEN|FLOW_CLOSED|COLLECTOR_CLOSED|VALIDATION_ERROR|RATE_LIMITED|INTERNAL_ERROR|OTHER)$/.test(wordpress)) {
+            if (typeof wordpress === 'string' && /^http=[1-5][0-9]{2} category=(?:CREATED|SESSION_UNAVAILABLE|CONFLICT|NOT_FOUND|FORBIDDEN|FLOW_CLOSED|COLLECTOR_CLOSED|VALIDATION_ERROR|RATE_LIMITED|INTERNAL_ERROR|OTHER)(?: words=[ -~]{0,160})?$/.test(wordpress)) {
               console.error(`WordPress replay (attempt ${attempt + 1}): ${wordpress}`)
             }
             if (test.status !== 'unexpected') continue
