@@ -452,7 +452,7 @@ do {
 // Save first.readAt. It is the next read's changedSince. Leave changedSince out the first time.
 ```
 
-Each item has the person’s answers in form order, across every publication of the form. `labels` holds the words of a choice, or the exact statement of a consent question. What the person wrote beside **Other** is in `otherText`, never among the labels.
+Each item has the person’s answers in form order, across every publication of the form. `labels` holds the words of a choice, or the exact statement of a consent question. What the person wrote beside **Other** is in `otherText`, never among the labels. Every instant is in UTC. `timeZone` names the zone in which the owner sees times in Pencil, so work out the local time of each date in it before you tell anyone a time.
 
 1. **Look at `held` first.** It counts sign-ups that Pencil holds as suspicious. They are not listed, but those people saw the ordinary thank-you page and got no confirmation. `heldPaid` says how many of them have paid. Only a person can [release them in Results](results.md#review-suspicious-submissions), which sends the confirmation and counts the place, so tell the owner at once.
 2. **Check the payment.** `payment` is null when the person was asked for none, as on a path your company bills. Count a card payment only when `state` is `paid`, `evidence` is `recorded` and `environment` is `live`. A null amount is unknown, never zero. Do not keep a place for a `pending`, `expired` or `cancelled` order without asking the owner.
