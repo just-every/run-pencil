@@ -103,5 +103,9 @@ contract(['LEDG-001', 'PAY-001'], 'one read gives an agent each person who signe
     expect(replay.result.structuredContent.items).toHaveLength(2)
     expect((await db.prepare("SELECT count(*) AS n FROM agent_door_approvals WHERE saved LIKE '%buyer.example%' OR result LIKE '%buyer.example%'").first()).n).toBe(0)
     await door.adopt(autonomousPolicy())
+    // Published again, the form’s results still say that Lee waits for review on the first publication.
+    const path = `/api/app/flows/${shop.flowId}`
+    await api(path + '/publish', { expectedVersion: (await api(path + '/draft')).flow.draftVersion })
+    expect((await api(path + '/results')).heldOnOtherRevisions).toEqual([{ revisionId: orders.items[0].revisionId, number: 1, held: 1 }])
   } finally { await worker.runtime.dispose() }
 }, 60_000)
