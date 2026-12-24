@@ -154,7 +154,7 @@ Somebody who comes while every place left is held reads that someone is paying f
 
 If you close the form yourself or its deadline passes, whoever is already on Stripe's page can still pay, and that order counts like any other. If you set fewer places than people are paying for, Pencil asks Stripe to end the checkouts that started last.
 
-**Paid without a place.** This can still happen, for example when you set fewer places and somebody pays before Stripe has ended their checkout. Every owner then gets an email at once, and **Payments** shows the order first, with one button that refunds it in full. Nothing is refunded by itself. A named collection link holds places for its own limit in the same way, but sends no such email.
+**Paid without a place.** This can still happen, for example when you set fewer places and somebody pays before Stripe has ended their checkout. Every owner then gets an email at once, and **Payments** shows the order first, with one button that refunds it in full. Nothing is refunded by itself, and Pencil does not write to the buyer about a refund: tell them yourself. A named collection link holds places for its own limit in the same way, but sends no such email.
 
 An embedded payment form asks your page to open Checkout in the whole window; the respondent returns to the form’s own page.
 

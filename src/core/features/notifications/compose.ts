@@ -18,7 +18,7 @@ export function composeResponseNotification(input: { businessName: string; flowT
   const title = header(input.flowTitle), business = header(input.businessName)
   const heading = input.withoutPlace ? `Paid without a place: ${input.flowTitle}` : input.digest ? `${input.digest.count} new completed responses to ${input.flowTitle}` : `New response to ${input.flowTitle}`
   const action = input.withoutPlace ? 'Sign in to refund or keep this order' : 'Sign in to view results'
-  const timing = input.withoutPlace ? `An order submitted ${submitted} (${input.timeZone}) was paid after the last place was gone. Nothing was refunded. Refund it on the Payments page, or set more places on the form.` : input.digest ? `Daily digest for ${input.digest.day}, cutoff ${submitted} (${input.timeZone}).` : `Submitted ${submitted} (${input.timeZone}).`
+  const timing = input.withoutPlace ? `An order submitted ${submitted} (${input.timeZone}) was paid after the last place was gone. Nothing was refunded. Refund it on the Payments page, or set more places on the form. Pencil does not write to the buyer about either, so tell them yourself.` : input.digest ? `Daily digest for ${input.digest.day}, cutoff ${submitted} (${input.timeZone}).` : `Submitted ${submitted} (${input.timeZone}).`
   const foreground = buttonTextColor(input.accentColor)
   const supportingLine = input.supportingLine ?? ''
   let attachment

@@ -29,7 +29,7 @@ export function PaymentsPage() {
   const homeless=rows.filter(row=>row.withoutPlace)
   return <main className="payments-page"><header><h1>Payments</h1><p>Stripe payments and refunds. Billing management belongs to Stripe’s customer portal.</p><a className="quiet-button focus-ring" href="/app/payment-support">Check one checkout by support code</a></header>
     {homeless.length?<section className="payments-list" aria-label="Paid without a place"><h2>Paid without a place</h2>
-      <p role="alert">{homeless.length===1?'One order was':`${homeless.length} orders were`} paid after the last place was gone. Nothing was refunded. Refund, or set more places in the form’s Publication options.</p>
+      <p role="alert">{homeless.length===1?'One order was':`${homeless.length} orders were`} paid after the last place was gone. Nothing was refunded. Refund, or set more places in the form’s Publication options. Pencil does not write to the buyer about either, so tell them yourself.</p>
       {homeless.map(row=><article className="payments-row" key={row.responseId}><div><strong>{row.flowTitle}</strong><p>Submitted {shortDateTime(row.submittedAt,zone)} · <a href={`/app/flows/${encodeURIComponent(row.flowId)}/inbox?followUp=${encodeURIComponent(row.responseId)}`}>Open the submission</a></p></div>
         <button className="primary-button focus-ring" disabled={busy} onClick={()=>void act(async()=>{
           try{setNotice((await read<{message:string}>(`/api/app/payments/${encodeURIComponent(row.responseId)}/refund`,{amount:remaining(row),confirm:true})).message)}finally{await load()}
