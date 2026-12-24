@@ -35,7 +35,7 @@ export const audienceRead = {
 }
 export const inviteWrite = {
   verb: 'invite', title: 'Invite one contact by email', scope: 'pencil.audience.write',
-  description: 'Send one authorized invitation on the current published revision. For a known contact use canInvite contactId and contactVersion from audience (includes scheduled reminder). For a new mailbox only, provide recipient with email, authorized true for this invitation, reminder true only if authorized, and a fresh random UUID v4 reference. No prefill, matching contact updates or follow-up permission. Keep the same arguments and opaque idempotency key on retry. Check audience by reference.',
+  description: 'Send one authorized invitation on the current published revision. Its words are fixed: “<business> invites your feedback on <form title>”, the link and a way to stop. It carries no message of yours, so it cannot answer a request. For a known contact use canInvite contactId and contactVersion from audience (includes scheduled reminder). For a new mailbox only, provide recipient with email, authorized true for this invitation, reminder true only if authorized, and a fresh random UUID v4 reference. No prefill, matching contact updates or follow-up permission. Keep the same arguments and opaque idempotency key on retry. Check audience by reference.',
   clauses: ['AUD-001', 'AUD-004', 'AUD-005', 'AUD-006', 'DIST-003', 'DIST-004'],
   inputSchema: { ...object({ flowId: id, revisionId: id, contactId: id, contactVersion: timestamp,
     recipient: object({ email: { type: 'string', minLength: 3, maxLength: 320, pattern: '^[ -~]+$', writeOnly: true },
