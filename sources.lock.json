@@ -829,7 +829,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "d364ce64d51a06ecabd8e45d7123b882c01fd5c00a2cde140372a0b541e1480c",
+      "sha256": "13416c34df9270b55cead8361ed29a23ce13703ceb0d2469a95274b4538c9938",
       "executable": false
     },
     "AGENTS.consumer.md": {
@@ -9461,15 +9461,15 @@
       "executable": false
     },
     "tests/agent-door/native-journey.mjs": {
-      "sha256": "910d69c52a22a1a09eebe867d96569b3c99f72f7ee91f89a5a11ed913aa798a5",
+      "sha256": "c517f2b919bc8f374918fa2847cde4f80a7b16dc34a7badc6349b024dde02f2b",
       "executable": false
     },
     "tests/agent-door/order-fixture.mjs": {
-      "sha256": "74ce61023222a0526869276ab6c7dd79faa4ddd8abe849d771fbe548b4c7a3d7",
+      "sha256": "8c1437c50eb1b87c7cc9352c6e392233e1869000ad632b2a275e97c086cbb77c",
       "executable": false
     },
     "tests/agent-door/phase-fixtures.mjs": {
-      "sha256": "114acb636e1a8b5a09e4dc0cf3d45a1172f9dd61eb71834400fef9ac79bbd9b4",
+      "sha256": "d05004c075b47ec15e9f2bb9ae0b2882bc1cd9ce775b3e558d4b9f1528ad9571",
       "executable": false
     },
     "tests/agent-door/published-feedback.mjs": {
@@ -9489,7 +9489,7 @@
       "executable": false
     },
     "tests/agent-door/stripe-network.mjs": {
-      "sha256": "c20b00dd199458ad287b89875e4b2e44d53e465171b53d4de04417c4a6a26b53",
+      "sha256": "868558af814d2a1371476433f1a5a8830836743b85c271e3456e64f84c1a9380",
       "executable": false
     },
     "tests/agent-door/training-week.mjs": {

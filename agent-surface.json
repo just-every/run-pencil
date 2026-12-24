@@ -1607,6 +1607,52 @@
       ]
     },
     {
+      "id": "open-places",
+      "tool": "pencil.flows.open_places",
+      "args": {},
+      "expect": [
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "open_places"
+          }
+        }
+      ]
+    },
+    {
+      "id": "settle-place",
+      "tool": "pencil.flows.settle_place",
+      "args": {
+        "order": {
+          "$from": "open-places",
+          "pointer": "/places/0/order"
+        },
+        "decision": "ask_stripe",
+        "expected_revision": {
+          "$from": "open-places",
+          "pointer": "/places/0/revision"
+        }
+      },
+      "target": {
+        "kind": "order",
+        "id": {
+          "$from": "open-places",
+          "pointer": "/places/0/order"
+        }
+      },
+      "expect": [
+        {
+          "class": "money",
+          "facts": {
+            "measure": 48,
+            "currency": "USD",
+            "counterparty": "known"
+          }
+        }
+      ]
+    },
+    {
       "id": "audience",
       "tool": "pencil.flows.audience",
       "args": {

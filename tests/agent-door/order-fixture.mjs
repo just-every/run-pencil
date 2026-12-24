@@ -1,7 +1,7 @@
 import { createHmac, randomUUID } from 'node:crypto'
 
-/** A published order form: the buyer's address, then one or two seats at $48. */
-export async function orderForm(api) {
+/** A published order form: the buyer's address, then one or two seats at $48. `limits` can set its number of places. */
+export async function orderForm(api, limits = {}) {
   const webhookSecret = 'whsec_' + randomUUID(), slug = 'order-' + randomUUID()
   await api('/api/app/connections/payment', { secretKey: 'rk_test_' + randomUUID().replaceAll('-', ''), webhookSecret }, 'PUT')
   const { id: flowId } = await api('/api/app/flows', { title: 'Seats for six months', slug })
@@ -15,7 +15,7 @@ export async function orderForm(api) {
     products: [{ id: 'seat', name: 'Seat', unitAmount: 4800, quantityStepId: steps[1].id }], options: [], minimum: 4800, maximum: 9600 } } })
   await add({ kind: 'completion', questionType: null, prompt: 'Thank you' })
   await api(path + '/notifications', { mode: 'off' }, 'PUT')
-  await api(path + '/publish', { expectedVersion: (await draft()).flow.draftVersion })
+  await api(path + '/publish', { expectedVersion: (await draft()).flow.draftVersion, ...limits })
   return { flowId, path, base: '/api/public/flows/' + slug, webhookSecret, steps }
 }
 

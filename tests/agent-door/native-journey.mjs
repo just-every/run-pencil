@@ -92,6 +92,15 @@ export async function afterStep(context) {
       'An agent order or refund differs from the owner’s Payments ledger.')
     return
   }
+  if (step.id === 'open-places' || step.id === 'settle-place') {
+    const { payments, openPlaces } = await personJson(context, '/api/app/payments')
+    if (step.id === 'open-places') return ensure(result.places.length > 0 && result.places.every(place => place.question === 'unconfirmed' && place.place === 'held')
+      && isDeepStrictEqual(result.places, openPlaces), 'The open places differ from the owner’s Payments page.')
+    const row = payments.find(item => item.responseId === args.order)
+    ensure(result.outcome === 'paid' && row?.state === 'paid' && row.total === 4800 && !openPlaces.some(place => place.order === args.order),
+      'A payment that Stripe’s records prove is missing from the owner’s Payments ledger.')
+    return
+  }
   if (step.id === 'stop-email') {
     const [contact] = await personJson(context, `/api/app/distribution/contacts?q=${args.responseId}`)
     ensure(result.stopped && contact?.optedOutAt, 'The opt-out is missing from the contact.')
