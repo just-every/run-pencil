@@ -1,78 +1,86 @@
 {
-  "version": "0.7.44",
-  "previousVersion": "0.7.43",
-  "date": "2026-12-23",
+  "version": "0.7.45",
+  "previousVersion": "0.7.44",
+  "date": "2026-12-24",
   "contractChanges": {
-    "FLOW-010": {
+    "PAY-001": {
       "change": "changed",
-      "summary": "A reached number of places closes every publication of the form.",
-      "was": "A reached target closed only the publication it was set on.",
-      "now": "A reached target closes every publication, as closing by hand does. A deadline still closes only its own."
-    },
-    "FLOW-016": {
-      "change": "changed",
-      "summary": "A publication records that its limit is all places of the form.",
-      "was": "The limit counted from the publication it was set on.",
-      "now": "New publications record one count for the whole form. For a publication without that record the places taken before it are added to its limit."
-    },
-    "FLOW-018": {
-      "change": "changed",
-      "summary": "All publications of a form share one count of places.",
-      "was": "Every publication had its own count, and publishing again ended the limit.",
-      "now": "Publishing again keeps the number of places and their count. A number below the places taken is refused, and a form without a free place is published closed."
+      "summary": "A checkout holds its place while it can be paid.",
+      "was": "An open checkout held no place, its page could be paid for 24 hours, and a return link never ended it.",
+      "now": "Where places are limited, a checkout holds one place, its page can be paid for 35 minutes, and the cancel link ends it. An order paid without a place alerts every owner. Without a limit nothing changes."
     },
     "RESP-009": {
       "change": "changed",
-      "summary": "The last place is one place, whichever link somebody opened.",
-      "was": "The last place was checked on the visitor's publication alone, and at most 20 open checkouts were ended.",
-      "now": "Places are counted over every publication when an answer or a payment comes in. All open checkouts of a full form end, 20 at once and 20 more each minute."
+      "summary": "Held places count when somebody asks for the last one.",
+      "was": "Only taken places were counted, so two payments confirmed together were both kept.",
+      "now": "Taken and held places are counted in one step over every publication and link of the form."
     }
   },
   "proseChanges": [
     {
+      "document": "docs/guide/build-a-form.md",
+      "section": "Take a payment",
+      "date": "2026-12-24",
+      "change": "changed",
+      "summary": "How a place is held during a payment, and an order paid without one.",
+      "ownerAction": "None.",
+      "was": "An open checkout held no place, and two people could be charged for the last one.",
+      "now": "The place is held for up to 35 minutes, and an order paid without a place is mailed to every owner."
+    },
+    {
       "document": "docs/guide/publish-and-share.md",
       "section": "Close automatically",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "change": "changed",
-      "summary": "How the places of a form are counted.",
-      "ownerAction": "Open every form with limited places once and check the number of places.",
-      "was": "Publishing again ended the limit and counted from 0.",
-      "now": "All publications share one count, and publishing again keeps the number."
+      "summary": "What an open checkout does to the places.",
+      "ownerAction": "None.",
+      "was": "It held none.",
+      "now": "It holds one for up to 35 minutes, and the dashboard says when a form reached its limit."
     },
     {
       "document": "docs/guide/agents.md",
       "section": "Keep the number of places when you publish again",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "change": "changed",
-      "summary": "How an agent keeps or changes limited places.",
-      "ownerAction": "If your agent subtracts the places taken before it publishes, have it stop.",
-      "was": "Pass the places still free.",
-      "now": "Leave the number out to keep it, or pass all places together."
+      "summary": "How an agent reads held places, time zones and the words people get.",
+      "ownerAction": "Have your agent read held beside counted.",
+      "was": "An agent read only the places taken.",
+      "now": "It reads taken and held places, and the time zone of the owner."
     },
     {
-      "document": "docs/guide/build-a-form.md",
-      "section": "Take a payment",
-      "date": "2026-12-23",
+      "document": "docs/guide/results.md",
+      "section": "Review suspicious submissions",
+      "date": "2026-12-24",
       "change": "changed",
-      "summary": "What happens to open checkouts when the last place is sold.",
+      "summary": "What the numbers of a payment form and responses under review mean.",
       "ownerAction": "None.",
-      "was": "Up to 20 were ended.",
-      "now": "All of them end, 20 at once and 20 more each minute."
+      "was": "A paid order under review was said to hold no place.",
+      "now": "It holds one until you release or delete it. Unpaid and refunded responses are counted beside the total."
     },
     {
-      "document": "docs/guide/overview.md",
-      "section": "What you get",
-      "date": "2026-12-23",
+      "document": "docs/guide/invitations.md",
+      "section": "Send invitations",
+      "date": "2026-12-24",
       "change": "changed",
-      "summary": "The overview names what Pencil does today.",
+      "summary": "What an invitation email says.",
       "ownerAction": "None.",
-      "was": "It described payments, embeds, backups and question types of an early version.",
-      "now": "It describes the current ones."
+      "was": "It did not say that the words are fixed.",
+      "now": "It says so."
+    },
+    {
+      "document": "docs/guide/branching.md",
+      "section": "How a path is chosen",
+      "date": "2026-12-24",
+      "change": "changed",
+      "summary": "Which rules exist.",
+      "ownerAction": "None.",
+      "was": "It said that rules cannot look at several answers.",
+      "now": "It describes conditions over several answers."
     }
   ],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "publicReleaseNotes": "A form with a limited number of places now has one count for all its links. Until now every publication counted on its own: a course with 12 places that was published again could sell 12 on the new link and go on selling on the old one.\n\nIf you have a form with limited places, open it once in the builder after the update. It now says, for example, 7 of 17 places taken, on all versions of this form together. The earlier version told you that the count started again when you published. If you typed 12 again after 5 were taken, Pencil keeps to that, so the form now has 17 places. If you meant 12 in all, type 12 under Publication options and publish. From then on the number is always all places of the form.\n\nPlaces: the last place closes the form on every link. Publishing again keeps the number of places and their count, so you type a number only to change it: all places together, not the places left. A number below the places already taken is refused, and a form with every place taken is published but stays closed. A form that sold too many before the update says how many. Nothing that was sold is changed, and nothing more is sold. If you want a separate count, for example for another date, duplicate the form.\n\nPayment: when the last place is sold, Pencil ends the open checkouts on every link, 20 at once and 20 more each minute until none is left. Until now only the first 20 were ended. An answer that needs no payment and takes the last place now ends them too, within a minute.\n\nAgents: `flow.currentLimits` gives all places and the ones taken on every publication together. `finishedOnEarlier` and `endedLimits` are gone. To change a word, an agent leaves `targetCompletedResponses` out; to add three places to 12 it passes 15. The approval names the places in all.\n\nPencil’s own pages now promise only what it does: answers are downloaded per form, putting Pencil online yourself needs a paid Cloudflare plan, and invitations need SendGrid or Resend.\n\nLimits: an open checkout holds no place. Two people whose payments Stripe confirms in the same seconds are both charged and both kept, and the builder then shows one too many: refund one or add a place. An invitation or link to an earlier publication stays closed after the form was full, also when you add places, so invite those people again. An agent that may not read payments learns only after the approval that a number is too low.\n\nBefore the update decide everything that waits on `/agents`: a waiting request to publish a form with a limit or a deadline is refused at the yes afterwards and must be asked for again. Then switch the Worker and client together on the same stores. There is no migration, and the update sends no mail and changes no answer, order or refund. Some forms may turn out to be full, because places sold on an earlier link count now. They stop selling at once, and their open checkouts end within minutes.",
-  "agentUpdateInstructions": "First have the owner decide or reject every waiting request on /agents: a request to publish a form with a limit or a deadline is refused at the yes after the update. Back up, then switch the Worker and client together on the same stores. There is no migration and the update sends no mail. Afterwards check a fresh MCP tools/list and read flow.currentLimits of every form with limited places: targetCompletedResponses is now all places of the form and counted the ones taken on every publication. A form published again on an earlier version with its full number shows that number plus the places taken before. Tell the owner the total of each such form and ask whether it is right; to correct it, publish with all places together. Do not subtract the places taken any more. For undo, stop agents, decide or reject every waiting request, close every form with limited places and note the places left, restore the v0.7.43 Worker and client on the same stores and publish those forms again with the places left, because v0.7.43 counts from 0. OPERATIONS.md has the steps."
+  "publicReleaseNotes": "On a payment form with limited places, a place is now held for whoever is paying for it. Until now two people who paid in the same seconds were both charged for the last place, and both were kept.\n\nThe buyer: Stripe’s page can be paid for 35 minutes, and the place is held for as long. It is free again when the time is over, when the buyer leaves by Stripe’s back link, or when they choose End this checkout. After a refused card the same page stays open for another try. A payment that Stripe confirms late keeps its place, and a bank payment keeps it until the bank has decided, for at most 14 days. Whoever comes while every place left is held reads that someone is paying for the last place and in how many minutes to try again, not that the form is full.\n\nThe owner: the builder shows both numbers, for example 11 of 12 places taken, 1 held while a payment or your review is open. If an order is still paid without a place, for example because you set fewer places at that moment, every owner gets an email at once, and Payments shows the order first with one button that refunds it in full. Nothing is refunded by itself, and Pencil does not write to the buyer about it: tell them yourself.\n\nWhat you are told: the list of forms says when a form closed because its limit was reached, how many submissions wait for your review, and how many responses to a payment form are unpaid or refunded. Results say when somebody waits for review on another revision, and show a held answer in words. Whoever approves a publication reads the words of the confirmation email and of the full or closed page.\n\nAgents: `flow.currentLimits.held` counts the held places beside `counted`; both need `pencil.payments.read` on a form that took payment. The list of forms has `unpaidResponses`, `heldResponses` and `closedAtLimit`. `sign_ups` names the time zone in which the owner reads times. The tools say that a confirmation email turns replies away, that an invitation carries no message of yours, and that somebody who asked for no more email gets no confirmation even after paying.\n\nAlso: a web address in a help text, on the last page and on the closed page can be tapped. The guides describe every question type, conditions over several answers and calculations.\n\nLimits: forms without payment and payment forms without a limit work as before. If Stripe cannot be reached, a place stays held until Stripe confirms the end, for at most three days. If several payments started from one network are left unpaid for more than 70 minutes in all within a day, that network can hold at most half of the places left; each paid order allows 70 minutes more. A collection link with its own limit holds places in the same way, but sends no email when one is paid without a place.\n\nUpdate: switch the Worker and client together on the same stores. There is no migration, and the update itself sends no mail and changes no answer or refund. On payment forms with limited places, the first minutes end every checkout that has been open for more than 35 minutes, and the latest ones if more people are paying than places are left. Those people were not charged; they keep their answers and can start the payment again while a place is free.",
+  "agentUpdateInstructions": "Back up, then switch the Worker and client together on the same stores. There is no migration and the update sends no mail. In the first minutes Pencil ends, on payment forms with limited places, every checkout open for more than 35 minutes and the latest ones beyond the places left; those people were not charged and keep their answers. Afterwards check a fresh MCP tools/list and read flow.currentLimits of every payment form with limited places: counted are the places taken, held the ones people are paying for or that wait for the owner's review. Never report held places as sold or as free. Read Payments once: an order under Paid without a place needs the owner's decision, a refund or one more place, and the buyer hears of it only from the company. For undo, stop agents, decide every waiting request, close every payment form with limited places and wait until held is 0, because v0.7.44 ignores held places and sells them again. Then restore the v0.7.44 Worker and client on the same stores and reopen the forms that still have places. OPERATIONS.md has the steps."
 }

@@ -1,5 +1,25 @@
 # Release notes
 
+## 0.7.45 — 2026-12-24
+
+On a payment form with limited places, a place is now held for whoever is paying for it. Until now two people who paid in the same seconds were both charged for the last place, and both were kept.
+
+The buyer: Stripe’s page can be paid for 35 minutes, and the place is held for as long. It is free again when the time is over, when the buyer leaves by Stripe’s back link, or when they choose **End this checkout**. After a refused card the same page stays open for another try. A payment that Stripe confirms late keeps its place, and a bank payment keeps it until the bank has decided, for at most 14 days. Whoever comes while every place left is held reads that someone is paying for the last place and in how many minutes to try again, not that the form is full.
+
+The owner: the builder shows both numbers, for example **11 of 12 places taken, 1 held while a payment or your review is open**. If an order is still paid without a place, for example because you set fewer places at that moment, every owner gets an email at once, and **Payments** shows the order first with one button that refunds it in full. Nothing is refunded by itself, and Pencil does not write to the buyer about it: tell them yourself.
+
+What you are told: the list of forms says when a form closed because its limit was reached, how many submissions wait for your review, and how many responses to a payment form are unpaid or refunded. Results say when somebody waits for review on another revision, and show a held answer in words. Whoever approves a publication reads the words of the confirmation email and of the full or closed page.
+
+Agents: `flow.currentLimits.held` counts the held places beside `counted`; both need `pencil.payments.read` on a form that took payment. The list of forms has `unpaidResponses`, `heldResponses` and `closedAtLimit`. `sign_ups` names the time zone in which the owner reads times. The tools say that a confirmation email turns replies away, that an invitation carries no message of yours, and that somebody who asked for no more email gets no confirmation even after paying.
+
+Also: a web address in a help text, on the last page and on the closed page can be tapped. The guides describe every question type, conditions over several answers and calculations.
+
+Limits: forms without payment and payment forms without a limit work as before. If Stripe cannot be reached, a place stays held until Stripe confirms the end, for at most three days. If several payments started from one network are left unpaid for more than 70 minutes in all within a day, that network can hold at most half of the places left; each paid order allows 70 minutes more. A collection link with its own limit holds places in the same way, but sends no email when one is paid without a place.
+
+Update: switch the Worker and client together on the same stores. There is no migration, and the update itself sends no mail and changes no answer or refund. On payment forms with limited places, the first minutes end every checkout that has been open for more than 35 minutes, and the latest ones if more people are paying than places are left. Those people were not charged; they keep their answers and can start the payment again while a place is free.
+
+Undo: **v0.7.44 does not know held places. It sells them to somebody else as well.** Stop agents and decide every waiting request, close each payment form with limited places, and wait until the builder shows none held. Then restore the v0.7.44 Worker and client on the same stores and reopen the forms that still have places. Every form, answer and payment stays. See [the steps](OPERATIONS.md#undo-to-v0744).
+
 ## 0.7.44 — 2026-12-23
 
 A form with a limited number of places now has one count for all its links. Until now every publication counted on its own: a course with 12 places that was published again could sell 12 on the new link and go on selling on the old one.
