@@ -48,6 +48,7 @@ In a Pencil linked to a Business, agents can bring answers in when they have acc
 | Current owner with `pencil.payments.read` · `pencil.flows.payment_outcomes` | [Payment aggregates](#check-recorded-payments) by offer, provider mode and state. No individual answers or payer identities. |
 | Current owner with sensitive `pencil.orders.read` · `pencil.flows.payment_attempt` | [One incoming checkout](#check-one-payment-attempt) by exact buyer support code. No payer identity, answers or contact permission. |
 | Current owner with sensitive `pencil.orders.find` · `pencil.flows.buyer_orders` | [One buyer’s orders](#find-a-buyers-order-and-refund-it) by the exact address they gave, their support code or the message they sent through a form: items, dates, amounts and state. No other answers, address, payment method or provider reference. |
+| Current owner with sensitive `pencil.places.read` · `pencil.flows.open_places` | [Places that wait for a decision](#settle-a-place-that-stripe-left-open): orders on forms with limited places whose payment Stripe has not confirmed, or that were paid without a place. Form, times, amount and what Stripe said. No names, addresses or answers. |
 | Current owner with sensitive `pencil.movements.read` · `pencil.flows.payment_period` | [Money Pencil recorded](#check-money-recorded-in-a-day-or-month) for a form or one publication of it, mode and UTC day or month. Local totals by default. Explicitly [compare linked orders](#compare-linked-orders-with-stripe) for differences without payer details, answers or provider references. |
 
 Restrict both answer grants to agents you trust with personal information. Withholding sensitive access alone leaves ordinary text available, including submitted short or long text from prefilled questions and Other write-ins. Private saves and quarantined responses stay out. Never join question pages by position, label an answer with payment status or infer a payer from inclusion, absence, text or matching totals. A form can have paths that skip payment.
@@ -132,11 +133,11 @@ Use `pencil.flows.set_messages({ flowId, expectedVersion, expected_revision, tex
 
 All publications of a form share one count of places. Publishing again keeps `targetCompletedResponses` and the places already taken, and ends `deadlineAt`.
 
-1. Read `flow.currentLimits` with `pencil.flows.read`. `targetCompletedResponses` is all places of the form and `counted` the ones taken, on every publication together. `held` is the places people are paying for right now: not sold, and not free either. When any publication took payment, `counted` and `held` need the owner’s `pencil.payments.read` as well. Without it both are null: ask the owner how many places are sold.
+1. Read `flow.currentLimits` with `pencil.flows.read`. `targetCompletedResponses` is all places of the form and `counted` the ones taken, on every publication together. `held` is the places people are paying for right now: not sold, and not free either. `unconfirmed` is how many of the held ones [wait for Stripe’s answer](#settle-a-place-that-stripe-left-open) long after the time to pay. When any publication took payment, all three need the owner’s `pencil.payments.read` as well. Without it they are null: ask the owner how many places are sold.
 2. To change a word, leave `targetCompletedResponses` out and pass the deadline again. To change the number, pass all places together, not the places left: with 12 places and 9 sold, pass 15 for three more. `null` removes the limit. A number below the places already taken is refused.
 3. Check `status` and `currentLimits` in the answer. `status` is `closed` when every place is taken: the change is published, but nobody can start until there are more places. The approval names the places, the deadline that ends and, when the price changes, the price the open form charges.
 
-When `counted` and `held` together reach the target, the form is not full: people read that someone is paying for the last place and when to try again. A held place is sold, or free again, within 35 minutes. Only a bank payment or an end Stripe has not confirmed takes longer. A paid order that waits for the owner’s review is held until it is released or deleted.
+When `counted` and `held` together reach the target, the form is not full: people read that someone is paying for the last place and when to try again. A held place is sold, or free again, within 35 minutes. Only a bank payment or an end Stripe has not confirmed takes longer, and such a place stays held until Stripe answers or the owner offers it again. Never tell anyone that a held place is free, or that an unconfirmed order is paid or unpaid. A paid order that waits for the owner’s review is held until it is released or deleted.
 
 A `counted` above `targetCompletedResponses` is that many places too many, for example on a form oversold before publications shared one count. Tell the owner. Nothing that was sold is changed, and nothing more is sold. For a separate count, [duplicate the form](publish-and-share.md#close-automatically).
 
@@ -404,6 +405,35 @@ If someone says “I tried to pay you”, keep the original checkout on hold. As
 Check `environment` first. Only `live` concerns real funds. `test` is simulated. `mode` describes the checkout, not renewal status. All money fields are USD cents. `quotedCents` is the original quote. `capturedCents` is the recorded total after `discountCents` and `taxCents`. `refundedCents` is confirmed separately. Null means unknown, including when a paid record lacks a total. Zero is a known amount. Never substitute the quote. `endedUnpaid` and `replaced` refer only to the submitted code. A stored cancellation or expiry alone cannot rule out collection. An old unchanged event lacks an attempt reference and can leave an earlier end unresolved even when its replacement was paid. Never request redelivery or replay an event.
 
 A code grants no access. Neither the code nor payment status proves identity, consent or permission to contact anyone. Keep it out of URLs, notes, traces and exports. Handle any outreach under its own authority. This grant provides no payer details, answers, provider references, search or list. It cannot set prices or terms, make commitments, connect providers, move money, refund, cancel or send messages. Leave account-wide comparisons to the owner. Use [payment aggregates](#check-recorded-payments) separately for counts and [the period read](#check-money-recorded-in-a-day-or-month) for dated money.
+
+## Settle a place that Stripe left open
+
+On a form with limited places, Pencil keeps a place held until Stripe says how the checkout ended. If Stripe stays silent, somebody has to look. Two separate grants let an agent of the owner do that. No other grant includes them. Both tools start with v0.7.46.
+
+- Sensitive **`pencil.places.read`** lists the orders that wait.
+- **`pencil.places.write`** asks Stripe about one of them, or offers its place again.
+
+1. When `currentLimits.unconfirmed` is above zero, or the owner forwards the email, read the list.
+
+   ```js
+   const { places } = await call("pencil.flows.open_places", {})
+   ```
+
+   `question` is `unconfirmed`, or `paid_without_place` for an order that is paid while the form has no place left for it. `place` says whether the place is still `held` or was `offered_again`. `stripe` is Stripe’s last answer, from `askedAt`. `paid` means that Stripe took the money but its signed message never came, so the order does not count yet.
+2. Ask Stripe about an unconfirmed one. This belongs to the **live** class.
+
+   ```js
+   await call("pencil.flows.settle_place", {
+     order: place.order, decision: "ask_stripe",
+     expected_revision: place.revision, idempotency_key
+   })
+   ```
+
+   `paid`: the payment is on record, the order counts and its confirmation leaves. `unpaid`: nobody paid, and the place is free. After `unanswered`, `bank`, `nothing_due` or `check_stripe` nothing has changed. Tell the owner what `message` says.
+3. Only when the owner has seen in Stripe that nobody paid, send `decision: "offer_again"` with a `reason` that says so. It counts as **money**, up to the price of the order, so company policy decides who approves. The approver reads that a second buyer may end up paying for the same place. Pencil asks Stripe first and offers nothing that Stripe calls paid, or that can still be paid.
+4. If the first buyer turns out to have paid, their order counts too and is listed as `paid_without_place`, and its confirmation waits. Ask the owner whether to refund it with [`refund_order`](#find-a-buyers-order-and-refund-it), using the same `order` and `revision`, or to set more places.
+
+Neither tool charges, refunds or writes to a buyer.
 
 ## Find a buyer’s order and refund it
 

@@ -26,7 +26,7 @@ Before you publish, open **Publication options** to set limits:
 What takes a place, and what gives it back:
 
 - One completed response takes one place, whatever was chosen in it. Renaming or removing an option changes nothing.
-- On a payment form only a paid response takes a place. An open checkout holds one for up to 35 minutes, so [nobody else pays for the same place](build-a-form.md#take-a-payment). The builder shows held places next to the taken ones.
+- On a payment form only a paid response takes a place. An open checkout holds one for up to 35 minutes, or until Stripe says how it ended, so [nobody else pays for the same place](build-a-form.md#take-a-payment). The builder shows held places next to the taken ones.
 - A full refund gives the place back, and so does erasing the response. If you erase somebody who still comes, set the number one lower. A form that closed stays closed until you reopen it.
 - Marked tests and imported responses take no place. A quarantined response takes one when you release it.
 
