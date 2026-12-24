@@ -89,15 +89,16 @@ export function alertPaidWithoutPlace(db: D1Database, responseId: string, now: s
       AND ${overfullSql('r.flow_id')} AND ${when}`).bind(now, now, now, responseId, ...params)
 }
 
-/** One email a day at most for each form and question, about the order that has waited longest. */
+/** One email a day at most for each form and question, about the order that has waited longest. An order that already
+ * waited when 0095 was applied is named a day later at the earliest, so that updating sends nothing. */
 export function alertUnconfirmedPlaces(db: D1Database, now: string) {
   return db.prepare(`INSERT OR IGNORE INTO answer_alert_deliveries(id,response_id,rule_id,rule_name,operator_id,status,idempotency_key,available_at,created_at,updated_at)
     SELECT lower(hex(randomblob(16))),late.id,late.rule,CASE late.rule WHEN 'unrecorded' THEN '${placeAlerts.unrecorded}' ELSE '${placeAlerts.unconfirmed}' END,o.id,'pending','places:'||lower(hex(randomblob(16))),?,?,?
     FROM (SELECT r.id,r.flow_id,r.workspace_id,asked.rule,row_number() OVER (PARTITION BY r.flow_id,asked.rule ORDER BY asked.started_at,r.id) AS turn
-      FROM (SELECT page.response_id,page.started_at,page.offered_at,CASE WHEN page.answer='paid' THEN 'unrecorded' ELSE 'unconfirmed' END AS rule
+      FROM (SELECT page.response_id,page.started_at,page.offered_at,page.alert_after,CASE WHEN page.answer='paid' THEN 'unrecorded' ELSE 'unconfirmed' END AS rule
         FROM response_payments p JOIN checkout_attempts page ON page.response_id=p.response_id AND page.attempt=p.attempt
         WHERE p.state IN ('pending','failed','processing') AND page.ended_at IS NULL) asked JOIN responses r ON r.id=asked.response_id
-      WHERE r.is_test=0 AND r.notification_eligible=1 AND (asked.offered_at IS NULL OR asked.rule='unrecorded') AND ${unconfirmedSql('r.id')} AND ${limitedSql('r')}) late
+      WHERE r.is_test=0 AND r.notification_eligible=1 AND (asked.offered_at IS NULL OR asked.rule='unrecorded') AND (asked.alert_after IS NULL OR asked.alert_after<=${sqlInstant("'+0 days'")}) AND ${unconfirmedSql('r.id')} AND ${limitedSql('r')}) late
     JOIN operators o ON o.workspace_id=late.workspace_id AND ${ownsSql('o.id')}
     WHERE late.turn=1 AND NOT EXISTS (SELECT 1 FROM answer_alert_deliveries told JOIN responses other ON other.id=told.response_id
       WHERE other.flow_id=late.flow_id AND told.rule_id=late.rule AND told.operator_id=o.id AND told.created_at>${sqlInstant("'-1 day'")})`).bind(now, now, now)

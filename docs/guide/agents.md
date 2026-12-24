@@ -420,7 +420,7 @@ On a form with limited places, Pencil keeps a place held until Stripe says how t
    ```
 
    `question` is `unconfirmed`, or `paid_without_place` for an order that is paid while the form has no place left for it. `place` says whether the place is still `held` or was `offered_again`. `stripe` is Stripe’s last answer, from `askedAt`. `paid` means that Stripe took the money but its signed message never came, so the order does not count yet.
-2. Ask Stripe about an unconfirmed one. This belongs to the **live** class.
+2. Ask Stripe about an unconfirmed one. It can record a payment, so it counts as **money**, up to the price of the order, and company policy decides who approves.
 
    ```js
    await call("pencil.flows.settle_place", {
@@ -429,11 +429,11 @@ On a form with limited places, Pencil keeps a place held until Stripe says how t
    })
    ```
 
-   `paid`: the payment is on record, the order counts and its confirmation leaves. `unpaid`: nobody paid, and the place is free. After `unanswered`, `bank`, `nothing_due` or `check_stripe` nothing has changed. Tell the owner what `message` says.
-3. Only when the owner has seen in Stripe that nobody paid, send `decision: "offer_again"` with a `reason` that says so. It counts as **money**, up to the price of the order, so company policy decides who approves. The approver reads that a second buyer may end up paying for the same place. Pencil asks Stripe first and offers nothing that Stripe calls paid, or that can still be paid.
+   `paid`: Stripe’s records prove the payment, so it is on record, the order counts, and its confirmation leaves if the form sends one and has a place for it. `unpaid`: nobody paid, and the place is free. `check_stripe`: Stripe says paid, but the charge, amount, currency, refunds or a dispute are open or do not match. The payment is not recorded and the place stays held. After `unanswered`, `bank` or `nothing_due` nothing has changed. Tell the owner what `message` says, and never report the order as paid yourself.
+3. Only when the owner has seen in Stripe that nobody paid, send `decision: "offer_again"` with a `reason` that says so. It counts as **money** too. The approver reads that a second buyer may end up paying for the same place. Pencil asks Stripe first and offers nothing that Stripe calls paid, or that can still be paid.
 4. If the first buyer turns out to have paid, their order counts too and is listed as `paid_without_place`, and its confirmation waits. Ask the owner whether to refund it with [`refund_order`](#find-a-buyers-order-and-refund-it), using the same `order` and `revision`, or to set more places.
 
-Neither tool charges, refunds or writes to a buyer.
+Neither tool charges or refunds, and neither takes your word that somebody paid. The only mail that can follow is the form’s own confirmation, once a recorded order has a place.
 
 ## Find a buyer’s order and refund it
 

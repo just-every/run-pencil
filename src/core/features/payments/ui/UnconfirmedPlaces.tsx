@@ -20,7 +20,7 @@ export function UnconfirmedPlaces({ places, zone, busy, settle }: { places: Open
   const open = places.filter(row => row.question === 'unconfirmed')
   if (!open.length) return null
   return <section className="payments-list" aria-label="Payment not confirmed"><h2>Payment not confirmed</h2>
-    <p role="alert">The time to pay for {open.length === 1 ? 'this order is' : `these ${open.length} orders is`} over, and Stripe has not confirmed how it ended. The place stays held until Stripe does, or until you offer it again. Pencil keeps asking Stripe.</p>
+    <p role="alert">The time to pay for {open.length === 1 ? 'this order is' : `these ${open.length} orders is`} over, and Stripe has not confirmed how it ended. The place stays held until Stripe does, or until you offer it again. Pencil keeps asking Stripe. It records a payment only when you ask here and Stripe’s records prove it, or when Stripe’s signed message arrives.</p>
     {open.map(row => <article className="payments-row" key={row.order}><div><strong>{row.form}</strong>
       <p>Submitted {shortDateTime(row.placedAt, zone)} · {formatUsd(row.amountCents)} · <a href={`/app/flows/${encodeURIComponent(row.flowId)}/inbox?followUp=${encodeURIComponent(row.order)}`}>Open the submission</a></p>
       <p>{said[row.stripe]}{row.askedAt ? ` Last asked ${shortDateTime(row.askedAt, zone)}.` : ''}</p>

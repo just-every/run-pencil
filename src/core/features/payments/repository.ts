@@ -9,8 +9,12 @@ import { heldResponseSql, openCheckoutSql } from './admission/responses'
 import { alertPaidWithoutPlace, alertUnconfirmedPlaces, closeFullForm, flowById, flowOfResponse, limitedSql, placelessSql, placesGoneSql, placesSql, takenPlacesSql } from './admission/places'
 import { readPeriod } from './period'
 import { comparePeriod } from './comparison'
+import { statusOf } from './refund-reconcile'
+import type { StripeRefund } from './stripe'
 import { offerAgain, readOpenPlaces, recordAnswer, type StripeAnswer } from './unconfirmed'
 
+/** Who asked Stripe, what still has to allow it at the moment of the write, and every refund that Stripe listed. */
+export type ReadBy = { operatorId: string; guard?: D1Sql; refunds: StripeRefund[] }
 export type PaymentRow = {
   supportCode: string | null; unresolved: number
   boundSession: string | null; previousSession: string | null; endingAt: string | null; endedAt: string | null; operationHash: string | null
@@ -155,15 +159,16 @@ export class PaymentRepository {
   }
 
   /** Records a Stripe event once by ID and applies its transition in the same transaction. A paid response
-   * then completes its invitation (RESP-008) and can close a reached target (RESP-009). */
-  async applyEvent(event: { id: string; type: string; created: number }, payment: PaymentRow, transition: { to: PaymentState; from: PaymentState[]; paymentIntentId?: string | null; providerAmount?: number | null; discount?: number; tax?: number; total?: number }, now: string, sessionId?: string) {
+   * then completes its invitation (RESP-008) and can close a reached target (RESP-009). With `read` the evidence is what
+   * Stripe answered when a person asked: it counts only while their authority holds, names them, and brings its refunds. */
+  async applyEvent(event: { id: string; type: string; created: number }, payment: PaymentRow, transition: { to: PaymentState; from: PaymentState[]; paymentIntentId?: string | null; providerAmount?: number | null; discount?: number; tax?: number; total?: number }, now: string, sessionId?: string, read?: ReadBy) {
     const from = transition.from.map(() => '?').join(',')
     const created = new Date(event.created * 1000).toISOString()
     const applies = `response_id = ? AND attempt = ? AND state IN (${from})
       AND (checkout_session_id IS NULL OR checkout_session_id=? OR ? IS NULL)`
     const match = [payment.responseId, payment.attempt, ...transition.from, sessionId ?? null, sessionId ?? null]
     const applied = `EXISTS (SELECT 1 FROM payment_events WHERE id = ? AND outcome = 'applied' AND received_at = ?)`
-    const paid = `EXISTS (SELECT 1 FROM response_payments WHERE response_id = ? AND state = 'paid') AND ${applied}`
+    const paid = `EXISTS (SELECT 1 FROM response_payments WHERE response_id = ? AND state IN ('paid','partially_refunded')) AND ${applied}`
     // An old Worker could consume a valid late capture as unchanged. Only a
     // newly verified delivery of that very event can promote it, once, while
     // this exact cancelled session still owns the current payment.
@@ -181,7 +186,7 @@ export class PaymentRepository {
     const results = await this.db.batch([
       this.db.prepare(`INSERT INTO payment_events (id, type, response_id, outcome, created_at, received_at)
         SELECT ?, ?, ?, CASE WHEN EXISTS (SELECT 1 FROM response_payments WHERE ${applies}) THEN 'applied' ELSE 'unchanged' END, ?, ?
-        WHERE true ${replay} RETURNING outcome`).bind(event.id, event.type, payment.responseId, ...match, created, now, ...(late ? [sessionId] : [])),
+        WHERE ${read?.guard ? `EXISTS (${read.guard.sql})` : 'true'} ${replay} RETURNING outcome`).bind(event.id, event.type, payment.responseId, ...match, created, now, ...(read?.guard?.params ?? []), ...(late ? [sessionId] : [])),
       this.db.prepare(`UPDATE response_payments SET state = ?, checkout_session_id=COALESCE(checkout_session_id,?), payment_intent_id = COALESCE(?, payment_intent_id), provider_amount = COALESCE(?, provider_amount), discount = COALESCE(?, discount), tax = COALESCE(?, tax), total = COALESCE(?, total), state_changed_at = ?, updated_at = ?
         WHERE changes()=1 AND ${applies} AND ${applied}`).bind(transition.to, sessionId ?? null, transition.paymentIntentId ?? null, transition.providerAmount ?? null, transition.discount ?? null, transition.tax ?? null, transition.total ?? null, now, now, ...match, event.id, now),
       ...(transition.to === 'expired' ? [
@@ -191,6 +196,14 @@ export class PaymentRepository {
       ...(transition.to === 'paid' ? [
         openScoreFollowUp(this.db, payment.responseId, now, 'changes()=1'),
         this.db.prepare(`INSERT OR IGNORE INTO payment_movements(id,response_id,amount,occurred_at) SELECT ?,response_id,COALESCE(total,provider_amount,amount),? FROM response_payments WHERE response_id=? AND state='paid' AND ${applied}`).bind(`capture:${payment.responseId}:${payment.attempt}`,created,payment.responseId,event.id,now),
+        ...(read ? [
+          this.db.prepare(`INSERT INTO audit_entries(id,workspace_id,kind,actor_operator_id,subject_type,subject_id,details_json,created_at)
+            SELECT ?,workspace_id,'response.payment-read-from-stripe',?,'response',id,'{}',? FROM responses WHERE id=? AND ${applied}`)
+            .bind(crypto.randomUUID(), read.operatorId, now, payment.responseId, event.id, now),
+          // Before anything counts the order: one that went back in full takes no place and closes no form.
+          ...(read.refunds.length ? this.refunds.statements(payment, { id: `${event.id}:refunds`, type: 'refund.reconciled', created: Math.max(...read.refunds.map(refund => refund.created)) }, [],
+            { listed: read.refunds.map(refund => ({ stripe_id: refund.id, amount: refund.amount, status: statusOf(refund.status) })) }, { sql: `SELECT 1 WHERE ${applied}`, params: [event.id, now] }) : []),
+        ] : []),
         this.db.prepare(`UPDATE invitation_participants SET response_status = 'completed', completed_at = ?, completion_step_id = ?
           WHERE id = (SELECT participant_id FROM responses WHERE id = ?) AND ${paid}`).bind(now, payment.completionStepId, payment.responseId, payment.responseId, event.id, now),
         this.db.prepare(`UPDATE mail_deliveries SET status = 'cancelled', reason = 'Response completed.', updated_at = ?

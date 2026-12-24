@@ -1,7 +1,9 @@
 import { createHmac, randomUUID } from 'node:crypto'
 import type { signedWorker } from './signed-worker'
 
-type Page = { id: string; form: URLSearchParams; body: string; expires: number; status: 'open' | 'complete' | 'expired'; payment: 'unpaid' | 'paid'; paidAt?: number; bankRefused?: boolean }
+type Page = { id: string; form: URLSearchParams; body: string; expires: number; status: 'open' | 'complete' | 'expired'; payment: 'unpaid' | 'paid'; paidAt?: number; bankRefused?: boolean
+  /** What Stripe's records say differently about this page when it is read, not in its signed event. */
+  odd?: { session?: object; charge?: object; charges?: object[]; refunds?: object[] } }
 
 /** Stripe Checkout as an order meets it: every page keeps its own state by the clock of the test, and Stripe's own rules
  * hold. A page ends 30 minutes to 24 hours after it was made, a finished one cannot be ended, and a key repeats one request. */
@@ -11,7 +13,8 @@ export function stripePages() {
   const settle = (page: Page) => { if (page.status === 'open' && now() >= page.expires) page.status = 'expired'; return page }
   const view = (page: Page) => Response.json({ id: page.id, status: settle(page).status, payment_status: page.payment, livemode: false,
     url: page.status === 'open' ? 'https://checkout.stripe.com/c/pay/' + page.id : null, expires_at: page.expires, client_reference_id: page.form.get('client_reference_id'),
-    payment_intent: page.status === 'complete' ? 'pi_' + page.id : null, amount_subtotal: amount(page), amount_total: amount(page), currency: 'usd' })
+    metadata: { pencil_response: page.form.get('metadata[pencil_response]'), pencil_attempt: page.form.get('metadata[pencil_attempt]') }, subscription: null, invoice: null,
+    payment_intent: page.status === 'complete' ? 'pi_' + page.id : null, amount_subtotal: amount(page), amount_total: amount(page), currency: 'usd', ...page.odd?.session })
   const refused = () => Response.json({ error: { type: 'invalid_request_error' } }, { status: 400 })
   const amount = (page: Page) => Number(page.form.get('line_items[0][price_data][unit_amount]')) * Number(page.form.get('line_items[0][quantity]'))
   return {
@@ -34,13 +37,14 @@ export function stripePages() {
         return Response.json({ id: 're_' + refunds.length, charge: 'ch_' + intent, payment_intent: intent, amount: Number(form.get('amount')), currency: 'usd', status: 'succeeded',
           created: now(), metadata: { pencil_refund_attempt: form.get('metadata[pencil_refund_attempt]') } })
       }
-      if (url.pathname === '/v1/refunds') return Response.json({ has_more: false, data: refunds.flatMap((refund, i) => refund.intent !== url.searchParams.get('payment_intent') ? []
-        : { id: 're_' + (i + 1), charge: 'ch_' + refund.intent, payment_intent: refund.intent, amount: refund.amount, currency: 'usd', status: 'succeeded', created: now(), metadata: {} }) })
+      if (url.pathname === '/v1/refunds' && unreachable.has('refunds')) return new Response(null, { status: 503 })
+      if (url.pathname === '/v1/refunds') return Response.json({ has_more: false, data: refunds.flatMap((refund, i): object[] => refund.intent !== url.searchParams.get('payment_intent') ? []
+        : [{ id: 're_' + (i + 1), charge: 'ch_' + refund.intent, payment_intent: refund.intent, amount: refund.amount, currency: 'usd', status: 'succeeded', created: now(), metadata: {} }]).concat(pages.get(url.searchParams.get('payment_intent')!.slice(3))?.odd?.refunds ?? []) })
       if (url.pathname === '/v1/charges') {
         const intent = url.searchParams.get('payment_intent')!, page = pages.get(intent.slice(3))!, status = page.payment === 'paid' ? 'succeeded' : page.bankRefused ? 'failed' : 'pending'
         if (unreachable.has(page.id)) return new Response(null, { status: 503 })
-        return Response.json({ data: [{ id: 'ch_' + intent, payment_intent: intent, created: page.paidAt, livemode: false, currency: 'usd', status, paid: status === 'succeeded', captured: true, amount: amount(page), amount_captured: status === 'succeeded' ? amount(page) : 0,
-          amount_refunded: refunds.filter(refund => refund.intent === intent).reduce((sum, refund) => sum + refund.amount, 0), payment_method_details: { type: 'card', card: { last4: '4242' } } }], has_more: false })
+        return Response.json({ data: [{ id: 'ch_' + intent, payment_intent: intent, created: page.paidAt, livemode: false, currency: 'usd', status, paid: status === 'succeeded', captured: true, disputed: false, amount: amount(page), amount_captured: status === 'succeeded' ? amount(page) : 0,
+          amount_refunded: refunds.filter(refund => refund.intent === intent).reduce((sum, refund) => sum + refund.amount, 0), payment_method_details: { type: 'card', card: { last4: '4242' } }, ...page.odd?.charge }, ...page.odd?.charges ?? []], has_more: false })
       }
       if (url.pathname.startsWith('/v1/charges/ch_')) {
         const id = url.pathname.slice('/v1/charges/'.length), intent = id.slice(3)

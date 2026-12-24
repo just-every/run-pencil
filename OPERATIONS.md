@@ -48,13 +48,13 @@ Rehearse equal nets on different orders, a busy previous day, interrupted compar
 
 ## Update to places that wait for Stripe
 
-From v0.7.45. Migration `0095_unconfirmed_places.sql` adds four columns to `checkout_attempts`: when Stripe was asked last, what it said, when the place was offered again, and whether the owner did that.
+From v0.7.45. Migration `0095_unconfirmed_places.sql` adds five columns to `checkout_attempts`: when Stripe was asked last, what it said, when the place was offered again, whether the owner did that, and from when owners may be mailed about it.
 
 1. Back up, apply 0095, then switch the Worker and client together on the same stores. Keep the minute timer running.
 2. Open **Payments**. An order under **Payment not confirmed** waits for Stripe or for you. See [the last place](https://github.com/just-every/run-pencil/blob/v0.7.45/docs/guide/build-a-form.md#take-a-payment).
-3. If an agent should look after these orders, grant `pencil.places.read` and `pencil.places.write`. Existing grants do not include them.
+3. If an agent should look after these orders, grant `pencil.places.read` and `pencil.places.write`. Existing grants do not include them. Everything under `pencil.places.write` is in the money class, so check what your policy says about money.
 
-The update sends no mail and changes no answer, order, payment, refund or count. A place that v0.7.45 had already given up after three days, or 14 for a bank payment, stays free, and its order is not listed. From now on no place is given up because time has passed.
+The update sends no mail and changes no answer, order, payment, refund or count. Orders that already waited are listed under **Payment not confirmed** at once, and owners get the first email about them a day later if they still wait. A place that v0.7.45 had already given up after three days, or 14 for a bank payment, stays free, and its order is not listed. From now on no place is given up because time has passed.
 
 An order that Stripe never settles stays held until somebody decides, so do not ignore the email.
 
@@ -67,7 +67,7 @@ v0.7.45 gives a place up after three days without an answer from Stripe. It can 
 3. Settle each order under **Paid without a place**. v0.7.45 sends a confirmation that still waits.
 4. Restore the v0.7.45 Worker and client on the same stores. Keep 0095: v0.7.45 ignores its columns.
 
-Every form, answer, payment and decision stays. A place you offered again is held by v0.7.45 once more if its checkout is younger than three days. An email about a place that has not left yet can go out as an ordinary new-answer email if the order is paid.
+Every form, answer, payment and decision stays. When you go forward to v0.7.46 again, owners are mailed about orders that began to wait in the meantime. A place you offered again is held by v0.7.45 once more if its checkout is younger than three days. An email about a place that has not left yet can go out as an ordinary new-answer email if the order is paid.
 
 After building run `pnpm exec vitest run tests/last-place.emitted.test.ts tests/checkout.emitted.test.ts tests/confirmation-mail.emitted.test.ts`.
 

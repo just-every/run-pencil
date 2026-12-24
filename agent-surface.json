@@ -201,7 +201,6 @@
       "scope": "pencil.places.write",
       "readOnly": false,
       "classes": [
-        "live",
         "money"
       ],
       "clauses": [

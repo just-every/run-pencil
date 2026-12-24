@@ -256,9 +256,27 @@ contract(['PAY-001', 'PAY-005', 'RESP-009'], 'a last place stays held for days w
     expect((await shop.submit(rival)).body.message).toBe('A payment for the last place is being confirmed. Try again later.')
     expect(mail.map(({ to, subject }) => ({ to, subject }))).toEqual([{ to: shop.email, subject: expect.stringContaining('paid, but not recorded on Workshop') }])
     expect(await open()).toMatchObject([{ order: first.id, question: 'unconfirmed', place: 'held', stripe: 'paid', amountCents: 1900 }])
-    // An earlier payment grant neither lists nor decides, and nobody gives away a place that Stripe calls paid.
+    // An earlier payment grant neither lists nor decides.
     expect((await agent(places, {}, 'pencil.payments.read pencil.orders.find pencil.refunds.write')).status).toBe(403)
-    expect((await decide('offer_again', { reason: 'Seen in Stripe.' })).result.structuredContent).toMatchObject({ outcome: 'paid' })
+    // Only the whole record of this very payment counts. Whatever is open, unread or different leaves order and place as they are.
+    const page = stripe.pages.get(first.page)!, back = { id: 're_open', charge: 'ch_pi_' + first.page, payment_intent: 'pi_' + first.page, amount: 1900, currency: 'usd', status: 'pending', created: 1 }
+    for (const odd of [{ session: { metadata: { pencil_response: first.id, pencil_attempt: '2' } } }, { charge: { currency: 'eur' } }, { charge: { amount_captured: 1800 } }, { charge: { disputed: true } }, { refunds: [back] }]) {
+      page.odd = odd
+      expect((await decide('ask_stripe')).result.structuredContent, JSON.stringify(odd)).toMatchObject({ outcome: 'check_stripe' })
+    }
+    page.odd = undefined
+    stripe.unreachable.add('refunds')
+    expect((await decide('offer_again', { reason: 'Seen in Stripe.' })).result.isError).toBe(true)
+    stripe.unreachable.clear()
+    expect(await shop.places()).toEqual({ counted: 0, held: 1 })
+    expect(await shop.states()).toMatchObject({ [first.id]: 'pending' })
+    // Asking can record money, so it waits for the same yes as a refund.
+    const unasked = await open()
+    await door.adopt(heldPolicy())
+    const wanted = await decide('ask_stripe', {}, unasked)
+    expect(await shop.places()).toEqual({ counted: 0, held: 1 })
+    expect((await door.decideApproval(wanted)).body.approval.state).toBe('executed')
+    await door.adopt(autonomousPolicy())
     expect(await shop.flow()).toMatchObject({ status: 'closed', currentLimits: { counted: 1, held: 0, unconfirmed: 0 } })
     expect([await open(), await shop.event(first.page), stripe.refunds]).toEqual([[], 'unchanged', []])
     // Stripe cannot be reached at all. The place waits, and the owner's yes gives it to somebody else.

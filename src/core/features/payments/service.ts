@@ -5,7 +5,7 @@ import { NotFoundError, ValidationError } from '../../shared/errors'
 import { paymentQuote, paymentSettings, type PaymentQuote, type PaymentState } from '../../shared/payments'
 import type { IntegrationConnections, PaymentConnection } from '../../platform/config/connections'
 import type { OrderSelection } from './orders'
-import type { EventMatch, PaymentAttempt, PaymentRepository, PaymentRow } from './repository'
+import type { EventMatch, PaymentAttempt, PaymentRepository, PaymentRow, ReadBy } from './repository'
 import { refundWebhook, requestRefund } from './refunds'
 import { settlePlace, type SettlePlace } from './settle-place'
 import { answerOf } from './unconfirmed'
@@ -59,7 +59,7 @@ export class PaymentService {
   placeless(responseId: string) { return this.repository.placeless(responseId) }
   settlePlace(input: SettlePlace) {
     return settlePlace({ repository: this.repository, apiOrigin: this.options.apiOrigin, connection: () => this.connections.payment().catch(() => undefined),
-      end: payment => this.endCheckout(payment), apply: (event, connection) => this.apply(event, connection) }, input)
+      end: (payment, guard) => this.endCheckout(payment, guard), apply: (event, connection, read) => this.apply(event, connection, read) }, input)
   }
   /** Tells every owner about places that Stripe leaves open. The minute timer calls it after asking Stripe. */
   alertUnconfirmed(now: string) { return this.repository.alertUnconfirmed(now) }
@@ -264,8 +264,8 @@ export class PaymentService {
     return this.apply(event, connection)
   }
 
-  /** What Stripe reported, by a signed event or by its answer about one page, checked against the order before it changes anything. */
-  private async apply(event: StripeEvent, connection: PaymentConnection): Promise<{ status: 200 | 400; outcome: string }> {
+  /** What Stripe reported, by a signed event or by its complete answer about one page (`read`), checked against the order before it changes anything. */
+  private async apply(event: StripeEvent, connection: PaymentConnection, read?: ReadBy): Promise<{ status: 200 | 400; outcome: string }> {
     const object = event.data.object, text = (key: string) => typeof object[key] === 'string' ? object[key] as string : undefined
     const metadata = (object.metadata && typeof object.metadata === 'object' ? object.metadata : {}) as Record<string, unknown>
     const byAttempt = (): Extract<EventMatch, { kind: 'attempt' }> | undefined => typeof metadata.pencil_response === 'string' && /^\d+$/.test(String(metadata.pencil_attempt)) ? { kind: 'attempt', responseId: metadata.pencil_response, attempt: Number(metadata.pencil_attempt) } : undefined
@@ -363,7 +363,7 @@ export class PaymentService {
       await this.repository.checkout.conflict(payment.responseId, payment.attempt, sessionId!, event.id)
       return { status: 400, outcome: 'amount-mismatch' }
     }
-    const outcome = await this.repository.applyEvent(event, payment, transition, new Date().toISOString(), sessionId)
+    const outcome = await this.repository.applyEvent(event, payment, transition, new Date().toISOString(), sessionId, read)
     // Stripe delivers again when an answer took too long. The second delivery ends what the first could not.
     if (outcome !== 'unchanged' && transition.to === 'paid') await this.endOvertaken({ responseId: payment.responseId })
     return { status: 200, outcome }

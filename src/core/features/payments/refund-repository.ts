@@ -1,3 +1,4 @@
+import type { D1Sql } from '../../../base/import-kit/src/d1/types'
 import type { PaymentRow } from './repository'
 
 export type RefundEvent = { id: string; type: string; created: number }
@@ -61,6 +62,12 @@ export class RefundRepository {
    * held by its id, fails or is canceled, or when it moves to the attempt that made it. A refund counted for the
    * first time takes the place of an amount booked without an identity before any more is added. */
   async apply(payment: PaymentRow, event: RefundEvent, outcomes: RefundOutcome[], others: OtherRefunds = {}) {
+    const [recorded] = await this.db.batch(this.statements(payment, event, outcomes, others))
+    return recorded.meta.changes ? 'applied' : 'duplicate'
+  }
+
+  /** The same as statements, for a batch that also records the payment. Nothing is written unless `when` holds. */
+  statements(payment: PaymentRow, event: RefundEvent, outcomes: RefundOutcome[], others: OtherRefunds = {}, when: D1Sql = { sql: 'SELECT 1' }) {
     const id = payment.responseId, occurred = new Date(event.created * 1000).toISOString(), now = new Date().toISOString()
     const fresh = 'EXISTS(SELECT 1 FROM payment_events WHERE id = ? AND received_at = ?)'
     const identified = `(SELECT COALESCE(SUM(amount),0) FROM payment_refund_attempts
@@ -68,9 +75,9 @@ export class RefundRepository {
       + (SELECT COALESCE(SUM(amount),0) FROM payment_other_refunds
         WHERE response_id = response_payments.response_id AND status = 'succeeded')`
     const total = `other_refunded + ${identified}`
-    const results = await this.db.batch([
+    return [
       this.db.prepare(`INSERT OR IGNORE INTO payment_events(id,type,response_id,outcome,created_at,received_at)
-        VALUES (?,?,?,'applied',?,?)`).bind(event.id, event.type, id, occurred, now),
+        SELECT ?,?,?,'applied',?,? WHERE EXISTS (${when.sql})`).bind(event.id, event.type, id, occurred, now, ...(when.params ?? [])),
       ...outcomes.map(row => this.db.prepare(`UPDATE payment_refund_attempts SET status = ?, stripe_id = ?
         WHERE ${fresh} AND id = ? AND response_id = ? AND (stripe_id IS NULL OR stripe_id = ?) AND
         (status = 'pending' OR (status = 'succeeded' AND ? IN ('failed','canceled')) OR
@@ -107,7 +114,6 @@ export class RefundRepository {
           WHEN (${total}) > 0 THEN 'partially_refunded' ELSE 'paid' END,
         state_changed_at = ?, updated_at = ? WHERE ${fresh} AND response_id = ? AND refunded_amount != (${total})`)
         .bind(now, now, event.id, now, id),
-    ])
-    return results[0].meta.changes ? 'applied' : 'duplicate'
+    ]
   }
 }
