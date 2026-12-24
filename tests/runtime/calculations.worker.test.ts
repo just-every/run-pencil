@@ -300,12 +300,13 @@ contract(['LOGIC-003', 'PAY-001', 'NOTIFY-003', 'DIST-017', 'GOV-003'], 'exclude
   expect((await payment(abandoned.receipt.responseId))!.state).toBe('expired')
   expect(await notified(abandoned.receipt.responseId)).toBe(0)
 
-  // Back just shows status. Explicit End retains the answers for deliberate replacement.
+  // The success link just shows status. This form has places, so its cancel link would end an unpaid page: tests/last-place.emitted.test.ts.
+  // After a refused card the cancel link shows status too. Explicit End retains the answers for deliberate replacement.
   const firstAttempt = checkoutId(cancelled.receipt), cancelLink = new URL((await stripe.state()).sessions[firstAttempt].cancel_url)
   expect(cancelled.receipt.supportCode).toMatch(/^PC-[A-F0-9]{32}$/)
   expect(cancelLink.pathname).toBe(`/f/${p.slug}`)
   const backToken = cancelLink.searchParams.get('payment-key')
-  expect(await accepted(await p.call(`/api/public/flows/${p.slug}/payments/return`, { token: backToken, outcome: 'cancel' }, { auth: false }))).toEqual({ state: 'unconfirmed', canEnd: true, supportCode: cancelled.receipt.supportCode })
+  expect(await accepted(await p.call(`/api/public/flows/${p.slug}/payments/return`, { token: backToken, outcome: 'success' }, { auth: false }))).toEqual({ state: 'unconfirmed', canEnd: true, supportCode: cancelled.receipt.supportCode })
   expect((await stripe.state()).sessions[firstAttempt].status).toBe('open')
   // A refused card leads back to the same open checkout, never to a second one.
   expect(await deliver(await stripeEvent('payment_intent.payment_failed', { id: 'pi_refused_card', metadata: { pencil_response: cancelled.receipt.responseId, pencil_attempt: '1' } }))).toMatchObject({ outcome: 'applied' })
@@ -875,7 +876,11 @@ contract(['PAY-002','PAY-005','PAY-003','PAY-004'], 'preserves signed tax and di
     expect(await record()).toMatchObject({state:'processing',total:null,providerAmount:null})
     expect(await accepted(await b.call(`/api/public/flows/${b.slug}/responses`,input,{auth:false}),201)).toMatchObject({payment:{state:'processing'},completionStepId:b.ordinary.id})
     const start=()=>b.call(`/api/public/flows/${b.slug}/sessions`,{deviceClass:'desktop',source:'direct'},{auth:false})
-    expect((await start()).status).toBe(201)
+    // The bank has not decided yet: the only place is held, neither sold nor free.
+    const waiting=await start()
+    expect(waiting.status).toBe(409)
+    expect(await waiting.json()).toMatchObject({closedFlow:{message:'A payment for the last place is being confirmed. Try again later.',held:{places:1,minutes:null}}})
+    expect(await env.DB.prepare('SELECT admission_closed_at AS closed FROM flow_revisions WHERE flow_id=(SELECT flow_id FROM responses WHERE id=?)').bind(receipt.responseId).first()).toEqual({closed:null})
     await applyD1Migrations(env.IMPORT_SECOND,__PENCIL_CORE_MIGRATIONS__)
     await restoreFixture(env.IMPORT_SECOND,await archiveFixture(env.DB,__PENCIL_CORE_MIGRATIONS__))
     expect(await env.IMPORT_SECOND.prepare('SELECT state,total FROM response_payments WHERE response_id=?').bind(receipt.responseId).first()).toEqual({state:'processing',total:null})
