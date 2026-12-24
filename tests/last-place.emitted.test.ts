@@ -254,7 +254,9 @@ contract(['PAY-001', 'PAY-005', 'RESP-009'], 'a last place stays held for days w
     await days(4)
     expect(await shop.flow()).toMatchObject({ status: 'open', currentLimits: { counted: 0, held: 1, unconfirmed: 1 } })
     expect((await shop.submit(rival)).body.message).toBe('A payment for the last place is being confirmed. Try again later.')
-    expect(mail.map(({ to, subject }) => ({ to, subject }))).toEqual([{ to: shop.email, subject: expect.stringContaining('paid, but not recorded on Workshop') }])
+    // The owner reads about it every day until it is settled, also when the first email went unnoticed.
+    const unrecorded = { to: shop.email, subject: expect.stringContaining('paid, but not recorded on Workshop') }
+    expect(mail.map(({ to, subject }) => ({ to, subject }))).toEqual([unrecorded, unrecorded, unrecorded, unrecorded])
     expect(await open()).toMatchObject([{ order: first.id, question: 'unconfirmed', place: 'held', stripe: 'paid', amountCents: 1900 }])
     // An earlier payment grant neither lists nor decides.
     expect((await agent(places, {}, 'pencil.payments.read pencil.orders.find pencil.refunds.write')).status).toBe(403)
@@ -287,6 +289,8 @@ contract(['PAY-001', 'PAY-005', 'RESP-009'], 'a last place stays held for days w
     await days(4)
     expect(await open()).toMatchObject([{ order: second.id, place: 'held', stripe: 'no_answer' }])
     expect((await decide('ask_stripe')).result.structuredContent).toMatchObject({ outcome: 'unanswered' })
+    const silent = expect.stringContaining('payment not confirmed on Workshop')
+    expect(mail.slice(4).map(({ subject }) => subject)).toEqual([silent, silent, silent, silent])
     const waiting = await open()
     await door.adopt(heldPolicy())
     const asked = await decide('offer_again', { reason: 'The owner saw no payment in Stripe.' }, waiting)
@@ -294,6 +298,9 @@ contract(['PAY-001', 'PAY-005', 'RESP-009'], 'a last place stays held for days w
     expect((await door.decideApproval(asked)).body.approval.state).toBe('executed')
     await door.adopt(autonomousPolicy())
     expect(await shop.places()).toEqual({ counted: 1, held: 0 })
+    // Decided, so nobody is asked about it any more.
+    await days(2)
+    expect(mail).toHaveLength(8)
     const third = await shop.order()
     expect(stripe.pay(third.page)).toBe(true)
     expect(await shop.event(third.page)).toBe('applied')

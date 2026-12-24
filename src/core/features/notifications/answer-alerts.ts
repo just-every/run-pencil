@@ -5,7 +5,7 @@ import { formSettings, hiddenAnswers, type ResponseContext } from '../../shared/
 import { variableAnswers } from '../../shared/calculationContext'
 import { type AnswerAlertRule } from '../../shared/answerAlerts'
 import { NotFoundError, ValidationError } from '../../shared/errors'
-import { placeAlerts, unconfirmedSql, unsettledResponseSql, type PlaceAlert } from '../payments/admission'
+import { alertRuleSql, placeAlertOf, unconfirmedSql, unsettledResponseSql } from '../payments/admission'
 import { retryInstant } from '../distribution'
 import { readNotificationBrand } from './brand'
 import { composeResponseNotification, notificationSenderError } from './compose'
@@ -13,7 +13,7 @@ import { safeNotificationReceipt } from './failure'
 
 const responseEligible = `r.state='released' AND r.notification_eligible=1 AND r.source IN ('direct','embed','invitation') AND NOT ${unsettledResponseSql('r.id')}`
 /** An alert about a checkout that Stripe leaves open goes out only while it is open. Every other one needs a settled order. */
-const alertEligible = `CASE WHEN d.rule_id IN ('unconfirmed','unrecorded') THEN r.notification_eligible=1 AND ${unconfirmedSql('r.id')} ELSE (${responseEligible}) END`
+const alertEligible = `CASE WHEN ${alertRuleSql('d.rule_id')} IN ('unconfirmed','unrecorded') THEN r.notification_eligible=1 AND ${unconfirmedSql('r.id')} ELSE (${responseEligible}) END`
 const recipientEligible = `o.workspace_id=r.workspace_id AND NOT EXISTS(SELECT 1 FROM operator_auth_links l JOIN oa_operators a ON a.id=l.auth_id WHERE l.operator_id=o.id AND a.status='inactive')`
 type Candidate = {id:string;workspaceId:string;settingsJson:string;contextJson:string;updatedAt:string;paymentState:string|null}
 type Due = {id:string;key:string;responseId:string;workspaceId:string;flowId:string;flowTitle:string;ruleId:string;ruleName:string;email:string;timeZone:string;submittedAt:string;attempts:number;firstAttempt:string|null}
@@ -114,8 +114,9 @@ export class AnswerAlerts {
     try {
       if(notificationSenderError(this.from,this.mailProvider)??this.configurationFailure)throw new Error('Mail configuration unavailable.')
       const brand=await readNotificationBrand(this.db,row.workspaceId)
-      const message=composeResponseNotification({...brand,submittedAt:row.submittedAt,timeZone:row.timeZone,...(Object.hasOwn(placeAlerts,row.ruleId)
-        ?{flowTitle:row.flowTitle,place:row.ruleId as PlaceAlert,resultsUrl:new URL('/app/payments',this.origin).href}
+      const place=placeAlertOf(row.ruleId)
+      const message=composeResponseNotification({...brand,submittedAt:row.submittedAt,timeZone:row.timeZone,...(place
+        ?{flowTitle:row.flowTitle,place,resultsUrl:new URL('/app/payments',this.origin).href}
         :{flowTitle:`${row.flowTitle} — ${row.ruleName}`,resultsUrl:new URL(`/app/flows/${encodeURIComponent(row.flowId)}/results`,this.origin).href})})
       const live=await this.db.prepare(`SELECT o.email FROM answer_alert_deliveries d JOIN responses r ON r.id=d.response_id JOIN operators o ON o.id=d.operator_id WHERE d.id=? AND d.status='sending' AND d.armed=1 AND d.attempts=? AND ${alertEligible} AND ${recipientEligible}
         AND EXISTS(SELECT 1 FROM answer_alert_attempts a WHERE a.id=? AND a.delivery_id=d.id AND a.ordinal=d.attempts AND a.event='started')`).bind(row.id,row.attempts,claim).first<{email:string}>()
