@@ -7,6 +7,8 @@ import { consent } from './follow-ups'
 export type SignUpSelection = { flowId: string; changedSince?: string; after?: string; limit?: number }
 export type Withheld = 'opted-out' | 'not-granted' | 'prefilled'
 type Row = { responseId: string; revisionId: string; submittedAt: string; changedAt: string; optedOut: number; refused: number; confirmation: string | null }
+/** What the owner needs to find the one that waits: never who it is. */
+type HeldOrder = { submittedAt: string; paidAt: string | null; paidCents: number; environment: 'live' | 'test'; reason: string | null }
 type Question = { revisionId: string; id: string; prompt: string; type: string; statement: string | null; prefilled: number }
 type Answer = { responseId: string; questionId: string; value: string }
 
@@ -37,8 +39,13 @@ export async function readSignUps(db: D1Database, workspaceId: string, query: Si
     db.prepare(`SELECT EXISTS(SELECT 1 FROM flow_steps s JOIN flow_revisions v ON v.id=s.revision_id
         WHERE v.flow_id=f.id AND v.state='published' AND s.question_type='email') AS asks,
       (SELECT count(*) FROM responses r WHERE ${eligible} AND r.state='quarantined') AS held,
-      (SELECT count(*) FROM responses r JOIN response_payments p ON p.response_id=r.id AND p.state='paid' WHERE ${eligible} AND r.state='quarantined') AS heldPaid
-      FROM flows f WHERE f.workspace_id=? AND f.id=?`).bind(workspaceId, flowId, workspaceId, flowId, workspaceId, flowId),
+      (SELECT count(*) FROM responses r JOIN response_payments p ON p.response_id=r.id AND p.state='paid' WHERE ${eligible} AND r.state='quarantined') AS heldPaid,
+      (SELECT json_group_array(json(item)) FROM (SELECT json_object('submittedAt',r.completed_at,
+          'paidAt',(SELECT min(m.occurred_at) FROM payment_movements m WHERE m.response_id=r.id AND m.amount>0),
+          'paidCents',COALESCE(p.total,p.amount),'environment',CASE p.livemode WHEN 1 THEN 'live' ELSE 'test' END,'reason',r.quarantine_reason) AS item
+        FROM responses r JOIN response_payments p ON p.response_id=r.id AND p.state='paid' WHERE ${eligible} AND r.state='quarantined'
+        ORDER BY r.completed_at,r.id LIMIT 20)) AS heldPaidOrders
+      FROM flows f WHERE f.workspace_id=? AND f.id=?`).bind(workspaceId, flowId, workspaceId, flowId, workspaceId, flowId, workspaceId, flowId),
     db.prepare(`SELECT * FROM (${page}) WHERE changedAt>=? ORDER BY responseId LIMIT ?`).bind(...params, limit + 1),
     db.prepare(`SELECT s.revision_id AS revisionId,s.stable_id AS id,s.prompt,s.question_type AS type,
         json_extract(s.question_settings_json,'$.statement') AS statement,
@@ -54,7 +61,7 @@ export async function readSignUps(db: D1Database, workspaceId: string, query: Si
   const admission = (admitted.results as { disclose: number }[])[0]
   if (!admission) throw new ForbiddenError('Sign-ups require current owner authority.')
   if (!admission.disclose) return null
-  const found = (form.results as { asks: number; held: number; heldPaid: number }[])[0]
+  const found = (form.results as { asks: number; held: number; heldPaid: number; heldPaidOrders: string }[])[0]
   if (!found?.asks) throw new NotFoundError('Choose a form whose published questions include an email address. For other answers use response_context.')
   const labels = new Map((choices.results as { id: string; label: string }[]).map(row => [row.id, row.label]))
   const items = (rows.results as Row[]).slice(0, limit).map(({ optedOut, refused, confirmation, ...row }) => ({
@@ -74,5 +81,5 @@ export async function readSignUps(db: D1Database, workspaceId: string, query: Si
       return picked.length ? { ...field, value: isOtherAnswer(value) ? value.choiceIds : value, labels: picked } : { ...field, value, labels: [] }
     }),
   }))
-  return { flowId, readAt, held: found.held, heldPaid: found.heldPaid, items, next: rows.results.length > limit ? items.at(-1)!.responseId : null }
+  return { flowId, readAt, held: found.held, heldPaid: found.heldPaid, heldPaidOrders: JSON.parse(found.heldPaidOrders) as HeldOrder[], items, next: rows.results.length > limit ? items.at(-1)!.responseId : null }
 }
