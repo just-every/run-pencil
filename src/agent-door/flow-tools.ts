@@ -442,7 +442,7 @@ export function flowTools(services: PencilServices, resolve: ResolveFlowOperator
           ...(next === null && places !== null ? [`Places: no limit any more. Now ${places} in all.`]
             : flow.currentLimits && (next ?? places) ? [`Places: ${next ?? places} in all${next && places && next !== places ? `, now ${places}` : ''}. Every version of the form shares one count, so places already taken count.`] : []),
           ...(flow.currentLimits && limited && !await heldWithout(fullLine, ctx) ? [`${fullLine}it stays closed, also after this.`] : []),
-          ...(deadlineAt ? [`What ends now: ${closesOn(deadlineAt, await workspaceZone(ctx))}.`] : []),
+          ...(deadlineAt && Date.parse(deadlineAt) !== Date.parse(String(args.deadlineAt)) ? [`What ends now: ${closesOn(deadlineAt, await workspaceZone(ctx))}.`] : []),
         ]
         const words: string[] = []
         for (const { says, line } of wordsToApprove(current)) if (!await heldWithout(says, ctx)) words.push(line)

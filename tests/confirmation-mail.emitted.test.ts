@@ -61,6 +61,14 @@ contract(['RESP-020', 'LANG-002'], 'an agent writes the form’s messages, and t
     const decided = (await door.decideApproval(again)).body.approval
     expect(decided).toMatchObject({ state: 'executed' })
     expect((await door.tool('pencil.flows.read', { flowId })).result.structuredContent.flow.currentLimits).toEqual({ ...limits, targetCompletedResponses: 5, deadlineAt: '2099-01-22T02:30:00.000Z' })
+    // Published again with the same closing time, nothing ends. Without it, the approver reads what does.
+    const version = (await api(path + '/draft')).flow.draftVersion
+    const ends = async (publish: object) => (await (await door.personRequest('/agents/api/approvals/' + (publish as typeof again).result._meta['com.runeditrun/approval'].id)).json()).approval.summary.items.filter((item: string) => item.startsWith('What ends now'))
+    const without = await door.tool('pencil.flows.publish', { ...guard(version), idempotency_key: randomUUID() })
+    expect(await ends(without)).toHaveLength(1)
+    const same = await door.tool('pencil.flows.publish', { ...guard(version), deadlineAt: '2099-01-22T02:30:00Z', idempotency_key: randomUUID() })
+    expect(await ends(same)).toEqual([])
+    await door.decideApproval(same); await door.decideApproval(without)
     expect(JSON.stringify(sent)).not.toContain('X-Pencil')
     const read = await door.tool('pencil.flows.answer_mail', { flowId })
     expect(read.result.structuredContent.confirmations).toEqual({ accepted: 1, waiting: 0, failed: 0, unknown: 0, cancelled: 0 })
