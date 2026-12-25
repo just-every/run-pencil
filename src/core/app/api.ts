@@ -95,7 +95,9 @@ export type FlowResults = {
   allRevisions: boolean
   /** Released responses kept with the form's other publications and imports, whatever the filter. */
   responsesOnOtherRevisions: number
-  /** People who wait for review on the form's other publications. */
+  /** People who wait for review on any publication of the form. */
+  heldResponses: number
+  /** Of them, the ones on its other publications. */
   heldOnOtherRevisions: Array<{ revisionId: string; number: number; held: number }>
   cutoff: string
   rateNumerator: number

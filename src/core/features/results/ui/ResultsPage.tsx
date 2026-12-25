@@ -111,6 +111,7 @@ export function ResultsPage() {
         setResponseFilter({})
         setRefresh(value => value + 1)
       }} /> : null}
+      {results && !comparing && results.heldResponses > 0 ? <p className="status-note">{results.heldResponses} {results.heldResponses === 1 ? 'response waits' : 'responses wait'} for your review and {results.heldResponses === 1 ? 'is' : 'are'} not in these results. <a className="quiet-button focus-ring" href="#quarantine-title">Go to the review</a></p> : null}
       {selectedRevision === undefined && results && results.responsesOnOtherRevisions > 0 ? <p className="status-note">{results.responsesOnOtherRevisions} earlier {results.responsesOnOtherRevisions === 1 ? 'response is' : 'responses are'} kept with an earlier version of this form or its import. This page shows the current version only. <button className="quiet-button focus-ring" type="button" onClick={() => { setSelectedRevision('all'); setTesting(false); setTestSaved(false) }}>Show all responses</button></p> : null}
       {testSaved ? <p className="status-note" role="status">Test response recorded. It’s marked in Results.</p> : null}
       {comparing ? <RevisionComparison key={`${flowId}:${refresh}`} flowId={flowId} onClose={() => setComparing(false)} /> : null}

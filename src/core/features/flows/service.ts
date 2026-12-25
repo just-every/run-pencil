@@ -302,7 +302,7 @@ export class FlowService {
       this.responseRepository.getResults({workspaceId,flowId,filter:{...filter,revisionId:allRevisions ? undefined : revision.id}}),
       this.responseRepository.getDashboardCounts(workspaceId, flowId, revision.id),
       this.responseRepository.countHeldElsewhere(workspaceId, flowId, revision.id)])
-    return { flow:{id:flow.id,title:flow.title,slug:flow.slug,status:flow.status}, revision:this.publicRevision(revision), allRevisions, ...summary, heldOnOtherRevisions,
+    return { flow:{id:flow.id,title:flow.title,slug:flow.slug,status:flow.status}, revision:this.publicRevision(revision), allRevisions, ...summary, heldResponses: counts?.heldResponses ?? 0, heldOnOtherRevisions,
       responsesOnOtherRevisions: counts ? counts.totalCompletedResponses - counts.completedResponses : 0 }
   }
 

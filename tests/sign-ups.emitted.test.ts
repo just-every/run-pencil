@@ -109,6 +109,8 @@ contract(['LEDG-001', 'PAY-001'], 'one read gives an agent each person who signe
     // Published again, the form’s results still say that Lee waits for review on the first publication.
     const path = `/api/app/flows/${shop.flowId}`
     await api(path + '/publish', { expectedVersion: (await api(path + '/draft')).flow.draftVersion })
-    expect((await api(path + '/results')).heldOnOtherRevisions).toEqual([{ revisionId: orders.items[0].revisionId, number: 1, held: 1 }])
+    expect(await api(path + '/results')).toMatchObject({ heldResponses: 1, heldOnOtherRevisions: [{ revisionId: orders.items[0].revisionId, number: 1, held: 1 }] })
+    // The first page still says how many of the earlier orders never paid.
+    expect((await api('/api/app/dashboard')).find((flow: { id: string }) => flow.id === shop.flowId)).toMatchObject({ completedResponses: 0, unpaidResponses: 0, totalCompletedResponses: 2, totalUnpaidResponses: 1 })
   } finally { await worker.runtime.dispose() }
 }, 60_000)
