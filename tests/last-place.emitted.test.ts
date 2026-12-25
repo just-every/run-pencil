@@ -235,6 +235,41 @@ contract(['PAY-001', 'PAY-005', 'RESP-009'], 'an order paid without a place reac
   } finally { await shop.close() }
 }, 60_000)
 
+contract(['PAY-001', 'RESP-016', 'RESP-018'], 'a paid order that waits for review reaches the owner every day until somebody decides', async () => {
+  const shop = await limited(3)
+  try {
+    const { api, stripe, mail, path } = shop, day = async () => { shop.wait(1439); await shop.minute() }
+    const held = async (paid = true) => {
+      const [guest] = await shop.visitors(1), { status, body } = await shop.submit({ ...guest, honeypot: 'filled in by a browser' })
+      expect([status, body.disposition]).toEqual([201, 'quarantined'])
+      if (paid) { expect(stripe.pay(body.payment.checkoutSessionId)).toBe(true); expect(await shop.event(body.payment.checkoutSessionId)).toBe('applied') }
+      return body.responseId as string
+    }
+    const first = await held()
+    await shop.minute()
+    const notice = { to: shop.email, subject: expect.stringContaining('paid, but held for review on Workshop'), text: expect.stringContaining(`https://forms.example.test${path.replace('/api', '')}/results`) }
+    expect(mail).toEqual([expect.objectContaining(notice)])
+    expect(JSON.stringify(mail)).not.toContain('Please pause my order')
+    // A second one is not named while the first waits: the owner finds both on the same page.
+    const second = await held()
+    await shop.minute()
+    expect(mail).toHaveLength(1)
+    await day()
+    expect(mail).toHaveLength(2)
+    // One is released, so nobody has been told about the other.
+    await api(`/api/app/responses/${first}/release`, undefined, 'POST')
+    await shop.minute()
+    expect(mail).toEqual([expect.objectContaining(notice), expect.objectContaining(notice), expect.objectContaining(notice)])
+    expect(await shop.places()).toEqual({ counted: 1, held: 1 })
+    await api(`/api/app/responses/${second}/quarantine`, undefined, 'DELETE')
+    // Somebody held back who has not paid is not worth an email.
+    await held(false)
+    await day()
+    await day()
+    expect(mail).toHaveLength(3)
+  } finally { await shop.close() }
+}, 60_000)
+
 contract(['PAY-001', 'PAY-005', 'RESP-009'], 'a last place stays held for days while Stripe is silent, and Stripe or the owner decides about it', async () => {
   const shop = await limited(1)
   try {

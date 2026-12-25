@@ -23,9 +23,11 @@ export const unconfirmedSql = (responseId: string) => `EXISTS (SELECT 1 FROM res
     AND ((owed.state = 'processing' AND owed.state_changed_at <= ${sqlInstant("'-14 days'")})
       OR (owed.state IN ('pending','failed') AND owed.payment_intent_id IS NULL AND owed.return_token_hash IS NOT NULL
         AND page.session_id IS NOT NULL AND page.started_at <= ${sqlInstant(`'-${holdMinutes + 60} minutes'`)})))`
-/** A place that is held and not taken: an open checkout, or a paid order that waits in quarantine for the owner. */
-export const heldResponseSql = (alias: string) => `${alias}.is_test = 0 AND (${openCheckoutSql(`${alias}.id`)} OR (${alias}.state = 'quarantined'
-  AND EXISTS (SELECT 1 FROM response_payments kept WHERE kept.response_id = ${alias}.id AND kept.state IN ('paid','partially_refunded'))))`
+/** A paid order that waits in quarantine for the owner. */
+export const reviewSql = (alias: string) => `(${alias}.state = 'quarantined'
+  AND EXISTS (SELECT 1 FROM response_payments kept WHERE kept.response_id = ${alias}.id AND kept.state IN ('paid','partially_refunded')))`
+/** A place that is held and not taken: an open checkout, or a paid order under review. */
+export const heldResponseSql = (alias: string) => `${alias}.is_test = 0 AND (${openCheckoutSql(`${alias}.id`)} OR ${reviewSql(alias)})`
 /** Not paid in full, or part of it went back. The place is kept, but no new message to the team starts from such an order. */
 export const unsettledResponseSql = (responseId: string) => `EXISTS (SELECT 1 FROM response_payments unsettled WHERE unsettled.response_id = ${responseId} AND unsettled.state != 'paid')`
 /** Answers are read together, and followed up, only while nothing of the payment went back. */

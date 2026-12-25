@@ -6,7 +6,7 @@ import { RefundRepository } from './refund-repository'
 import { openScoreFollowUp } from '../submissions'
 import { holdMinutes, type CheckoutOptions, type PaymentLine, type PaymentState } from '../../shared/payments'
 import { heldResponseSql, openCheckoutSql } from './admission/responses'
-import { alertPaidWithoutPlace, alertUnconfirmedPlaces, closeFullForm, flowById, flowOfResponse, limitedSql, placelessSql, placesGoneSql, placesSql, takenPlacesSql } from './admission/places'
+import { alertPaidWithoutPlace, alertWaitingOrders, closeFullForm, flowById, flowOfResponse, limitedSql, placelessSql, placesGoneSql, placesSql, takenPlacesSql } from './admission/places'
 import { readPeriod } from './period'
 import { comparePeriod } from './comparison'
 import { statusOf } from './refund-reconcile'
@@ -108,7 +108,7 @@ export class PaymentRepository {
   openPlaces(workspaceId: string, order?: string, agent?: Parameters<typeof readOpenPlaces>[3]) { return readOpenPlaces(this.db, workspaceId, order, agent) }
   recordAnswer(payment: PaymentRow, answer: StripeAnswer | null) { return recordAnswer(this.db, payment, answer) }
   offerAgain(...input: [payment: PaymentRow, operatorId: string, refunded: boolean, guard?: D1Sql]) { return offerAgain(this.db, ...input) }
-  alertUnconfirmed(now: string) { return alertUnconfirmedPlaces(this.db, now).run() }
+  alertWaiting(now: string) { return alertWaitingOrders(this.db, now).run() }
 
   /** Checkouts somebody could still pay on, for the responses or the contact an erasure is about to remove. */
   async payable(workspaceId: string, erased: { responseIds: string[] } | { contactId: string }) {

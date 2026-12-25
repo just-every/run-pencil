@@ -62,7 +62,7 @@ export class PaymentService {
       end: (payment, guard) => this.endCheckout(payment, guard), apply: (event, connection, read) => this.apply(event, connection, read) }, input)
   }
   /** Tells every owner about places that Stripe leaves open. The minute timer calls it after asking Stripe. */
-  alertUnconfirmed(now: string) { return this.repository.alertUnconfirmed(now) }
+  alertWaiting(now: string) { return this.repository.alertWaiting(now) }
 
   async refund(workspaceId:string,responseId:string,amount:number) {
     const load=async()=>{
