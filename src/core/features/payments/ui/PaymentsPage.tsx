@@ -16,7 +16,7 @@ async function read<T>(path:string,data?:unknown):Promise<T> {
 }
 
 /** Reached from a response's existing payment record; financial mutations remain owner-only on the server. */
-export function PaymentsPage() {
+export function PaymentsPage({form}:{form?:string}) {
   const [rows,setRows]=useState<Row[]>([]),[open,setOpen]=useState<OpenPlace[]>([]),[state,setState]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false)
   const [selected,setSelected]=useState<Row>(),[amount,setAmount]=useState('10.00'),[confirmed,setConfirmed]=useState(false)
   const load=async()=>{const result=await read<{payments:Row[];openPlaces:OpenPlace[]}>(`/api/app/payments${state?'?state='+encodeURIComponent(state):''}`);setRows(result.payments);setOpen(result.openPlaces);return result.payments}
@@ -39,7 +39,7 @@ export function PaymentsPage() {
       try{setNotice((await read<{message:string}>(`/api/app/payments/${encodeURIComponent(order)}/place`,{offerAgain})).message)}finally{await load()}
     },true)} />
     {notice&&top?<p role="status">{notice}</p>:null}
-    <PaymentPeriod />
+    <PaymentPeriod form={form} />
     <h2>Orders by current state</h2>
     <div className="payments-tools"><label>Status<select aria-label="Status" className="text-input" value={state} onChange={event=>setState(event.target.value)}><option value="">All statuses</option>{Object.entries(paymentStateLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
       <a className="secondary-button focus-ring" href={`/api/app/payments?format=csv${state?'&state='+encodeURIComponent(state):''}`}>Export orders</a><button className="secondary-button focus-ring" disabled={busy} onClick={()=>void act(async()=>{await load()})}>Refresh payments</button></div>

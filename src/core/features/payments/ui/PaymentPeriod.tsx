@@ -19,7 +19,7 @@ async function post(selection: object, continuation?: string): Promise<Page> {
 /** PAY-005 recorded money for a form, or one publication of it, by mode and UTC day or month.
  * Totals and the export appear only after every part was read at one change
  * generation. Any failure discards the partial ledger. */
-export function PaymentPeriod() {
+export function PaymentPeriod({ form }: { form?: string }) {
   const [forms, setForms] = useState<Form[]>([])
   const [flowId, setFlowId] = useState(''), [revisionId, setRevisionId] = useState('')
   const [period, setPeriod] = useState(new Date().toISOString().slice(0, 7)), [mode, setMode] = useState<PeriodMode>('live')
@@ -31,7 +31,9 @@ export function PaymentPeriod() {
       .then((list: Form[]) => {
         const published = list.filter(form => form.currentPublishedRevisionId)
         setForms(published)
-        if (published[0]) { setFlowId(published[0].id) }
+        // The form the owner came from, else the one that changed last.
+        const start = published.find(({ id }) => id === form) ?? published[0]
+        if (start) setFlowId(start.id)
       }).catch(() => setNotice('Forms could not be listed.'))
   }, [])
   // A changed selection never keeps an earlier result or a late reply.
