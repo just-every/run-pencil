@@ -1,51 +1,68 @@
 {
-  "version": "0.7.47",
-  "previousVersion": "0.7.46",
-  "date": "2026-12-25",
+  "version": "0.7.48",
+  "previousVersion": "0.7.47",
+  "date": "2026-12-26",
   "contractChanges": {
-    "ANLY-001": {
+    "PAY-001": {
       "change": "changed",
-      "summary": "Pause and Stop hold Pencil’s own analysis.",
-      "was": "An analysis ran when a flow closed, also while agents were paused or stopped.",
-      "now": "No run starts or lands meanwhile. What waits is shown, and what closed is analysed once afterwards."
+      "summary": "Owners are told every day about each kind of order that waits, and a paid order under review keeps its place.",
+      "was": "One email came for an order that Stripe did not confirm, and none for a paid order that Pencil held back for review.",
+      "now": "Every owner gets an email at once and then once a day for each form and question, until somebody decides. It names the form and the time and carries no answer. It goes only to somebody who is an owner when it is sent."
     },
-    "ANLY-009": {
+    "PAY-005": {
       "change": "changed",
-      "summary": "Pause and Stop hold question rewrites.",
-      "was": "A rewrite was made while agents were paused or stopped.",
-      "now": "None is made, and the operator is told why."
+      "summary": "Recorded money is read for a whole form, and what waits for review is named beside it.",
+      "was": "An operator read one publication at a time, and the money of held orders was missing without a word.",
+      "now": "An operator reads all publications of a form together or one of them. The movements of orders that wait for review stand apart."
     },
-    "ANLY-016": {
+    "RESP-016": {
       "change": "changed",
-      "summary": "Time on hold does not count towards the ten minutes of a retry.",
-      "was": "The ten minutes ran on.",
-      "now": "They begin again after the hold. The number of attempts stays."
+      "summary": "A paid order caught by the hidden field causes an email to the owners.",
+      "was": "An excluded response caused no notification at all.",
+      "now": "It still causes none, except that PAY-001 governs an order that was paid."
+    },
+    "RESP-017": {
+      "change": "changed",
+      "summary": "A paid order that was sent too fast causes an email to the owners.",
+      "was": "An excluded response caused no notification at all.",
+      "now": "It still causes none, except that PAY-001 governs an order that was paid."
     }
   },
   "proseChanges": [
     {
-      "document": "docs/guide/analysis.md",
-      "section": "When agents are paused or stopped",
-      "date": "2026-12-25",
-      "change": "added",
-      "summary": "What Pause and Stop hold, what waits, and what starts it again.",
-      "ownerAction": "Open Analysis once after the update. If it says that AI is on hold, follow what it names.",
-      "now": "Pause and Stop hold analysis, question rewrites and generated drafts."
+      "document": "docs/guide/results.md",
+      "section": "Review suspicious submissions",
+      "date": "2026-12-26",
+      "change": "changed",
+      "summary": "Who is told about a paid order that waits, and until when.",
+      "ownerAction": "Look through Quarantined responses on every form that takes payments.",
+      "was": "Pencil sent no email about a held response.",
+      "now": "Every owner gets an email about a paid one at once and then once a day for each form, until it is released, deleted or refunded in full."
+    },
+    {
+      "document": "docs/guide/build-a-form.md",
+      "section": "Take a payment",
+      "date": "2026-12-26",
+      "change": "changed",
+      "summary": "The money of a whole form, and how often an unconfirmed payment is mailed about.",
+      "ownerAction": "None.",
+      "was": "A period covered one publication. One email came for each unconfirmed order.",
+      "now": "A period covers every version of the form and names the money that waits for review. The email comes every day until somebody decides."
     },
     {
       "document": "docs/guide/agents.md",
-      "section": "Let your own agent in",
-      "date": "2026-12-25",
+      "section": "Carry sign-ups to your other tools",
+      "date": "2026-12-26",
       "change": "changed",
-      "summary": "Pause also holds Pencil’s own AI.",
+      "summary": "What an agent reads about a paid order that waits, and what warns it about an unreachable question.",
       "ownerAction": "None.",
-      "was": "It held back every agent.",
-      "now": "It holds back every agent and Pencil’s own AI."
+      "was": "It read only how many paid orders were held.",
+      "now": "It reads when each came in, how much was paid and why it waits, but not who it is. Every answer with times names the zone, and add_step warns about a question behind the payment step."
     }
   ],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "publicReleaseNotes": "When you pause agents on `/agents`, or pause or stop Pencil in your Business, Pencil’s own AI now stops too. Until now it did not: with agents paused, Pencil still analysed a flow when it closed, repeated an analysis that was waiting, and wrote rewrites and drafts when somebody pressed the button. Answers of your respondents went to your AI provider, and you paid for the calls.\n\nWho had this: every Pencil with an AI provider connected, from v0.7.1, the first version with Pause on `/agents`, up to v0.7.46.\n\nWhile agents are paused or stopped, nothing is sent to the provider. If it was already working on something, that result is dropped, and its usage stays in your cost table. The Analysis page, a waiting analysis and `/agents` say why AI stands still and what starts it again. Whoever presses a button for AI help reads the reason in one sentence.\n\nNothing is lost. An analysis that waits keeps its place and its attempts. Flows that close meanwhile are listed and analysed once after Resume, also after weeks, if your settings still ask for it. An analysis whose answer was dropped is asked for once more, which is a second paid call.\n\nA Stop that also disconnects your Business cannot be resumed from there. The owner then opens Analysis in Pencil and chooses Use AI again.\n\nWhat needs no model goes on: collecting answers, results, reminders, emails, webhooks and exports. Test saved provider also works during a hold.\n\nLimits: a call that the provider received before the Stop cannot be taken back, and its data was sent. If a call ended without an answer, Pencil repeats it after Resume, within the same four attempts as before. All of this is tested with a stand-in for the model, not with a real provider.\n\nUpdate: switch the Worker and client together on the same stores. There is no migration. Then open Analysis once. If agents are paused, or your Business was stopped or disconnected at some time in the past, AI is on hold from the update on, and the page says what to do.",
-  "agentUpdateInstructions": "Back up, then switch the Worker and client together on the same stores and keep the minute timer running. There is no migration, no new tool and no new grant. The update sends no mail and changes no form, answer or analysis. Afterwards have the owner open Analysis once: if agents are paused, or the Business was stopped or disconnected at some time in the past, Pencil’s own AI is on hold from the update on, and the page names what starts it again. Only the owner resumes agents or chooses Use AI again; no tool does it. Flows that close during a hold are analysed once after it. For undo, know that v0.7.46 calls the AI provider again while agents are paused or stopped: have the owner turn off analysis at closing or remove the provider connection first, then restore the v0.7.46 Worker and client on the same stores. OPERATIONS.md has the steps."
+  "publicReleaseNotes": "If you sell a few places through a form, Pencil now tells you in time about every paid order that waits for you. Sometimes it holds an order back as suspicious although the person has paid. That buyer saw the ordinary last page, got no confirmation, and nobody told you.\n\nYou get an email at once, and then once a day for each form until you release the order, delete it or refund it in full. The same now goes for an order whose payment Stripe does not confirm: until now one email came, and if you missed it, none followed. These emails go to every owner. They name the form and the time, and carry no answer and no address of the buyer. The place stays held meanwhile. The results page says at the top how many responses wait and leads to them, and each shows whether the person has paid.\n\nPayments shows the money of a whole form. Choose the form and a UTC day or month, and read what came in and went back over all its versions together, instead of one version at a time. Live and test money are never added up. If a paid order still waits for your review, the page says how much is therefore missing from the total. Payments opens from the first page and from Settings.\n\nWhoever approves a refund reads it in dollars and cents. Until now the page said “25 (USD, unit unknown)”. Company limits count whole dollars, and where that makes a difference the page says so.\n\nThe first page says how many places are taken and held over all versions of a form, and whether a form closed by itself. A form that you publish with a closing time in the past closes at once, not a minute later.\n\nAgents: `sign_ups` lists the paid orders that wait, with time, amount and reason, but not who it is. `outside.list` tells about such a payment at once. `payment_period` has `underReview`. Answers with times name the zone in `timeZone`. `add_step` warns when a question stands behind the payment step, where nobody who pays would see it. There is no new tool and no new grant.\n\nLimits: an order that you refund in part still waits for your decision. If Stripe’s records about an order stay contradictory, the daily email goes on until you offer the place again or delete the order. All of this is tested with a stand-in for Stripe and for the mail service, not with real payments or mail.\n\nUpdate: switch the Worker and client together on the same stores. There is no migration. The first email also comes for paid orders that already waited, within a minute or two. Two kinds of request that wait for a yes during the update have to be asked for again: a refund with cents in its amount, and a publication that keeps its closing time. Pencil refuses the old request when somebody approves it, and moves no money.",
+  "agentUpdateInstructions": "Have the owner decide the requests that wait at /agents first, if possible. Back up, then switch the Worker and client together on the same stores and keep the minute timer running. There is no migration, no new tool and no new grant. The update changes no form, answer, order, payment or refund. It does send mail: within a minute or two every owner is mailed about a paid order under review, also when it already waited before the update, and then once a day for each form until it is released, deleted or refunded in full. A refund request with cents, a decision about the place of an order with cents, and a publication that keeps its closing time that wait during the update are refused with approval_evidence_changed when somebody approves them, and no money moves: read the order or the draft again and send a new request with a new idempotency key. Start a payment_period read that was in progress again without its continuation. Afterwards read sign_ups of every payment form: heldPaid above zero means that somebody has paid and heard nothing, so tell the owner. Only a person can release them in Results. In payment_period, underReview is money of such orders and is in no total. Say every time in the zone that timeZone names. For undo, decide every waiting request and look through the held orders, then restore the v0.7.47 Worker and client on the same stores. v0.7.47 sends no email about a paid order under review. OPERATIONS.md has the steps."
 }

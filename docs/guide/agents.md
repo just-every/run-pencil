@@ -111,6 +111,10 @@ await call("pencil.flows.close", {
 
 If company policy holds a call, the named person decides at `/agents`. Then repeat the identical call with the same key to get its answer. For a question with choices, `add_step` does not return their IDs. Call `pencil.flows.read` and use the `id` from `choices` as the answer, in `preview` and in the trial. The trial answer is marked as a test and emails nobody. Results count it in `answered` and show it apart in `testAnswered`. An answer sent through the public page counts as a real one.
 
+If `add_step` answers with a `warning`, your question stands after a payment step. Payment leads straight to the last page, so whoever pays never sees it. Move it before the payment step with `pencil.flows.reorder_steps`, lead to it with `nextStepId`, and look at the preview again.
+
+Every time in an answer is in UTC and ends in `Z`. `timeZone` beside it names the zone in which the owner sees times in Pencil. Say each time in that zone, with its name.
+
 ### Who is emailed about new answers
 
 Every person has their own setting on each form: `immediately` (one email per answer), `daily` (one digest) or `off`. No email contains answers. Marked tests and imported answers send none.

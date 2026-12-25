@@ -1,5 +1,25 @@
 # Release notes
 
+## 0.7.48 — 2026-12-26
+
+If you sell a few places through a form, Pencil now tells you in time about every paid order that waits for you. Sometimes it holds an order back as suspicious although the person has paid. That buyer saw the ordinary last page, got no confirmation, and nobody told you.
+
+**You get an email at once**, and then once a day for each form until you release the order, delete it or refund it in full. The same now goes for an order whose payment Stripe does not confirm: until now one email came, and if you missed it, none followed. These emails go to every owner. They name the form and the time, and carry no answer and no address of the buyer. The place stays held meanwhile. The results page says at the top how many responses wait and leads to them, and each shows whether the person has paid.
+
+**Payments shows the money of a whole form.** Choose the form and a UTC day or month, and read what came in and went back over all its versions together, instead of one version at a time. Live and test money are never added up. If a paid order still waits for your review, the page says how much is therefore missing from the total. **Payments** opens from the first page and from Settings.
+
+**Whoever approves a refund reads it in dollars and cents.** Until now the page said “25 (USD, unit unknown)”. Company limits count whole dollars, and where that makes a difference the page says so.
+
+The first page says how many places are taken and held over all versions of a form, and whether a form closed by itself. A form that you publish with a closing time in the past closes at once, not a minute later.
+
+Agents: `sign_ups` lists the paid orders that wait, with time, amount and reason, but not who it is. `outside.list` tells about such a payment at once. `payment_period` has `underReview`. Answers with times name the zone in `timeZone`. `add_step` warns when a question stands behind the payment step, where nobody who pays would see it. There is no new tool and no new grant.
+
+Limits: an order that you refund in part still waits for your decision. If you use Stripe’s records to settle an order and they stay contradictory, the daily email goes on until you offer the place again or delete the order. All of this is tested with a stand-in for Stripe and for the mail service, not with real payments or mail.
+
+Update: switch the Worker and client together on the same stores. There is no migration. **The first email also comes for paid orders that already waited**, within a minute or two. **Two kinds of request that wait for a yes during the update have to be asked for again**: a refund with cents in its amount, and a publication that keeps its closing time. Pencil refuses the old request when somebody approves it, and moves no money.
+
+Undo: restore the v0.7.47 Worker and client on the same stores. Every form, closing time, answer, order and refund stays. v0.7.47 sends no email about paid orders under review, so look at the results pages yourself. See [the steps](OPERATIONS.md#undo-to-v0747).
+
 ## 0.7.47 — 2026-12-25
 
 When you pause agents on `/agents`, or pause or stop Pencil in your Business, Pencil’s own AI now stops too. Until now it did not: with agents paused, Pencil still analysed a flow when it closed, repeated an analysis that was waiting, and wrote rewrites and drafts when somebody pressed the button. Answers of your respondents went to your AI provider, and you paid for the calls.
