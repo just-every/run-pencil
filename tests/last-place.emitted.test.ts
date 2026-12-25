@@ -270,6 +270,26 @@ contract(['PAY-001', 'RESP-016', 'RESP-018'], 'a paid order that waits for revie
     await day()
     await day()
     expect(mail).toHaveLength(3)
+    // Refunded without a release is a decision too: its alert asks for nothing, and the next order is named at once.
+    const third = await held()
+    await shop.minute()
+    const fourth = await held()
+    await shop.minute()
+    expect(mail).toHaveLength(4)
+    await api(`/api/app/payments/${third}/refund`, { amount: 1900, confirm: true })
+    await shop.minute()
+    expect(mail).toHaveLength(5)
+    const waiting = async () => (await api('/api/app/answer-alerts')).items.filter((item: { waits: boolean }) => item.waits).length
+    expect(await waiting()).toBe(1)
+    // An email that is still to go out does not reach somebody who is no longer an owner.
+    const db = await shop.runtime.getD1Database('DB')
+    await db.batch([
+      db.prepare("INSERT INTO oa_operators VALUES('next_owner','next@company.example','Next owner','owner','active',1,?)").bind(Date.now()),
+      db.prepare("UPDATE oa_operators SET role='member' WHERE id!='next_owner'"),
+      db.prepare("UPDATE answer_alert_deliveries SET status='pending' WHERE response_id=?").bind(fourth),
+    ])
+    await shop.minute()
+    expect(mail).toHaveLength(5)
   } finally { await shop.close() }
 }, 60_000)
 
@@ -296,6 +316,12 @@ contract(['PAY-001', 'PAY-005', 'RESP-009'], 'a last place stays held for days w
     const unrecorded = { to: shop.email, subject: expect.stringContaining('paid, but not recorded on Workshop') }
     expect(mail.map(({ to, subject }) => ({ to, subject }))).toEqual([unrecorded, unrecorded, unrecorded, unrecorded])
     expect(await open()).toMatchObject([{ order: first.id, question: 'unconfirmed', place: 'held', stripe: 'paid', amountCents: 1900 }])
+    // Every answer with times names the zone in which the owner sees them.
+    const flowId = path.split('/').at(-1), { timeZone } = await api('/api/app/workspace')
+    for (const [tool, args, scope] of [[places, {}, 'pencil.places.read'], ['pencil.flows.buyer_orders', { email: 'nobody@buyer.example' }, 'pencil.orders.find'],
+      ['pencil.flows.list', {}, 'pencil.flows.read'], ['pencil.flows.read', { flowId }, 'pencil.flows.read'], ['pencil.flows.history', { flowId }, 'pencil.flows.read']] as const) {
+      expect((await agent(tool, args, scope)).result.structuredContent, tool).toMatchObject({ timeZone })
+    }
     // An earlier payment grant neither lists nor decides.
     expect((await agent(places, {}, 'pencil.payments.read pencil.orders.find pencil.refunds.write')).status).toBe(403)
     // Only the whole record of this very payment counts. Whatever is open, unread or different leaves order and place as they are.
@@ -353,6 +379,21 @@ contract(['PAY-001', 'PAY-005', 'RESP-009'], 'a last place stays held for days w
       .result.structuredContent).toMatchObject({ status: 'succeeded' })
     expect([await open(), await shop.places(), stripe.refunds.length]).toEqual([[], { counted: 2, held: 0 }, 1])
     expect((await api(path + '/draft')).flow.status).toBe('closed')
+    // What Stripe reports about a fourth order does not match it, so its payment can never be recorded. All of the money
+    // went back and the owner offered the place again: decided, so no more email.
+    await shop.publish({ targetCompletedResponses: 3 })
+    const fourth = await shop.order(), { form } = stripe.pages.get(fourth.page)!
+    expect(stripe.pay(fourth.page)).toBe(true)
+    form.set('line_items[0][quantity]', '2')
+    expect(await shop.event(fourth.page)).toBe('amount-mismatch')
+    form.set('line_items[0][quantity]', '1')
+    const before = mail.length
+    await days(2)
+    expect(mail.slice(before).map(({ subject }) => subject)).toEqual([silent, silent])
+    stripe.refunds.push({ intent: 'pi_' + fourth.page, amount: 1900 })
+    expect((await decide('offer_again', { reason: 'Refunded in Stripe.' })).result.structuredContent).toMatchObject({ outcome: 'offered' })
+    await days(2)
+    expect(mail).toHaveLength(before + 2)
   } finally { await shop.close() }
 }, 60_000)
 

@@ -82,7 +82,7 @@ export type OrderAlert = keyof typeof orderAlerts
 /** An alert that comes back every day carries its day behind a colon, so each one is a delivery of its own. */
 export const alertRuleSql = (id: string) => `substr(${id},1,instr(${id}||':',':')-1)`
 export const orderAlertOf = (ruleId: string) => { const rule = ruleId.split(':')[0]; return Object.hasOwn(orderAlerts, rule) ? rule as OrderAlert : undefined }
-const ownsSql = (operator: string) => `EXISTS (SELECT 1 FROM operator_auth_links l JOIN oa_operators a ON a.id=l.auth_id WHERE l.operator_id=${operator} AND a.role='owner' AND a.status='active')`
+export const ownsSql = (operator: string) => `EXISTS (SELECT 1 FROM operator_auth_links l JOIN oa_operators a ON a.id=l.auth_id WHERE l.operator_id=${operator} AND a.role='owner' AND a.status='active')`
 /** Runs in the batch that took the money or released the order, so the alert exists as soon as the fact does. Nothing is refunded here. */
 export function alertPaidWithoutPlace(db: D1Database, responseId: string, now: string, when: string, ...params: string[]) {
   return db.prepare(`INSERT OR IGNORE INTO answer_alert_deliveries(id,response_id,rule_id,rule_name,operator_id,status,idempotency_key,available_at,created_at,updated_at)
@@ -95,18 +95,19 @@ export function alertPaidWithoutPlace(db: D1Database, responseId: string, now: s
 
 /** One email a day for each form and question while an order waits, about the one that has waited longest. An order that
  * already waited when 0095 was applied is named a day later at the earliest, so that updating sends nothing. Once a paid
- * order was released or deleted, the next one under review is named at once: its buyer has heard nothing yet. */
+ * order was released, refunded or deleted, the next one under review is named at once: its buyer has heard nothing yet.
+ * A place that the owner offered again is named only if Stripe called it paid after that. */
 export function alertWaitingOrders(db: D1Database, now: string) {
   return db.prepare(`INSERT OR IGNORE INTO answer_alert_deliveries(id,response_id,rule_id,rule_name,operator_id,status,idempotency_key,available_at,created_at,updated_at)
     SELECT lower(hex(randomblob(16))),late.id,late.rule||':'||substr(?,1,10),CASE late.rule WHEN 'review' THEN '${orderAlerts.review}' WHEN 'unrecorded' THEN '${orderAlerts.unrecorded}' ELSE '${orderAlerts.unconfirmed}' END,o.id,'pending','places:'||lower(hex(randomblob(16))),?,?,?
-    FROM (SELECT *,row_number() OVER (PARTITION BY flow_id,rule ORDER BY started_at,id) AS turn FROM (SELECT r.id,r.flow_id,r.workspace_id,asked.rule,asked.started_at FROM (SELECT page.response_id,page.started_at,page.offered_at,page.alert_after,CASE WHEN page.answer='paid' THEN 'unrecorded' ELSE 'unconfirmed' END AS rule
+    FROM (SELECT *,row_number() OVER (PARTITION BY flow_id,rule ORDER BY started_at,id) AS turn FROM (SELECT r.id,r.flow_id,r.workspace_id,asked.rule,asked.started_at FROM (SELECT page.response_id,page.started_at,page.offered_at,page.asked_at,page.alert_after,CASE WHEN page.answer='paid' THEN 'unrecorded' ELSE 'unconfirmed' END AS rule
         FROM response_payments p JOIN checkout_attempts page ON page.response_id=p.response_id AND page.attempt=p.attempt
         WHERE p.state IN ('pending','failed','processing') AND page.ended_at IS NULL) asked JOIN responses r ON r.id=asked.response_id
-      WHERE r.is_test=0 AND r.notification_eligible=1 AND (asked.offered_at IS NULL OR asked.rule='unrecorded') AND (asked.alert_after IS NULL OR asked.alert_after<=${sqlInstant("'+0 days'")}) AND ${unconfirmedSql('r.id')} AND ${limitedSql('r')}
+      WHERE r.is_test=0 AND r.notification_eligible=1 AND (asked.offered_at IS NULL OR asked.rule='unrecorded' AND asked.asked_at>asked.offered_at) AND (asked.alert_after IS NULL OR asked.alert_after<=${sqlInstant("'+0 days'")}) AND ${unconfirmedSql('r.id')} AND ${limitedSql('r')}
       UNION ALL SELECT r.id,r.flow_id,r.workspace_id,'review',r.completed_at FROM responses r WHERE r.is_test=0 AND r.notification_eligible=1 AND ${reviewSql('r')})) late
     JOIN operators o ON o.workspace_id=late.workspace_id AND ${ownsSql('o.id')}
     WHERE late.turn=1 AND NOT EXISTS (SELECT 1 FROM answer_alert_deliveries told JOIN responses other ON other.id=told.response_id
-      WHERE other.flow_id=late.flow_id AND ${alertRuleSql('told.rule_id')}=late.rule AND told.operator_id=o.id AND told.created_at>${sqlInstant("'-1 day'")} AND (late.rule!='review' OR other.state='quarantined'))`).bind(now, now, now, now)
+      WHERE other.flow_id=late.flow_id AND ${alertRuleSql('told.rule_id')}=late.rule AND told.operator_id=o.id AND told.created_at>${sqlInstant("'-1 day'")} AND (late.rule!='review' OR ${reviewSql('other')}))`).bind(now, now, now, now)
 }
 
 /** The flow that a response belongs to. */

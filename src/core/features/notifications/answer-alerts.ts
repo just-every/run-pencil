@@ -5,7 +5,7 @@ import { formSettings, hiddenAnswers, type ResponseContext } from '../../shared/
 import { variableAnswers } from '../../shared/calculationContext'
 import { type AnswerAlertRule } from '../../shared/answerAlerts'
 import { NotFoundError, ValidationError } from '../../shared/errors'
-import { alertRuleSql, orderAlertOf, reviewSql, unconfirmedSql, unsettledResponseSql } from '../payments/admission'
+import { alertRuleSql, orderAlertOf, ownsSql, reviewSql, unconfirmedSql, unsettledResponseSql } from '../payments/admission'
 import { retryInstant } from '../distribution'
 import { readNotificationBrand } from './brand'
 import { composeResponseNotification, notificationSenderError } from './compose'
@@ -13,10 +13,10 @@ import { orderNotices } from './order-notices'
 import { safeNotificationReceipt } from './failure'
 
 const responseEligible = `r.state='released' AND r.notification_eligible=1 AND r.source IN ('direct','embed','invitation') AND NOT ${unsettledResponseSql('r.id')}`
-/** An alert about a checkout that Stripe leaves open, or about a paid order under review, goes out only while that lasts.
- * Every other one needs a settled order. */
-const alertEligible = `CASE WHEN ${alertRuleSql('d.rule_id')} IN ('unconfirmed','unrecorded') THEN r.notification_eligible=1 AND ${unconfirmedSql('r.id')}
-  WHEN ${alertRuleSql('d.rule_id')}='review' THEN r.notification_eligible=1 AND ${reviewSql('r')} ELSE (${responseEligible}) END`
+/** An alert about a checkout that Stripe leaves open, or about a paid order under review, goes out only while that lasts,
+ * and only to somebody who still is an owner. Every other one needs a settled order. */
+const alertEligible = `CASE WHEN ${alertRuleSql('d.rule_id')} IN ('unconfirmed','unrecorded') THEN r.notification_eligible=1 AND ${unconfirmedSql('r.id')} AND ${ownsSql('d.operator_id')}
+  WHEN ${alertRuleSql('d.rule_id')}='review' THEN r.notification_eligible=1 AND ${reviewSql('r')} AND ${ownsSql('d.operator_id')} ELSE (${responseEligible}) END`
 const recipientEligible = `o.workspace_id=r.workspace_id AND NOT EXISTS(SELECT 1 FROM operator_auth_links l JOIN oa_operators a ON a.id=l.auth_id WHERE l.operator_id=o.id AND a.status='inactive')`
 type Candidate = {id:string;workspaceId:string;settingsJson:string;contextJson:string;updatedAt:string;paymentState:string|null}
 type Due = {id:string;key:string;responseId:string;workspaceId:string;flowId:string;flowTitle:string;ruleId:string;ruleName:string;email:string;timeZone:string;submittedAt:string;attempts:number;firstAttempt:string|null}
@@ -58,7 +58,7 @@ export async function materializeAnswerAlerts(db:D1Database,now:string) {
 export class AnswerAlerts {
   constructor(private db:D1Database,private sender:MailSender,private origin:string,private from:string,private configurationFailure:string|null=null,private mailProvider:MailConfiguration['kind']='sendgrid'){}
   async read(workspaceId:string,operatorId:string,flowId?:string) {
-    return {items:(await this.db.prepare(`SELECT d.id,d.rule_id AS ruleId,d.rule_name AS ruleName,d.read_at AS readAt,d.created_at AS createdAt,d.status,d.reason,d.attempts,r.state='quarantined' AS waits,r.flow_id AS flowId,v.title AS flowTitle
+    return {items:(await this.db.prepare(`SELECT d.id,d.rule_id AS ruleId,d.rule_name AS ruleName,d.read_at AS readAt,d.created_at AS createdAt,d.status,d.reason,d.attempts,${reviewSql('r')} AS waits,r.flow_id AS flowId,v.title AS flowTitle
       FROM answer_alert_deliveries d JOIN responses r ON r.id=d.response_id JOIN flow_revisions v ON v.id=r.revision_id
       WHERE r.workspace_id=? AND d.operator_id=? AND (? IS NULL OR r.flow_id=?) ORDER BY d.created_at DESC,d.id DESC LIMIT 100`).bind(workspaceId,operatorId,flowId??null,flowId??null).all<{ruleId:string;waits:number}>()).results.map(row=>({...row,waits:orderAlertOf(row.ruleId)==='review'&&!!row.waits,settled:orderAlertOf(row.ruleId)==='review'&&!row.waits}))}
   }
