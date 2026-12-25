@@ -43,7 +43,8 @@ export function FlowCard({ flow, timeZone, refreshing = false, onSavingChange }:
     responses(flow.completedResponses, flow.unpaidResponses),
     responses(earlier, flow.totalUnpaidResponses - flow.unpaidResponses, 'earlier '),
     flow.heldResponses ? `${flow.heldResponses} ${flow.heldResponses === 1 ? 'waits' : 'wait'} for your review` : undefined,
-    activity,
+    flow.closedItselfAt ? `Closed by itself ${shortDateTime(new Date(flow.closedItselfAt), timeZone)}` : undefined,
+    flow.closedItselfAt && !flow.changedSinceClosing ? undefined : activity,
     audience.launchedParticipants === 0 ? undefined : audience.eligibleParticipants === 0 ? '0 / 0 eligible participants' : `${audience.completedParticipants ?? 0} / ${audience.eligibleParticipants} eligible participants completed`,
   ].filter(Boolean)
   return <article className="panel flow-card" data-status={flow.status}>

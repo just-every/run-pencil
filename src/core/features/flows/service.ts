@@ -152,6 +152,9 @@ export class FlowService {
         totalUnpaidResponses: result?.totalUnpaidResponses ?? 0,
         heldResponses: result?.heldResponses ?? 0,
         closedAtLimit: flow.status === 'closed' && publishedRevision?.admissionCloseReason === 'target',
+        closedItselfAt: flow.status === 'closed' && (publishedRevision?.admissionCloseReason === 'target' || publishedRevision?.admissionCloseReason === 'deadline') ? publishedRevision.admissionClosedAt : null,
+        // Closing writes both rows at one instant. Whatever a person changes later moves only the form's.
+        changedSinceClosing: flow.status === 'closed' && !!publishedRevision && flow.lastActivityAt > publishedRevision.updatedAt,
         starts: result?.starts ?? 0,
         audience: publishedRevision ? await this.responseRepository.audience(publishedRevision.id) : { launchedParticipants: 0, eligibleParticipants: 0, completedParticipants: 0 },
       }

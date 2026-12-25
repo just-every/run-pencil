@@ -79,6 +79,9 @@ export type DashboardFlow = {
   heldResponses: number
   /** Closed by its completion target, not by a person or a deadline. */
   closedAtLimit: boolean
+  /** When the form closed at its deadline or its last place. */
+  closedItselfAt: string | null
+  changedSinceClosing: boolean
   starts: number
   analysis: { id:string; state:import('../features/analysis/model').RunState; revisionId:string; revisionNumber:number; evidenceCutoff:string; redacted:number; stale:number } | null
   audience: { launchedParticipants: number; eligibleParticipants: number; completedParticipants?: number }

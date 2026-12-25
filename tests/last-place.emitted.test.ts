@@ -499,7 +499,12 @@ contract(['PAY-001', 'PAY-005', 'RESP-009'], 'somebody who got part of the money
     await payOrder(door.request, shop, aria)
     // The list of forms says why it is closed.
     const listed = async () => (await api('/api/app/dashboard')).find((form: { id: string }) => form.id === shop.flowId)
-    expect(await listed()).toMatchObject({ status: 'closed', closedAtLimit: true })
+    const closed = await listed()
+    expect(closed).toMatchObject({ status: 'closed', closedAtLimit: true, closedItselfAt: closed.lastActivityAt, changedSinceClosing: false })
+    // A later change to the draft does not hide when and how it closed.
+    const { flow: { draftVersion }, steps: [question] } = await api(shop.path + '/draft')
+    await api(shop.path + '/draft', { stepId: question.id, prompt: question.prompt, required: question.required, nextStepId: question.nextStepId, helperText: 'For your receipt.', expectedVersion: draftVersion }, 'PUT')
+    expect(await listed()).toMatchObject({ closedItselfAt: closed.closedItselfAt, changedSinceClosing: true })
     // A privacy request asks Stripe to end an open checkout, and is done even when Stripe refuses.
     const ending = `/v1/checkout/sessions/cs_test_${mia.order}_1/expire`, before = asked.filter(path => path === ending).length
     expect(await api('/api/app/privacy/erase', { identifier: 'mia@buyer.example', confirm: true })).toMatchObject({ completed: true, counts: { responses: 1 } })
@@ -508,7 +513,7 @@ contract(['PAY-001', 'PAY-005', 'RESP-009'], 'somebody who got part of the money
     expect((await door.personRequest(shop.path + '/reopen', { method: 'POST', body: '{}' })).status).toBe(400)
     await api('/api/app/payments/' + first.order + '/refund', { amount: 4800, confirm: true })
     await api(shop.path + '/reopen', {})
-    expect(await listed()).toMatchObject({ status: 'open', closedAtLimit: false })
+    expect(await listed()).toMatchObject({ status: 'open', closedAtLimit: false, closedItselfAt: null })
     // Noah had the form open when it was published again. His place is the last one of the form, whichever publication he saw.
     const noah = placeOrders(api, door.request, shop, [{ email: 'noah@buyer.example', seats: 1 }])
     await new Promise(resolve => setTimeout(resolve, 1000))
