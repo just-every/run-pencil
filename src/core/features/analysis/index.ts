@@ -1,4 +1,4 @@
-export { AnalysisService, providerStatus } from './service'
+export { AnalysisService } from './service'
 export { registerAnalysisRoutes } from './routes'
 export { analysisErasureStatements } from './erasure'
 export { AnalysisRepository, disclosureThreshold } from './repository'

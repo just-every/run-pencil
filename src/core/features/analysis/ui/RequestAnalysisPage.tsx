@@ -22,7 +22,7 @@ export function RequestAnalysisPage({ search }: { search: RequestSearch }) {
   const revision = options?.revisions.find(item => item.id === revisionId)
   // Long text is chosen by default; a short text answer is often a name, so it leaves only when you tick it.
   useEffect(() => { setSelected(revision ? revision.questions.filter(question => question.questionType === 'long_text').map(question => question.id) : []) }, [revision?.id])
-  const ready = options?.provider.state === 'on' && revision && revision.completed > 0 && selected.length > 0
+  const ready = options?.provider.state === 'on' && !options.provider.hold && revision && revision.completed > 0 && selected.length > 0
   const submit = () => {
     if (!flowId || !revisionId) return
     setBusy(true); setError(undefined)

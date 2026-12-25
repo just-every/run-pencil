@@ -1,10 +1,14 @@
 import type { RunDetail, RunSummary, ThemeView } from '../repository'
 import type { Policies } from '../model'
+import type { HoldReason } from '../../../platform/ai/hold-words'
 import { shortDateTime } from '../../../shared/ui/shortDate'
 import { ApiError } from '../../../app/api'
 
 export type { RunDetail, RunSummary, ThemeView, Policies }
-export type ProviderStatus = { state: 'on'; origin: string; model: string; transport: 'direct' | 'models' | 'dev' | 'demo'; costReported: boolean } | { state: 'off' | 'misconfigured'; setup: string }
+export type ProviderStatus = { state: 'on'; origin: string; model: string; transport: 'direct' | 'models' | 'dev' | 'demo'; costReported: boolean; hold?: HoldReason[] } | { state: 'off' | 'misconfigured'; setup: string }
+/** A closed revision that is analysed once the hold ends. */
+export type WaitingRevision = { revisionId: string; revisionNumber: number; flowTitle: string }
+export type HeldRun = RunDetail & { hold?: HoldReason[] }
 export type UsageRow = { day: string; feature: string; calls: number; inputTokens: number | null; outputTokens: number | null; unknownInputCalls: number; unknownOutputCalls: number; costMicrousd: number | null; unreportedCalls: number }
 export type AnalysisOptions = { flow: { id: string; title: string }; revisions: Array<{ id: string; number: number; isCurrent: boolean; completed: number; questions: Array<{ id: string; prompt: string; questionType: string }> }>; provider: ProviderStatus; policies: Policies }
 export type ThemeResponses = { timeZone: string; flowId: string; theme: { id: string; rank: number; title: string }; responses: Array<{ id: string; completedAt: string; source: string; answers: Array<{ questionId: string; prompt: string; text: string }> }> }
@@ -17,12 +21,13 @@ async function request<T>(path: string, body?: unknown, method = body === undefi
 }
 
 export const analysisApi = {
-  overview: () => request<{ timeZone: string; provider: ProviderStatus; policies: Policies; runs: RunSummary[]; usage: UsageRow[] }>('/api/app/analysis'),
+  overview: () => request<{ timeZone: string; provider: ProviderStatus; waiting: WaitingRevision[]; policies: Policies; runs: RunSummary[]; usage: UsageRow[] }>('/api/app/analysis'),
   options: (flowId: string) => request<AnalysisOptions>(`/api/app/analysis/options?flowId=${encodeURIComponent(flowId)}`),
-  request: (input: { flowId: string; revisionId: string; questionIds: string[] }) => request<RunDetail>('/api/app/analysis', input),
+  request: (input: { flowId: string; revisionId: string; questionIds: string[] }) => request<HeldRun>('/api/app/analysis', input),
   decide: (id:string,findingId:string,decision:'accepted'|'dismissed') => request<RunDetail>(`/api/app/analysis/${encodeURIComponent(id)}/findings/${encodeURIComponent(findingId)}/decision`,{decision}),
-  get: (id: string) => request<RunDetail>(`/api/app/analysis/${encodeURIComponent(id)}`),
-  retry: (id: string) => request<RunDetail>(`/api/app/analysis/${encodeURIComponent(id)}/retry`, undefined, 'POST'),
+  endHold: () => request<ProviderStatus>('/api/app/analysis/hold/end', {}),
+  get: (id: string) => request<HeldRun>(`/api/app/analysis/${encodeURIComponent(id)}`),
+  retry: (id: string) => request<HeldRun>(`/api/app/analysis/${encodeURIComponent(id)}/retry`, undefined, 'POST'),
   themeResponses: (id: string, themeId: string) => request<ThemeResponses>(`/api/app/analysis/${encodeURIComponent(id)}/themes/${encodeURIComponent(themeId)}/responses`),
   setPolicies: (policies: Policies) => request<Policies>('/api/app/analysis/policies', policies, 'PUT'),
 }

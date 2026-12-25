@@ -6,7 +6,7 @@ import { emptyMutationBody, resourceId, validateInput } from '../../shared/valid
 import type { WorkerEnvironment } from '../../app/environment'
 import type { RequestServices } from '../../app/request-context'
 import { policiesSchema, requestRunSchema } from './model'
-import { providerStatus } from './service'
+import { requireConnectionOwner } from '../../app/connection-owner'
 import { registerAnalysisConnectionRoutes } from './connection-routes'
 
 const runParam = validateInput('param', z.object({ runId: resourceId }))
@@ -29,14 +29,20 @@ export function registerAnalysisRoutes(app: Hono<WorkerEnvironment>, services: R
   app.put('/api/app/analysis-attention/:id/read',validateInput('param',z.object({id:resourceId})),emptyMutationBody,async c=>{const s=c.get('operatorSession');await services(c).attention.acknowledge(s.workspaceId,s.operatorId,c.req.param('id'));return c.json(await services(c).attention.read(s.workspaceId,s.operatorId))})
   app.get('/api/app/analysis', async c => {
     const { workspaceId } = c.get('operatorSession'), analysis = services(c).analysis
-    return c.json({ timeZone: await analysis.records.timeZone(workspaceId), provider: providerStatus(analysis.provider), policies: await analysis.records.policies(workspaceId), runs: await analysis.records.list(workspaceId), usage: await analysis.records.usage(workspaceId) })
+    return c.json({ timeZone: await analysis.records.timeZone(workspaceId), provider: await analysis.status(), waiting: await analysis.waiting(workspaceId), policies: await analysis.records.policies(workspaceId), runs: await analysis.records.list(workspaceId), usage: await analysis.records.usage(workspaceId) })
   })
   app.get('/api/app/analysis/options', validateInput('query', z.object({ flowId: resourceId })), async c => c.json(await services(c).analysis.options(c.get('operatorSession').workspaceId, c.req.valid('query').flowId)))
   // The run is requested and started in this request; the answer is its final state (queued again only for a transport retry).
   app.post('/api/app/analysis', validateInput('json', requestRunSchema), async c => {
     const { workspaceId, operatorId } = c.get('operatorSession'), analysis = services(c).analysis
     const id = await analysis.request(workspaceId, operatorId, c.req.valid('json'))
-    return c.json(await analysis.records.detail(workspaceId, id!), 201)
+    return c.json(await analysis.detail(workspaceId, id!), 201)
+  })
+  app.post('/api/app/analysis/hold/end', emptyMutationBody, async c => {
+    await requireConnectionOwner(c, 'Only the installation owner can turn AI on again.')
+    const { workspaceId, operatorId } = c.get('operatorSession'), analysis = services(c).analysis
+    await analysis.hold.goOn(workspaceId, operatorId)
+    return c.json(await analysis.status())
   })
   app.put('/api/app/analysis/policies', validateInput('json', policiesSchema), async c => {
     const { workspaceId, operatorId } = c.get('operatorSession'), analysis = services(c).analysis
@@ -47,7 +53,7 @@ export function registerAnalysisRoutes(app: Hono<WorkerEnvironment>, services: R
     const {workspaceId,operatorId}=c.get('operatorSession'),{runId,findingId}=c.req.valid('param')
     return c.json(await services(c).analysis.records.decide(workspaceId,operatorId,runId,findingId,c.req.valid('json').decision))
   })
-  app.get('/api/app/analysis/:runId', runParam, async c => c.json(await services(c).analysis.records.detail(c.get('operatorSession').workspaceId, c.req.valid('param').runId)))
+  app.get('/api/app/analysis/:runId', runParam, async c => c.json(await services(c).analysis.detail(c.get('operatorSession').workspaceId, c.req.valid('param').runId)))
   app.get('/api/app/analysis/:runId/themes/:themeId/responses', validateInput('param', z.object({ runId: resourceId, themeId: resourceId })), async c => {
     const { runId, themeId } = c.req.valid('param')
     return c.json(await services(c).analysis.records.themeResponses(c.get('operatorSession').workspaceId, runId, themeId))
@@ -55,6 +61,6 @@ export function registerAnalysisRoutes(app: Hono<WorkerEnvironment>, services: R
   app.post('/api/app/analysis/:runId/retry', runParam, emptyMutationBody, async c => {
     const { workspaceId } = c.get('operatorSession'), analysis = services(c).analysis
     await analysis.retry(workspaceId, c.req.valid('param').runId)
-    return c.json(await analysis.records.detail(workspaceId, c.req.valid('param').runId))
+    return c.json(await analysis.detail(workspaceId, c.req.valid('param').runId))
   })
 }

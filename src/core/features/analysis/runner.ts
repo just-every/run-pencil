@@ -1,5 +1,6 @@
 import { ulid } from 'ulid'
 import { canonicalJson, sha256 } from '../../../base/import-kit/src/d1/index'
+import type { AiHold } from '../../platform/ai/hold'
 import type { AiProvider } from '../../platform/ai/provider'
 import { analysableQuestions, evidenceResponses, providerRequest } from './evidence'
 import { AnalysisFailure, type PolicySnapshot } from './model'
@@ -14,19 +15,23 @@ const retryWindowMilliseconds = 10 * 60_000
 const leaseMilliseconds = 5 * 60_000
 const maximumRequestBytes = 600_000
 
+/** The agents were stopped or paused while this run was under way. */
+class Held extends Error {}
+
 export class AnalysisRunner {
-  constructor(private readonly db: D1Database, private readonly provider: AiProvider) {}
+  constructor(private readonly db: D1Database, private readonly provider: AiProvider, private readonly hold: AiHold) {}
 
   /** Runs one due attempt of a queued run. A run another invocation already holds, or one not due yet, is left alone. */
   async execute(runId: string, now: Date) {
     const at = now.toISOString()
     const run = await this.db.prepare(`UPDATE analysis_runs SET state = 'running', attempts = attempts + 1, first_attempt_at = COALESCE(first_attempt_at, ?), started_at = COALESCE(started_at, ?),
-      lease_until = ?, next_attempt_at = NULL, updated_at = ? WHERE id = ? AND state = 'queued' AND next_attempt_at IS NOT NULL AND next_attempt_at <= ? AND attempts < 4
+      lease_until = ?, next_attempt_at = NULL, updated_at = ? WHERE id = ? AND state = 'queued' AND next_attempt_at IS NOT NULL AND next_attempt_at <= ? AND attempts < 4 AND NOT ${await this.hold.sql()}
       RETURNING id, workspace_id, revision_id, attempts, first_attempt_at, question_ids_json, policy_json, request_sha256`)
       .bind(at, at, new Date(now.getTime() + leaseMilliseconds).toISOString(), at, runId, at).first<RunRow>()
     if (!run) return
     try { await this.attempt(run, now) }
     catch (error) {
+      if (error instanceof Held) return this.putBack(run, now)
       const failure = error instanceof AnalysisFailure ? error : new AnalysisFailure('analysis_failed', 'The analysis could not be completed.')
       if (!(error instanceof AnalysisFailure)) console.error('Analysis run failed unexpectedly.')
       await this.failOrRetry(run, failure, now)
@@ -49,7 +54,8 @@ export class AnalysisRunner {
     if (new TextEncoder().encode(body).byteLength > maximumRequestBytes) throw new AnalysisFailure('evidence_too_large', 'The selected answers are too large for one analysis. Select fewer questions.')
     // A retry sends exactly the request the first attempt sent; changed evidence (an erasure) is a new analysis.
     if (run.request_sha256 && run.request_sha256 !== digest) throw new AnalysisFailure('evidence_changed', 'The evidence changed since the first attempt. Request a new analysis.')
-    await this.db.prepare('UPDATE analysis_runs SET request_sha256 = ?, provider_origin = ?, model = ? WHERE id = ?').bind(digest, provider.origin, provider.model, run.id).run()
+    const ready = await this.db.prepare(`UPDATE analysis_runs SET request_sha256 = ?, provider_origin = ?, model = ? WHERE id = ? AND NOT ${await this.hold.sql()} RETURNING id`).bind(digest, provider.origin, provider.model, run.id).first()
+    if (!ready) throw new Held()
     let output: unknown, usage: CallUsage
     try { ({ output, usage } = await callProvider(provider, request)) }
     catch (error) {
@@ -80,15 +86,21 @@ export class AnalysisRunner {
       .bind(failure.code, failure.message, at, at, run.id).run()
   }
 
-  /** The validated result and the run's final state commit together, or not at all. */
+  /** What a hold interrupted waits in the queue as if this attempt had not been, and starts afresh afterwards. A call that was made stays recorded. */
+  private async putBack(run: RunRow, now: Date) {
+    const at = now.toISOString()
+    await this.db.prepare(`UPDATE analysis_runs SET state = 'queued', attempts = attempts - 1, first_attempt_at = NULL, request_sha256 = NULL, next_attempt_at = ?, lease_until = NULL, error_code = NULL, error_message = NULL, updated_at = ?
+      WHERE id = ? AND state = 'running'`).bind(at, at, run.id).run()
+  }
+
+  /** The validated result and the run's final state commit together, or not at all. A hold that began meanwhile lets nothing land. */
   private async finish(run: RunRow, now: Date, result: ValidatedResult, origin: string | null, model: string | null) {
-    const at = now.toISOString(), statements: D1PreparedStatement[] = []
+    const at = now.toISOString(), held = await this.hold.sql(), statements: D1PreparedStatement[] = []
     if (result.outcome === 'insufficient_evidence') {
-      statements.push(this.db.prepare(`UPDATE analysis_runs SET state = 'insufficient_evidence', insufficient_reason = ?, error_code = NULL, error_message = NULL, lease_until = NULL, finished_at = ?, updated_at = ? WHERE id = ? AND state = 'running'`).bind(result.reason, at, at, run.id))
-      await this.db.batch(statements)
-      return
+      statements.push(this.db.prepare(`UPDATE analysis_runs SET state = 'insufficient_evidence', insufficient_reason = ?, error_code = NULL, error_message = NULL, lease_until = NULL, finished_at = ?, updated_at = ? WHERE id = ? AND state = 'running' AND NOT ${held} RETURNING id`).bind(result.reason, at, at, run.id))
+      return this.land(statements)
     }
-    statements.push(this.db.prepare(`UPDATE analysis_runs SET state = 'completed', error_code = NULL, error_message = NULL, lease_until = NULL, finished_at = ?, updated_at = ? WHERE id = ? AND state = 'running'`).bind(at, at, run.id))
+    statements.push(this.db.prepare(`UPDATE analysis_runs SET state = 'completed', error_code = NULL, error_message = NULL, lease_until = NULL, finished_at = ?, updated_at = ? WHERE id = ? AND state = 'running' AND NOT ${held} RETURNING id`).bind(at, at, run.id))
     const owned = `EXISTS (SELECT 1 FROM analysis_runs WHERE id = ? AND state = 'completed' AND finished_at = ?)`
     const themeIds = result.themes.map(() => ulid())
     result.themes.forEach((theme, i) => {
@@ -106,6 +118,12 @@ export class AnalysisRunner {
         .bind(run.id, recommendation.title, recommendation.rationale || null, JSON.stringify(linked), recommendation.confidence, recommendation.expectedImpact, recommendation.effort, run.id, at))
     }
     if (origin && model) statements.push(this.db.prepare('UPDATE analysis_runs SET provider_origin = ?, model = ? WHERE id = ?').bind(origin, model, run.id))
-    await this.db.batch(statements)
+    await this.land(statements)
+  }
+
+  private async land(statements: D1PreparedStatement[]) {
+    const [first] = await this.db.batch(statements)
+    // Not running any more (its evidence was erased) or on hold: only a run that is still running goes back to the queue.
+    if (!first.results.length) throw new Held()
   }
 }

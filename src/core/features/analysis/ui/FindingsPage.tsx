@@ -2,7 +2,8 @@ import './analysis.css'
 import { Fragment, useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { ArrowLeft, ArrowRight, RotateCcw, TriangleAlert } from 'lucide-react'
-import { analysisApi, costLabel, providerParts, stateLabels, transportLabel, when, type RunDetail, type ThemeResponses, type ThemeView } from './analysisApi'
+import { analysisApi, costLabel, providerParts, stateLabels, transportLabel, when, type HeldRun, type RunDetail, type ThemeResponses, type ThemeView } from './analysisApi'
+import { HoldNote } from './HoldNote'
 import { LoadProblem, loadFailure, type LoadFailure } from '../../../app/ui/LoadProblem'
 
 type Shown = Extract<ThemeView, { withheld: false }>
@@ -42,7 +43,7 @@ function ThemeBody({ runId, theme, open, focus, onOpen }: { runId: string; theme
 }
 
 export function FindingsPage({ runId }: { runId: string }) {
-  const [run, setRun] = useState<RunDetail>(), [error, setError] = useState<string>(), [busy, setBusy] = useState(false)
+  const [run, setRun] = useState<HeldRun>(), [error, setError] = useState<string>(), [busy, setBusy] = useState(false)
   const [open, setOpen] = useState<{ theme: string; focus?: string }>(), [missing, setMissing] = useState<LoadFailure>()
   useEffect(() => { analysisApi.get(runId).then(setRun).catch(reason => { const failure = loadFailure(reason, 'This analysis could not load.'); if (failure.notFound) setMissing(failure); else setError(failure.message) }) }, [runId])
   useEffect(() => {
@@ -77,7 +78,7 @@ export function FindingsPage({ runId }: { runId: string }) {
       <p className="muted">No finding, quote or recommendation was made{run.errorCode ? <> · <code>{run.errorCode}</code></> : null}. Publishing, collecting, results and exports keep working.</p>
       <button className="primary-button focus-ring" type="button" style={{ marginTop: '.9rem' }} disabled={busy} onClick={retry}><RotateCcw aria-hidden="true" size={15} /> {busy ? 'Retrying…' : 'Retry'}</button>
     </section> : null}
-    {run.state === 'queued' && run.nextAttemptAt ? <p className="status-note" role="status" style={{ marginTop: '1.4rem' }}>The provider did not answer ({run.errorMessage}). Pencil retries the same request at {when(run.nextAttemptAt, run.timeZone)}; attempt {run.attempts} of 4.</p> : null}
+    {run.hold ? <HoldNote reasons={run.hold} /> : run.state === 'queued' && run.nextAttemptAt && !run.errorMessage ? <p className="status-note" role="status" style={{ marginTop: '1.4rem' }}>This analysis starts within a minute.</p> : run.state === 'queued' && run.nextAttemptAt ? <p className="status-note" role="status" style={{ marginTop: '1.4rem' }}>The provider did not answer ({run.errorMessage}). Pencil retries the same request at {when(run.nextAttemptAt, run.timeZone)}; attempt {run.attempts} of 4.</p> : null}
     {run.state === 'running' ? <p className="status-note" role="status" style={{ marginTop: '1.4rem' }}>Pencil is waiting for the provider’s answer.</p> : null}
     {run.state === 'insufficient_evidence' ? <section className="panel analysis-card" style={{ marginTop: '1.4rem' }} aria-labelledby="insufficient-title">
       <p className="eyebrow">Insufficient evidence</p><h2 id="insufficient-title">No theme, quote or recommendation</h2>

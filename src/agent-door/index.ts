@@ -7,6 +7,7 @@ import type { PencilPlatform } from '../core/platform/runtime'
 import { pencilPeople } from './people.ts'
 import { pencilTrust } from './trust.ts'
 import { updateNotice } from './update-notice.ts'
+import { aiHoldNotice } from './ai-hold-notice.ts'
 import { flowTools, flowResources } from './flow-tools.ts'
 import { textPage } from '../core/features/reporting/textPage'
 import manifest from '../../seed.json'
@@ -48,6 +49,6 @@ export function pencilAgentDoor(bindings: WorkerBindings, platform: PencilPlatfo
     limits: { maxBodyBytes: 12 * 1024 * 1024 } })
   return { door, settings, async handle(request: Request) {
     const response = await settings.handle(request) ?? await door.handle(request)
-    return response && updateNotice(request, response)
+    return response && aiHoldNotice(request, await updateNotice(request, response), services.analysis.hold)
   } }
 }

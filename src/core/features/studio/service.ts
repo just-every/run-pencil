@@ -1,5 +1,6 @@
 import { ulid } from 'ulid'
 import { z } from 'zod'
+import type { AiHold } from '../../platform/ai/hold'
 import type { AiProvider } from '../../platform/ai/provider'
 import { ConflictError,NotFoundError,ValidationError } from '../../shared/errors'
 import { FlowRepository } from '../flows'
@@ -13,7 +14,7 @@ const instructions=`Draft a short editable form or study. The user message is JS
 
 export class Studio {
   readonly findingContext:FindingContext
-  constructor(private readonly db:D1Database,private readonly flows:FlowRepository,private readonly provider:AiProvider){this.findingContext=new FindingContext(db)}
+  constructor(private readonly db:D1Database,private readonly flows:FlowRepository,private readonly provider:AiProvider,private readonly hold:AiHold){this.findingContext=new FindingContext(db)}
   async priorForms(workspaceId:string){return (await this.db.prepare("SELECT f.id,f.title,EXISTS(SELECT 1 FROM flow_revisions r WHERE r.flow_id=f.id AND r.state='draft' AND json_type(r.policy_snapshot_json,'$.studio')='object') AS studio FROM flows f WHERE f.workspace_id=? AND f.status!='archived' ORDER BY f.title,f.id LIMIT 200").bind(workspaceId).all<{id:string;title:string;studio:number}>()).results.map(form=>({...form,studio:form.studio===1}))}
   async generate(workspaceId:string,operatorId:string,input:StudioInput) {
     if(this.provider.state!=='on')throw new ValidationError(this.provider.state==='off'?'AI generation is off. No source text was sent.':'The AI connection needs attention. No source text was sent.')
@@ -29,12 +30,14 @@ export class Studio {
     const request={model:provider.model,store:false,max_output_tokens:6000,input:[{role:'system',content:[{type:'input_text',text:instructions}]},{role:'user',content:[{type:'input_text',text:data}]}],text:{format:{type:'json_schema',name:'pencil_studio',strict:true,schema}}}
     const requestId=ulid(),revisionId=ulid(),flowId=ulid(),now=new Date().toISOString()
     let output:unknown,usage:CallUsage
+    await this.hold.refuse()
     try {({output,usage}=await callProvider(provider,request,'studio',requestId))}
     catch(error) {await this.recordCall(workspaceId,requestId,provider,now,'failed',(error as {code?:string}).code ?? 'upstream_uncertain',(error as {usage?:CallUsage}).usage ?? null);throw error}
     const result=validateStudio(output,input,revisionId,now),slug='studio-'+flowId.toLowerCase()
     if(JSON.stringify(await this.findingContext.resolve(workspaceId,input.priorFindings))!==JSON.stringify(priorFindings))throw new ConflictError('The selected findings changed. Review the current context and generate again.')
     await this.recordCall(workspaceId,requestId,provider,now,'answered',null,usage)
-    const created=await this.flows.createStructure({flow:{id:flowId,workspaceId,title:result.title,slug,status:'draft',draftVersion:0,lastActivityAt:now,createdAt:now,updatedAt:now},revision:{id:revisionId,flowId,number:1,state:'draft',title:result.title,isCurrent:false,publishedAt:null,policySnapshotJson:JSON.stringify({studio:result.metadata}),formSettingsJson:JSON.stringify(result.formSettings),createdAt:now,updatedAt:now},steps:result.steps,choices:result.choices,rules:result.rules,audit:{id:ulid(),operatorId,feature:'studio'}})
+    const created=await this.flows.createStructure({flow:{id:flowId,workspaceId,title:result.title,slug,status:'draft',draftVersion:0,lastActivityAt:now,createdAt:now,updatedAt:now},revision:{id:revisionId,flowId,number:1,state:'draft',title:result.title,isCurrent:false,publishedAt:null,policySnapshotJson:JSON.stringify({studio:result.metadata}),formSettingsJson:JSON.stringify(result.formSettings),createdAt:now,updatedAt:now},steps:result.steps,choices:result.choices,rules:result.rules,audit:{id:ulid(),operatorId,feature:'studio'},when:`NOT ${await this.hold.sql()}`})
+    if(!created)await this.hold.refuse()
     if(!created)throw new ConflictError('The generated draft could not be created. Try a new request.')
     return this.get(workspaceId,flowId)
   }

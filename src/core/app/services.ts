@@ -17,6 +17,7 @@ import { TeamTemplates } from '../features/flows'
 import { ResumeService, ResumeRepository } from '../features/resuming'
 import { CollectorRepository, CollectorService } from '../features/collectors'
 import { DigestDispatcher } from '../features/notifications/digest-dispatcher'
+import { AiHold } from '../platform/ai/hold'
 import { AnalysisAttention } from '../features/analysis/attention'
 import { DraftRewrites } from '../features/analysis/rewrites'
 import { eraseResponseAndImportCustody } from '../features/importing/erasure'
@@ -80,6 +81,7 @@ export function createPencilServices(platform: PencilPlatform) {
     sender = { send: async () => { throw error } }
   }
   const connections = new IntegrationConnections(platform)
+  const hold = new AiHold(platform.databaseBinding, platform.management.ownerClaim)
   const googleOAuth = new GoogleOAuth(platform.databaseBinding,connections,platform.configuration.sessionSecret,platform.configuration.appOrigin)
   const sheets = new GoogleSheets(platform.databaseBinding,googleOAuth)
   const sms = new SmsService(platform.databaseBinding,connections,platform.configuration.appOrigin)
@@ -142,8 +144,8 @@ export function createPencilServices(platform: PencilPlatform) {
     // Actions take no extension configuration: nothing but an operator's request can set a verdict (ACT-005).
     // Analysis reads only released responses and validates every provider answer before anything is shown (ANLY-002, ANLY-012).
     attention: new AnalysisAttention(platform.databaseBinding),
-    rewrites: new DraftRewrites(platform.databaseBinding, platform.ai),
-    analysis: new AnalysisService(platform.databaseBinding, platform.ai),
+    rewrites: new DraftRewrites(platform.databaseBinding, platform.ai, hold),
+    analysis: new AnalysisService(platform.databaseBinding, platform.ai, hold),
     actions: { records: new ActionService(platform.databaseBinding, notificationSenderError(from,mailProvider) ?? senderFailure, mailProvider === 'local-development' || platform.configuration.isHostedDemo), tasks: new TaskDeliveries(platform.databaseBinding, platform.configuration.task, platform.configuration.appOrigin) },
   }
 }
