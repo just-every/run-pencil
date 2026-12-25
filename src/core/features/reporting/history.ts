@@ -32,7 +32,9 @@ function admission(row: Snapshot, at: string, live: boolean) {
   // A lazy deadline write can arrive well after the actual cutoff.
   if (deadlineAt && Date.parse(deadlineAt) <= Date.parse(at) &&
       (!reason || opening || reason === 'deadline' || (latestAt && Date.parse(latestAt) >= Date.parse(deadlineAt)))) {
-    return { state: 'closed', reason: 'deadline', effectiveAt: deadlineAt }
+    // Published after its closing time, it was shut from its publication on.
+    const { publishedAt } = row
+    return { state: 'closed', reason: 'deadline', effectiveAt: publishedAt && Date.parse(publishedAt) > Date.parse(deadlineAt) ? publishedAt : deadlineAt }
   }
   if (live && (row.status !== 'open' || row.closedAt || row.targetReached)) {
     if (reason && !opening) return { state: 'closed', reason, effectiveAt: latestAt }

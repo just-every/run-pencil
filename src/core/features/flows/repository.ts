@@ -208,7 +208,7 @@ export class FlowRepository {
     // Keep the two id columns in separate batch results. D1 names both "id" in a join.
     const [flowRows, publications, revisionRows, steps, choiceRows, rules] = await this.database.batch([
       this.database.select().from(flows).where(and(eq(flows.id, flowId), eq(flows.workspaceId, workspaceId))),
-      this.database.select({ id: flowRevisions.id, formSettingsJson: flowRevisions.formSettingsJson, deadlineAt: flowRevisions.deadlineAt, targetCompletedResponses: flowRevisions.targetCompletedResponses, admissionCloseReason: flowRevisions.admissionCloseReason, admissionClosedAt: flowRevisions.admissionClosedAt, updatedAt: flowRevisions.updatedAt }).from(flowRevisions)
+      this.database.select({ id: flowRevisions.id, formSettingsJson: flowRevisions.formSettingsJson, deadlineAt: flowRevisions.deadlineAt, targetCompletedResponses: flowRevisions.targetCompletedResponses, admissionCloseReason: flowRevisions.admissionCloseReason, admissionClosedAt: flowRevisions.admissionClosedAt, publishedAt: flowRevisions.publishedAt, updatedAt: flowRevisions.updatedAt }).from(flowRevisions)
         .innerJoin(flows, eq(flows.id, flowRevisions.flowId))
         .where(and(eq(flows.id, flowId), eq(flows.workspaceId, workspaceId), eq(flowRevisions.state, 'published'), eq(flowRevisions.isCurrent, true))),
       this.database.select().from(flowRevisions).where(inArray(flowRevisions.id, ownedDrafts)).orderBy(desc(flowRevisions.number)),
@@ -438,7 +438,8 @@ export class FlowRepository {
       this.binding.prepare(`INSERT INTO audit_entries (id, workspace_id, kind, actor_operator_id, subject_type, subject_id, details_json, created_at)
         SELECT ?, f.workspace_id, 'flow.deadline-closed', NULL, 'flow-revision', r.id, '{"feature":"flow.deadline"}', ?
         FROM flow_revisions r JOIN flows f ON f.id = r.flow_id WHERE r.id = ? AND r.state = 'published' AND r.admission_closed_at IS NULL AND julianday(r.deadline_at) <= julianday(?)`).bind(auditId, now, revisionId, now),
-      this.binding.prepare(`UPDATE flow_revisions SET admission_closed_at = deadline_at, admission_close_reason = 'deadline', updated_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM audit_entries WHERE id = ?)`).bind(now, revisionId, auditId),
+      // Published after its closing time, it was shut from its publication on and not before.
+      this.binding.prepare(`UPDATE flow_revisions SET admission_closed_at = CASE WHEN julianday(published_at) > julianday(deadline_at) THEN published_at ELSE deadline_at END, admission_close_reason = 'deadline', updated_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM audit_entries WHERE id = ?)`).bind(now, revisionId, auditId),
       this.binding.prepare(`UPDATE flows SET status = 'closed', last_activity_at = ?, updated_at = ? WHERE status = 'open' AND EXISTS (SELECT 1 FROM flow_revisions WHERE id = ? AND flow_id = flows.id AND is_current = 1 AND admission_close_reason = 'deadline')`).bind(now, now, revisionId),
     ])
   }

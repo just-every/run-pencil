@@ -75,6 +75,10 @@ contract(['RESP-020', 'LANG-002'], 'an agent writes the form’s messages, and t
     expect((await door.decideApproval(shut)).body.approval.state).toBe('executed')
     // Closed at once, before anybody visits it.
     expect((await door.tool('pencil.flows.list', {})).result.structuredContent.flows).toMatchObject([{ id: flowId, status: 'closed' }])
+    // Shut since its publication, by whoever published it, and not since the day that was given.
+    const [published] = (await api('/api/app/dashboard')).filter((form: { id: string }) => form.id === flowId)
+    expect(published).toMatchObject({ status: 'closed', closedItselfAt: null })
+    expect((await door.tool('pencil.flows.history', { flowId })).result.structuredContent.admission).toEqual({ state: 'closed', reason: 'deadline', effectiveAt: published.lastActivityAt })
     expect((await (await door.request('/api/public/flows/places', {})).json()).closedFlow.message).toBe('The season is over.')
 
     // Noor asked for no more email, so she hears nothing. The owner and the agent see that it was her, and why.
