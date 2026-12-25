@@ -30,6 +30,7 @@ export function PaymentConnection() {
     <header className="card-title"><CreditCard aria-hidden="true" size={22} strokeWidth={1.75} /><h2 className="display" id="payment-connection-title">Payments</h2></header>
     <p>Respondents pay on Stripe Checkout, Stripe’s hosted page. Pencil sends Stripe each order’s items and amounts and never receives full card or bank numbers.</p>
     {status ? <p className="muted">{status.saved ? `Stripe is connected in ${status.mode} mode with a ${status.restricted ? 'restricted' : 'secret'} key. The key and signing secret are never shown again.` : 'Stripe is not connected. Payment forms cannot take payments until it is.'}</p> : <p className="muted" aria-busy={busy === 'load'}>{busy === 'load' ? 'Loading the Stripe connection…' : 'The Stripe connection could not load.'}</p>}
+    {status?.saved ? <p><a className="quiet-button focus-ring" href="/app/payments">View payments and refunds</a></p> : null}
     <details className="payment-setup"><summary className="focus-ring">How to connect Stripe</summary>
       <ol className="muted">
         <li>In the Stripe Dashboard, create a restricted key with write access to Checkout Sessions and Refunds, and read access to Charges and Invoices. Subscriptions need Prices read access; custom donations also need Prices and Products write access.</li>

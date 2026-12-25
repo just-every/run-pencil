@@ -1,4 +1,4 @@
-import { BarChart3, PencilLine } from 'lucide-react'
+import { BarChart3, CreditCard, PencilLine } from 'lucide-react'
 import { Link, useNavigate, useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { useProtectUnsavedChanges } from '../../../shared/ui/UnsavedChanges'
@@ -52,6 +52,7 @@ export function FlowCard({ flow, timeZone, refreshing = false, onSavingChange }:
     <nav className="flow-card-actions" aria-label={`${flow.title} actions`}>
       <Link className={`${draft ? 'primary-button' : 'secondary-button'} focus-ring`} to="/app/flows/$flowId/builder" params={{ flowId: flow.id }}><PencilLine aria-hidden="true" size={15} /> {draft ? 'Edit form' : 'Builder'}</Link>
       <Link className="secondary-button focus-ring" to="/app/flows/$flowId/results" params={{ flowId: flow.id }}><BarChart3 aria-hidden="true" size={15} /> Results</Link>
+      {flow.currentPrice || flow.earlierTookPayment ? <Link className="secondary-button focus-ring" to="/app/payments"><CreditCard aria-hidden="true" size={15} /> Payments</Link> : null}
       {flow.analysis ? <Link className="secondary-button focus-ring" to="/app/analysis/$runId" params={{ runId: flow.analysis.id }}>Analysis{flow.analysis.stale ? ' · Stale' : ''}</Link> : null}
       {!duplicating ? <button className="quiet-button focus-ring" disabled={refreshing} type="button" onClick={() => { setError(undefined); setDuplicating(true) }}>Duplicate flow</button> : null}
     </nav>
