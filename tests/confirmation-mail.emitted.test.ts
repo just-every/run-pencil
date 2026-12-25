@@ -73,6 +73,8 @@ contract(['RESP-020', 'LANG-002'], 'an agent writes the form’s messages, and t
       'Stays shut: the closing time has already passed, so nobody new can start, and an open form closes. Whoever has an earlier version open may still finish it while a place is free.',
       '/f/places will say: “The season is over.”. While every place is taken it says: “This course is full.”'])
     expect((await door.decideApproval(shut)).body.approval.state).toBe('executed')
+    // Closed at once, before anybody visits it.
+    expect((await door.tool('pencil.flows.list', {})).result.structuredContent.flows).toMatchObject([{ id: flowId, status: 'closed' }])
     expect((await (await door.request('/api/public/flows/places', {})).json()).closedFlow.message).toBe('The season is over.')
 
     // Noor asked for no more email, so she hears nothing. The owner and the agent see that it was her, and why.

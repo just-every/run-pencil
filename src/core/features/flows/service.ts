@@ -562,7 +562,10 @@ export class FlowService {
     if (!published) return draftConflict(flow.draftVersion)
     // Published without a free place, or with fewer places than people are paying for: nobody should still be able to pay for one that is not there.
     if (flow.status === 'closed' || places !== null) await this.endOpenCheckouts?.(flow.id)
-    return { kind: 'published' as const, revision: { id: draft.revision.id, number: draft.revision.number }, draftVersion: input.expectedVersion + 1, status: flow.status,
+    // A closing time that has already passed closes the form now, not at the next round or visit.
+    const shut = deadlineAt !== null && deadlineAt <= now
+    if (shut) await this.repository.closeExpiredRevision(draft.revision.id, now)
+    return { kind: 'published' as const, revision: { id: draft.revision.id, number: draft.revision.number }, draftVersion: input.expectedVersion + 1, status: shut ? 'closed' as const : flow.status,
       currentLimits: await this.currentLimits({ flow, published: { ...snapshot.revision, deadlineAt } }) }
   }
 
