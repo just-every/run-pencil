@@ -14,9 +14,9 @@ The first page says how many places are taken and held over all versions of a fo
 
 Agents: `sign_ups` lists the paid orders that wait, with time, amount and reason, but not who it is. `outside.list` tells about such a payment at once. `payment_period` has `underReview`. Answers with times name the zone in `timeZone`. `add_step` warns when a question stands behind the payment step, where nobody who pays would see it. There is no new tool and no new grant.
 
-Limits: an order that you refund in part still waits for your decision. If you use Stripe’s records to settle an order and they stay contradictory, the daily email goes on until you offer the place again or delete the order. All of this is tested with a stand-in for Stripe and for the mail service, not with real payments or mail.
+Limits: an order that you refund in part still waits for your decision. If Stripe’s records about an order stay contradictory, the daily email goes on until you offer the place again or delete the order. All of this is tested with a stand-in for Stripe and for the mail service, not with real payments or mail.
 
-Update: switch the Worker and client together on the same stores. There is no migration. **The first email also comes for paid orders that already waited**, within a minute or two. **Two kinds of request that wait for a yes during the update have to be asked for again**: a refund with cents in its amount, and a publication that keeps its closing time. Pencil refuses the old request when somebody approves it, and moves no money.
+Update: switch the Worker and client together on the same stores. There is no migration. **The first email also comes for paid orders that already waited**, within a minute or two. **Three kinds of request that wait for a yes during the update have to be asked for again**: a refund with cents in its amount, a decision about the place of an order with cents, and a publication that keeps its closing time. Pencil refuses the old request when somebody approves it, and moves no money.
 
 Undo: restore the v0.7.47 Worker and client on the same stores. Every form, closing time, answer, order and refund stays. v0.7.47 sends no email about paid orders under review, so look at the results pages yourself. See [the steps](OPERATIONS.md#undo-to-v0747).
 
