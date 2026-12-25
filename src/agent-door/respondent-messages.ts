@@ -5,6 +5,7 @@ import type { PencilServices } from '../core/app/services'
 import { formSettings } from '../core/shared/hiddenFields'
 import { respondentString, respondentTextDefaults, respondentTextLimits, type RespondentText, type RespondentTextKey } from '../core/shared/respondentText'
 import type { ConfirmationSettings } from '../core/shared/confirmationSettings'
+import { leftOutOfConfirmation, namedRecall } from '../core/shared/confirmationRecall'
 
 type Builder = PencilServices['flows']
 type Draft = Awaited<ReturnType<Builder['getBuilderDraft']>>
@@ -20,7 +21,7 @@ const texts = Object.fromEntries((Object.keys(respondentTextDefaults) as Respond
 const confirmation = object({
   emailStepId: { ...id as object, description: 'The email question whose answer receives it.' },
   subject: { type: 'string', minLength: 1, maxLength: 200 }, message: { type: 'string', minLength: 1, maxLength: 4000,
-    description: 'Pencil adds below it that the mail is automated and that replies are not monitored, so say here how to reach the company, for example to give a place back.' },
+    description: 'Pencil adds below it that the mail is automated and that replies are not monitored, so say here how to reach the company, for example to give a place back. {{questionId}} puts in that person’s answer only where the owner lets answers of that type go into the email. Otherwise it stays blank, and leftOut names it.' },
 })
 const mail = (settings: ConfirmationSettings | undefined) => settings?.enabled
   ? { emailStepId: settings.emailStepId ?? null, subject: settings.subject, message: settings.body, includesAnswers: settings.includeAnswers } : null
@@ -32,7 +33,8 @@ export const respondentMessagesWrite = {
     confirmation: { anyOf: [confirmation, { type: 'null' }] } }, ['flowId', 'expectedVersion']),
   outputSchema: object({ draftVersion: { type: 'integer', minimum: 0 }, text: object(texts, []),
     confirmation: { anyOf: [object({ emailStepId: { anyOf: [id, { type: 'null' }] }, subject: { type: 'string' }, message: { type: 'string' }, includesAnswers: { type: 'boolean' } }), { type: 'null' }] },
-    problem: { anyOf: [{ type: 'string', description: 'Why the confirmation email cannot reach respondents. Do not promise it to anyone.' }, { type: 'null' }] } }),
+    problem: { anyOf: [{ type: 'string', description: 'Why the confirmation email cannot reach respondents. Do not promise it to anyone.' }, { type: 'null' }] },
+    leftOut: { type: 'array', items: { type: 'string' }, description: 'Questions that the subject or message names and that stay blank in the email. Write it without them, or ask the owner to choose Include an answer copy and the answer type in the builder.' } }),
 }
 
 export const confirmationLine = 'Emails each respondent: '
@@ -41,14 +43,16 @@ export function describeConfirmation(draft: Pick<Draft, 'steps' | 'formSettings'
   const settings = draft.formSettings?.confirmation
   if (!settings?.enabled) return []
   const question = draft.steps.find(step => step.id === settings.emailStepId)
-  return [`${confirmationLine}“${settings.subject}” to ${question ? `the address given in “${question.prompt}”` : 'the invited person'}${settings.includeAnswers ? ', with a copy of answers' : ''}`, ...(problem ? [`The confirmation will not arrive: ${problem}`] : [])]
+  const leftOut = leftOutOfConfirmation(draft, settings)
+  return [`${confirmationLine}“${namedRecall(draft, settings.subject)}” to ${question ? `the address given in “${question.prompt}”` : 'the invited person'}${settings.includeAnswers ? ', with a copy of answers' : ''}`, ...(leftOut.length ? [`Stays blank in that email, because the form does not send these answers: ${leftOut.map(name => `“${name}”`).join(', ')}`] : []),
+    ...(problem ? [`The confirmation will not arrive: ${problem}`] : [])]
 }
 
 const quoted = (says: string, words: string) => ({ says, line: `${says}“${words}”` })
 /** The form's own words, so that nobody approves an email or a page they have not read. Each line starts with `says`. */
-export function wordsToApprove(draft: Pick<Draft, 'formSettings'>) {
+export function wordsToApprove(draft: Pick<Draft, 'steps' | 'formSettings'>) {
   const { confirmation, text } = draft.formSettings ?? {}
-  return [...(confirmation?.enabled ? [quoted('The email says: ', confirmation.body)] : []),
+  return [...(confirmation?.enabled ? [quoted('The email says: ', namedRecall(draft, confirmation.body))] : []),
     ...(text?.limitMessage?.trim() ? [quoted('Once it is full the page says: ', text.limitMessage.trim())] : []),
     ...(text?.closedMessage?.trim() ? [quoted('Once it is closed the page says: ', text.closedMessage.trim())] : [])]
 }
@@ -80,5 +84,6 @@ export async function setRespondentMessages(flows: Builder, problem: string | nu
   const saved = next === undefined ? current.confirmation : next ? { enabled: true, includeAnswers, answerTypes, emailStepId: next.emailStepId, subject: next.subject, body: next.message } : undefined
   const result = await flows.updateFormSettings({ workspaceId: person.workspaceId, operatorId: person.id, flowId, expectedVersion: Number(args.expectedVersion),
     settings: { ...rest, ...(Object.keys(text).length ? { text } : {}), ...(saved ? { confirmation: saved } : {}) } })
-  return result.kind === 'updated' ? { draftVersion: result.draftVersion, text, confirmation: mail(saved), problem: saved?.enabled ? problem : null } : result
+  return result.kind === 'updated' ? { draftVersion: result.draftVersion, text, confirmation: mail(saved), problem: saved?.enabled ? problem : null,
+    leftOut: saved?.enabled ? leftOutOfConfirmation({ steps: draft.steps, formSettings: current }, saved) : [] } : result
 }

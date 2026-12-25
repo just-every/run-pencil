@@ -92,5 +92,19 @@ contract(['RESP-020', 'LANG-002'], 'an agent writes the form’s messages, and t
     // One confirmation that did not go out leaves the others counted as they went.
     expect((await door.tool('pencil.flows.answer_mail', { flowId })).result.structuredContent.confirmations).toMatchObject({ accepted: 1, cancelled: 1 })
     expect(mail.map(message => message.to)).not.toContain('noor@example.test')
+
+    // The owner lets email addresses go into the email, and nothing else. A name asked for there stays blank, so the agent
+    // and whoever approves read that, with the questions by their words.
+    const asked = await add((await api(path + '/draft')).flow.draftVersion, { kind: 'question', questionType: 'short_text', prompt: 'Your child?', required: false })
+    const routed = await call('update_step', { ...guard(asked.draftVersion), stepId: step.id, prompt: 'Your email address', required: true, nextStepId: asked.step.id })
+    const named = await call('set_messages', { ...guard(routed.draftVersion), confirmation: { emailStepId: step.id, subject: `{{${asked.step.id}}} is in`, message: `A place for {{${asked.step.id}}}. We write to {{${step.id}}}.` } })
+    expect([saved.leftOut, named.leftOut]).toEqual([[], ['Your child?']])
+    await door.adopt(heldPolicy())
+    expect((await door.tool('pencil.flows.publish', { ...guard(named.draftVersion), idempotency_key: randomUUID() })).result.resultType).toBe('input_required')
+    const blank = (await door.personJson('/agents/api/approvals')).approvals.find((item: { state: string }) => item.state === 'pending')
+    expect(blank.summary.items).toEqual(expect.arrayContaining([
+      'Emails each respondent: “[Your child?] is in” to the address given in “Your email address”, with a copy of answers',
+      'Stays blank in that email, because the form does not send these answers: “Your child?”',
+      'The email says: “A place for [Your child?]. We write to [Your email address].”']))
   } finally { await runtime.dispose() }
 }, 60_000)

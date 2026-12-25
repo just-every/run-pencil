@@ -1,10 +1,9 @@
 import type { PublicFlow } from '../../app/api'
 import { interpolateAnswerRecall } from '../../shared/answerRecall'
 import { answerIssue, isUnanswered } from '../../shared/answers'
-import { calculationInputs } from '../../shared/calculationInputs'
+import { permittedType, recallFilter } from '../../shared/confirmationRecall'
 import { confirmationSettingsIssue, type ConfirmationSettings } from '../../shared/confirmationSettings'
 import { visiblePath } from '../../shared/flowPath'
-import type { FormSettings } from '../../shared/hiddenFields'
 import { validateLogo } from '../brand'
 import type { NotificationBrand } from './brand'
 import { buttonTextColor } from './compose'
@@ -12,29 +11,6 @@ import { buttonTextColor } from './compose'
 const escape = (value: string) => value.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!)
 const logoExtensions: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }
 const header = (value: string) => value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').slice(0, 200)
-
-/** Text fields share the explicit short/long text gate; booleans use Yes / No. */
-function permittedType(type: string | null | undefined, settings: ConfirmationSettings): boolean {
-  if (!settings.includeAnswers || !type) return false
-  if (type === 'text') return settings.answerTypes.includes('short_text') || settings.answerTypes.includes('long_text')
-  return settings.answerTypes.includes(type === 'boolean' ? 'yes_no' : type)
-}
-
-function recallFilter(flow: PublicFlow, settings: ConfirmationSettings) {
-  const questionAllowed = (id: string) => flow.steps.some(step => step.id === id && step.kind === 'question' && permittedType(step.questionType, settings))
-  const hiddenAllowed = (id: string) => flow.formSettings?.hiddenFields.some(field => field.id === id && permittedType(field.type, settings)) ?? false
-  const calculations: NonNullable<FormSettings['calculations']> = flow.formSettings?.calculations ?? []
-  const allowed = (reference: string) => {
-    if (reference.startsWith('hidden:')) return hiddenAllowed(reference.slice(7))
-    if (!reference.startsWith('variable:')) return questionAllowed(reference)
-    const id = reference.slice(9), calculation = calculations.find(value => value.id === id)
-    if (!calculation || !permittedType(calculation.type, settings)) return false
-    const inputs = calculationInputs(calculations, id)
-    return [...inputs.answers].every(questionAllowed) && [...inputs.hidden].every(hiddenAllowed)
-      && [...inputs.variables].every(id => permittedType(calculations.find(value => value.id === id)?.type, settings))
-  }
-  return (text: string) => text.replace(/\{\{([^{}]*)\}\}/g, (token, reference: string) => allowed(reference.trim()) ? token : '')
-}
 
 /** Stored consent carries its published statement; path traversal consumes booleans. */
 function pathAnswers(flow: PublicFlow, answers: Record<string, unknown>): Record<string, unknown> {
