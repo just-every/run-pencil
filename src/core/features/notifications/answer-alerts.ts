@@ -58,9 +58,9 @@ export async function materializeAnswerAlerts(db:D1Database,now:string) {
 export class AnswerAlerts {
   constructor(private db:D1Database,private sender:MailSender,private origin:string,private from:string,private configurationFailure:string|null=null,private mailProvider:MailConfiguration['kind']='sendgrid'){}
   async read(workspaceId:string,operatorId:string,flowId?:string) {
-    return {items:(await this.db.prepare(`SELECT d.id,d.rule_id AS ruleId,d.rule_name AS ruleName,d.read_at AS readAt,d.created_at AS createdAt,d.status,d.reason,d.attempts,r.flow_id AS flowId,v.title AS flowTitle
+    return {items:(await this.db.prepare(`SELECT d.id,d.rule_id AS ruleId,d.rule_name AS ruleName,d.read_at AS readAt,d.created_at AS createdAt,d.status,d.reason,d.attempts,r.state='quarantined' AS waits,r.flow_id AS flowId,v.title AS flowTitle
       FROM answer_alert_deliveries d JOIN responses r ON r.id=d.response_id JOIN flow_revisions v ON v.id=r.revision_id
-      WHERE r.workspace_id=? AND d.operator_id=? AND (? IS NULL OR r.flow_id=?) ORDER BY d.created_at DESC,d.id DESC LIMIT 100`).bind(workspaceId,operatorId,flowId??null,flowId??null).all()).results}
+      WHERE r.workspace_id=? AND d.operator_id=? AND (? IS NULL OR r.flow_id=?) ORDER BY d.created_at DESC,d.id DESC LIMIT 100`).bind(workspaceId,operatorId,flowId??null,flowId??null).all<{ruleId:string;waits:number}>()).results.map(row=>({...row,waits:orderAlertOf(row.ruleId)==='review'&&!!row.waits,settled:orderAlertOf(row.ruleId)==='review'&&!row.waits}))}
   }
   async acknowledge(workspaceId:string,operatorId:string,id:string) {
     const row=await this.db.prepare(`UPDATE answer_alert_deliveries SET read_at=COALESCE(read_at,?) WHERE id=? AND operator_id=?

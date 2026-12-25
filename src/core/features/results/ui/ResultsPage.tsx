@@ -136,7 +136,7 @@ export function ResultsPage() {
       <ResponseLedger key={`${results.revision.id}:${refresh}`} flowId={flowId} timeZone={timeZone} questions={questions} filter={filter} onFilterChange={setResponseFilter} onChanged={() => setRefresh((value) => value + 1)} exportSlot={exportSlot} />
       <QuarantineReview key={`quarantine:${results.revision.id}`} revisionId={results.revision.id} timeZone={timeZone} questions={questions.filter(question=>question.revisionId===results.revision.id)}
         elsewhere={results.heldOnOtherRevisions} onShow={revisionId => { setSelectedRevision(revisionId); setTesting(false); setTestSaved(false) }} onChanged={() => setRefresh((value) => value + 1)} />
-      <div className="results-notifications"><NotificationsPanel flowId={flowId} timeZone={timeZone} /></div>
+      <div className="results-notifications"><NotificationsPanel flowId={flowId} timeZone={timeZone} decisions={refresh} /></div>
       </> : null}
     </section>
   )

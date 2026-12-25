@@ -3,7 +3,8 @@ import { useId } from 'react'
 import { useNotifications } from './useNotifications'
 import type { NotificationMode } from './repository'
 import { shortDateTime } from '../../shared/ui/shortDate'
-export function NotificationsPanel({flowId,timeZone}:{flowId:string;timeZone:string}) {
+/** `decisions` grows when the owner decides about a response, so the alerts about it are read again at once. */
+export function NotificationsPanel({flowId,timeZone,decisions}:{flowId:string;timeZone:string;decisions:number}) {
   const when=(value:string)=>shortDateTime(value,timeZone)
   const id=useId(), {state,error,busy,notice,setMode,retry}=useNotifications(flowId)
   return <section className="panel" aria-labelledby={id} style={{minWidth:0,overflowWrap:'anywhere'}}>
@@ -24,7 +25,7 @@ export function NotificationsPanel({flowId,timeZone}:{flowId:string;timeZone:str
         {delivery.reason && <p>{delivery.reason}</p>}
         {delivery.replayEnabled !== 0 && ['failed','unknown'].includes(delivery.status) && <button className="secondary-button focus-ring" type="button" disabled={busy || state.mode==='off' || !!state.senderError} onClick={()=>{const accepted=delivery.status==='unknown' && window.confirm('The previous delivery outcome is unknown. Sending again may deliver a duplicate email. Send again anyway?'); if(delivery.status!=='unknown'||accepted) void retry(delivery.id,accepted)}}>{delivery.status==='unknown'?'Send again':'Retry'}</button>}
       </li>)}</ul> : <p>No response notifications yet.</p>}
-      <AnswerAlertAttention flowId={flowId}/>
+      <AnswerAlertAttention key={decisions} flowId={flowId}/>
     </>}
   </section>
 }

@@ -261,6 +261,9 @@ contract(['PAY-001', 'RESP-016', 'RESP-018'], 'a paid order that waits for revie
     await shop.minute()
     expect(mail).toEqual([expect.objectContaining(notice), expect.objectContaining(notice), expect.objectContaining(notice)])
     expect(await shop.places()).toEqual({ counted: 1, held: 1 })
+    // In Pencil, the alert about the released order no longer asks for anything.
+    const alerts = (await api('/api/app/answer-alerts')).items as { waits: boolean }[]
+    expect(alerts.map(({ waits }) => waits).sort()).toEqual([false, false, true])
     await api(`/api/app/responses/${second}/quarantine`, undefined, 'DELETE')
     // Somebody held back who has not paid is not worth an email.
     await held(false)
