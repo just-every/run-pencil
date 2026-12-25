@@ -2,7 +2,8 @@ import type { OutsideEvent } from '../../../base/agent-door/index.ts'
 
 type Row = { id: string; at: string; flowId: string; revisionId: string; asks: number; unpaid: number }
 
-const real = `r.state='released' AND r.released_at IS NOT NULL AND r.source!='imported' AND r.is_test=0`
+const kept = `r.source!='imported' AND r.is_test=0`
+const real = `r.state='released' AND r.released_at IS NOT NULL AND ${kept}`
 const asks = `EXISTS(SELECT 1 FROM flow_steps s WHERE s.revision_id=r.revision_id AND s.question_type='email')`
 /** Somebody on the team trying the form is not a person outside. */
 const outsider = `NOT EXISTS(SELECT 1 FROM flow_steps s JOIN response_answers a ON a.response_id=r.id AND a.step_id=s.stable_id
@@ -11,7 +12,8 @@ const outsider = `NOT EXISTS(SELECT 1 FROM flow_steps s JOIN response_answers a 
 const paid = `'paid','partially_refunded','refunded'`
 
 /** Who signed up, paid or stopped our mail since a time. Answers to a form that asks for no address stay out: nobody waits for a
- * reply. Money still on its way is no order yet, so an unpaid sign-up waits for nobody and its payment is an event of its own. */
+ * reply. Money still on its way is no order yet, so an unpaid sign-up waits for nobody and its payment is an event of its own.
+ * That event also comes while Pencil holds the order for review: its buyer waits for a person more than anybody else. */
 export async function outsideEvents(db: D1Database, workspaceId: string, { since, limit }: { since: string; limit: number }): Promise<OutsideEvent[]> {
   const [signUps, payments, stops] = await db.batch([
     // By publication, the way responses are indexed by time: a look reads the new ones, not every one there ever was.
@@ -23,7 +25,7 @@ export async function outsideEvents(db: D1Database, workspaceId: string, { since
       ORDER BY r.released_at LIMIT ?`).bind(since, workspaceId, limit),
     db.prepare(`SELECT m.id,m.occurred_at AS at,r.flow_id AS flowId,r.revision_id AS revisionId,${asks} AS asks
       FROM payment_movements m JOIN response_payments p ON p.response_id=m.response_id JOIN responses r ON r.id=m.response_id
-      WHERE m.occurred_at>=? AND m.amount>0 AND r.workspace_id=? AND ${real} AND p.livemode=1 AND p.state='paid' AND ${outsider}
+      WHERE m.occurred_at>=? AND m.amount>0 AND r.workspace_id=? AND (${real} OR r.state='quarantined' AND ${kept}) AND p.livemode=1 AND p.state='paid' AND ${outsider}
       ORDER BY m.occurred_at LIMIT ?`).bind(since, workspaceId, limit),
     // Consent has no index by time. The newest rows are the last ones written, so a look goes back to the first row before since.
     db.prepare(`SELECT e.id,e.created_at AS at,v.id AS revisionId,v.flow_id AS flowId

@@ -501,12 +501,12 @@ Use an address only for what the person signed up for. A yes to a consent questi
 | `kind` | What happened | `waits` |
 | --- | --- | --- |
 | `signed_up` | Somebody completed a form that asks for an email address | true. False while a card payment is still open |
-| `paid` | A live card payment arrived | true |
+| `paid` | A live card payment arrived, also for a sign-up that Pencil holds for review | true |
 | `asked_to_stop` | Somebody used the link in your mail to stop it | false. Pencil has already stopped its own mail, and your other tools should too |
 
 `waits` is true when somebody in your company has to act. `open` is the read that shows the person, ready to call, and needs its own access. While `more` is true, read again with `since` set to the last `at`.
 
-Anonymous answers, marked tests, test-mode payments, imports and your own team's tries stay out. So does a sign-up that Pencil holds as suspicious, until a person [releases it](results.md#review-suspicious-submissions). It then appears only if it was also sent in after `since`, so read a day back and skip the ids you already know.
+Anonymous answers, marked tests, test-mode payments, imports and your own team's tries stay out. So does a sign-up that Pencil holds as suspicious, until a person [releases it](results.md#review-suspicious-submissions). Only its payment is told at once. If `sign_ups` then shows a `heldPaid` above zero, that buyer has heard nothing, so tell the owner. A released sign-up appears only if it was also sent in after `since`, so read a day back and skip the ids you already know.
 
 ## Act on a message sent through a form
 

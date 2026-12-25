@@ -48,6 +48,13 @@ contract(['LEDG-001', 'PAY-001'], 'one read says that people outside signed up o
     expect(live.map(event => [event.kind, event.waits]).sort()).toEqual([['paid', true], ['signed_up', false], ['signed_up', true]])
     expect(live.find(event => event.kind === 'signed_up' && !event.waits)!.id).toBe(unpaid.order)
     expect(live.find(event => event.kind === 'paid')!.id).not.toBe(paid.order)
+    // Pencil holds the paid order for review. Its buyer waits all the more, and the read it opens says that a paid one is held.
+    const state = (sql: string) => db.prepare(`UPDATE responses SET ${sql} WHERE id=?`).bind(paid.order).run()
+    await state("state='quarantined',released_at=NULL")
+    const held = (await read()).find(event => event.kind === 'paid')!
+    expect(held).toMatchObject({ id: live.find(event => event.kind === 'paid')!.id, waits: true })
+    expect((await call(held.open.tool, held.open.args, 'pencil.signups.read pencil.payments.read')).result.structuredContent).toMatchObject({ heldPaid: 1 })
+    await state("state='released',released_at=completed_at")
     expect(JSON.stringify(live)).not.toMatch(/guest|buyer|Fine/)
     // Lena stops our mail herself. A long stop list the team brings in right after does not hide that.
     const lena = await api('/api/app/distribution/contacts', { name: 'Lena', email: 'lena@guest.example' })
