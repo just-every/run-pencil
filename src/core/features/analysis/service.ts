@@ -114,7 +114,7 @@ export class AnalysisService {
       AND NOT EXISTS (SELECT 1 FROM analysis_runs a WHERE a.revision_id = r.id AND a.trigger = 'autorun')
       AND EXISTS (SELECT 1 FROM flow_steps s WHERE s.revision_id = r.id AND s.kind = 'question' AND s.question_type = 'long_text')
       AND (SELECT COUNT(*) FROM responses x WHERE x.revision_id = r.id AND x.workspace_id = f.workspace_id AND x.state = 'released' AND x.completed_at IS NOT NULL) >= COALESCE(p.autorun_minimum, ?)
-      ORDER BY r.id LIMIT ?`).bind(since, since, workspaceId, workspaceId, defaultPolicies.autorunEnabled ? 1 : 0, defaultPolicies.autorunMinimum, limit)
+      ORDER BY r.published_at DESC, r.id LIMIT ?`).bind(since, since, workspaceId, workspaceId, defaultPolicies.autorunEnabled ? 1 : 0, defaultPolicies.autorunMinimum, limit)
       .all<{ revisionId: string; revisionNumber: number; flowId: string; flowTitle: string; workspaceId: string }>()
     return results
   }
