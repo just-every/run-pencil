@@ -153,7 +153,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | RSLT-011 | Scheduled report email | target | missing |  |
 | RSLT-012 | Open-text coding | published | done | `src/core/features/coding/`; `tests/runtime/coding.worker.test.ts`; `tests/e2e/coding.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs` |
 | RSLT-013 | Views and start rate | target | done | `src/core/features/traffic/`; `src/core/features/results/ui/TrafficPanel.tsx`; `tests/runtime/traffic.worker.test.ts`; `tests/e2e/traffic.spec.ts`; `tests/e2e/traffic-review.spec.ts`; `tests/e2e/save-resume.spec.ts` |
-| ANLY-001 | Analysis run | published | done | `tests/e2e/analysis.spec.ts`; `tests/runtime/analysis-run.worker.test.ts` |
+| ANLY-001 | Analysis run | published | done | `tests/e2e/analysis.spec.ts`; `tests/runtime/analysis-run.worker.test.ts`; `tests/training-week.emitted.test.ts` |
 | ANLY-002 | Fixed evidence set | published | done | `tests/runtime/analysis-run.worker.test.ts`; `tests/runtime/analysis-safety.worker.test.ts` |
 | ANLY-003 | Findings | published | done | `tests/e2e/analysis.spec.ts`; `tests/runtime/analysis-output.worker.test.ts` |
 | ANLY-004 | Exact evidence | published | done | `tests/e2e/analysis.spec.ts`; `tests/runtime/analysis-output.worker.test.ts` |

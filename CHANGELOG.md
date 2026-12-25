@@ -1,5 +1,25 @@
 # Release notes
 
+## 0.7.47 — 2026-12-25
+
+When you pause agents on `/agents`, or pause or stop Pencil in your Business, Pencil’s own AI now stops too. Until now it did not: with agents paused, Pencil still analysed a flow when it closed, repeated an analysis that was waiting, and wrote rewrites and drafts when somebody pressed the button. Answers of your respondents went to your AI provider, and you paid for the calls.
+
+Who had this: every Pencil with an AI provider connected, from v0.7.1, the first version with Pause on `/agents`, up to v0.7.46.
+
+While agents are paused or stopped, nothing is sent to the provider. If it was already working on something, that result is dropped, and its usage stays in your cost table. The Analysis page, a waiting analysis and `/agents` say why AI stands still and what starts it again. Whoever presses a button for AI help reads the reason in one sentence.
+
+Nothing is lost. An analysis that waits keeps its place and its attempts. Flows that close meanwhile are listed and analysed once after Resume, also after weeks, if your settings still ask for it. An analysis whose answer was dropped is asked for once more, which is a second paid call.
+
+A Stop that also disconnects your Business cannot be resumed from there. The owner then opens **Analysis** in Pencil and chooses **Use AI again**.
+
+What needs no model goes on: collecting answers, results, reminders, emails, webhooks and exports. **Test saved provider** also works during a hold.
+
+Limits: a call that the provider received before the Stop cannot be taken back, and its data was sent. If a call ended without an answer, Pencil repeats it after Resume, within the same four attempts as before. All of this is tested with a stand-in for the model, not with a real provider.
+
+Update: switch the Worker and client together on the same stores. There is no migration. Then open **Analysis** once. **If agents are paused, or your Business was stopped or disconnected at some time in the past, AI is on hold from the update on**, and the page says what to do.
+
+Undo: **v0.7.46 calls your provider again while agents are paused or stopped.** Turn off analysis at closing first if that must not happen, then restore the v0.7.46 Worker and client on the same stores. Every form, answer and analysis stays. See [the steps](OPERATIONS.md#undo-to-v0746).
+
 ## 0.7.46 — 2026-12-24
 
 On a payment form with limited places, a held place is no longer sold again because time has passed. Until now, when Stripe said nothing for three days, Pencil gave the last place to somebody else. If the first buyer had paid, two people were charged for one place, and both were told that they had it.

@@ -101,7 +101,19 @@ If the provider does not answer or is briefly unavailable, Pencil retries the sa
 
 ## Close-time analysis
 
-With a provider configured, Pencil analyses a revision once when its flow closes, if it has at least 5 completed responses and a long text question. Turn this off, or change the minimum and the disclosure threshold, under **Settings** on the Analysis page. A change applies to new runs only; each run keeps the settings it used.
+With a provider configured, and while [nothing holds it](#when-agents-are-paused-or-stopped), Pencil analyses a revision once when its flow closes, if it has at least 5 completed responses and a long text question. Turn this off, or change the minimum and the disclosure threshold, under **Settings** on the Analysis page. A change applies to new runs only; each run keeps the settings it used.
+
+## When agents are paused or stopped
+
+**Pause agents** on `/agents`, a pause in your Business and a Stop in your Business also hold Pencil's own AI: analysis, question rewrites and generated drafts. Nothing is sent to your provider while the hold lasts. The Analysis page, a waiting analysis and `/agents` say so.
+
+- **An analysis that waits** keeps its place and its attempts, and its ten minutes begin again afterwards. If the provider was already working when the hold began, its answer is dropped. The call stays in the usage table, and the analysis is asked for once more afterwards.
+- **A flow that closes** is listed under **Analyses**. It is analysed once after the hold, however long that took, if your settings then still ask for it.
+- **A button for AI help** tells you in one sentence what holds it. Nothing is kept from that press, so choose it again later. If a rewrite or a draft was being written when the hold began, it is dropped too.
+
+What starts it again: resume agents where they were paused, on `/agents` or in your Business. A Stop that also disconnected your Business cannot be resumed from there. The installation owner then opens **Analysis** and chooses **Use AI again**. A policy that expired holds nothing.
+
+A hold does not stop what works without a model: collecting answers, results, reminders, emails you set up, webhooks and exports. **Test saved provider** also works, because it checks your key and sends no answers. The audit log shows when AI was put on hold and when it went on.
 
 ## Analysis notifications
 

@@ -56,7 +56,7 @@ export function FindingsPage({ runId }: { runId: string }) {
   if (!run) return <section>{missing ? <LoadProblem message={missing.message} notFound /> : error ? <p className="status-note" data-tone="error" role="alert">{error}</p> : <p className="status-note" role="status">Loading analysis…</p>}</section>
   const shown = run.themes.filter((theme): theme is Shown => !theme.withheld)
   const primary = shown.find(theme => theme.primary), others = run.themes.filter(theme => theme !== primary)
-  const title = run.state === 'completed' ? `What ${run.evidenceCount} responses say` : run.state === 'insufficient_evidence' ? 'Not enough evidence for a finding' : run.state === 'failed' ? 'This analysis failed' : 'Analysis in progress'
+  const title = run.state === 'completed' ? `What ${run.evidenceCount} responses say` : run.state === 'insufficient_evidence' ? 'Not enough evidence for a finding' : run.state === 'failed' ? 'This analysis failed' : run.hold ? 'Analysis on hold' : 'Analysis in progress'
   const toggle = (theme: Shown) => (focus?: string) => setOpen(current => current?.theme === theme.id && !focus ? undefined : { theme: theme.id, focus })
   return <section aria-labelledby="findings-title">
     <header className="page-heading">
@@ -64,7 +64,7 @@ export function FindingsPage({ runId }: { runId: string }) {
       <p className="eyebrow">Analysis · {run.flowTitle} · Revision {run.revisionNumber}</p>
       <h1 className="display" id="findings-title">{title}</h1>
       <p className="analysis-status">
-        <span className="badge" data-status={run.state}>{stateLabels[run.state]}</span>
+        <span className="badge" data-status={run.state}>{run.hold ? 'On hold' : stateLabels[run.state]}</span>
         <span>Evidence cutoff {when(run.evidenceCutoff, run.timeZone)}</span><span aria-hidden="true">·</span><span>{run.evidenceCount} responses read</span>
         {run.providerOrigin ? providerParts(run).map(part => <Fragment key={part}><span aria-hidden="true">·</span><span>{part}</span></Fragment>) : null}
       </p>

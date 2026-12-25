@@ -231,7 +231,7 @@ RSLT-006 remains done with a table-only guarantee; its displayed note copy is co
 
 ### Analysis
 
-- ANLY-001 — Analysis run — done. Tagged tests: `tests/e2e/analysis.spec.ts`, `tests/runtime/analysis-run.worker.test.ts`.
+- ANLY-001 — Analysis run — done. Tagged tests: `tests/e2e/analysis.spec.ts`, `tests/runtime/analysis-run.worker.test.ts`. Evidence: `tests/e2e/analysis.spec.ts`, `tests/runtime/analysis-run.worker.test.ts`, `tests/training-week.emitted.test.ts`
 - ANLY-002 — Fixed evidence set — done. Tagged tests: `tests/runtime/analysis-run.worker.test.ts`, `tests/runtime/analysis-safety.worker.test.ts`.
 - ANLY-003 — Findings — done. Tagged tests: `tests/e2e/analysis.spec.ts`, `tests/runtime/analysis-output.worker.test.ts`.
 - ANLY-004 — Exact evidence — done. Tagged tests: `tests/e2e/analysis.spec.ts`, `tests/runtime/analysis-output.worker.test.ts`.
@@ -239,14 +239,14 @@ RSLT-006 remains done with a table-only guarantee; its displayed note copy is co
 - ANLY-006 — Recommendations — done. Tagged tests: `tests/e2e/analysis.spec.ts`, `tests/runtime/analysis-output.worker.test.ts`.
 - ANLY-007 — Staleness — done. Tagged tests: `tests/runtime/analysis-run.worker.test.ts`.
 - ANLY-008 — Provider failure — done. Tagged tests: `tests/e2e/analysis.spec.ts`, `tests/runtime/analysis-safety.worker.test.ts`, `tests/runtime/feedback-rewrites.worker.test.ts`.
-- ANLY-009 — Builder assistance — done. Tagged tests: `tests/runtime/feedback-rewrites.worker.test.ts`.
+- ANLY-009 — Builder assistance — done. Tagged tests: `tests/runtime/feedback-rewrites.worker.test.ts`. Evidence: `tests/runtime/feedback-rewrites.worker.test.ts`
 - ANLY-010 — Cost — done. Tagged tests: `tests/runtime/analysis-safety.worker.test.ts`, `tests/runtime/feedback-rewrites.worker.test.ts`.
 - ANLY-011 — Evidence provenance — done. Tagged tests: `tests/e2e/analysis.spec.ts`, `tests/runtime/analysis-output.worker.test.ts`.
 - ANLY-012 — Output validation — done. Tagged tests: `tests/runtime/analysis-output.worker.test.ts`.
 - ANLY-013 — Insufficient evidence — done. Tagged tests: `tests/runtime/analysis-run.worker.test.ts`.
 - ANLY-014 — Untrusted evidence — done. Tagged tests: `tests/runtime/analysis-safety.worker.test.ts`.
 - ANLY-015 — Analysis policy snapshot — done. Tagged tests: `tests/runtime/analysis-run.worker.test.ts`. Saved/shared aggregate-only views record the disclosure threshold at save/share and use a threshold never lower than that record under RSLT-009 and ANLY-015; lowering the current policy reveals nothing in those views. This future obligation adds no snapshot machinery to the operator's current-threshold results page.
-- ANLY-016 — Provider retry — done. Tagged tests: `tests/runtime/analysis-safety.worker.test.ts`.
+- ANLY-016 — Provider retry — done. Tagged tests: `tests/runtime/analysis-safety.worker.test.ts`. Evidence: `tests/runtime/analysis-safety.worker.test.ts`
 
 ### Actions and measurement
 

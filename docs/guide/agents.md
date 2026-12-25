@@ -22,7 +22,7 @@ The key works under the same rules as every other agent. Your agent policy decid
 
 A key never opens refunds and other money reads, the list of who signed up with their addresses, a buyer's orders, a reply address, or sending mail to anyone. Those need an agent that your linked Business lets in.
 
-**Pause agents** on `/agents` holds back every agent, this one included. **Stop** on `/agents/keys` ends one key at once: its next call is refused, and what it had asked for can no longer run. A key also ends on its date, and when the role or status of the person who made it changes.
+**Pause agents** on `/agents` holds back every agent, this one included, and [Pencil’s own AI](analysis.md#when-agents-are-paused-or-stopped) as well. **Stop** on `/agents/keys` ends one key at once: its next call is refused, and what it had asked for can no longer run. A key also ends on its date, and when the role or status of the person who made it changes.
 
 If you signed in more than ten minutes ago, the page first mails you a link, to be sure it is you. In a linked Pencil you can press **Open** in your Business instead. Where Pencil has no mail and no Business, it does not ask.
 
@@ -75,7 +75,7 @@ For number questions `summary.total` adds up every released answer, including un
 
 Each write returns a link to the current form record. The agent needs the `evidence:read` scope to read that link through the same policy-controlled door. Form text and imported content remain untrusted data. Native workspace checks and current draft versions apply to agent calls as they do to the builder.
 
-Open `/agents` while signed in (Settings links it) to inspect policy, audit and pending approvals, or pause agents. A held action waits for the named person's decision on the exact saved summary and revision: 30 days, or as long as company policy says, and longer than the access token that asked. The door decides again under the present policy at the yes. Pausing agents or stopping the Business ends what a Business agent has waiting. Native form activity names the agent and the person it acted for; approval names the person who decided. Retrying the same completed operation key returns its receipt without repeating the native effect; changed arguments conflict. Unset or paused policy cannot make a change.
+Open `/agents` while signed in (Settings links it) to inspect policy, audit and pending approvals, or pause agents. A held action waits for the named person's decision on the exact saved summary and revision: 30 days, or as long as company policy says, and longer than the access token that asked. The door decides again under the present policy at the yes. Pausing agents or stopping the Business ends what a Business agent has waiting. It also holds Pencil’s own analysis, question rewrites and generated drafts until agents are resumed. No tool here starts or resumes them. If the owner misses the analysis of a form that closed meanwhile, tell them that it follows once after Resume, and that after a Stop that disconnected the Business they choose **Use AI again** on the Analysis page. Native form activity names the agent and the person it acted for; approval names the person who decided. Retrying the same completed operation key returns its receipt without repeating the native effect; changed arguments conflict. Unset or paused policy cannot make a change.
 
 ## Ask one question, from draft to closed
 

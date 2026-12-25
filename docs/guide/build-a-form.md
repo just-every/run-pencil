@@ -63,7 +63,7 @@ With an [AI provider configured](analysis.md#turn-analysis-on), open **Rewrite t
 
 1. Save current edits first.
 2. Choose **Sharper**, **Broader** or **Contextual**, and optionally enter **Context**.
-3. Choose **Request rewrite**. The saved question, style and context go to your configured provider; respondent answers are not included.
+3. Choose **Request rewrite**. The saved question, style and context go to your configured provider; respondent answers are not included. While agents are paused or stopped, [no rewrite or draft is made](analysis.md#when-agents-are-paused-or-stopped).
 4. Compare **Source** with **Proposal**. Choose **Accept and save wording** to save only the proposed question wording to the current draft, or **Reject** to leave it alone.
 
 Accepting does not change choices or answer paths and never publishes. If the draft changed while you reviewed the proposal, Pencil refuses to overwrite it; reload and request a new rewrite. An unavailable provider or failed request shows an error and leaves the saved question unchanged. **Retry rewrite** makes a new request.

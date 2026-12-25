@@ -1,70 +1,51 @@
 {
-  "version": "0.7.46",
-  "previousVersion": "0.7.45",
-  "date": "2026-12-24",
+  "version": "0.7.47",
+  "previousVersion": "0.7.46",
+  "date": "2026-12-25",
   "contractChanges": {
-    "PAY-001": {
+    "ANLY-001": {
       "change": "changed",
-      "summary": "A held place waits for Stripe or the owner, and a complete read of Stripe’s records can record a payment.",
-      "was": "A held place was free after three days without an answer from Stripe, or 14 for a bank payment. Only a signed event made an order paid.",
-      "now": "No passing of time frees a held place. The owner, or their agent in the money class, can ask Stripe about an unconfirmed order. The payment is recorded only when session, charge, amount, currency, mode, refunds and identity all agree and nothing is disputed. The timer never records one."
+      "summary": "Pause and Stop hold Pencil’s own analysis.",
+      "was": "An analysis ran when a flow closed, also while agents were paused or stopped.",
+      "now": "No run starts or lands meanwhile. What waits is shown, and what closed is analysed once afterwards."
     },
-    "RESP-009": {
+    "ANLY-009": {
       "change": "changed",
-      "summary": "An open checkout holds its place until Stripe says how it ended or the owner offers it again.",
-      "was": "The hold ended after three days without an answer.",
-      "now": "The hold lasts until there is an answer or a decision that names its person."
+      "summary": "Pause and Stop hold question rewrites.",
+      "was": "A rewrite was made while agents were paused or stopped.",
+      "now": "None is made, and the operator is told why."
+    },
+    "ANLY-016": {
+      "change": "changed",
+      "summary": "Time on hold does not count towards the ten minutes of a retry.",
+      "was": "The ten minutes ran on.",
+      "now": "They begin again after the hold. The number of attempts stays."
     }
   },
   "proseChanges": [
     {
-      "document": "docs/guide/build-a-form.md",
-      "section": "Take a payment",
-      "date": "2026-12-24",
-      "change": "changed",
-      "summary": "What happens when Stripe does not say how a checkout ended.",
-      "ownerAction": "Look at Payments when an email says that a payment is not confirmed.",
-      "was": "The place was given away after three days.",
-      "now": "It stays held. You are told, and you ask Stripe, record a proven payment or offer the place again."
-    },
-    {
-      "document": "docs/guide/publish-and-share.md",
-      "section": "Close automatically",
-      "date": "2026-12-24",
-      "change": "changed",
-      "summary": "How long an open checkout holds a place.",
-      "ownerAction": "None.",
-      "was": "Up to 35 minutes.",
-      "now": "Up to 35 minutes, or until Stripe says how it ended."
-    },
-    {
-      "document": "docs/guide/agents.md",
-      "section": "Keep the number of places when you publish again",
-      "date": "2026-12-24",
-      "change": "changed",
-      "summary": "How an agent reads held places that wait for Stripe.",
-      "ownerAction": "None.",
-      "was": "It read taken and held places.",
-      "now": "It also reads how many held places are unconfirmed."
-    },
-    {
-      "document": "docs/guide/agents.md",
-      "section": "Settle a place that Stripe left open",
-      "date": "2026-12-24",
+      "document": "docs/guide/analysis.md",
+      "section": "When agents are paused or stopped",
+      "date": "2026-12-25",
       "change": "added",
-      "summary": "How an agent lists and settles these orders.",
-      "ownerAction": "Grant pencil.places.read and pencil.places.write if an agent should do this.",
-      "now": "Two tools with two new grants. Both decisions are in the money class."
+      "summary": "What Pause and Stop hold, what waits, and what starts it again.",
+      "ownerAction": "Open Analysis once after the update. If it says that AI is on hold, follow what it names.",
+      "now": "Pause and Stop hold analysis, question rewrites and generated drafts."
+    },
+    {
+      "document": "docs/guide/agents.md",
+      "section": "Let your own agent in",
+      "date": "2026-12-25",
+      "change": "changed",
+      "summary": "Pause also holds Pencil’s own AI.",
+      "ownerAction": "None.",
+      "was": "It held back every agent.",
+      "now": "It holds back every agent and Pencil’s own AI."
     }
   ],
   "extensionPointChanges": [],
-  "migrations": [
-    {
-      "id": "0095_unconfirmed_places.sql",
-      "buyerSteps": "Back up D1, apply 0095_unconfirmed_places.sql after 0094, then switch the Worker and client together. It adds five columns to checkout_attempts and changes no order, payment, refund or count. For undo keep 0095 and restore the v0.7.45 Worker and client on the same stores."
-    }
-  ],
+  "migrations": [],
   "breaking": false,
-  "publicReleaseNotes": "On a payment form with limited places, a held place is no longer sold again because time has passed. Until now, when Stripe said nothing for three days, Pencil gave the last place to somebody else. If the first buyer had paid, two people were charged for one place, and both were told that they had it.\n\nThe place now stays held until Stripe says how the payment ended, or until the owner offers it again. Pencil keeps asking Stripe by itself. As soon as Stripe says that nobody paid, the place is free without a press. Ordinary checkouts that nobody pays are free after 35 minutes, as before.\n\nThe owner: an hour after the time to pay, or 14 days after a bank payment started, Payments shows the order under Payment not confirmed, the builder says how many held places wait, and every owner gets an email, at most one a day for each form and question. You can ask Stripe again, record a payment whose signed message never arrived, or offer the place again.\n\nA payment counts when Stripe’s signed message arrives, as before. New: it also counts when you ask about such an order and Stripe’s own records prove it. Everything has to agree: this checkout and order, one charge over the full amount in US dollars in the same mode, every refund, and no dispute. The audit names who asked. If anything is open, unread or different, nothing is recorded and the place stays held. The timer never records a payment, and neither does anybody’s word.\n\nIf you offered a place again and the first buyer had paid after all, their order counts and stands first under Paid without a place. Their confirmation email waits until there is a place for them, and their page says that the payment arrived but the place was taken. Pencil refunds nothing by itself.\n\nAgents: `flow.currentLimits.unconfirmed` says how many held places wait. Two new tools have two new grants, which no existing grant includes. `pencil.flows.open_places` (sensitive, `pencil.places.read`) lists the orders without names, addresses or answers. `pencil.flows.settle_place` (`pencil.places.write`) asks Stripe about one, or offers its place again. Both decisions are in the money class, so your company policy decides who approves, and access that ends while Stripe is asked records nothing.\n\nLimits: an order that Stripe never settles stays held until somebody decides, so do not ignore the email. A dispute or an open refund keeps an order unrecorded until it is over, or until you send Stripe’s event to Pencil again. A payment that was partly refunded before it was recorded counts, but gets no confirmation email. All of this is tested with a stand-in for Stripe, not with real payments.\n\nUpdate: back up, apply `0095_unconfirmed_places.sql`, then switch the Worker and client together on the same stores. The update sends no mail and changes no order, payment, refund or count. Places that v0.7.45 had already given up stay free. Orders that already wait are listed at once, and the first email about them comes a day later if they still wait.",
-  "agentUpdateInstructions": "Back up, apply 0095_unconfirmed_places.sql after 0094, then switch the Worker and client together on the same stores and keep the minute timer running. The update sends no mail and changes no order, payment, refund or count. Afterwards check a fresh MCP tools/list and read flow.currentLimits of every payment form with limited places: unconfirmed counts held places that wait because Stripe has not said how the payment ended. Never report such an order as paid or unpaid, or its place as free. Existing grants do not include the two new tools. To settle these orders an agent needs pencil.places.read and pencil.places.write from the owner. Asking Stripe and offering a place again are both in the money class. Open Payments once: an order under Payment not confirmed waits for Stripe or the owner, and owners are mailed about orders that already waited a day after the update. Offer a place again only after the owner saw in Stripe that nobody paid. For undo, stop agents, decide every waiting request, settle the orders under Payment not confirmed and Paid without a place or close their forms, and restore the v0.7.45 Worker and client on the same stores, keeping 0095. v0.7.45 gives a held place away after three days without an answer, also when it was paid. OPERATIONS.md has the steps."
+  "publicReleaseNotes": "When you pause agents on `/agents`, or pause or stop Pencil in your Business, Pencil’s own AI now stops too. Until now it did not: with agents paused, Pencil still analysed a flow when it closed, repeated an analysis that was waiting, and wrote rewrites and drafts when somebody pressed the button. Answers of your respondents went to your AI provider, and you paid for the calls.\n\nWho had this: every Pencil with an AI provider connected, from v0.7.1, the first version with Pause on `/agents`, up to v0.7.46.\n\nWhile agents are paused or stopped, nothing is sent to the provider. If it was already working on something, that result is dropped, and its usage stays in your cost table. The Analysis page, a waiting analysis and `/agents` say why AI stands still and what starts it again. Whoever presses a button for AI help reads the reason in one sentence.\n\nNothing is lost. An analysis that waits keeps its place and its attempts. Flows that close meanwhile are listed and analysed once after Resume, also after weeks, if your settings still ask for it. An analysis whose answer was dropped is asked for once more, which is a second paid call.\n\nA Stop that also disconnects your Business cannot be resumed from there. The owner then opens Analysis in Pencil and chooses Use AI again.\n\nWhat needs no model goes on: collecting answers, results, reminders, emails, webhooks and exports. Test saved provider also works during a hold.\n\nLimits: a call that the provider received before the Stop cannot be taken back, and its data was sent. If a call ended without an answer, Pencil repeats it after Resume, within the same four attempts as before. All of this is tested with a stand-in for the model, not with a real provider.\n\nUpdate: switch the Worker and client together on the same stores. There is no migration. Then open Analysis once. If agents are paused, or your Business was stopped or disconnected at some time in the past, AI is on hold from the update on, and the page says what to do.",
+  "agentUpdateInstructions": "Back up, then switch the Worker and client together on the same stores and keep the minute timer running. There is no migration, no new tool and no new grant. The update sends no mail and changes no form, answer or analysis. Afterwards have the owner open Analysis once: if agents are paused, or the Business was stopped or disconnected at some time in the past, Pencil’s own AI is on hold from the update on, and the page names what starts it again. Only the owner resumes agents or chooses Use AI again; no tool does it. Flows that close during a hold are analysed once after it. For undo, know that v0.7.46 calls the AI provider again while agents are paused or stopped: have the owner turn off analysis at closing or remove the provider connection first, then restore the v0.7.46 Worker and client on the same stores. OPERATIONS.md has the steps."
 }
