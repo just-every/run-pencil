@@ -1,4 +1,5 @@
 import { nativeId as id } from './ids'
+import { limitDollars, limitNote, wholeDollars } from './money'
 import { paymentAccess } from './payment-attempt'
 import { ToolRefusal } from './refusal'
 import type { JsonSchema, JsonSchemaObject, ToolContext, ToolDefinition } from '../base/agent-door/index.ts'
@@ -43,7 +44,7 @@ export function placeTools(services: PencilServices, operator: (ctx: ToolContext
         const { disclose, places, more } = await native(() => payments.openPlaces(person.workspaceId, undefined, { operatorId: person.id, delegation: paymentAccess(ctx, openPlacesTool, openPlacesScope) }))
         return { result: disclose ? { status: 'complete', places, more } : { status: 'acknowledged' } }
       } },
-    { name: settlePlaceTool, title: 'Settle a place that Stripe left open', readOnly: false, scope: settlePlaceScope, classes: ['money'], clauses: ['PAY-001', 'RESP-009'],
+    wholeDollars({ name: settlePlaceTool, title: 'Settle a place that Stripe left open', readOnly: false, scope: settlePlaceScope, classes: ['money'], clauses: ['PAY-001', 'RESP-009'],
       description: 'Current owner delegation with pencil.places.write. For one unconfirmed order from open_places: pass its order, and its revision as expected_revision. decision ask_stripe asks Stripe about this one checkout. Outcome paid: Stripe’s records prove the whole payment (this order, amount, currency, charge, refunds, no dispute), so it is recorded, the order counts, and its confirmation email goes out if the form sends one and has a place for it. unpaid: nobody paid, and the place is free. bank: a bank payment is on its way. check_stripe: Stripe says paid, but its records leave something open or do not match, so no payment was recorded. nothing_due and unanswered: nothing changed. The message says why. decision offer_again asks Stripe first as well, and only while Stripe says neither paid nor unpaid gives up the hold, so that somebody else can buy the place. If the first buyer did pay, two people have paid for one place and one needs a refund. So offer again only after the owner saw in Stripe that nobody paid, and say so in reason. A checkout that Stripe calls paid is not offered again before the owner refunded it in full in Stripe. Both decisions count as money, up to the price of the order, and company policy decides who approves. Charges and refunds nobody, and never records a payment on your word.',
       inputSchema: object({ order: id, decision: { enum: ['ask_stripe', 'offer_again'] }, reason: { type: 'string', minLength: 1, maxLength: 300, description: 'Needed for offer_again: how you know that nobody paid. No personal details.' } }, ['order', 'decision']),
       outputSchema: object({ order: id, outcome: { enum: ['paid', 'unpaid', 'bank', 'nothing_due', 'check_stripe', 'unanswered', 'offered'] }, message: text }),
@@ -55,20 +56,20 @@ export function placeTools(services: PencilServices, operator: (ctx: ToolContext
         if (args.decision === 'offer_again' && !args.reason) throw new ToolRefusal('invalid_arguments', 'Say in reason how you know that nobody paid.')
         // A repeated key reads its first answer, also when the order is settled by then.
         const amount = completed ? 0 : (await one(args, ctx)).amountCents
-        return [{ class: 'money', facts: { measure: Math.ceil(amount / 100), currency: 'USD', counterparty: 'known' } }]
+        return [{ class: 'money', facts: { measure: limitDollars(amount), currency: 'USD', counterparty: 'known' } }]
       },
       summary: async (args, ctx) => {
         const current = await one(args, ctx), { workspaceId } = await operator(ctx), { timeZone } = await services.workspace.getSettings(workspaceId)
-        const placed = `Order over ${formatUsd(current.amountCents)}, submitted on ${momentInWords(current.placedAt, timeZone)}.`
+        const placed = [`Order over ${formatUsd(current.amountCents)}, submitted on ${momentInWords(current.placedAt, timeZone)}.`, ...limitNote(current.amountCents)]
         return { target: { id: current.order, name: current.form }, amount: { value: current.amountCents / 100, currency: 'USD' }, items: args.decision === 'offer_again'
-          ? [placed, 'Offers the place of this order to somebody else, although Stripe has not said whether it was paid.', 'If it was paid after all, two people have paid for one place and one needs a refund. Check the payment in Stripe before you say yes.',
+          ? [...placed, 'Offers the place of this order to somebody else, although Stripe has not said whether it was paid.', 'If it was paid after all, two people have paid for one place and one needs a refund. Check the payment in Stripe before you say yes.',
             'Stripe is asked once more first. If it says paid or unpaid, that counts instead.', `Reason: ${args.reason}`]
-          : [placed, ...(current.environment === 'test' ? ['Test mode. No real money moves.'] : []), 'Asks Stripe how this checkout ended. Only if Stripe’s own records prove that this order was paid is the payment recorded. The order then counts, and its confirmation email goes out if the form has a place for it. If nobody paid, the place is free.', 'Nothing is charged or refunded.', ...(args.reason ? [`Reason: ${args.reason}`] : [])] }
+          : [...placed, ...(current.environment === 'test' ? ['Test mode. No real money moves.'] : []), 'Asks Stripe how this checkout ended. Only if Stripe’s own records prove that this order was paid is the payment recorded. The order then counts, and its confirmation email goes out if the form has a place for it. If nobody paid, the place is free.', 'Nothing is charged or refunded.', ...(args.reason ? [`Reason: ${args.reason}`] : [])] }
       },
       run: async (args, ctx) => {
         await one(args, ctx)
         const person = await operator(ctx), guard = paymentAccess(ctx, settlePlaceTool, settlePlaceScope)
         return { result: { order: String(args.order), ...await native(() => payments.settlePlace({ workspaceId: person.workspaceId, operatorId: person.id, order: String(args.order), offerAgain: args.decision === 'offer_again', guard })) } }
-      } },
+      } }),
   ]
 }
