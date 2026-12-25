@@ -853,7 +853,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "d08cdc582058931a167b82a6d845536d4110fa587277db60320b12ab7aea2d31",
+      "sha256": "e4a82cae4fedcc17614d88c7cf9e26b918a1b82e3a2033e136ff53e378133c5d",
       "executable": false
     },
     "CLAIMS.md": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "e6a9afe3637316a65ade15ca24c790828f5caffe29265278915aef867f66dae5",
+      "sha256": "f29b1e746de73a19455e529f65db509f72b70aad5413e2f03b750aa44626b1f4",
       "executable": false
     },
     "DEMO.md": {
@@ -1033,7 +1033,7 @@
       "executable": false
     },
     "docs/guide/agents.md": {
-      "sha256": "d86b27e937d85f304355cae7d2bf2fa340bdd571ed84ca6fbca3032d4a108abc",
+      "sha256": "fcddaa2066107903c07c9249b6abec9076fd571cb50e7e971aff4af4fea69f95",
       "executable": false
     },
     "docs/guide/analysis.md": {
@@ -1049,7 +1049,7 @@
       "executable": false
     },
     "docs/guide/build-a-form.md": {
-      "sha256": "971f3ac1e80ff79f6811e6cb4d3fe734217e7411d9fc797c2ca8436723bdc546",
+      "sha256": "d8dc54f7d2af7ce7bd9a0d474d7782a439c2e2a34e794f6c47fee9ac671b833b",
       "executable": false
     },
     "docs/guide/getting-started.md": {
@@ -1085,7 +1085,7 @@
       "executable": false
     },
     "docs/guide/results.md": {
-      "sha256": "82461fe916138a8016bac07eaff9a2a485d7da7f3f7b40a8915e8513b5b50b81",
+      "sha256": "348dc91063fc91daf77270a18c095a15a63668c76734cd9b7a6067a19156eafb",
       "executable": false
     },
     "docs/HOSTING.md": {
@@ -1537,11 +1537,11 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "44901919fa935412dd79735c9dda5b9f036d836593ab0a55619c54e8be96cfd6",
+      "sha256": "db56dfdb8becb591c1020d384974e2164432478a597aec4dbb8bea0bcd8c0267",
       "executable": false
     },
     "package.json": {
-      "sha256": "950802cb5ccb75d32b21cfacfa23c6e71ec8762e98097350bd4400d10bd9eadf",
+      "sha256": "3fcd0ff66b7f5b8c9f9300cd7e03ad17fde9f848c10ff644cc48208f0243d7e0",
       "executable": false
     },
     "playwright.admission.config.ts": {
@@ -1597,11 +1597,11 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "ca347a0d6d18feff0c021e98fb0d25c9160a5bf7220614b42ba3d5d4b89a6ea5",
+      "sha256": "e7dcc8d4e29842ab3afe42091ed404a81e06c4eae2afdf06943a7cb7e60e2e6b",
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "4a00240e956aa069c18c53b07c5c252dfa4c71b3d459d3434fb675c8aaf77b0b",
+      "sha256": "0e6297f4b5a7451ffbb43f54b5c8ce8cff5598a23e889b52cb7b61aab2658554",
       "executable": false
     },
     "rer-project.json": {
@@ -2681,7 +2681,7 @@
       "executable": false
     },
     "scripts/release-upgrade-inputs.mjs": {
-      "sha256": "0cc64db339eb22d9a4b1c7b2e3c334d366250c2770145cd1cc046646d8f057f6",
+      "sha256": "435744bb69d33e015e4ac1a52374779df5af285437f71fefe9f30b404dbae331",
       "executable": false
     },
     "scripts/response-context-undo.check.mjs": {
@@ -2773,7 +2773,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "54d886a656e615612bae9c95d4d4d0ba502475f9d1c2e2c00c6dcda9c14aaa69",
+      "sha256": "55734f735b2dafdb3c3fa1e47a7b09c49e244fae88ee11a66c446c7a175579c1",
       "executable": false
     },
     "src/agent-door/ai-hold-notice.ts": {
@@ -2789,7 +2789,7 @@
       "executable": false
     },
     "src/agent-door/flow-tools.ts": {
-      "sha256": "63cdb8b439e64bb3f43bc083b2df4aa9e8c84d73d26abdcfe89d0d648cd12744",
+      "sha256": "70604073595e5cc399ec732abb5239ae448eee890c2886c6dad5fb9ee11b92fa",
       "executable": false
     },
     "src/agent-door/follow-up-tools.ts": {
@@ -2805,7 +2805,7 @@
       "executable": false
     },
     "src/agent-door/index.ts": {
-      "sha256": "2ecc18df4f29fc9cf12defb64e505985e39f43043cfc3ff45fa93b47cf556f97",
+      "sha256": "31e035ddba087b06ca992abb73c0f4eaa5efaf36e474bf79696de8c86e6c4f79",
       "executable": false
     },
     "src/agent-door/money.ts": {
@@ -2813,7 +2813,7 @@
       "executable": false
     },
     "src/agent-door/order-tools.ts": {
-      "sha256": "9c388b904aaab115624c1ebb32ea95977f391ea165cd1c1f454f01c27f947216",
+      "sha256": "7a436cc2c00996f06c08e635a3ff20f105110116d1e2e7e828eac0c6ec06905b",
       "executable": false
     },
     "src/agent-door/payment-attempt.ts": {
@@ -2821,7 +2821,7 @@
       "executable": false
     },
     "src/agent-door/payment-period.ts": {
-      "sha256": "4ce51f31505b6764ceeb8bf43b80ddfaa35c667159104c8bbf8b93ddda56607f",
+      "sha256": "a98d03a553a4dd520cbc34e4d33954c1ac0f8f957a53b697ad22cdcc3b36f4e3",
       "executable": false
     },
     "src/agent-door/people.ts": {
@@ -2829,7 +2829,7 @@
       "executable": false
     },
     "src/agent-door/place-tools.ts": {
-      "sha256": "e50672ebeb87d7f197182dfc7fc1f8d676ddab3ceb5bebe28ae33e15d0826d15",
+      "sha256": "84bb8387fdd8284882be7c236e2565e500dbdccbb684cd8c6db2ce63d8e45383",
       "executable": false
     },
     "src/agent-door/queue-tools.ts": {
@@ -7453,7 +7453,7 @@
       "executable": false
     },
     "src/core/features/notifications/answer-alerts.ts": {
-      "sha256": "0d57451a61465576772e773eae3b5f9c4cd47c327a8d8d0d16c77e89fab9915b",
+      "sha256": "305ce8cebe42ca9ed11233d251b97d71aabb33dd2460d8e6abc92438106502bb",
       "executable": false
     },
     "src/core/features/notifications/AnswerAlertAttention.tsx": {
@@ -7573,11 +7573,11 @@
       "executable": false
     },
     "src/core/features/payments/admission/index.ts": {
-      "sha256": "9f1dc995e8a291f0e3f071c9a4d3e61ee57270b05f40b7d88438ac3dae02dfb5",
+      "sha256": "552717fcd2cb9c5c2ee8114df2533667e78cb0b7bd4cfec23bca393a934808a8",
       "executable": false
     },
     "src/core/features/payments/admission/places.ts": {
-      "sha256": "bc90939b7a015e8b22c69bf70aa090be7471da9e0ba9c7a40c543c374fa30999",
+      "sha256": "c43661903c7aa96e5f2218459b37e550b49bd67a042dfc11971ae77661955c04",
       "executable": false
     },
     "src/core/features/payments/admission/responses.ts": {
@@ -7617,7 +7617,7 @@
       "executable": false
     },
     "src/core/features/payments/period.ts": {
-      "sha256": "52ba5d9aa85bf409869a20fad99311fa1af960ff883d29e506981beaac62fc07",
+      "sha256": "eb8490316221ef03175bebcc1556ce95fa08f93bf1d957ac126e08425508e309",
       "executable": false
     },
     "src/core/features/payments/read-payment.ts": {
@@ -7681,7 +7681,7 @@
       "executable": false
     },
     "src/core/features/payments/ui/PaymentPeriod.tsx": {
-      "sha256": "68c1bf146e5a42c29eeceb7b125771743c613c4847ab539d57fecd728df3d6d7",
+      "sha256": "c50d962dac2ebd1288fda71c480246163df52f59697366ac7df874608a03bd78",
       "executable": false
     },
     "src/core/features/payments/ui/PaymentRecord.tsx": {
@@ -9001,7 +9001,7 @@
       "executable": false
     },
     "src/core/shared/payment-period.ts": {
-      "sha256": "491b783a04d907f13c14d156fe4719170c8a2bbef7670c09dc201a45d65438aa",
+      "sha256": "6f7d4bf51ed39510989182e78c1c1c982616585617927ed82bdee40856c36170",
       "executable": false
     },
     "src/core/shared/payments.ts": {
@@ -10005,7 +10005,7 @@
       "executable": false
     },
     "tests/fixed-offer.emitted.test.ts": {
-      "sha256": "a510f91e4364185dc1131b8d8b9d9545c4d1307472d23670ab83965b2d678bc5",
+      "sha256": "cd9367ad5149000047142b202ffffd16e154ac9c10c3bb477c2a1e53a633015b",
       "executable": false
     },
     "tests/fixtures/completion-redirects.ts": {
@@ -10261,7 +10261,7 @@
       "executable": false
     },
     "tests/last-place.emitted.test.ts": {
-      "sha256": "30e329a770ffc78917648cd408fdb075ba9a0c67884ed80ff69521a13e89ecf7",
+      "sha256": "86d1be7022baf76ec609d4e766836d3db851d9b2c012a7582fd5020256cf140c",
       "executable": false
     },
     "tests/ledger-filter-scenario.ts": {
@@ -10301,7 +10301,7 @@
       "executable": false
     },
     "tests/payment-period.emitted.test.ts": {
-      "sha256": "e5152886f8a5f3d4bb4ecab31495bcc0af5d6cf564d2a459ee55a55b64ee51d9",
+      "sha256": "48f0d9fc6a14537a4d8c189fab508e87384d4dc59098591f061f7d46242240fc",
       "executable": false
     },
     "tests/payment-support.emitted.test.ts": {
