@@ -13,14 +13,18 @@ import { address, bookings, friday, invited, messages, surveys } from './agent-d
 const trace: unknown[] = []
 const say = (who: string, what: string, detail?: unknown) => trace.push({ at: new Date().toISOString().slice(0, 16), who, what, detail })
 
-contract(['RSLT-001', 'RSLT-002', 'PAY-005', 'DIST-005'], 'an agent runs a training company’s forms for a week and reports who started, stopped, paid and asked to be left alone', async () => {
-  const mail: Array<{ to: string; subject: string; text: string }> = []
+contract(['RSLT-001', 'RSLT-002', 'PAY-005', 'DIST-005', 'ANLY-001'], 'an agent runs a training company’s forms for a week and reports who started, stopped, paid and asked to be left alone, and Pencil’s own analysis waits while the Business has paused agents', async () => {
+  const mail: Array<{ to: string; subject: string; text: string }> = [], modelCalls: string[] = []
   const at = (time: string) => vi.setSystemTime(new Date('2030-03-' + time + ':00.000Z'))
   const later = (seconds: number) => vi.setSystemTime(Date.now() + seconds * 1000)
   vi.useFakeTimers({ toFake: ['Date'] })
   at('04T08:00')
   const worker = await signedWorker(async request => {
     if (request.url.startsWith('https://api.stripe.com/')) return stripe.fetch(request)
+    if (request.url.startsWith('https://model.larkfield-week.example/')) {
+      modelCalls.push(await request.text())
+      return Response.json({ usage: { input_tokens: 90, output_tokens: 20 }, output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify({ outcome: 'insufficient_evidence', reason: 'Too few answers agree.', themes: [], recommendations: [] }) }] }] })
+    }
     mail.push(await request.json())
     return new Response(null, { status: 202 })
   })
@@ -270,6 +274,23 @@ contract(['RSLT-001', 'RSLT-002', 'PAY-005', 'DIST-005'], 'an agent runs a train
     expect(mail.filter(row => row.to === address('viktor'))).toHaveLength(2)
     expect((await people(secondSurvey)).filter(row => row.canInvite)).toHaveLength(4)
     say('mail', 'all', mail.map(row => row.to + ' | ' + row.subject))
+
+    // Over the weekend the owner pauses agents in the Business, and the survey closes. Pencil's own AI stands still as well.
+    await api('/api/app/connections/analysis', { provider: 'compatible', model: 'stand-in', baseUrl: 'https://model.larkfield-week.example/v1', apiKey: 'invented' }, 'PUT')
+    await api('/api/app/analysis/policies', { autorunEnabled: true, autorunMinimum: 3, disclosureThreshold: 3, selection: 'highest-impact' }, 'PUT')
+    await door.adopt(door.document, { paused: true })
+    await api(`/api/app/flows/${survey}/close`, {})
+    await tick()
+    for (const time of ['10T09:00', '12T09:00']) { at(time); await worker.open(); await tick() }
+    const analysis = () => api('/api/app/analysis') as Promise<{ provider: { hold?: string[] }; waiting: unknown[]; runs: Array<{ state: string; trigger: string }> }>
+    expect(await analysis()).toMatchObject({ provider: { hold: ['business'] }, waiting: [{ revisionId: secondSurvey }, { revisionId: firstSurvey }], runs: [] })
+    const pressed = await door.personRequest('/api/app/analysis', { method: 'POST', body: JSON.stringify({ flowId: survey, revisionId: secondSurvey }) })
+    expect([pressed.status, modelCalls.length]).toEqual([409, 0])
+    // Resumed five days later, each published version of the closed survey is analysed once.
+    await door.adopt(door.document, { paused: false })
+    await tick(); later(60); await tick()
+    expect((await analysis()).runs).toMatchObject(Array(2).fill({ state: 'insufficient_evidence', trigger: 'autorun' }))
+    expect(modelCalls).toHaveLength(2)
   } finally {
     if (process.env.WEEK_TRACE) writeFileSync(process.env.WEEK_TRACE, JSON.stringify(trace, null, 1))
     vi.useRealTimers()
