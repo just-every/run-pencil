@@ -27,6 +27,8 @@ a { color: inherit; }
 .focus-ring:focus-visible, .pencil-canvas :is(a, button, input, select, textarea, summary):focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 /* A heading that takes focus when a screen changes shows no ring unless the visitor is using the keyboard. */
 [data-quiet-focus]:focus { outline: none; }
+/* The framework's reset takes the underline away. Any rule for a kind of link still overrides this one. */
+:where(.pencil-canvas a:not([class])) { text-decoration-line: underline; }
 .pencil-canvas a:not([class]) { text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
 .pencil-canvas a:not([class]):hover { text-decoration-color: var(--yellow-deep); }
 
