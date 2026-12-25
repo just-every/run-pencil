@@ -16,7 +16,7 @@ async function post(selection: object, continuation?: string): Promise<Page> {
   return body
 }
 
-/** PAY-005 recorded money for one publication, mode and UTC day or month.
+/** PAY-005 recorded money for a form, or one publication of it, by mode and UTC day or month.
  * Totals and the export appear only after every part was read at one change
  * generation. Any failure discards the partial ledger. */
 export function PaymentPeriod() {
@@ -31,7 +31,7 @@ export function PaymentPeriod() {
       .then((list: Form[]) => {
         const published = list.filter(form => form.currentPublishedRevisionId)
         setForms(published)
-        if (published[0]) { setFlowId(published[0].id); setRevisionId(published[0].currentPublishedRevisionId!) }
+        if (published[0]) { setFlowId(published[0].id) }
       }).catch(() => setNotice('Forms could not be listed.'))
   }, [])
   // A changed selection never keeps an earlier result or a late reply.
@@ -39,7 +39,7 @@ export function PaymentPeriod() {
   const read = async () => {
     const mine = ++request.current
     setBusy(true); setResult(undefined); setNotice('')
-    const selection = { flowId, revisionId, period, mode }
+    const selection = { flowId, ...(revisionId && { revisionId }), period, mode }
     const rows: PeriodRow[] = []
     try {
       let page = await post(selection), parts = 1
@@ -64,16 +64,13 @@ export function PaymentPeriod() {
   const summary = result?.summary
   return <section className="payment-period" aria-label="Recorded money by period">
     <h2>Recorded money by period</h2>
-    <p>Pencil’s own recorded captures, refunds and corrections for one published form, by UTC day or month. Not settlement, revenue or payout. Open orders and unresolved checkouts stay in the list below.</p>
+    <p>Pencil’s own recorded captures, refunds and corrections for one form, all its versions together, by UTC day or month. Not settlement, revenue or payout. Open orders and unresolved checkouts stay in the list below.</p>
     <form className="payments-tools" onSubmit={event => { event.preventDefault(); void read() }}>
-      <label>Form<select aria-label="Form" className="text-input" value={flowId} required onChange={event => {
-        const form = forms.find(item => item.id === event.target.value)
-        setFlowId(event.target.value); setRevisionId(form?.currentPublishedRevisionId ?? ''); reset()
-      }}>{forms.map(form => <option key={form.id} value={form.id}>{form.title}</option>)}</select></label>
-      <label>Publication<input aria-label="Publication" className="text-input" value={revisionId} required onChange={event => { setRevisionId(event.target.value.trim()); reset() }} /></label>
+      <label>Form<select aria-label="Form" className="text-input" value={flowId} required onChange={event => { setFlowId(event.target.value); setRevisionId(''); reset() }}>{forms.map(form => <option key={form.id} value={form.id}>{form.title}</option>)}</select></label>
+      <label>One publication only (optional ID)<input aria-label="Publication" className="text-input" value={revisionId} onChange={event => { setRevisionId(event.target.value.trim()); reset() }} /></label>
       <label>UTC day or month<input aria-label="UTC day or month" className="text-input" value={period} required pattern="[0-9]{4}-[0-9]{2}(-[0-9]{2})?" onChange={event => { setPeriod(event.target.value); reset() }} /></label>
       <label>Mode<select aria-label="Mode" className="text-input" value={mode} onChange={event => { setMode(event.target.value as PeriodMode); reset() }}><option value="live">Live</option><option value="test">Test (simulated)</option></select></label>
-      <button className="secondary-button focus-ring" disabled={busy || !flowId || !revisionId}>{busy ? 'Reading…' : 'Read recorded period'}</button>
+      <button className="secondary-button focus-ring" disabled={busy || !flowId}>{busy ? 'Reading…' : 'Read recorded period'}</button>
     </form>
     {notice ? <p role="alert">{notice}</p> : null}
     {summary ? <div role="status" className="payment-period__result">

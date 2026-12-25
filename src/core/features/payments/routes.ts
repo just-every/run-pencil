@@ -33,10 +33,10 @@ export function registerPaymentRoutes(app: Hono<WorkerEnvironment>) {
     }
     return c.json({payments:rows,openPlaces:(await c.get('services').payments.openPlaces(c.get('operatorSession').workspaceId)).places})
   })
-  // PAY-005 recorded money for one publication, mode and UTC day or month.
+  // PAY-005 recorded money for a form, or one publication of it, by mode and UTC day or month.
   // Positions stay sealed in the request body, never in a URL.
   app.post('/api/app/payments/period', validateInput('json', z.strictObject({
-    selection: z.strictObject({ flowId: z.string().min(1).max(64), revisionId: z.string().min(1).max(64),
+    selection: z.strictObject({ flowId: z.string().min(1).max(64), revisionId: z.string().min(1).max(64).optional(),
       period: z.string().regex(periodPattern), mode: z.enum(['test', 'live']) }),
     continuation: z.string().min(1).max(16000).optional(),
   })), async c => {

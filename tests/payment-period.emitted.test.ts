@@ -22,7 +22,7 @@ contract(['PAY-001', 'PAY-005'], 'a scoped manager reads recorded money for a UT
       expect(errorCode(answer)).toBeNull()
       return { ...answer.result.structuredContent, parts }
     }
-    const native = async (selection: Selection) => {
+    const native = async (selection: Omit<Selection, 'revisionId'>) => {
       let page = await api('/api/app/payments/period', { selection }), rows = [...page.rows]
       while (page.status === 'partial') { page = await api('/api/app/payments/period', { selection, continuation: page.next }); rows.push(...page.rows) }
       return { ...page, rows }
@@ -93,6 +93,8 @@ contract(['PAY-001', 'PAY-005'], 'a scoped manager reads recorded money for a UT
     expect(errorCode(await call({ selection: form, continuation: open.next }))).toBe('VALIDATION_ERROR')
     expect(await signed(pick('2025-01'))).toMatchObject({ captures: { count: single.captures.count - 1 } })
     expect(await signed(form)).toMatchObject({ selection: form, captures: single.captures, refunds: single.refunds, recordedNetCents: single.recordedNetCents })
+    // The owner's own Payments page reads the same whole month.
+    expect(await native(form)).toMatchObject({ selection: form, captures: single.captures, refunds: single.refunds, recordedNetCents: single.recordedNetCents })
     expect(errorCode(await call({ selection: { ...form, flowId: published } }))).toBe('NOT_FOUND')
 
     // Selection and grant refusals say nothing about money.
