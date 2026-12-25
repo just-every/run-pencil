@@ -149,6 +149,7 @@ export class FlowService {
         completedResponses: result?.completedResponses ?? 0,
         unpaidResponses: result?.unpaidResponses ?? 0,
         totalCompletedResponses: result?.totalCompletedResponses ?? 0,
+        totalUnpaidResponses: result?.totalUnpaidResponses ?? 0,
         heldResponses: result?.heldResponses ?? 0,
         closedAtLimit: flow.status === 'closed' && publishedRevision?.admissionCloseReason === 'target',
         starts: result?.starts ?? 0,

@@ -33,13 +33,15 @@ export function FlowCard({ flow, timeZone, refreshing = false, onSavingChange }:
   const activity = Number.isNaN(date.valueOf()) ? 'No recorded change' : `Form last changed ${shortDateTime(date, timeZone)}`
   const draft = flow.status === 'draft'
   const { audience } = flow
-  // Publishing starts a new count. Answers from before it, imported ones too, are still here.
-  const earlier = flow.totalCompletedResponses - flow.completedResponses
+  // Answers to earlier versions, imported ones too, are still here. Places are counted over all versions together.
+  const earlier = flow.totalCompletedResponses - flow.completedResponses, places = flow.currentLimits
+  const responses = (count: number, unpaid: number, kind = '') => count > 0 ? `${count} ${kind}${count === 1 ? 'response' : 'responses'}${unpaid > 0 ? `, ${unpaid} unpaid or refunded` : ''}` : undefined
   const meta = [
     flow.closedAtLimit ? 'Limit reached' : undefined,
+    places?.targetCompletedResponses ? `${places.counted} of ${places.targetCompletedResponses} places taken${places.held ? `, ${places.held} held` : ''}` : undefined,
     flow.hasUnpublishedChanges ? 'Unpublished changes' : undefined,
-    flow.completedResponses ? `${flow.completedResponses} ${flow.completedResponses === 1 ? 'response' : 'responses'}${flow.unpaidResponses ? `, ${flow.unpaidResponses} unpaid or refunded` : ''}` : undefined,
-    earlier > 0 ? `${earlier} earlier ${earlier === 1 ? 'response' : 'responses'}` : undefined,
+    responses(flow.completedResponses, flow.unpaidResponses),
+    responses(earlier, flow.totalUnpaidResponses - flow.unpaidResponses, 'earlier '),
     flow.heldResponses ? `${flow.heldResponses} ${flow.heldResponses === 1 ? 'waits' : 'wait'} for your review` : undefined,
     activity,
     audience.launchedParticipants === 0 ? undefined : audience.eligibleParticipants === 0 ? '0 / 0 eligible participants' : `${audience.completedParticipants ?? 0} / ${audience.eligibleParticipants} eligible participants completed`,

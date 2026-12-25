@@ -568,13 +568,14 @@ export class ResponseRepository {
     return counts!
   }
 
-  /** `starts` and `completedResponses` belong to one publication; `totalCompletedResponses` covers every one the form has had. */
+  /** `starts` and `completedResponses` belong to one publication; the totals cover every one the form has had. */
   async getDashboardCounts(workspaceId: string, flowId: string, revisionId: string | null) {
     return this.binding.prepare(`SELECT COALESCE((SELECT starts FROM revision_metric_counters WHERE revision_id=?),0) AS starts,
       (SELECT COUNT(*) FROM responses WHERE revision_id=? AND state='released') AS completedResponses,
       (SELECT COUNT(*) FROM responses r WHERE r.revision_id=? AND r.state='released' AND ${unpaidResponseSql('r.id')}) AS unpaidResponses,
       (SELECT COUNT(*) FROM responses WHERE workspace_id=? AND flow_id=? AND state='released') AS totalCompletedResponses,
-      (SELECT COUNT(*) FROM responses WHERE workspace_id=? AND flow_id=? AND state='quarantined') AS heldResponses`).bind(revisionId,revisionId,revisionId,workspaceId,flowId,workspaceId,flowId).first<{starts:number;completedResponses:number;unpaidResponses:number;totalCompletedResponses:number;heldResponses:number}>()
+      (SELECT COUNT(*) FROM responses r WHERE r.workspace_id=? AND r.flow_id=? AND r.state='released' AND ${unpaidResponseSql('r.id')}) AS totalUnpaidResponses,
+      (SELECT COUNT(*) FROM responses WHERE workspace_id=? AND flow_id=? AND state='quarantined') AS heldResponses`).bind(revisionId,revisionId,revisionId,workspaceId,flowId,workspaceId,flowId,workspaceId,flowId).first<{starts:number;completedResponses:number;unpaidResponses:number;totalCompletedResponses:number;totalUnpaidResponses:number;heldResponses:number}>()
   }
 
   getResults(input: {workspaceId:string;flowId:string;filter:LedgerFilter}) {

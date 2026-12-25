@@ -69,6 +69,9 @@ export type DashboardFlow = {
   /** Of these, how many on a payment form never paid or got the money back. */
   unpaidResponses: number
   totalCompletedResponses: number
+  totalUnpaidResponses: number
+  /** The places of the form on every version together, or null while it has never been published. */
+  currentLimits?: { targetCompletedResponses: number | null; counted: number; held: number } | null
   /** Submissions on any publication that wait until a person releases or deletes them. */
   heldResponses: number
   /** Closed by its completion target, not by a person or a deadline. */
