@@ -18,7 +18,7 @@ export type PeriodSummary = {
   window: { start: string; end: string; timezone: 'UTC' }; observedAt: string
   basis: 'recorded_movements'; simulated: boolean; currency: 'usd'
   captures: Tally; refunds: Tally & { orderBeforePeriod: Tally }; refundReversals: Tally; adjustments: Tally
-  recordedNetCents: number; unattributed: Tally; excludedMovements: number; lastChangeDated: number
+  recordedNetCents: number; unattributed: Tally; underReview: Tally; excludedMovements: number; lastChangeDated: number
   providerComparison: 'not_checked'
 }
 export type PeriodPage = { status: 'partial'; selection: PeriodSelection; window: PeriodSummary['window']; next: string }

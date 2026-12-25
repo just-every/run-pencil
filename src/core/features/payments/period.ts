@@ -8,17 +8,17 @@ import { openCursor, sealCursor } from '../reporting'
 export const periodBudget = 256
 const lifetimeMs = 15 * 60_000
 type Tally = [number, number]
-type Sums = { capture: Tally; refund: Tally; earlier: Tally; reversal: Tally; adjustment: Tally; unattributed: Tally; excluded: number; lastChange: number }
+type Sums = { capture: Tally; refund: Tally; earlier: Tally; reversal: Tally; adjustment: Tally; unattributed: Tally; review: Tally; excluded: number; lastChange: number }
 type Cursor = {
-  kind: 'payment-period-v1'; workspaceId: string; principal: string; selection: string
+  kind: 'payment-period-v2'; workspaceId: string; principal: string; selection: string
   generation: number; epoch: string; expires: number; at: string; id: string; sums: Sums
 }
 type Raw = {
-  at: string; id: string; responseId: string | null; eligible: number | null; livemode: number | null
+  at: string; id: string; responseId: string | null; eligible: number | null; review: number; livemode: number | null
   amount: number | null; earlier: number | null; failedRefund: number | null
 }
 
-const empty = (): Sums => ({ capture: [0, 0], refund: [0, 0], earlier: [0, 0], reversal: [0, 0], adjustment: [0, 0], unattributed: [0, 0], excluded: 0, lastChange: 0 })
+const empty = (): Sums => ({ capture: [0, 0], refund: [0, 0], earlier: [0, 0], reversal: [0, 0], adjustment: [0, 0], unattributed: [0, 0], review: [0, 0], excluded: 0, lastChange: 0 })
 const add = (tally: Tally, cents: number) => {
   const total = tally[1] + cents
   if (!Number.isSafeInteger(total)) throw new ValidationError('This period exceeds the safe cents range. Choose a UTC day.')
@@ -29,7 +29,7 @@ const add = (tally: Tally, cents: number) => {
 // outcomes are projected for this publication alone.
 const columns = `m.occurred_at AS at, m.id AS id, r.id AS responseId,
   CASE WHEN r.id IS NOT NULL THEN v.id IS NOT NULL AND r.state='released' AND r.released_at IS NOT NULL
-    AND r.source!='imported' AND r.is_test=0 END AS eligible,
+    AND r.source!='imported' AND r.is_test=0 END AS eligible, r.state='quarantined' AND r.source!='imported' AND r.is_test=0 AS review,
   p.livemode AS livemode, CASE WHEN r.id IS NOT NULL THEN m.amount END AS amount,
   p.created_at < ? AS earlier,
   CASE WHEN r.id IS NOT NULL AND m.amount>0 AND m.id NOT GLOB 'capture:*' THEN
@@ -75,7 +75,7 @@ function summary(selection: PeriodSelection, window: { start: string; end: strin
     captures: tally(sums.capture),
     refunds: { count: sums.refund[0], cents: -sums.refund[1], orderBeforePeriod: { count: sums.earlier[0], cents: -sums.earlier[1] } },
     refundReversals: tally(sums.reversal), adjustments: tally(sums.adjustment), recordedNetCents: net,
-    unattributed: tally(sums.unattributed), excludedMovements: sums.excluded, lastChangeDated: sums.lastChange,
+    unattributed: tally(sums.unattributed), underReview: tally(sums.review), excludedMovements: sums.excluded, lastChangeDated: sums.lastChange,
     providerComparison: 'not_checked',
   }
 }
@@ -95,7 +95,7 @@ export async function readPeriod(db: D1Database, secret: string, input: {
   let cursor: Cursor | undefined
   if (input.continuation) {
     try { cursor = await openCursor<Cursor>(input.continuation, key) } catch { throw new ValidationError(periodRestart) }
-    if (cursor.kind !== 'payment-period-v1' || cursor.workspaceId !== workspaceId || cursor.principal !== principal
+    if (cursor.kind !== 'payment-period-v2' || cursor.workspaceId !== workspaceId || cursor.principal !== principal
       || cursor.selection !== bound || !(cursor.expires > Date.now())) throw new ValidationError(periodRestart)
   }
   const scope: [string, string, string | null] = [workspaceId, selection.flowId, selection.revisionId ?? null]
@@ -126,7 +126,11 @@ export async function readPeriod(db: D1Database, secret: string, input: {
   const sums = cursor?.sums ?? empty(), rows: PeriodRow[] = []
   for (const row of consumed) {
     if (!row.responseId) continue
-    if (!row.eligible) { sums.excluded++; continue }
+    if (!row.eligible) {
+      sums.excluded++
+      if (row.review && row.livemode === (selection.mode === 'live' ? 1 : 0)) add(sums.review, row.amount!)
+      continue
+    }
     const mode = row.livemode === 1 ? 'live' : row.livemode === 0 ? 'test' : undefined
     const amount = row.amount!
     if (!mode || !Number.isSafeInteger(amount)) {
@@ -159,7 +163,7 @@ export async function readPeriod(db: D1Database, secret: string, input: {
       epoch = (minted[1].results[0] as { epoch: string }).epoch
     }
     const next = await sealCursor({
-      kind: 'payment-period-v1', workspaceId, principal, selection: bound,
+      kind: 'payment-period-v2', workspaceId, principal, selection: bound,
       generation: cursor?.generation ?? clock.generation, epoch,
       expires: cursor?.expires ?? Date.now() + lifetimeMs, at: last.at, id: last.id, sums,
     } satisfies Cursor, key)

@@ -39,7 +39,7 @@ export const periodRead = {
       simulated: { type: 'boolean' }, currency: { const: 'usd' }, captures: tally,
       refunds: object({ count, cents: count, orderBeforePeriod: tally }), refundReversals: tally,
       adjustments: object({ count, cents }), recordedNetCents: cents, unattributed: object({ count, cents }),
-      excludedMovements: count, lastChangeDated: count, providerComparison: { const: 'not_checked' }, next: { type: 'null' } }),
+      underReview: object({ count, cents }), excludedMovements: count, lastChangeDated: count, providerComparison: { const: 'not_checked' }, next: { type: 'null' } }),
   ] } satisfies JsonSchema,
   classification: async (args: Record<string, unknown>, ctx: ToolContext) => {
     if (ctx.person.role !== 'owner' || ctx.door !== 'mcp' || !ctx.consent) throw new ToolRefusal('forbidden')

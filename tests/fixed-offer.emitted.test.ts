@@ -208,6 +208,11 @@ contract(['PAY-001', 'FLOW-006'], 'a discovered fixed offer reaches the approved
     expect(close.result?.resultType).toBe('input_required')
     expect((await door.decideApproval(close)).body.approval.state).toBe('executed')
     expect((await read()).flow.status).toBe('closed')
+    // Whoever pays is never asked a question behind the payment step, so the agent is told as soon as it adds one.
+    expect(welcome.warning).toBeUndefined()
+    const behind = await call('add_step', { ...versioned((await read()).flow.draftVersion),
+      step: { kind: 'question', questionType: 'short_text', prompt: 'Any allergies?' } })
+    expect(behind.warning).toContain(offer.prompt)
     const next = versioned((await read()).flow.draftVersion)
     const pause = async (paused: boolean) => {
       const response = await door.personRequest('/agents/api/pause', { method: 'POST', body: JSON.stringify({ paused }) })
@@ -218,7 +223,7 @@ contract(['PAY-001', 'FLOW-006'], 'a discovered fixed offer reaches the approved
     await pause(false)
     await link(2, true)
     expect((await door.tool(addStep, { ...next, step: offer })).status).toBe(401)
-    expect((await door.personJson('/api/app/flows/' + flowId + '/draft')).steps).toHaveLength(4)
+    expect((await door.personJson('/api/app/flows/' + flowId + '/draft')).steps).toHaveLength(5)
     expect(outbound).toBe(0)
   })
 }, 60_000)

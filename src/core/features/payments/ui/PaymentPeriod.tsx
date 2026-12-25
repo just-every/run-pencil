@@ -86,6 +86,7 @@ export function PaymentPeriod({ form }: { form?: string }) {
       </dl>
       {summary.unattributed.count ? <p>{summary.unattributed.count} recorded movements have no provable mode and are outside the net.</p> : null}
       {summary.lastChangeDated ? <p>{summary.lastChangeDated} upgraded historical movements are dated by their last change, not when money moved.</p> : null}
+      {summary.underReview.cents ? <p>{signed(summary.underReview.cents)} from paid orders that wait for your review is not in these totals. It counts once you release them. <a href={`/app/flows/${encodeURIComponent(summary.selection.flowId)}/results`}>Go to the review</a></p> : null}
       {summary.excludedMovements ? <p>{summary.excludedMovements} movements belong to marked tests, imports or unreleased responses and are excluded.</p> : null}
       <p>Stripe comparison: not checked here. Erased orders leave no recorded movements.</p>
       <button type="button" className="secondary-button focus-ring" onClick={download}>Export recorded period</button>

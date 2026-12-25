@@ -77,6 +77,11 @@ contract(['PAY-001', 'PAY-005'], 'a scoped manager reads recorded money for a UT
     expect((await call({ selection: pick('2025-01'), continuation: later.next })).result.structuredContent.status).toBe('complete')
     await db.prepare("UPDATE response_payments SET livemode=1 WHERE response_id='old_3'").run()
     expect(await both(pick('2025-01', 'live'))).toMatchObject({ captures: { count: 1, cents: 1900 }, simulated: false, excludedMovements: 1 })
+    // Held for review, its money leaves the total and is named beside it, in its own mode only.
+    await db.prepare("UPDATE responses SET state='quarantined' WHERE id='old_3'").run()
+    expect(await both(pick('2025-01', 'live'))).toMatchObject({ captures: { count: 0, cents: 0 }, recordedNetCents: 0, underReview: { count: 1, cents: 1900 } })
+    expect(await both(pick('2025-01'))).toMatchObject({ underReview: { count: 0, cents: 0 } })
+    await db.prepare("UPDATE responses SET state='released' WHERE id='old_3'").run()
     await db.prepare("DELETE FROM response_payments WHERE response_id='old_4'").run()
     expect(await both(pick('2025-01'))).toMatchObject({ captures: { count: 297 }, unattributed: { count: 1, cents: 1900 },
       refunds: { count: 1, cents: 100, orderBeforePeriod: { count: 0, cents: 0 } }, recordedNetCents: 297 * 1900 - 100 })

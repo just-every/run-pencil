@@ -348,6 +348,7 @@ while (page.status === "partial") {
 | `recordedNetCents` | Captures minus refunds plus reversals and adjustments for the selected mode. |
 | `unattributed` | Movements whose order no longer states a mode. Outside the net in both modes. |
 | `lastChangeDated` | Movements upgraded from before the ledger, dated by the order's last change instead of when money moved. |
+| `underReview` | Movements in the selected mode on orders that Pencil holds back for review. Outside every total until the owner releases the order. |
 | `excludedMovements` | Movements on marked tests, imports or unreleased responses. Outside every total. |
 | `providerComparison` | `not_checked` on this local read. |
 
