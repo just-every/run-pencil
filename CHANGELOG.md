@@ -1,5 +1,25 @@
 # Release notes
 
+## 0.7.49 — 2026-12-27
+
+Somebody who chooses **Save and finish later** now comes back to the right questions, and you can check a spreadsheet against Results when a form has changed between publications.
+
+**Saving and returning.** On a screen with several questions in shuffled order, saving with a required question still open could fail with “Answer the required questions before this screen before saving.” It now saves. The private link opens the same group, in the same order, on the publication the person started on, even if you have published again since. If saving is interrupted, the answers stay on the page and the person can try again. After a later change the page says that the change is not saved yet, instead of still showing the old confirmation. Enter in the email field no longer moves the form on.
+
+**Results.** Choosing a question and leaving **Any value** no longer changes the completion rate. It keeps every response, so the rate stays the same as without the filter. Choosing an actual answer still narrows the list and its rate. Across all publications each row names its revision, and **View answers** shows the **Response ID**. A renamed choice shows all its names in the filter.
+
+**CSV and XLSX.** A question whose wording changed now has one column for each wording, and each answer stands under the question that person read. The **Questions** sheet shows the choice names and values of each revision. A new column `is_test` marks test responses. Match rows to Results by `response_id` and `revision_number`; the [guide](docs/guide/results.md#check-a-spreadsheet-against-results) has the steps.
+
+**Look again at older files and figures.** Spreadsheets made with v0.7.48 or earlier put every answer under the latest wording and do not mark tests in a column. Completion rates read with a question chosen and **Any value** left could be too high. Export again and read the rate again before you rely on them. The answers themselves were always stored correctly.
+
+**If another tool reads your files**, let it find columns by name. `is_test` comes after the payment columns, and a renamed question now has more than one column.
+
+Limits: Pencil offers **Save and finish later** only where it can email respondents. All of this was tested with invented people and captured mail, not with real delivery.
+
+Update: switch the Worker and client together on the same stores. There is no migration, no new setting and no new permission. Saves made before the update still open. A spreadsheet download that is already running finishes in the old layout.
+
+Undo: restore the v0.7.48 Worker and client on the same stores. Every form, response and private save stays. **Start any CSV or XLSX download again** that was running on v0.7.49: v0.7.48 stops it with “Invalid export cursor. Start again.” The older columns, rates and saving faults come back. See [the steps](OPERATIONS.md#undo-to-v0748).
+
 ## 0.7.48 — 2026-12-26
 
 If you sell a few places through a form, Pencil now tells you in time about every paid order that waits for you. Sometimes it holds an order back as suspicious although the person has paid. That buyer saw the ordinary last page, got no confirmation, and nobody told you.

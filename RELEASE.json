@@ -1,68 +1,48 @@
 {
-  "version": "0.7.48",
-  "previousVersion": "0.7.47",
-  "date": "2026-12-26",
+  "version": "0.7.49",
+  "previousVersion": "0.7.48",
+  "date": "2026-12-27",
   "contractChanges": {
-    "PAY-001": {
+    "LEDG-004": {
       "change": "changed",
-      "summary": "Owners are told every day about each kind of order that waits, and a paid order under review keeps its place.",
-      "was": "One email came for an order that Stripe did not confirm, and none for a paid order that Pencil held back for review.",
-      "now": "Every owner gets an email at once and then once a day for each form and question, until somebody decides. It names the form and the time and carries no answer. It goes only to somebody who is an owner when it is sent."
-    },
-    "PAY-005": {
-      "change": "changed",
-      "summary": "Recorded money is read for a whole form, and what waits for review is named beside it.",
-      "was": "An operator read one publication at a time, and the money of held orders was missing without a word.",
-      "now": "An operator reads all publications of a form together or one of them. The movements of orders that wait for review stand apart."
-    },
-    "RESP-016": {
-      "change": "changed",
-      "summary": "A paid order caught by the hidden field causes an email to the owners.",
-      "was": "An excluded response caused no notification at all.",
-      "now": "It still causes none, except that PAY-001 governs an order that was paid."
-    },
-    "RESP-017": {
-      "change": "changed",
-      "summary": "A paid order that was sent too fast causes an email to the owners.",
-      "was": "An excluded response caused no notification at all.",
-      "now": "It still causes none, except that PAY-001 governs an order that was paid."
+      "summary": "Spreadsheets keep each answer under the wording that person read, and mark tests.",
+      "was": "CSV and XLSX ended with one readable column per question, headed by its latest wording.",
+      "now": "They end with one readable column for each published wording of a question, and a column marks test responses."
     }
   },
   "proseChanges": [
     {
+      "document": "docs/guide/publish-and-share.md",
+      "section": "Save and finish later",
+      "date": "2026-12-27",
+      "change": "added",
+      "summary": "When a visitor can save, what comes back, and what is lost without saving.",
+      "ownerAction": "None.",
+      "now": "The steps to save, retry and return, on the publication the visitor started on."
+    },
+    {
       "document": "docs/guide/results.md",
-      "section": "Review suspicious submissions",
-      "date": "2026-12-26",
-      "change": "changed",
-      "summary": "Who is told about a paid order that waits, and until when.",
-      "ownerAction": "Look through Quarantined responses on every form that takes payments.",
-      "was": "Pencil sent no email about a held response.",
-      "now": "Every owner gets an email about a paid one at once and then once a day for each form, until it is released, deleted or refunded in full."
+      "section": "Check a spreadsheet against Results",
+      "date": "2026-12-27",
+      "change": "added",
+      "summary": "How to match a file to Results by revision and response ID, and how to leave tests out.",
+      "ownerAction": "Export again before relying on an older spreadsheet of a form that was published more than once. Read rates again that were taken with a question chosen and Any value left.",
+      "now": "Count distinct response IDs, leave out imports and tests for the live number, and check the revision before treating a blank as missing."
     },
     {
-      "document": "docs/guide/build-a-form.md",
-      "section": "Take a payment",
-      "date": "2026-12-26",
+      "document": "docs/guide/branching.md",
+      "section": "Required questions and skipped questions",
+      "date": "2026-12-27",
       "change": "changed",
-      "summary": "The money of a whole form, and how often an unconfirmed payment is mailed about.",
+      "summary": "A worked example of two paths, and how the comparison counts a question on one path.",
       "ownerAction": "None.",
-      "was": "A period covered one publication. One email came for each unconfirmed order.",
-      "now": "A period covers every version of the form and names the money that waits for review. The email comes every day until somebody decides."
-    },
-    {
-      "document": "docs/guide/agents.md",
-      "section": "Carry sign-ups to your other tools",
-      "date": "2026-12-26",
-      "change": "changed",
-      "summary": "What an agent reads about a paid order that waits, and what warns it about an unreachable question.",
-      "ownerAction": "None.",
-      "was": "It read only how many paid orders were held.",
-      "now": "It reads when each came in, how much was paid and why it waits, but not who it is. Every answer with times names the zone, and add_step warns about a question behind the payment step."
+      "was": "It said that a question routed around is never counted as unanswered.",
+      "now": "It says that Compare revisions counts all responses of a revision, also those whose path went around the question."
     }
   ],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "publicReleaseNotes": "If you sell a few places through a form, Pencil now tells you in time about every paid order that waits for you. Sometimes it holds an order back as suspicious although the person has paid. That buyer saw the ordinary last page, got no confirmation, and nobody told you.\n\nYou get an email at once, and then once a day for each form until you release the order, delete it or refund it in full. The same now goes for an order whose payment Stripe does not confirm: until now one email came, and if you missed it, none followed. These emails go to every owner. They name the form and the time, and carry no answer and no address of the buyer. The place stays held meanwhile. The results page says at the top how many responses wait and leads to them, and each shows whether the person has paid.\n\nPayments shows the money of a whole form. Choose the form and a UTC day or month, and read what came in and went back over all its versions together, instead of one version at a time. Live and test money are never added up. If a paid order still waits for your review, the page says how much is therefore missing from the total. Payments opens from the first page and from Settings.\n\nWhoever approves a refund reads it in dollars and cents. Until now the page said “25 (USD, unit unknown)”. Company limits count whole dollars, and where that makes a difference the page says so.\n\nThe first page says how many places are taken and held over all versions of a form, and whether a form closed by itself. A form that you publish with a closing time in the past closes at once, not a minute later.\n\nAgents: `sign_ups` lists the paid orders that wait, with time, amount and reason, but not who it is. `outside.list` tells about such a payment at once. `payment_period` has `underReview`. Answers with times name the zone in `timeZone`. `add_step` warns when a question stands behind the payment step, where nobody who pays would see it. There is no new tool and no new grant.\n\nLimits: an order that you refund in part still waits for your decision. If Stripe’s records about an order stay contradictory, the daily email goes on until you offer the place again or delete the order. All of this is tested with a stand-in for Stripe and for the mail service, not with real payments or mail.\n\nUpdate: switch the Worker and client together on the same stores. There is no migration. The first email also comes for paid orders that already waited, within a minute or two. Three kinds of request that wait for a yes during the update have to be asked for again: a refund with cents in its amount, a decision about the place of an order with cents, and a publication that keeps its closing time. Pencil refuses the old request when somebody approves it, and moves no money.",
-  "agentUpdateInstructions": "Have the owner decide the requests that wait at /agents first, if possible. Back up, then switch the Worker and client together on the same stores and keep the minute timer running. There is no migration, no new tool and no new grant. The update changes no form, answer, order, payment or refund. It does send mail: within a minute or two every owner is mailed about a paid order under review, also when it already waited before the update, and then once a day for each form until it is released, deleted or refunded in full. A refund request with cents, a decision about the place of an order with cents, and a publication that keeps its closing time that wait during the update are refused with approval_evidence_changed when somebody approves them, and no money moves: read the order or the draft again and send a new request with a new idempotency key. Start a payment_period read that was in progress again without its continuation. Afterwards read sign_ups of every payment form: heldPaid above zero means that somebody has paid and heard nothing, so tell the owner. Only a person can release them in Results. In payment_period, underReview is money of such orders and is in no total. Say every time in the zone that timeZone names. For undo, decide every waiting request and look through the held orders, then restore the v0.7.47 Worker and client on the same stores. v0.7.47 sends no email about a paid order under review. OPERATIONS.md has the steps."
+  "publicReleaseNotes": "Somebody who chooses Save and finish later now comes back to the right questions, and you can check a spreadsheet against Results when a form has changed between publications.\n\nSaving and returning. On a screen with several questions in shuffled order, saving with a required question still open could fail with “Answer the required questions before this screen before saving.” It now saves. The private link opens the same group, in the same order, on the publication the person started on, even if you have published again since. If saving is interrupted, the answers stay on the page and the person can try again. After a later change the page says that the change is not saved yet, instead of still showing the old confirmation. Enter in the email field no longer moves the form on.\n\nResults. Choosing a question and leaving Any value no longer changes the completion rate. It keeps every response, so the rate stays the same as without the filter. Choosing an actual answer still narrows the list and its rate. Across all publications each row names its revision, and View answers shows the Response ID. A renamed choice shows all its names in the filter.\n\nCSV and XLSX. A question whose wording changed now has one column for each wording, and each answer stands under the question that person read. The Questions sheet shows the choice names and values of each revision. A new column `is_test` marks test responses. Match rows to Results by `response_id` and `revision_number`; the guide has the steps.\n\nLook again at older files and figures. Spreadsheets made with v0.7.48 or earlier put every answer under the latest wording and do not mark tests in a column. Completion rates read with a question chosen and Any value left could be too high. Export again and read the rate again before you rely on them. The answers themselves were always stored correctly.\n\nIf another tool reads your files, let it find columns by name. `is_test` comes after the payment columns, and a renamed question now has more than one column.\n\nLimits: Pencil offers Save and finish later only where it can email respondents. All of this was tested with invented people and captured mail, not with real delivery.\n\nUpdate: switch the Worker and client together on the same stores. There is no migration, no new setting and no new permission. Saves made before the update still open. A spreadsheet download that is already running finishes in the old layout.",
+  "agentUpdateInstructions": "Back up, then switch the Worker and client together on the same stores. There is no migration, no new tool, no new setting and no new grant, and the update sends no mail and changes no form, response or private save. Saves made on v0.7.48 still open, and a CSV or XLSX download that is already running finishes in the old layout. New CSV and XLSX files have is_test after payment_refunded and one readable column for each published wording of a question, so make every reader find columns by name. Tell the owner to export again before relying on an older spreadsheet of a form that was published more than once, because it puts every answer under the latest wording and has no is_test column, and to read completion rates again that were taken with a question chosen and Any value left, because they could be too high. Match rows by response_id and revision_number. Do not send a real save email to test this without the owner. For undo, let CSV and XLSX downloads finish or plan to start them again, then restore the v0.7.48 Worker and client on the same stores: v0.7.48 refuses to continue a spreadsheet download started on v0.7.49, so delete the partial file and start again. Everything stored stays, and the older rates, columns and saving faults return. OPERATIONS.md has the steps."
 }
