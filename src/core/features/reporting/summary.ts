@@ -1,10 +1,10 @@
 import { trafficDay } from '../../shared/trafficDay'
-import type { LedgerFilter } from '../../shared/reportFilters'
+import { hasResponseFilter, type LedgerFilter } from '../../shared/reportFilters'
 import { unpaidResponseSql } from '../payments/admission'
 import { responseScope } from './scope'
 
-export function responseRateFilter(filter: LedgerFilter) {
-  return Object.entries(filter).some(([key,value]) => !['revisionId','offset','from','to'].includes(key) && value !== undefined && value !== '')
+export function responseRateFilter({ from, to, ...filter }: LedgerFilter) {
+  return hasResponseFilter(filter)
 }
 /** Result counts are aggregated over one selection in one D1 batch. */
 export async function resultSummary(db: D1Database, input: {workspaceId:string;flowId:string;filter:LedgerFilter}) {

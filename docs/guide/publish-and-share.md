@@ -139,8 +139,23 @@ Respondents need no account and no cookie. They see one screen at a time:
 - A **Required** note on required questions.
 - **Begin**, **Continue** or **Submit response**, and **Back** to change an earlier answer.
 - One privacy line on the first screen. It says whether the response is anonymous or identified, or, on a public link to a form that asks for details or takes payment, that your team can see the answers and those details. **How your answers are used** opens who can see answers and that anything personal they type, such as an email address, identifies them to your team.
-- If sending fails, an error and **Retry submission**. A retry never creates a second response.
+- If the final confirmation is interrupted, keep the tab open and choose **Retry submission**. Pencil checks the same submission, so a lost reply cannot turn one request into two.
 - On finishing, your completion screen.
+
+To let people check their work, open **Publication options → Hidden fields and identity**, select **Review answers before submitting**, choose **Save hidden fields** and publish. **Review answers** shows the questions on the current path. **Edit** takes the respondent back to a specific question. If an edit changes the path, answers that no longer apply disappear. The respondent still needs to submit.
+
+## Save and finish later
+
+Before promising a return visit, check the published form for **Save and finish later**. A public visitor can use it without an invitation. There is no switch to turn on per form. Pencil hides it when respondent email is off or restricted to the owner, on kiosks and on invitations with prefilled questions. If the button is absent, plan to finish in one visit.
+
+1. Choose **Save and finish later**. Finish required questions on earlier screens. You can leave a required question on the current screen unfinished. Correct any invalid values you entered.
+2. Enter an address and choose **Email resume link**. That address is separate from the answers. Your team sees an email answer only if the form asks for one and the respondent supplies it. **Keep answering** dismisses the form without saving.
+3. Wait for **Your answers are saved** and check that the email arrived before leaving. If saving fails, keep the tab open and retry with the same answers and address. **Continue now** returns to the form. Changing an answer or switching paths updates only the open tab. To keep those changes for later, save again and use the latest email.
+4. Keep the email private. Use it on this or another device to reopen the saved path on the original revision. Return before the date shown (normally 30 days). Closure or [scheduled erasure](privacy.md#keeping-and-erasing-data) may end access sooner. Submitting finishes that response. Reopening a completed save shows its receipt.
+
+Closing or reloading without saving loses unsaved answers. The ordinary public link starts fresh on the current revision. It cannot recover a lost private save. If the save is unavailable, starting again means re-entering the answers on an open form. A closed form cannot accept a new submission.
+
+A save adds no completed response to [counts or exports](results.md#starts-completion-and-drop-off). Your team cannot read a respondent’s private draft.
 
 Next: [Invitations, reminders and consent](invitations.md), or read what comes back in [Results, review and exports](results.md).
 

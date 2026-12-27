@@ -55,13 +55,17 @@ A person who scores 4 is asked what went wrong. A person who scores 10 is asked 
 
 ## Required questions and skipped questions
 
-A required question only blocks people who reach it. If their answers route them around it, it is never shown, never counted as unanswered and never stops them from finishing. Publishing does not demand that a required question sits on every path.
+A required question only blocks people who reach it. A person routed around it can finish without seeing or answering it. Their response contributes nothing to that question’s answer distribution. [Compare revisions](results.md#read-the-answers) separately shows how many of all responses on each revision answered it.
 
 The progress line respondents see (for example **Question 2 of 3** and **1 remaining**) counts only the questions they can still reach given their answers so far. If someone goes back and changes an answer, Pencil works out their path again and drops any answers they gave on screens that are no longer on it.
+
+For example, a studio could ask **Project type** with **Poster** and **Website** as single choices. Make that question required. Set its default to **Print size** and add one rule for **Website** that goes to **Page count**. Make both details required. Set the default on **each** detail to **Project reference**, then send that question to the completion screen. Otherwise a poster request could continue into the website questions.
 
 ## Test the paths
 
 Choose **Preview draft** and answer as different kinds of respondent. After each screen, choose **Inspect answer path**. **Evaluated path** lists every rule on every screen visited, for example "Rule 1: matches" or "Rule 2: does not match", marks the one that was **chosen**, and says whether the next screen came from the first matching rule or the default path. Nothing you do in a preview is recorded. See [Build a form](build-a-form.md#preview-your-flow).
+
+Try both routes, then change your mind. Enter a print size, go **Back** to **Project type** and choose **Website**. Check that **Page count** is required and **Print size** has disappeared. Switching back to **Poster** should ask for the size again. Before sharing, decide whether clients need to [review their answers or finish later](publish-and-share.md#what-respondents-see).
 
 ## What publishing checks
 

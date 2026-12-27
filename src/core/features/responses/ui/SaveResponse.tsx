@@ -1,13 +1,16 @@
 import { useState } from 'react'
 
-export function SaveResponse({ disabled, onSave, canRequest }: { disabled: boolean; canRequest: boolean; onSave: (email: string) => Promise<{ expiresAt: string; requestReminder?: () => Promise<void> }> }) {
+export function SaveResponse({ disabled, onSave, canRequest, changedSinceSave }: { disabled: boolean; canRequest: boolean; changedSinceSave: boolean; onSave: (email: string) => Promise<{ expiresAt: string; requestReminder?: () => Promise<void> }> }) {
   const [open, setOpen] = useState(false)
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const [remind, setRemind] = useState<() => Promise<void>>()
   const [expires, setExpires] = useState<string>()
-  if (!open) return <button className="quiet-button focus-ring respondent-save" disabled={disabled} type="button" onClick={() => setOpen(true)}>Save and finish later</button>
+  if (!open || (expires && changedSinceSave)) return <>
+    {expires ? <p role="status">Your latest changes are only in this tab. Save again to keep them for later.</p> : null}
+    <button className="quiet-button focus-ring respondent-save" disabled={disabled} type="button" onClick={() => { setExpires(undefined); setOpen(true) }}>Save and finish later</button>
+  </>
   return <section className="privacy-card respondent-save-panel" aria-label="Save and finish later">
     <div>
       <h2>Finish when you’re ready</h2>

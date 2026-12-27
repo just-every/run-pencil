@@ -7,6 +7,8 @@ export type LedgerFilter = {
   participantStatus?: 'eligible' | 'opted-out' | 'bounced'
   from?: string; to?: string; answerStepId?: string; answerValue?: string; offset?: number
 }
-export function hasResponseFilter(filter: LedgerFilter) {
+export function hasResponseFilter({ answerStepId, answerValue, ...filter }: LedgerFilter) {
+  // Selecting a question with “Any value” leaves the ledger unrestricted.
+  if (answerStepId && answerValue !== undefined) return true
   return Object.entries(filter).some(([key, value]) => !['revisionId', 'offset'].includes(key) && value !== undefined && value !== '')
 }

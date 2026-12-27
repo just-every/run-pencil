@@ -10,7 +10,7 @@ const participantLabels: Record<string, string> = { eligible: 'Eligible', 'opted
 
 /** Every filter in force on the ledger as a removable chip. */
 export function ledgerChips({ filter, onChange, options, collectors, questions, hiddenFields, calculations, timeZone }: {
-  filter: LedgerFilter; onChange: (next: LedgerFilter) => void; options?: SubmissionOptions; collectors: Collector[]; questions: QuestionReport[]
+  filter: LedgerFilter; onChange: (next: LedgerFilter) => void; options?: SubmissionOptions; collectors: Collector[]; questions: Pick<QuestionReport, 'id' | 'prompt'>[]
   hiddenFields: Array<{ id: string; name: string }>; calculations: Array<{ id: string; name: string }>; timeZone: string
 }): FilterChip[] {
   const drop = (change: Partial<LedgerFilter>) => () => onChange({ ...filter, ...change, offset: 0 })
@@ -23,7 +23,7 @@ export function ledgerChips({ filter, onChange, options, collectors, questions, 
   if (filter.participantStatus) chips.push({ key: 'Participant status', label: `Participants: ${participantLabels[filter.participantStatus]}`, onRemove: drop({ participantStatus: undefined }) })
   if (filter.from) chips.push({ key: 'From', label: `From: ${civilParts(new Date(filter.from), timeZone).day}`, onRemove: drop({ from: undefined }) })
   if (filter.to) chips.push({ key: 'Through', label: `Through: ${civilParts(new Date(filter.to), timeZone).day}`, onRemove: drop({ to: undefined }) })
-  if (filter.answerStepId) {
+  if (filter.answerStepId && filter.answerValue !== undefined) {
     const id = filter.answerStepId
     const name = questions.find(question => question.id === id)?.prompt ?? hiddenFields.find(field => `hidden:${field.id}` === id)?.name ?? calculations.find(value => `variable:${value.id}` === id)?.name ?? 'Unavailable question'
     chips.push({ key: 'Answer', label: `Answer: ${name}`, onRemove: drop({ answerStepId: undefined, answerValue: undefined }) })

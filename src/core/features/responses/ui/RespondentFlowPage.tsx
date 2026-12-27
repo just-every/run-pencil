@@ -71,7 +71,9 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   const initialAnswers = Object.fromEntries((resume?.answers ?? restoredAnswers ?? Object.entries(prefills).map(([stepId,answer])=>({stepId,value:answer.value}))).map(answer => [answer.stepId, answer.value]))
   if(emailSelection) initialAnswers[emailSelection.stepId]=emailSelection.value
   const initialPath = visiblePath({...initialFlow,hiddenContext}, initialAnswers)
-  const initialIndex = resume ? Math.max(0, responseScreens(initialFlow.steps,initialPath,initialFlow.presentation).findIndex(screen => screen.id === resume.currentStepId || screen.steps.some(step=>step.id===resume.currentStepId))) : (()=>{
+  // Earlier saves can point to a shuffled member instead of the first published question.
+  const resumedScreens = resume ? responseScreens(initialFlow.steps, initialPath, initialFlow.presentation) : []
+  const initialIndex = resume ? Math.max(0, resumedScreens.findIndex(screen => screen.id === resume.currentStepId || screen.steps.some(step=>step.id===resume.currentStepId))) : (()=>{
     if(!emailSelection)return 0
     const screens=responseScreens(initialFlow.steps,initialPath,initialFlow.presentation)
     const first=screens.findIndex(screen=>screen.steps.some(step=>step.id===emailSelection.stepId))
@@ -84,7 +86,11 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   const requestCheckout = useEmbedProtocol(embedded, !!completedStepId, config.embedHostOrigin)
   const [pendingFinal, setPendingFinal] = useState<PendingFinal>()
   const [answers, setAnswers] = useState<AnswerValues>(initialAnswers)
-  const [skipped, setSkipped] = useState<Set<string>>(new Set(initialPath.slice(0,resume?initialPath.findIndex(step=>step.id===resume.currentStepId):0).filter(step => step.kind === 'question' && !step.required && isUnanswered(initialAnswers[step.id])).map(step => step.id)))
+  const [changedSinceSave, setChangedSinceSave] = useState(false)
+  const [skipped, setSkipped] = useState(() => new Set(resumedScreens.slice(0, initialIndex)
+    .flatMap(screen => screen.steps)
+    .filter(step => step.kind === 'question' && !step.required && isUnanswered(initialAnswers[step.id]))
+    .map(step => step.id)))
   const [error, setError] = useState<string>()
   const [fieldErrors,setFieldErrors] = useState<Record<string,string>>({})
   const [submitting, setSubmitting] = useState(false)
@@ -145,6 +151,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
 
   const changeAnswer = (stepId: string, value: unknown) => {
     if (pendingFinal || sessionUnavailable || formChanged || prefills[stepId]?.locked) return
+    setChangedSinceSave(true)
     setInteracted(true)
     if(!editToken)void view.begin()
     setError(undefined)
@@ -325,11 +332,12 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
     try {
       const credentials = await ensureSession()
       if (credentials.revisionId !== flow.revision.id) throw new Error('This form has changed. Choose the current form before saving.')
-      const input = { ...credentials, hidden, identityLink:initialFlow.identityLink,removeIdentity, email, currentStepId: current.id, answers: questionSteps.flatMap(step => filled(answers[step.id]) ? [{ stepId: step.id, value: answers[step.id] }] : []), ...(invitationToken ? { invitationToken } : {}) }
+      const input = { ...credentials, hidden, identityLink:initialFlow.identityLink,removeIdentity, email, currentStepId: screen.id, answers: questionSteps.flatMap(step => filled(answers[step.id]) ? [{ stepId: step.id, value: answers[step.id] }] : []), ...(invitationToken ? { invitationToken } : {}) }
       const fingerprint = JSON.stringify(input)
       if (saveAttempt.current?.fingerprint !== fingerprint) saveAttempt.current = { fingerprint, commandKey: crypto.randomUUID() }
       const commandKey = saveAttempt.current.commandKey
       const saved = await api.saveResponse(slug, { ...input, commandKey })
+      setChangedSinceSave(false)
       setReminderNotice('')
       const { sessionId, sessionToken } = credentials
       return { ...saved, requestReminder: canRequest && invitationToken ? async () => {
@@ -353,10 +361,10 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
     setIndex(target)
   }
   const needsAdmission = sessionUnavailable || formChanged
-  // There is no <form>, so Enter in a one-line field (and a phone keyboard's Go or Next) does what Continue does.
+  // A one-line answer uses Enter to continue. A nested form owns its own submit action.
   const advanceOnEnter = (event: KeyboardEvent<HTMLElement>) => {
     const field = event.target
-    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || !(field instanceof HTMLInputElement) || field.name === 'company-website' || !['text', 'email', 'tel', 'url', 'number'].includes(field.type)) return
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || !(field instanceof HTMLInputElement) || field.form || field.name === 'company-website' || !['text', 'email', 'tel', 'url', 'number'].includes(field.type)) return
     event.preventDefault()
     event.currentTarget.querySelector<HTMLButtonElement>('.respondent-actions .primary-button')?.click()
   }
@@ -401,7 +409,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
         {!isCompletion ? <footer className="respondent-actions">{index > 0 || reviewing ? <button className="secondary-button focus-ring" disabled={!hydrated || submitting || !!pendingFinal || needsAdmission} onClick={() => backTo(reviewing ? index : Math.max(0, index - 1))} type="button"><ArrowLeft aria-hidden="true" size={17} /> Back</button> : null}<button className="primary-button focus-ring" disabled={!hydrated || submitting || leaving || !!checkoutFallback || (isPayment && !reviewing && charge === undefined)} onClick={needsAdmission && !pendingFinal ? restart : next} type="button">{leaving ? 'Opening Stripe Checkout…' : submitting ? (needsAdmission ? 'Starting again…' : pendingFinal || nextCandidate?.kind === 'completion' ? 'Submitting…' : 'Continuing…') : primaryLabel} <ArrowRight aria-hidden="true" size={17} /></button></footer> : null}
         {isPayment && !pendingFinal && !editToken ? <button type="button" className="quiet-button focus-ring respondent-save"
           disabled={!hydrated || submitting || leaving} onClick={() => setLeft(true)}>Leave without submitting</button> : null}
-        {savable && !resume?.replaceCheckout && !isCompletion && !isPayment ? <SaveResponse canRequest={!!canRequest} disabled={!hydrated || submitting || cancelling || !!pendingFinal || needsAdmission} onSave={saveForLater} /> : null}
+        {savable && !resume?.replaceCheckout && !isCompletion && !isPayment ? <SaveResponse changedSinceSave={changedSinceSave} canRequest={!!canRequest} disabled={!hydrated || submitting || cancelling || !!pendingFinal || needsAdmission} onSave={saveForLater} /> : null}
         {invitationToken && !isCompletion && !editToken ? <div className="respondent-save respondent-reminder-controls">
           {reminderNotice ? <p role="status">{reminderNotice}</p> : null}
           <button type="button" className="quiet-button focus-ring" disabled={!hydrated || cancelling || submitting} onClick={async () => {

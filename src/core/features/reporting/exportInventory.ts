@@ -10,7 +10,7 @@ import { savVariables } from './savDictionary'
  * Questions are keyed by stable step ID and type and never merged across different IDs (RSLT-005);
  * choices are keyed by stable choice ID, so one choice keeps one code in every revision.
  */
-export type InventoryChoice = { id: string; label: string; value: string; code: number; revisions: Set<string> }
+export type InventoryChoice = { id: string; label: string; value: string; code: number; revisions: Map<string, { label: string; value: string }> }
 export type InventoryQuestion = { key: string; id: string; type: string; prompt: string; settings: Record<string, unknown>; name: string; choices: InventoryChoice[]; matrixRows?: Array<{ id: string; label: string; revisions: Set<string> }>; revisions: Set<string> }
 export type InventoryStep = { revisionId: string; revisionNumber: number; id: string; position: number; type: string; prompt: string; matrixRows?: Array<{id:string;label:string}>; question: InventoryQuestion }
 export type ExportInventory = { revisions: Array<{ id: string; number: number }>; questions: InventoryQuestion[]; steps: InventoryStep[]; hiddenFields: Array<Pick<HiddenField, 'id' | 'name' | 'type'>>; calculations: Array<Pick<Calculation, 'id' | 'name' | 'type'>>; revisionIds: string[] }
@@ -47,9 +47,13 @@ export async function exportInventory(db: D1Database, workspaceId: string, flowI
   for (const choice of (choices.results as Array<{ revisionId: string; stepId: string; id: string; label: string; value: string }>).sort(order)) {
     for (const question of byStep.get(choice.stepId) ?? []) {
       if (!question.revisions.has(choice.revisionId)) continue
-      const known = question.choices.find(item => item.id === choice.id)
-      if (known) known.revisions.add(choice.revisionId)
-      else question.choices.push({ id: choice.id, label: choice.label, value: choice.value, code: question.choices.length + 1, revisions: new Set([choice.revisionId]) })
+      let known = question.choices.find(item => item.id === choice.id)
+      if (!known) {
+        known = { id: choice.id, label: choice.label, value: choice.value, code: question.choices.length + 1, revisions: new Map() }
+        question.choices.push(known)
+      }
+      // A stable choice shares its statistics code, but the operator can edit both fields between publications.
+      known.revisions.set(choice.revisionId, { label: choice.label, value: choice.value })
     }
   }
   const ordered = [...questions.values()]
@@ -67,7 +71,10 @@ export async function exportInventory(db: D1Database, workspaceId: string, flowI
 export function* questionMetadata(inventory: ExportInventory): Generator<Array<string | number>> {
   const savNames = new Map(savVariables(inventory).filter(variable => variable.bound?.startsWith('matrix:')).map(variable => [variable.bound, variable.name]))
   for (const step of inventory.steps) {
-    const offered = step.question.choices.filter(choice => choice.revisions.has(step.revisionId))
+    const offered = step.question.choices.flatMap(choice => {
+      const published = choice.revisions.get(step.revisionId)
+      return published ? [{ id: choice.id, code: choice.code, ...published }] : []
+    })
     const base = [step.revisionId, step.revisionNumber, step.id, step.position, step.type, step.prompt]
     if (step.type === 'matrix') {
       for (const row of step.matrixRows ?? []) {

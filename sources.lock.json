@@ -1045,7 +1045,7 @@
       "executable": false
     },
     "docs/guide/branching.md": {
-      "sha256": "699bac856795bea2aa87ca06948d95bb4dba2a4c8318b89781f364eb0cf1eae3",
+      "sha256": "39acea9e7115e0f805142fa7a39e952cb265b6aefd6fbb1f9a05178403a8a76a",
       "executable": false
     },
     "docs/guide/build-a-form.md": {
@@ -1073,7 +1073,7 @@
       "executable": false
     },
     "docs/guide/overview.md": {
-      "sha256": "3dbdd34ced2a1b13b623ae6bcc645a041a2dea3838cf1828431c5da2a83b18f3",
+      "sha256": "0e46934f425a2af4294052d1351be5e5a1f8d25b47a5dd903c960f349674b709",
       "executable": false
     },
     "docs/guide/privacy.md": {
@@ -1081,11 +1081,11 @@
       "executable": false
     },
     "docs/guide/publish-and-share.md": {
-      "sha256": "9155563cb95335b5891bce88b7689dd8df71b7f5b695b895bcc1a8ce0af6b7c8",
+      "sha256": "5f8bc2b1da0035bbee648bc6a2a5d4739e153318577b5c448e3a8dfbe0995582",
       "executable": false
     },
     "docs/guide/results.md": {
-      "sha256": "348dc91063fc91daf77270a18c095a15a63668c76734cd9b7a6067a19156eafb",
+      "sha256": "23939f8bf26104687e1b41d638ed33cda996c3a3ef11c4b10d871ab1b4a8dd93",
       "executable": false
     },
     "docs/HOSTING.md": {
@@ -7753,7 +7753,7 @@
       "executable": false
     },
     "src/core/features/reporting/answerColumns.ts": {
-      "sha256": "370d6cb6f57c3793149d6450b97735c701e49b657be80e5436ac13efd1baeaf3",
+      "sha256": "a26055b20ae7cc16e9a67372da25cfa6c6f7a09946d4e1b1f45f5107b6193a36",
       "executable": false
     },
     "src/core/features/reporting/answerFilter.ts": {
@@ -7805,11 +7805,11 @@
       "executable": false
     },
     "src/core/features/reporting/export.ts": {
-      "sha256": "d13fbccbe4d5a2afd4981b6f23993626661322019e3b3f4977e2c4a85bd1317f",
+      "sha256": "84589ce8d98a9741aef20f1855d2c62fb1faa12d091a36bef7805c95ea2bf053",
       "executable": false
     },
     "src/core/features/reporting/exportInventory.ts": {
-      "sha256": "3855e87392d4dfa9d11af5ad42837b134d7222d6765d98baaf77381b8353a46e",
+      "sha256": "8d5c57de330393d708e083230436ec9513c6de5c4124363f1cafbdbb36d44127",
       "executable": false
     },
     "src/core/features/reporting/filter.ts": {
@@ -7941,7 +7941,7 @@
       "executable": false
     },
     "src/core/features/reporting/summary.ts": {
-      "sha256": "5b48b3a5d3439f52facdf7e675b9093e49c8dab6bb2da0568c1ee8c86a2fdcbb",
+      "sha256": "ddf514f9910a2284fcc6919e4464175b56ead259e3ea2ea2ff68eb0294fbbccf",
       "executable": false
     },
     "src/core/features/reporting/textPage.ts": {
@@ -8077,7 +8077,7 @@
       "executable": false
     },
     "src/core/features/responses/ui/RespondentFlowPage.tsx": {
-      "sha256": "9b966ff96f154d2eecda05ebe77e9cbfc23adef9acee71c8126ec700672ed173",
+      "sha256": "699b242af54e4bcbbff5d7ee2369ce5a62c117180907616ba2d14857cb4bb520",
       "executable": false
     },
     "src/core/features/responses/ui/RespondentPaymentNotice.tsx": {
@@ -8101,7 +8101,7 @@
       "executable": false
     },
     "src/core/features/responses/ui/SaveResponse.tsx": {
-      "sha256": "7ba99d1562fd2790205777a30447f7a64bb8d1b85944f05e568dd5d251d25f0b",
+      "sha256": "db16595e48ff8b97d5279221bead281f6bce1091ac5a409bba023c0072d30134",
       "executable": false
     },
     "src/core/features/responses/ui/useViewCounter.ts": {
@@ -8181,7 +8181,7 @@
       "executable": false
     },
     "src/core/features/results/ui/ledgerChips.ts": {
-      "sha256": "ba4a0394399c160a9d8240a5f8268bba3d3e82d43e59a45931df5b66b5ea7a9d",
+      "sha256": "7b791d354bd835afd2139bc85924954394253a6503d07cc79476e4f315e38562",
       "executable": false
     },
     "src/core/features/results/ui/LedgerSearch.tsx": {
@@ -8221,7 +8221,7 @@
       "executable": false
     },
     "src/core/features/results/ui/ResponseLedger.tsx": {
-      "sha256": "560f588402baaf95164800aa506b5d6d29aee55b9637f5dbb360d8c102ccce07",
+      "sha256": "890ea09347afeee2699a150a1dfda9b50051ed8ebcc700f4265d61a7fd6a9431",
       "executable": false
     },
     "src/core/features/results/ui/ResponseVersions.tsx": {
@@ -8265,7 +8265,7 @@
       "executable": false
     },
     "src/core/features/results/ui/StructuredAnswerFilter.tsx": {
-      "sha256": "4a40eb348d7b788a8b1f9f0c87e3df0cdf14d166e8c6a0741d3de0262d726c13",
+      "sha256": "9e05831094a3580d6ab48d6858f50b17e837feb11a01fd237769840a2bc04941",
       "executable": false
     },
     "src/core/features/results/ui/TestResponseForm.tsx": {
@@ -9033,7 +9033,7 @@
       "executable": false
     },
     "src/core/shared/reportFilters.ts": {
-      "sha256": "e3a16a594db71a0d1fca839033891455a363377fc203efdd316a859745cf91f9",
+      "sha256": "3f59b36e1e5c366416a153e450d00bc39fc11dd0f90258fe4fff165a6850f74b",
       "executable": false
     },
     "src/core/shared/respondentText.ts": {
@@ -10268,6 +10268,10 @@
       "sha256": "ddb11a046cb9c50a664d116760ff80c115d5ae252c9138183b90f7ad2c5fa9c2",
       "executable": false
     },
+    "tests/ledger-revisions.test.tsx": {
+      "sha256": "8a897fef279df5cc4e02d25af4b012982bc5db84c237aa3801ad6774ffedf498",
+      "executable": false
+    },
     "tests/local-cli/dev-identity.test.mjs": {
       "sha256": "34dc42f610568f540207f0d4cc7afba5426a7604ffab199d67cd38668a36a4f0",
       "executable": false
@@ -10334,6 +10338,10 @@
     },
     "tests/reminder-recovery.emitted.test.ts": {
       "sha256": "cc19bf01929e81f78f1e5d02404589ef26705e4b180c0d7f73e2c5eabfbe7d4d",
+      "executable": false
+    },
+    "tests/respondent-progress.test.tsx": {
+      "sha256": "cc85aa19b73fb9b5128101e9e9cd81f5d20ab4c254195916c81baf86131aa7d3",
       "executable": false
     },
     "tests/response-context.emitted.test.ts": {
@@ -10686,6 +10694,10 @@
     },
     "tests/runtime/private-auth-freshness.worker.test.ts": {
       "sha256": "ae1ab7889ffa862d6bf69f2b99cbf643787f2ff6e82fc0bccf49db91f8b2ff7a",
+      "executable": false
+    },
+    "tests/runtime/project-requests.worker.test.ts": {
+      "sha256": "a36f7bf7db89f55408876a909dd8a90a6f3d9ad9367ef5bace4f69291da7ca01",
       "executable": false
     },
     "tests/runtime/qr.worker.test.ts": {

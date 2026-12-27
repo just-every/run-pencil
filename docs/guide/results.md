@@ -21,13 +21,15 @@ Results open on **Answers**, with one block for each question in the order of yo
 
 Counts can change while older text pages keep the cutoff from the first page. Use **Latest answers** to start again. Refresh Results and check a fresh selection before acting on totals or quotes.
 
-Under each question, **How we count** explains the numbers. Every percentage names the numbers behind it, and it only counts people who answered that question. A question with no answers yet says so instead of showing a blank.
+On **Answers**, open **How we count** under a question to see the numbers behind each percentage. The answer distribution counts only people who answered that question. A question with no answers yet says so instead of showing a blank.
 
 For a cancellation survey, use one response to check the reason, help request and email permission together. A [company agent](agents.md#find-requests-for-help-in-a-cancellation-survey) with separate response access can start a feedback follow-up without a score. These items appear alongside score follow-ups in the submission inbox and count toward the same deadline totals. A mail service accepting a message leaves contact unconfirmed. The assigned operator can record actual contact and the outcome.
 
 To act on what a question shows, choose **Turn this into an action** under it, or **Turn these results into an action** for the whole revision. The action keeps a copy of these counts. See [Actions and follow-up](actions.md).
 
-Use **Published revision** at the top to look at the current revision, an older revision or **All published revisions**. This selector combines with the response filters below and applies to the summary cards, answer summaries, device split, ledger and exports. Each published question version keeps its own answers and labels. When a flow has more than one revision, **Compare revisions** shows each question side by side. It never treats a question added later as unanswered by people who answered an earlier revision.
+By default **Results** shows the current revision. A client who submits today may have started on an older revision. Use **Published revision → All published revisions** to find both. The selector combines with the response filters below and applies to the summary cards, answer summaries, device split, ledger and exports. Each published question version keeps its own answers and labels.
+
+**Compare revisions** shows each question side by side. Its answered fraction uses all released responses from revisions that contained the question. That includes people whose path went around it. A low fraction on a required branch question need not mean anyone left it blank. A question added later contributes nothing to the earlier revision.
 
 ## Check a payment
 
@@ -42,18 +44,18 @@ In **Responses**, “live” means native responses excluding marked tests. This
 | Card | What it counts |
 |---|---|
 | **Responses** | Completed responses that have been released into results, split into live, imported and test. |
-| **Starts** | Recorded first interactions with the form in the revision and date selection; just opening the page is not a start. With a response-only filter, this counts matching native responses, including retained quarantine, instead. |
-| **Completion rate** | Native completed responses divided by views in the revision and date selection. With a response-only filter, this becomes started-to-completed among matching native responses, including retained quarantine in the denominator. Both counts are shown; a zero denominator shows **No rate**. |
+| **Starts** | First interactions in the selected revisions and dates. Opening the form alone adds a view. With a response-only filter, this counts matching native submissions including retained quarantine, excluding tests. |
+| **Completion rate** | Live completions divided by views in the revision and date selection. With a response-only filter, the denominator becomes matching native submissions including retained quarantine, excluding tests. **No samples** appears if the denominator is zero or fewer than the completions. |
 | **Average time** | How long native responses excluding marked tests took to complete. |
 | **On-time follow-up** | Confirmed contact by the deadline among qualifying responses. |
 
 Imported responses (see [Moving in](moving-in.md)) count in the answers and the ledger. They do not count towards starts, completion rate or average time.
 
-**Starts by device class** splits starts into mobile, tablet and desktop. Under each question, a line such as **3 distinct sessions reached · 1 expired sessions ended here** shows drop-off: how many sessions got that far and how many stopped there.
+**Starts by device class** splits recorded starts into mobile, tablet and desktop. With a date or response filter, **Responses by device class** uses matching released responses with imports excluded. A start without a submission cannot be matched to an answer. Under each question, a line such as **3 distinct sessions reached · 1 expired sessions ended here** shows drop-off: how many sessions got that far and how many stopped there.
 
 The line only counts a session as ended once it expires after 30 days, so a new form shows zero. An [agent report](agents.md#which-answers-can-an-agent-read) also counts the unfinished sessions that stand at each question now.
 
-Pencil counts that a session started and how far it got. It never keeps what someone typed in a form they abandoned, so those partial answers cannot be read, counted or exported.
+Pencil records that a session started and how far it got. Simply leaving saves no answers. An explicit [Save and finish later](publish-and-share.md#save-and-finish-later) keeps answers privately for that respondent. Neither an abandoned visit nor a private save gives the studio a partial response to read, count as complete or export.
 
 ## Views and start rate
 
@@ -61,43 +63,55 @@ Pencil counts that a session started and how far it got. It never keeps what som
 
 Views are anonymous aggregate counts, recorded separately from starts and accepted submissions. Reloads and open saved-resume documents count as views; previews, unavailable forms and completed receipts do not. A resume keeps its original revision and source and does not create another start. Earlier traffic cannot be reconstructed.
 
+For example, two clients start on one revision. One saves and returns once. Both submit and both responses are released. With no other traffic or filters, **Completion rate** at the top uses 2 completions / 3 views (67%). **Views to submissions** uses 2 submissions / 2 starts (100%) for its completion rate. That panel names a single revision and has its own filters, even when the ledger shows all revisions.
+
 Bot checks run only when a response is submitted. A signed form-load timestamp measures elapsed time without storing a visitor or view record. Quarantine, release and erasure change accepted submissions; they never revise aggregate views or starts. A newly opened resume page uses its own load time.
 
 ## The response ledger
 
-**Response ledger** lists every completed, released response. Choose **View answers** on one to see its revision, when it started and was submitted, who it came from (for example an invited person, or a response not linked to a contact), and each answer beside its question. Questions that person skipped are shown as **Not answered · skipped or optional**. Answers stay linked to the question and revision that asked them, even after you edit or delete the question.
+**Response ledger** lists every completed, released response. When you look across revisions, each row names its revision. Choose **View answers** for the **Response ID**, start and submission times, any linked participant and each answer beside its question. This ID lets you match a submission to a file row while keeping an anonymous respondent anonymous. If you need a project reference or contact detail, ask for it on every relevant path.
 
-Narrow the list with these filters. They combine with **Published revision** and apply to the summary cards, answer summaries, device split, ledger and exports. Traffic, crosstabs and trends have their own controls:
+Questions without an answer show **Not answered · skipped or optional**. Answers stay linked to the question and revision that asked them, even after you edit or delete the question.
+
+Choose **Filter** to narrow the list. These filters combine with **Published revision** and apply to the summary cards, answer summaries, device split, ledger and exports. Traffic, crosstabs and trends use separate controls.
 
 - **Source**: **Direct link**, **Embed**, **Invitation** or **Imported**. Responses recorded by an earlier runtime may show **Historical source unavailable**.
 - **Participant status**: **Eligible** or **Opted out**, for responses from invited people. The list also offers **Bounced**, but it always shows nothing in this release, because Pencil receives no bounce reports from your mail provider.
 - **Submitted from** and **Submitted through**, as dates in your workspace time zone.
-- **Structured question** with **Answer contains / equals**, to find everyone who gave a particular answer.
+- **Question, hidden field or calculation** with **Answer contains / equals**, to find responses with a particular answer. Selecting a question and leaving **Any value** keeps all responses, even those that skipped it.
+
+If you rename a choice, selecting it across revisions matches the same choice under either label. For example, **Art print / Poster** includes requests made when it was called **Poster**. Select one published revision to see only that version.
 
 ## Export responses
 
 Choose **Export JSON**, **Export CSV**, **Export XLSX** (for Excel and other spreadsheets) or **Export SPSS** to download the responses that match your current filters. Pencil fixes a cutoff time when you start, so the file holds exactly the matching responses committed by then. When it finishes it tells you how many were exported and how many quarantined responses were left out.
 
-- The file is named `pencil-responses-` followed by the cutoff time, ending in `.json` or `.csv`.
-- **CSV** has one row per response with these columns: `response_id`, `revision_id`, `revision_number`, `source`, `started_at`, `completed_at`, `released_at`, `participant_json`, `answers_json`, `cutoff`, `excluded_quarantined`, `omitted_questions_json`. More columns follow for the link used, hidden fields, calculations and payments. Then comes one column per question, headed with the question's words, so a spreadsheet or another service can use the file as it is.
+- The file is named `pencil-responses-` followed by the cutoff time and `.json`, `.csv`, `.xlsx` or `.sav`.
+- **CSV** has one row per response. The first columns are `response_id`, `revision_id`, `revision_number`, `source`, `started_at`, `completed_at`, `released_at`, `participant_json`, `answers_json`, `cutoff`, `excluded_quarantined`, `omitted_questions_json`. Further columns include `response_state`, `exclusion_reason` and `is_test`, plus details about the link used, hidden fields, calculations and payments. Readable answer columns come last. A renamed question has separate headings for its old and new wording. Read columns by name as forms change. If a heading is already in use, a number such as `(2)` distinguishes the next one.
 - **Payments** are `payment_subtotal`, `payment_discount`, `payment_tax`, `payment_total` and `payment_refunded`, in cents. They are empty when nothing was paid.
-- **XLSX** has the same columns on its first sheet and the questions on its second.
+- **XLSX** has the same columns on **Responses**. Look up a question or choice on **Questions** using the revision and stable IDs together. The same choice ID can have a different label or value in a later revision.
 - **JSON** has the cutoff, the filter you used, the number of quarantined responses excluded, and a `responses` list with the same information.
 - Answers are keyed by stable question IDs and include the question's label. Open-text answers are kept in full.
-- Quarantined responses are never included until you release them.
+- Default exports leave out quarantined responses. **Include automated exclusions in exports** also includes retained automatic exclusions with their state and reason. They stay outside the released count.
 
 Downloads stream through your browser's service worker, so they need a modern browser on HTTPS or on `localhost`. If a response changes while a download is running, the download stops with a message instead of giving you a mixed file. Refresh and start again.
 
 A response export is a working copy of the answers, not a backup. For a product-data backup, excluding credentials, sessions and private settings, see [Backup and restore](backup.md). The rer archive commands use local state. Hosted D1 recovery uses a separate script, requires all writers stopped and a separately provisioned empty migration-only target.
+
+### Check a spreadsheet against Results
+
+1. Check the revision, filters and cutoff. Match `response_id` to **View answers → Response ID**. Count distinct IDs with `response_state` set to `released` and compare with the matching ledger total. A receipt retry repeats the same response. A person can make separate requests, so avoid grouping by name or email.
+2. For the **live** number, leave out `source` = `imported` and `is_test` = `1` (in JSON, `test` is true). For example, four released rows including one marked test and no imports give three live requests. If an older spreadsheet has no `is_test` column, start a fresh export before counting live requests.
+3. Check `revision_number` and `answers_json` before treating a blank as missing work. A question in `omitted_questions_json` existed on that revision but had no answer. It might have been optional or on a different path. A question absent from the revision could never have been answered there.
 
 ## Review suspicious submissions
 
 Pencil protects public forms without a CAPTCHA and without loading anything from outside your installation. It uses a hidden field that real people never see, a minimum time between loading the form and submitting, a token tied to each session, and per-address rate limits. A person filling in a form at a normal pace stays well inside them, though many people sharing one address, such as an office network, can reach the per-address limits together.
 
 - A submission that **fills the hidden field** is saved complete but quarantined with the hidden-field reason. The sender sees the normal completion screen. An operator can release or delete the retained answers.
-- A submission that arrived **faster than a person could fill it in** (under 3 seconds after loading the form) is saved complete but quarantined. No switch in the app changes this time. It is kept out of accepted-response counts, results and response exports.
+- A submission that arrived **faster than a person could fill it in** (under 3 seconds after loading the form) is saved complete but quarantined. No switch in the app changes this time. It is kept out of accepted-response counts, results and default response exports.
 
-Quarantined responses appear in **Quarantined responses**, under **Human review**. While any wait, the top of the results page says how many and leads there. Each shows when it arrived, the reason, its answers and whether the person has paid. Somebody who paid gets no confirmation until you release them. On a form with limited places one stays held for them meanwhile. Every owner therefore gets an email about a paid one at once, and then once a day for each form until you release it, delete it or refund it in full, whatever you chose under **Response notifications**. Pencil sends no email about the unpaid ones. Choose **Release into results** to make it an ordinary response from that moment, with every figure updated. Choose **Delete quarantined response** and then **Confirm deletion** to remove it for good. You can release one even after the flow has closed, and releasing never reopens the flow. Nothing leaves quarantine until an operator acts on it, and Pencil never deletes one on its own.
+Quarantined responses appear in **Quarantined responses**, under **Human review**. While any wait, the top of the results page says how many and leads there. Each shows when it arrived, the reason, its answers and whether the person has paid. Somebody who paid gets no confirmation until you release them. On a form with limited places one stays held for them meanwhile. Every owner therefore gets an email about a paid one at once, and then once a day for each form until you release it, delete it or refund it in full, whatever you chose under **Response notifications**. Pencil sends no email about the unpaid ones. Choose **Release into results** to make it an ordinary response from that moment, with every figure updated. Choose **Delete quarantined response** and then **Confirm deletion** to remove it for good. You can release one even after the flow has closed, and releasing never reopens the flow. Only an operator can release a response. Quarantined responses can also be deleted under the form’s [retention schedule](privacy.md#keeping-and-erasing-data), if enabled.
 
 ## Erase a response
 
@@ -140,7 +154,7 @@ Validated analysis themes supply exact quoted suggestions. Choose a workspace co
 
 The distribution chart counts coded answers against all nonempty text answers in the current ledger filters, and also names the response count. One answer can have several codes, so shares can total more than 100%. Choose two codes for a crosstab of their presence or absence in each released response. The code filter applies to the ledger, downloads and coding reports together. It does not change the revision summary.
 
-Response exports omit automated bot-check and minimum-time exclusions by default. **Include automated exclusions in exports** adds those retained answers to CSV or JSON with their quarantine state and reason. This does not release them, change results or send notifications. Any change to selected evidence during a download stops it; refresh and start again.
+Response exports omit automated bot-check and minimum-time exclusions by default. **Include automated exclusions in exports** adds those retained answers with their quarantine state and reason. This does not release them, change results or send notifications. Any change to selected evidence during a download stops it; refresh and start again.
 
 ## Send response events to your own system
 
