@@ -825,7 +825,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "ca7e2a8483a9eb7a677a93c50107144220014fc7cd86eafc7a00095848524c82",
+      "sha256": "30381a9a216f3d3b3a97d77b3cd44721eb812cd3af27773c8f1762794275a5f0",
       "executable": false
     },
     "agent-surface.json": {
@@ -853,7 +853,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "7e9b933482826a58c8f8157546e921dace4b8f73e496a75d25c875768464f9d5",
+      "sha256": "311b5b3f4b96918610a7ddcdbad03b42712cdcc64b9d7fb42f7e78f96cc00cec",
       "executable": false
     },
     "CLAIMS.md": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "f29b1e746de73a19455e529f65db509f72b70aad5413e2f03b750aa44626b1f4",
+      "sha256": "a2a35253b2f8f7ed5b28313ca6425ea2fceaa11199055922bf549e0c6a9a37b3",
       "executable": false
     },
     "DEMO.md": {
@@ -1537,11 +1537,11 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "db56dfdb8becb591c1020d384974e2164432478a597aec4dbb8bea0bcd8c0267",
+      "sha256": "2a533e1f974179e24a6da5a7453dc143e654043b30455681dc27101a7a26a438",
       "executable": false
     },
     "package.json": {
-      "sha256": "3fcd0ff66b7f5b8c9f9300cd7e03ad17fde9f848c10ff644cc48208f0243d7e0",
+      "sha256": "6fc51903d4f48b72166a3e2a676f34ad882dabe1124546f0949cbe5a8eac7c2a",
       "executable": false
     },
     "playwright.admission.config.ts": {
@@ -1597,11 +1597,11 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "e7dcc8d4e29842ab3afe42091ed404a81e06c4eae2afdf06943a7cb7e60e2e6b",
+      "sha256": "c7829b73dcf7357311a3a00c3e22602f4d4c1136eb4f4b57bc094ef762d4ebfa",
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "240c081edbf8bb3d840359577150706100bf5a18e5fafd74fb3e4a60e05a9c23",
+      "sha256": "6cf7574f66bfba8a66b45b3a3a61d74005d9072154b81210a2752f8a860ea784",
       "executable": false
     },
     "rer-project.json": {
@@ -2681,7 +2681,7 @@
       "executable": false
     },
     "scripts/release-upgrade-inputs.mjs": {
-      "sha256": "435744bb69d33e015e4ac1a52374779df5af285437f71fefe9f30b404dbae331",
+      "sha256": "2a940ab6ae6832c3ccef9eb1870926b5ccd4668e1d2526288eb94789899c2a13",
       "executable": false
     },
     "scripts/response-context-undo.check.mjs": {
@@ -2773,7 +2773,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "55734f735b2dafdb3c3fa1e47a7b09c49e244fae88ee11a66c446c7a175579c1",
+      "sha256": "02e96f35e554c3cf5fdbd3e90e187c203a342d0f1e76823fb81771827ce56fe1",
       "executable": false
     },
     "src/agent-door/ai-hold-notice.ts": {
