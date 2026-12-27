@@ -1049,7 +1049,7 @@
       "executable": false
     },
     "docs/guide/build-a-form.md": {
-      "sha256": "d8dc54f7d2af7ce7bd9a0d474d7782a439c2e2a34e794f6c47fee9ac671b833b",
+      "sha256": "915afe927b7a119870e7602c48b7daf237919e194366e0574c3a6dc439494031",
       "executable": false
     },
     "docs/guide/getting-started.md": {
@@ -6301,11 +6301,11 @@
       "executable": false
     },
     "src/core/features/dashboard/ui/dashboard.css": {
-      "sha256": "774b94931381ac4c60b90b35372b23ea9ec15b3de9dd1b3f8c6268be3ce91f8b",
+      "sha256": "8a1d07e74a8b6828ec71f1efc7ff21ea0a1994ad0ab5cedd513f00f0c09e615f",
       "executable": false
     },
     "src/core/features/dashboard/ui/DashboardPage.tsx": {
-      "sha256": "c96d17a9b1b81fd275ee24bddf4f2f0ac6563da93d058134aa6b9d5803f85d14",
+      "sha256": "1d6bb4e4910fe7fe5d7a1471e3346701ecada38d891061d21c7a5a56b86a7ef4",
       "executable": false
     },
     "src/core/features/dashboard/ui/FlowCard.tsx": {
@@ -6321,7 +6321,7 @@
       "executable": false
     },
     "src/core/features/dashboard/ui/TemplatePreview.tsx": {
-      "sha256": "21a18783e4695c39370770c39a9a5981777b16ac9c06f4ce2d6a08a02a910b00",
+      "sha256": "4158c5f0301288e16555c0049f226b1949d59d2e15596435cd485e4b66e65aa7",
       "executable": false
     },
     "src/core/features/distribution/audience.ts": {
@@ -6617,7 +6617,7 @@
       "executable": false
     },
     "src/core/features/flows/index.ts": {
-      "sha256": "99bad028dfd13a82668b5b9327309f33c0d299f4c6fb95ed777cab338ecbbb95",
+      "sha256": "1cca95d18c640e6c05ede43988dcc2925e4d06d985c38f2afb4eca6451d0e078",
       "executable": false
     },
     "src/core/features/flows/ordered-answer-domain.ts": {
@@ -6677,7 +6677,7 @@
       "executable": false
     },
     "src/core/features/flows/templates.ts": {
-      "sha256": "5536bb704e15d7e80018f9efe486eb8d263600c937f384679022f65f818c8f79",
+      "sha256": "7faa9fa1fe9474614565561344ea1d5f33fe832de443aaf7af6c80ce7e67f45f",
       "executable": false
     },
     "src/core/features/flows/templates/catalog.ts": {
@@ -9976,8 +9976,12 @@
       "sha256": "fdb81eafa3a0df9c586ec62ea514d8c99d430176291caa45140878c41b7e01a6",
       "executable": false
     },
+    "tests/e2e/template-preview-journey.ts": {
+      "sha256": "084a9264b7c4e9a8d906f4ec02ee376e6feea65c65b555b7d855624d11e91301",
+      "executable": false
+    },
     "tests/e2e/templates.spec.ts": {
-      "sha256": "5517c4463e3740415a000b7a8bb03a0006a82d8032f3d59174a77710e22c5e82",
+      "sha256": "1d1cdb2a3c412c4cf82821c700c872009fe2ef7844234484b5d91a57a0c892ff",
       "executable": false
     },
     "tests/e2e/text-answer-plurals.spec.ts": {

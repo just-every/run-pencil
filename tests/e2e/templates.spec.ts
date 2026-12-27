@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures'
+import { compareTemplatePaths } from './template-preview-journey'
 import { checkAuthoringLayout, signInEmptyWorkspace } from './authoring-helpers'
 
 test('built-in templates each progress from an empty dashboard to publication, response and counted result', async ({ page }, info) => {
@@ -19,7 +20,9 @@ test('built-in templates each progress from an empty dashboard to publication, r
   await expect(page.getByRole('button', { name: 'NPS', exact: true })).toHaveCount(0)
   await page.getByLabel('Template category', { exact: true }).selectOption('Customer feedback')
   await page.getByRole('button', { name: 'Delivery experience', exact: true }).click()
-  await expect(page.getByText('Positive → What to keep · Needs attention → What to improve')).toBeVisible()
+  await expect(page.getByText('Positive → What should we keep doing?', { exact: true })).toBeVisible()
+  await expect(page.getByText('Needs attention → What should we improve?', { exact: true })).toBeVisible()
+  if (template === 'Customer feedback') await compareTemplatePaths(page)
   await checkAuthoringLayout(page)
   await page.getByLabel('Search templates', { exact: true }).fill('')
   await page.getByLabel('Template category', { exact: true }).selectOption('All categories')
@@ -76,7 +79,8 @@ test('built-in templates each progress from an empty dashboard to publication, r
     await page.getByLabel('Search templates', { exact: true }).fill('Delivery experience')
     await page.getByLabel('Template category', { exact: true }).selectOption('Customer feedback')
     await page.getByRole('button', { name: 'Delivery experience', exact: true }).click()
-    await expect(page.getByText('Positive → What to keep · Needs attention → What to improve')).toBeVisible()
+    await expect(page.getByText('Positive → What should we keep doing?', { exact: true })).toBeVisible()
+    await expect(page.getByText('Needs attention → What should we improve?', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Create draft flow', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Delivery experience', exact: true })).toBeVisible()
     await checkAuthoringLayout(page)

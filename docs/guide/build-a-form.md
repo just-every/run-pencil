@@ -7,13 +7,24 @@ In Pencil a form is called a flow. A flow is a short run of screens that people 
 1. Sign in and open **Flows**. The page is titled **Your flows**.
 2. Choose **New flow**. On a fresh install the form is already open under **Create your first flow**.
 3. The first time, enter your **Business name**. Pencil asks for it once, because your name appears on every public form. You can change it later in **Settings**.
-4. Pick a template or **Blank flow**.
+4. Compare templates with **Preview** where available. Choose a template by its name, or pick **Blank flow**.
 5. Enter a **Flow name** (for example "Post-visit feedback") and a **Public link**. The public link is the last part of the form's web address, `/f/` followed by the link, written in lowercase letters, numbers and hyphens. When you type a name, Pencil suggests a link made from it. Picking a template fills in the template's name and a link that ends in eight random letters and numbers, such as `customer-feedback-25e5a2da`. Edit the link to something short and readable before you create the draft, because it is the address people see.
 6. Choose **Create draft flow**. The builder opens.
 
 ### Templates
 
-A template is only a starting point. It creates an ordinary draft that you can edit freely before you publish.
+The gallery starts with three templates. Use **Search templates** or **Template category** to find more. Choose **Preview** beside a branching template to try it without replacing your selection, flow name or public link. Choosing the template's name selects it and fills in those fields. **Create draft flow** makes an editable draft.
+
+For example, try **Prototype feedback** for a poster design.
+
+1. Choose **Preview**, then **Needs attention** and **Continue**. You’ll see “What should we improve?” Try writing “Make the lettering larger.”
+2. Choose **Back**, then **Positive** and **Continue**. Now you’ll see “What should we keep doing?” Switching paths clears the answer to the question you left behind.
+3. Leave the optional follow-up blank or try an answer. **Preview ending** shows the message a visitor would see. **Start over** clears the trial.
+4. Choose **Close preview** or press Escape to return to the same gallery results. Preview answers are never saved. After a reload, find the template again to start fresh.
+
+The same number can lead to different questions. Try **4** in **Training satisfaction** for “What worked well for you?” and in **Booking effort** for “What made this difficult or disappointing?”
+
+The three starter templates follow a fixed order.
 
 | Template | What it asks |
 |---|---|

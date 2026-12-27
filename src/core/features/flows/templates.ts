@@ -1,4 +1,5 @@
 import { ulid } from 'ulid'
+import { publicChoices, publicRules, publicSteps } from './serialization'
 import { templateCatalog as catalog, catalogPrompts } from './templates/catalog'
 
 const originalTemplates = [
@@ -58,6 +59,12 @@ function questionsFor(template: FlowTemplateId): TemplateQuestion[] {
 export function templatePreview(template: FlowTemplateId) {
   const { prompt, questionType, labels = [] } = questionsFor(template)[0]
   return { prompt, questionType, labels, branching: !originalQuestions[template] && (labels.length > 0 || ['csat', 'ces'].includes(questionType)) }
+}
+
+/** Build the respondent view from the same steps and rules as a draft, entirely in memory. */
+export function templatePreviewFlow(template: FlowTemplateId) {
+  const { steps, choices, rules } = templateStructure(template, 'preview', '')
+  return { steps: publicSteps(steps), choices: publicChoices(steps, choices), branchRules: publicRules(rules) }
 }
 
 export function linearTemplateStructure(definitions: TemplateQuestion[], revisionId: string, now: string) {

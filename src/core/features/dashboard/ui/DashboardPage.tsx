@@ -1,6 +1,6 @@
 import { StudioPanel, studioApi } from '../../studio/ui'
 import { TeamTemplatePicker } from './TeamTemplatePicker'
-import { flowTemplates, starterTemplateIds, type FlowTemplateId } from '../../flows'
+import { flowTemplates, starterTemplateIds, templatePreview, type FlowTemplateId } from '../../flows'
 import { Plus } from 'lucide-react'
 import { Link, useNavigate, useRouter } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -11,7 +11,9 @@ import { AppNote } from '../../../app/ui/AppNote'
 import { NoteIllustration } from '../../../app/ui/NoteIllustration'
 import { FlowCard } from './FlowCard'
 import { ReviewDueNotice } from './ReviewDueNotice'
-import { TemplatePreview } from './TemplatePreview'
+import { TemplatePreview, TemplatePreviewDialog } from './TemplatePreview'
+
+const gallery = flowTemplates.map(item => ({ ...item, branching: templatePreview(item.id).branching }))
 
 function suggestedSlug(title: string) {
   return title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 120).replace(/-+$/g, '')
@@ -35,6 +37,7 @@ export function DashboardPage({ initialData }: { initialData: { flows: Dashboard
   const createRequested = useRef(false)
   const [teamTemplate,setTeamTemplate]=useState<string>()
   const [template, setTemplate] = useState<FlowTemplateId>()
+  const [preview, setPreview] = useState<(typeof gallery)[number]>()
   const [templateSearch, setTemplateSearch] = useState('')
   const [templateCategory, setTemplateCategory] = useState('All categories')
   const [creating, setCreating] = useState(false)
@@ -110,8 +113,14 @@ export function DashboardPage({ initialData }: { initialData: { flows: Dashboard
 
   const openCreate = () => { if (dirty && !window.confirm('Discard the unfinished copy and create a new flow?')) return; createRequested.current = true; setError(undefined); setShowCreate(true) }
   const firstFlow = !hasFlows && status === 'active'
-  const browsing = templateSearch.trim() !== '' || templateCategory !== 'All categories'
-  const shownTemplates = flowTemplates.filter(item => browsing ? (templateCategory === 'All categories' || item.category === templateCategory) && `${item.title} ${item.category}`.toLowerCase().includes(templateSearch.toLowerCase()) : starterTemplateIds.has(item.id) || item.id === template)
+  const selectedTemplate = gallery.find(item => item.id === template)
+  const search = templateSearch.trim().toLowerCase()
+  const browsing = search !== '' || templateCategory !== 'All categories'
+  const shownTemplates = gallery.filter(item => browsing ? (templateCategory === 'All categories' || item.category === templateCategory) && `${item.title} ${item.category}`.toLowerCase().includes(search) : starterTemplateIds.has(item.id) || item.id === template)
+  const galleryHint = !browsing ? `Search or choose a category to explore all ${gallery.length} templates.`
+    : !shownTemplates.length ? 'No templates match. Try another search or category.'
+    : shownTemplates.some(item => item.branching) ? 'Use Preview to try a path without changing your selection.'
+    : 'These templates ask everyone the same questions.'
 
   return <section className="dashboard" aria-labelledby="dashboard-title">
     <header className="dashboard-heading">
@@ -133,19 +142,24 @@ export function DashboardPage({ initialData }: { initialData: { flows: Dashboard
         <label className="inspector-field">Flow name<input autoFocus disabled={creating} required className="text-input" onChange={(event) => { const name = event.target.value; setTitle(name); if (!slugEdited) setSlug(suggestedSlug(name)) }} placeholder="Post-visit feedback" value={title} /></label>
         <label className="inspector-field">Public link<input disabled={creating} required maxLength={120} className="text-input" onChange={(event) => { setSlugEdited(true); setSlug(event.target.value) }} placeholder="post-visit-feedback" value={slug} /></label>
         <div className="template-find">
-          <label className="inspector-field">Search templates<input className="text-input" type="search" value={templateSearch} onChange={event => setTemplateSearch(event.target.value)} /></label>
+          <label className="inspector-field">Search templates<input className="text-input" type="search" value={templateSearch} onChange={event => setTemplateSearch(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') event.preventDefault() }} /></label>
           <label className="inspector-field">Template category<select aria-label="Template category" className="text-input" value={templateCategory} onChange={event => setTemplateCategory(event.target.value)}><option>All categories</option>{[...new Set(flowTemplates.map(item => item.category))].map(category => <option key={category}>{category}</option>)}</select></label>
         </div>
-        <div aria-label="Flow templates" className="template-gallery">
-          {shownTemplates.map(item => <button className="secondary-button focus-ring" aria-pressed={template === item.id} disabled={creating} type="button" key={item.id} onClick={() => { setTeamTemplate(undefined); setTemplate(item.id); setTitle(item.title); setSlug(`${suggestedSlug(item.title)}-${crypto.randomUUID().slice(0, 8)}`); setSlugEdited(false) }}>{item.title}</button>)}
+        <p className="muted" role="status">{galleryHint}</p>
+        <div role="group" aria-label="Flow templates" className="template-gallery">
+          {shownTemplates.map(item => <div className="template-option" key={item.id}>
+            <button className="secondary-button focus-ring" aria-pressed={template === item.id} disabled={creating} type="button" onClick={() => { setTeamTemplate(undefined); setTemplate(item.id); setTitle(item.title); setSlug(`${suggestedSlug(item.title)}-${crypto.randomUUID().slice(0, 8)}`); setSlugEdited(false) }}>{item.title}</button>
+            {item.branching ? <button className="quiet-button focus-ring" aria-label={`Preview ${item.title}`} aria-haspopup="dialog" disabled={creating} type="button" onClick={() => setPreview(item)}>Preview</button> : null}
+          </div>)}
           <button className="secondary-button focus-ring" aria-pressed={!template && !teamTemplate} disabled={creating} type="button" onClick={() => { if (template || teamTemplate) { setTitle(''); setSlug(''); setSlugEdited(false) } setTemplate(undefined); setTeamTemplate(undefined) }}>Blank flow</button>
         </div>
         <TeamTemplatePicker selected={teamTemplate} disabled={creating} onSelect={item=>{setTeamTemplate(item?.id);setTemplate(undefined);if(item){setTitle(item.name);setSlug(`${suggestedSlug(item.name)}-${crypto.randomUUID().slice(0,8)}`);setSlugEdited(false)}}} />
-        {template ? <p className="muted">{flowTemplates.find(item => item.id === template)?.description} You can edit every question before publishing.</p> : null}
+        {selectedTemplate ? <p className="muted">{selectedTemplate.description} You can edit every question before publishing.</p> : null}
         <div className="builder-actions dashboard-create-actions"><button className="primary-button focus-ring" disabled={creating || !title.trim() || !slug.trim()} type="submit"><Plus aria-hidden="true" size={16} /> {creating ? 'Creating…' : 'Create draft flow'}</button>{aiGeneration ? <button className="secondary-button focus-ring" type="button" disabled={creating} onClick={()=>setShowStudio(true)}>Generate with AI</button> : null}<button className="quiet-button focus-ring" disabled={creating} onClick={cancel} type="button">Cancel</button></div>
       </div>
-      {template ? <div className="dashboard-create-preview"><TemplatePreview template={template} /><AppNote className="create-note" wideOnly>you can edit every question</AppNote></div> : null}
+      {selectedTemplate ? <div className="dashboard-create-preview"><TemplatePreview template={selectedTemplate.id} onPreview={() => setPreview(selectedTemplate)} disabled={creating} /><AppNote className="create-note" wideOnly>you can edit every question</AppNote></div> : null}
     </form> : null}
+    {preview ? <TemplatePreviewDialog key={preview.id} template={preview} onClose={() => setPreview(undefined)} /> : null}
     {showStudio ? <StudioPanel onClose={()=>{setShowStudio(false);void router.invalidate({filter:match=>match.routeId==='/app/'})}} /> : null}
     {loading ? <p className="status-note" role="status">Updating flows…</p> : null}
     {!loading && !error && !flows.length && !showCreate ? firstFlow
