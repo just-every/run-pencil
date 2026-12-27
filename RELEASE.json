@@ -1,48 +1,23 @@
 {
-  "version": "0.7.49",
-  "previousVersion": "0.7.48",
+  "version": "0.7.50",
+  "previousVersion": "0.7.49",
   "date": "2026-12-27",
-  "contractChanges": {
-    "LEDG-004": {
-      "change": "changed",
-      "summary": "Spreadsheets keep each answer under the wording that person read, and mark tests.",
-      "was": "CSV and XLSX ended with one readable column per question, headed by its latest wording.",
-      "now": "They end with one readable column for each published wording of a question, and a column marks test responses."
-    }
-  },
+  "contractChanges": {},
   "proseChanges": [
     {
-      "document": "docs/guide/publish-and-share.md",
-      "section": "Save and finish later",
-      "date": "2026-12-27",
-      "change": "added",
-      "summary": "When a visitor can save, what comes back, and what is lost without saving.",
-      "ownerAction": "None.",
-      "now": "The steps to save, retry and return, on the publication the visitor started on."
-    },
-    {
-      "document": "docs/guide/results.md",
-      "section": "Check a spreadsheet against Results",
-      "date": "2026-12-27",
-      "change": "added",
-      "summary": "How to match a file to Results by revision and response ID, and how to leave tests out.",
-      "ownerAction": "Export again before relying on an older spreadsheet of a form that was published more than once. Read rates again that were taken with a question chosen and Any value left.",
-      "now": "Count distinct response IDs, leave out imports and tests for the live number, and check the revision before treating a blank as missing."
-    },
-    {
-      "document": "docs/guide/branching.md",
-      "section": "Required questions and skipped questions",
+      "document": "docs/guide/build-a-form.md",
+      "section": "Templates",
       "date": "2026-12-27",
       "change": "changed",
-      "summary": "A worked example of two paths, and how the comparison counts a question on one path.",
+      "summary": "How to try the paths of a branching template before creating a draft.",
       "ownerAction": "None.",
-      "was": "It said that a question routed around is never counted as unanswered.",
-      "now": "It says that Compare revisions counts all responses of a revision, also those whose path went around the question."
+      "was": "It said that a template is only a starting point and creates an ordinary draft.",
+      "now": "It gives the steps to preview both paths of one template, and says that preview answers are never saved."
     }
   ],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "publicReleaseNotes": "Somebody who chooses Save and finish later now comes back to the right questions, and you can check a spreadsheet against Results when a form has changed between publications.\n\nSaving and returning. On a screen with several questions in shuffled order, saving with a required question still open could fail with “Answer the required questions before this screen before saving.” It now saves. The private link opens the same group, in the same order, on the publication the person started on, even if you have published again since. If saving is interrupted, the answers stay on the page and the person can try again. After a later change the page says that the change is not saved yet, instead of still showing the old confirmation. Enter in the email field no longer moves the form on.\n\nResults. Choosing a question and leaving Any value no longer changes the completion rate. It keeps every response, so the rate stays the same as without the filter. Choosing an actual answer still narrows the list and its rate. Across all publications each row names its revision, and View answers shows the Response ID. A renamed choice shows all its names in the filter.\n\nCSV and XLSX. A question whose wording changed now has one column for each wording, and each answer stands under the question that person read. The Questions sheet shows the choice names and values of each revision. A new column `is_test` marks test responses. Match rows to Results by `response_id` and `revision_number`; the guide has the steps.\n\nLook again at older files and figures. Spreadsheets made with v0.7.48 or earlier put every answer under the latest wording and do not mark tests in a column. Completion rates read with a question chosen and Any value left could be too high. Export again and read the rate again before you rely on them. The answers themselves were always stored correctly.\n\nIf another tool reads your files, let it find columns by name. `is_test` comes after the payment columns, and a renamed question now has more than one column.\n\nLimits: Pencil offers Save and finish later only where it can email respondents. All of this was tested with invented people and captured mail, not with real delivery.\n\nUpdate: switch the Worker and client together on the same stores. There is no migration, no new setting and no new permission. Saves made before the update still open. A spreadsheet download that is already running finishes in the old layout.",
-  "agentUpdateInstructions": "Back up, then switch the Worker and client together on the same stores. There is no migration, no new tool, no new setting and no new grant, and the update sends no mail and changes no form, response or private save. Saves made on v0.7.48 still open, and a CSV or XLSX download that is already running finishes in the old layout. New CSV and XLSX files have is_test after payment_refunded and one readable column for each published wording of a question, so make every reader find columns by name. Tell the owner to export again before relying on an older spreadsheet of a form that was published more than once, because it puts every answer under the latest wording and has no is_test column, and to read completion rates again that were taken with a question chosen and Any value left, because they could be too high. Match rows by response_id and revision_number. Do not send a real save email to test this without the owner. For undo, let CSV and XLSX downloads finish or plan to start them again, then restore the v0.7.48 Worker and client on the same stores: v0.7.48 refuses to continue a spreadsheet download started on v0.7.49, so delete the partial file and start again. Everything stored stays, and the older rates, columns and saving faults return. OPERATIONS.md has the steps."
+  "publicReleaseNotes": "You can now try a template that branches before you create a draft from it. Pick answers, see which question each one leads to, go back and take the other path, then close it.\n\nTry a path. In New flow, choose Preview beside a template, or Try a path once you have selected it. Back returns to the question before, Start over clears the trial, and Close preview or Escape brings you back to the same search, selection, flow name and public link. The 29 branching templates have this. The others ask everyone the same questions, so they have no Preview button.\n\nNothing is kept. A trial creates no draft and records no response. Closing it or reloading the page discards the answers. Your other drafts stay as they are.\n\nThe paths are the real ones. The trial uses the same questions and rules as the draft you would get. The summary beside a selected template now names each answer and its question. It used to say “Positive → What to keep · Needs attention → What to improve” for all of them. The same number can lead to different questions: a 4 in Training satisfaction asks what worked well, and a 4 in Booking effort asks what was difficult. The guide has an example.\n\nEnter in Search templates no longer creates a draft.\n\nLimits: all of this was tested with invented answers in a desktop and a phone-sized browser. Templates your team saved have no preview of this kind.\n\nUpdate: switch the Worker and client together on the same stores. There is no migration, no new setting and no new permission. Forms, drafts and responses are not touched.",
+  "agentUpdateInstructions": "Back up, then switch the Worker and client together on the same stores. There is no migration, no new tool, no new setting and no new grant, and the update sends no mail and changes no form, draft or response. The change is in the New flow page alone: an operator can try the paths of a branching template before creating a draft. The trial runs in the browser, creates no draft and records no response. To check it, open New flow, search for Prototype feedback, choose Preview, answer, continue and close, and confirm that the list of flows is unchanged. For undo, restore the v0.7.49 Worker and client on the same stores. Everything stored stays, also drafts made on v0.7.50. OPERATIONS.md has the steps."
 }

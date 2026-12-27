@@ -1,5 +1,23 @@
 # Release notes
 
+## 0.7.50 — 2026-12-27
+
+You can now try a template that branches before you create a draft from it. Pick answers, see which question each one leads to, go back and take the other path, then close it.
+
+**Try a path.** In **New flow**, choose **Preview** beside a template, or **Try a path** once you have selected it. **Back** returns to the question before, **Start over** clears the trial, and **Close preview** or Escape brings you back to the same search, selection, flow name and public link. The 29 branching templates have this. The others ask everyone the same questions, so they have no **Preview** button.
+
+**Nothing is kept.** A trial creates no draft and records no response. Closing it or reloading the page discards the answers. Your other drafts stay as they are.
+
+**The paths are the real ones.** The trial uses the same questions and rules as the draft you would get. The summary beside a selected template now names each answer and its question. It used to say “Positive → What to keep · Needs attention → What to improve” for all of them. The same number can lead to different questions: a 4 in **Training satisfaction** asks what worked well, and a 4 in **Booking effort** asks what was difficult. The [guide](docs/guide/build-a-form.md#templates) has an example.
+
+Enter in **Search templates** no longer creates a draft.
+
+Limits: all of this was tested with invented answers in a desktop and a phone-sized browser. Templates your team saved have no preview of this kind.
+
+Update: switch the Worker and client together on the same stores. There is no migration, no new setting and no new permission. Forms, drafts and responses are not touched.
+
+Undo: restore the v0.7.49 Worker and client on the same stores. Everything stays, also drafts you made from a template on v0.7.50. Only the preview goes away. See [the steps](OPERATIONS.md#undo-to-v0749).
+
 ## 0.7.49 — 2026-12-27
 
 Somebody who chooses **Save and finish later** now comes back to the right questions, and you can check a spreadsheet against Results when a form has changed between publications.
