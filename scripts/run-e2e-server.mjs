@@ -83,8 +83,7 @@ try {
         management = await managementEdge(Number(port) + 1)
         management.state.allowed = `http://127.0.0.1:${port}`
       }
-      const wrangler = resolve(root, 'node_modules/wrangler/bin/wrangler.js')
-      exitCode = receivedSignal ? 0 : await run(process.execPath, [wrangler, 'dev', '--local', '--config', 'dist/server/wrangler.json', '--ip', '127.0.0.1', '--port', port, '--inspector-port', '0', '--persist-to', state], common)
+      exitCode = receivedSignal ? 0 : await run(process.execPath, ['tests/helpers/built-worker-server.mjs', 'dist/server/wrangler.json', port, state], common)
     }
   }
 } finally { await management?.close(); await cleanState() }

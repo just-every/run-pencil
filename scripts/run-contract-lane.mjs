@@ -3,7 +3,7 @@ import { workerShards, runtimeLanes, archiveLanes } from './verification-lanes.m
 import { runPlaywrightJson } from './browser-evidence.mjs'
 import { contractLanes, writeCiContractEvidence } from './ci-contract-evidence.mjs'
 import { withReleaseUpgradeInputs } from './release-upgrade-inputs.mjs'
-import { runVitestJson, vitestRunSummary } from './vitest-evidence.mjs'
+import { failureLocation, runVitestJson, vitestRunSummary } from './vitest-evidence.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const [lane, directory] = process.argv.slice(2)
@@ -44,6 +44,6 @@ await writeCiContractEvidence(root, resolve(directory), lane, run)
 if (runtimeLanes.includes(lane)) {
   const summary = vitestRunSummary(run)
   console.log(`${lane}: ${summary.passed} passed, ${summary.failed} failed, ${summary.pending} pending; exit ${run.code}.`)
-  for (const failure of summary.failures) console.error(`Runtime failure in ${failure.file}`)
+  for (const failure of summary.failures) console.error(`Runtime failure in ${failure.file} at ${failureLocation(failure)}`)
 } else console.log(`${lane}: ${run.report.stats.expected + run.report.stats.flaky} passed, ${run.report.stats.unexpected} failed; exit ${run.code}.`)
 process.exitCode = run.code

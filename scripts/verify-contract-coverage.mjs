@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { contractRegistry } from './contract-registry.mjs'
 import { withReleaseUpgradeInputs } from './release-upgrade-inputs.mjs'
-import { runVitestJson, vitestPassedTests, vitestRunSummary } from './vitest-evidence.mjs'
+import { failureLocation, runVitestJson, vitestPassedTests, vitestRunSummary } from './vitest-evidence.mjs'
 import { runPlaywrightJson } from './browser-evidence.mjs'
 import { readCiContractEvidence } from './ci-contract-evidence.mjs'
 import { readProfile } from './contract-profile.mjs'
@@ -41,10 +41,7 @@ const browserRuntime = ci?.browserRuntime ?? (browserContracts.length > 0 ? awai
 for (const [index, run] of runtime.entries()) {
   const summary = vitestRunSummary(run)
   console.log(`${index === 0 ? 'Unit' : 'Worker'} evidence: ${summary.passed} passed, ${summary.failed} failed, ${summary.pending} pending; exit ${summary.code}.`)
-  for (const failure of summary.failures) {
-    const trace = failure.messages.join('\n').match(/([^\s()]+\.(?:mjs|js|tsx|ts)):(\d+):(\d+)/)
-    console.error(`Runtime failure: ${trace?.[1] ?? failure.file}:${trace?.[2] ?? '?'}:${trace?.[3] ?? '?'}`)
-  }
+  for (const failure of summary.failures) console.error(`Runtime failure: ${failureLocation(failure)}`)
 }
 if (browserRuntime) {
   const stats = browserRuntime.report.stats

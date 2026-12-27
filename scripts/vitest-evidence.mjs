@@ -32,6 +32,12 @@ export function vitestRunSummary(run) {
     failures: assertions.filter(test => test.status === 'failed').map(test => ({ file: test.file, title: test.title, messages: test.failureMessages })) }
 }
 
+/** Where a failed assertion stands, for public logs: authored coordinates only, never its values. */
+export function failureLocation(failure) {
+  const trace = failure.messages.join('\n').match(/([^\s()]+\/(?:tests|src)\/[^\s():]+):(\d+):(\d+)/)
+  return trace ? trace.slice(1).join(':') : failure.file
+}
+
 export async function runVitestJson(root, { config, files = [], exclude = [], env = {}, shard, reporters = ['json'], spawnChild = spawn } = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'pencil-contract-coverage-'))
   const output = join(directory, 'results.json')
