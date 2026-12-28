@@ -40,6 +40,7 @@ In a Pencil linked to a Business, agents can bring answers in when they have acc
 
 | Grant and tool | What the agent can read |
 | --- | --- |
+| Ordinary `pencil.flows.read` · `pencil.flows.traffic` | [Compare collection links](#which-link-brought-the-request) by views, starts and accepted submissions without opening any answers. The same grant also opens the separate Results tool below. |
 | Ordinary `pencil.flows.read` · `pencil.flows.results` | Per-question counts and released open text, including unpaid, partially refunded and fully refunded responses, marked Pencil tests and committed imports. Email fields are excluded from text pages. **Free text can still contain names, addresses and other personal details.** |
 | Sensitive `pencil.responses.read` · `pencil.flows.response_context` | Selected answers together on one publication. Only released native responses without a test mark qualify, and only with no payment record or a currently paid record. Provider test mode counts as paid if the record says paid. Unpaid responses, both refund states and marked tests stay out. Answers imported from an earlier product appear only when asked for with `imported: true`, each marked as imported. |
 | Current owner with sensitive `pencil.addresses.read` · `pencil.flows.reply_address` | [The address one person gave](#hand-a-request-to-your-help-desk) for one open request assigned to the sponsor. Nothing if they left the follow-up permission question unaccepted or opted out. No list or search. |
@@ -77,6 +78,42 @@ Each write returns a link to the current form record. The agent needs the `evide
 
 Open `/agents` while signed in (Settings links it) to inspect policy, audit and pending approvals, or pause agents. A held action waits for the named person's decision on the exact saved summary and revision: 30 days, or as long as company policy says, and longer than the access token that asked. The door decides again under the present policy at the yes. Pausing agents or stopping the Business ends what a Business agent has waiting. It also holds Pencil’s own analysis, question rewrites and generated drafts until agents are resumed. No tool here starts or resumes them. If the owner misses the analysis of a form that closed meanwhile, tell them that it follows once after Resume, and that after a Stop that disconnected the Business they choose **Use AI again** on the Analysis page. Native form activity names the agent and the person it acted for; approval names the person who decided. Retrying the same completed operation key returns its receipt without repeating the native effect; changed arguments conflict. Unset or paused policy cannot make a change.
 
+## Which link brought the request?
+
+Give the poster and the guide separate links to the **same open form**. Find the form ID with `pencil.flows.list`. Check `tools/list` for the two tools below. Here `call` returns MCP `tools/call` structured content and `key()` makes a fresh idempotency key that you save before calling.
+
+```js
+const { flow } = await call("pencil.flows.read", { flowId })
+const revisionId = flow.currentPublishedRevisionId
+const publication = { flowId, revisionId, expected_revision: revisionId }
+const poster = await call("pencil.flows.create_collector", {
+  ...publication, name: "Workshop poster", channel: "qr", idempotency_key: key()
+})
+const guide = await call("pencil.flows.create_collector", {
+  ...publication, name: "Workshop guide", channel: "web", idempotency_key: key()
+})
+```
+
+Creation needs `pencil.flows.write` under the **live** policy. If held, wait for the named person at `/agents`. A new publication invalidates a waiting request. If the reply is lost, repeat the identical arguments and key to recover the original receipt. A changed request conflicts. After the 30-day replay window, recover links with the read below before requesting another. Each form can have up to 200 named collectors.
+
+Use each returned `publicUrl` intact. Save its `source` with where you put it. The channel labels the collector and defaults to `web`. The tool sends nothing, generates no QR image and leaves the form, its access rules and existing links alone. Links follow future publications. Keep the original `revisionId` for reporting, or find it again in `pencil.flows.history`. Private import history has no collection links or traffic report here.
+
+```js
+const report = await call("pencil.flows.traffic", {
+  flowId, revisionId, from: "2032-01-06", to: "2032-01-07"
+})
+const posterCounts = report.sources.find(item => item.source === poster.source)
+const guideCounts = report.sources.find(item => item.source === guide.source)
+```
+
+This **standard** read needs only `pencil.flows.read`. It returns no answers, contact details, visitor data or response handles. `sources` includes current public links even at zero. Match by `source` (`collector:` plus the stable collector ID, or `direct` and `embed` for defaults). Names can repeat or change. A missing collector or invitation can have counts with no public URL. The link’s `state` describes the collector now. Check form admission separately before sharing. Reading a closed link leaves it closed.
+
+Compare `totals` with [Views to submissions in Results](results.md#views-and-start-rate) for the same publication and range. `rows` contains only recorded source/day buckets. Both dates are optional and inclusive. Narrow the range if it exceeds 1,000 rows. Pencil freezes the workspace day when a view or start happens, even if the time zone later changes. A submission belongs to its **start day**. Repeat loads count as views. Starts can occur without a counted view and survive abandonment. Only released submissions count, excluding marked tests and imports. Review, erasure and late completion can change that figure on a later read.
+
+**A quiet day** means no activity was recorded for that selection. Check `startedAt`, the installation’s first view or start, and `coverage` in the current `timeZone`. With `not_started`, `before_tracking` or `future`, zero cannot tell you demand. An open-ended range or one including the first day or today can be `partial`. Even a `tracked` day says nothing about whether the link was open or distributed.
+
+For example, if the guide shows one submission and the poster shows none, report “One accepted request came through the guide link.” A forwarded link counts under the same source. These figures cannot identify a person, establish which material they saw, or prove a qualified buyer or payment.
+
 ## Ask one question, from draft to closed
 
 This is the whole job in eight calls, trial answer included, with `pencil.flows.read` and `pencil.flows.write`. `call` means MCP `tools/call` returning `structuredContent`, and `key()` a fresh saved idempotency key. Ask the person you act for first whether they want an email for each answer, one a day or none.
@@ -113,7 +150,7 @@ If company policy holds a call, the named person decides at `/agents`. Then repe
 
 If `add_step` answers with a `warning`, your question stands after a payment step. Payment leads straight to the last page, so whoever pays never sees it. Move it before the payment step with `pencil.flows.reorder_steps`, lead to it with `nextStepId`, and look at the preview again.
 
-Every time in an answer is in UTC and ends in `Z`. `timeZone` beside it names the zone in which the owner sees times in Pencil. Say each time in that zone, with its name.
+Timestamps are in UTC and end in `Z`. `timeZone` beside a timestamp names the zone in which the owner sees times in Pencil. Say each time in that zone, with its name. Keep traffic dates as recorded.
 
 ### Who is emailed about new answers
 

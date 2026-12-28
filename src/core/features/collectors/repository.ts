@@ -1,4 +1,5 @@
-import { unpaidResponseSql } from '../payments/admission'
+import { noFreePlaceSql, unpaidResponseSql } from '../payments/admission'
+import { agentAuditDetails, type NativeAgentAttribution } from '../audit'
 import { ulid } from 'ulid'
 import { collectorLimits, type CollectorRow, type CollectorSettings } from './model'
 
@@ -13,6 +14,12 @@ const selection = `SELECT c.id,c.flow_id AS flowId,c.name,c.channel,c.public_key
     AND t.workspace_id=r.workspace_id AND t.committed_at<=?))) AS released
  FROM collectors c JOIN flows f ON f.id=c.flow_id`
 type MutationIdentity = { workspaceId: string; flowId: string; operatorId: string; id: string; now: string }
+export type CollectorAgent = {
+  revisionId: string
+  actor: NativeAgentAttribution
+  prepare: (sql: string, ...values: unknown[]) => D1PreparedStatement
+  approvalBatch?: (effect: D1PreparedStatement, dependents: D1PreparedStatement[]) => Promise<D1Result[]>
+}
 export class CollectorRepository {
   constructor(private readonly db: D1Database) {}
   async flow(workspaceId: string, flowId: string) {
@@ -58,17 +65,30 @@ export class CollectorRepository {
       FROM collectors c JOIN flows f ON f.id=c.flow_id WHERE c.id=? AND f.id=? AND f.workspace_id=? AND c.system_source IS NULL`)
       .bind(ulid(), input.workspaceId, kind, input.operatorId, input.workspaceId, input.now, input.id, input.flowId, input.workspaceId)
   }
-  async create(input: MutationIdentity & CollectorSettings & { publicKey: string }) {
-    const results = await this.db.batch<{ id: string }>([
-      this.db.prepare(`INSERT INTO collectors(id,flow_id,name,channel,public_key,deadline_at,deadline_time_zone,response_limit,created_at,updated_at)
-        SELECT ?,f.id,?,?,?,?,?,?,?,? FROM flows f WHERE f.id=? AND f.workspace_id=?
-        AND (SELECT count(*) FROM collectors WHERE flow_id=f.id AND system_source IS NULL)<? RETURNING id`)
-        .bind(input.id, input.name, input.channel, input.publicKey, input.deadlineAt, input.deadlineTimeZone, input.responseLimit, input.now, input.now, input.flowId, input.workspaceId, collectorLimits.perFlow),
-      this.db.prepare(`INSERT INTO audit_entries(id,workspace_id,kind,actor_operator_id,subject_type,subject_id,details_json,created_at)
-        SELECT ?,?,'collector.created',(SELECT id FROM operators WHERE id=? AND workspace_id=?),'collector',id,'{}',? FROM collectors WHERE id=?`)
-        .bind(ulid(), input.workspaceId, input.operatorId, input.workspaceId, input.now, input.id),
-    ])
-    return results[0].results.some(row => row.id === input.id)
+  async create(input: MutationIdentity & CollectorSettings & { publicKey: string; agent?: CollectorAgent }) {
+    const { agent } = input
+    const insert = `INSERT INTO collectors(id,flow_id,name,channel,public_key,deadline_at,deadline_time_zone,response_limit,created_at,updated_at)
+      SELECT ?,f.id,?,?,?,?,?,?,?,? FROM flows f WHERE f.id=? AND f.workspace_id=?
+      AND (SELECT count(*) FROM collectors WHERE flow_id=f.id AND system_source IS NULL)<?`
+    const values = [input.id, input.name, input.channel, input.publicKey, input.deadlineAt, input.deadlineTimeZone,
+      input.responseLimit, input.now, input.now, input.flowId, input.workspaceId, collectorLimits.perFlow]
+    // A form can close or be published again while the request waits for approval.
+    // Keep that check in the INSERT with the sponsor, bearer and collector limit.
+    const create = agent ? agent.prepare(`${insert} AND f.status='open'
+      AND EXISTS(SELECT 1 FROM flow_revisions r WHERE r.flow_id=f.id AND r.id=? AND r.state='published' AND r.is_current=1
+        AND r.admission_closed_at IS NULL AND (r.deadline_at IS NULL OR r.deadline_at>?)
+        AND NOT EXISTS(SELECT 1 FROM form_import_revisions WHERE revision_id=r.id))
+      AND NOT ${noFreePlaceSql('f.id')}
+      AND EXISTS(SELECT 1 FROM operators o JOIN operator_auth_links l ON l.operator_id=o.id JOIN oa_operators a ON a.id=l.auth_id
+        WHERE o.workspace_id=f.workspace_id AND o.id=? AND a.status='active') AND`,
+      ...values, agent.revisionId, input.now, input.operatorId) : this.db.prepare(insert).bind(...values)
+    const audit = this.db.prepare(`INSERT INTO audit_entries(id,workspace_id,kind,actor_operator_id,subject_type,subject_id,details_json,created_at)
+      SELECT ?,?,'collector.created',(SELECT id FROM operators WHERE id=? AND workspace_id=?),'collector',id,?,?
+      FROM collectors WHERE changes()=1 AND id=? AND flow_id=?`)
+      .bind(ulid(), input.workspaceId, input.operatorId, input.workspaceId, agent ? agentAuditDetails(agent.actor, 'collector') : '{}',
+        input.now, input.id, input.flowId)
+    const [written] = agent?.approvalBatch ? await agent.approvalBatch(create, [audit]) : await this.db.batch([create, audit])
+    return written.meta.changes === 1
   }
   async update(input: MutationIdentity & CollectorSettings) {
     const results = await this.db.batch<{ id: string }>([

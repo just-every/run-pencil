@@ -49,6 +49,30 @@
       ]
     },
     {
+      "name": "pencil.flows.create_collector",
+      "scope": "pencil.flows.write",
+      "readOnly": false,
+      "classes": [
+        "live"
+      ],
+      "clauses": [
+        "DIST-017",
+        "FLOW-008"
+      ]
+    },
+    {
+      "name": "pencil.flows.traffic",
+      "scope": "pencil.flows.read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "DIST-017",
+        "RSLT-013"
+      ]
+    },
+    {
       "name": "pencil.flows.results",
       "scope": "pencil.flows.read",
       "readOnly": true,
@@ -1416,6 +1440,71 @@
         "flowId": {
           "$from": "create",
           "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "flow",
+        "id": {
+          "$from": "create",
+          "pointer": "/id"
+        }
+      }
+    },
+    {
+      "id": "create-collector",
+      "tool": "pencil.flows.create_collector",
+      "args": {
+        "flowId": {
+          "$from": "create",
+          "pointer": "/id"
+        },
+        "revisionId": {
+          "$from": "publish",
+          "pointer": "/revision/id"
+        },
+        "name": "Workshop poster",
+        "channel": "qr",
+        "expected_revision": {
+          "$from": "publish",
+          "pointer": "/revision/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "live",
+          "facts": {
+            "measure": 1,
+            "service": "pencil.forms"
+          }
+        }
+      ],
+      "target": {
+        "kind": "flow",
+        "id": {
+          "$from": "create",
+          "pointer": "/id"
+        }
+      }
+    },
+    {
+      "id": "traffic",
+      "tool": "pencil.flows.traffic",
+      "args": {
+        "flowId": {
+          "$from": "create",
+          "pointer": "/id"
+        },
+        "revisionId": {
+          "$from": "publish",
+          "pointer": "/revision/id"
         }
       },
       "expect": [
