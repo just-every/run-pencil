@@ -47,7 +47,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | FLOW-017 | Revision admission | published | done | `tests/runtime/distribution.worker.test.ts`; `tests/runtime/journey.worker.test.ts` |
 | FLOW-018 | Revision counts | published | done | `tests/history.emitted.test.ts`; `tests/runtime/journey.worker.test.ts` |
 | FLOW-019 | Answer values by type | published | done | `tests/e2e/ledger-filters.spec.ts`; `tests/runtime/foundation.worker.test.ts`; `tests/runtime/ledger-filters.worker.test.ts` |
-| FLOW-020 | Required applies to the path taken | published | done | `tests/runtime/journey.worker.test.ts` |
+| FLOW-020 | Required applies to the path taken | published | done | `tests/runtime/journey.worker.test.ts`; `tests/restaurant-visit.emitted.test.ts` |
 | FLOW-021 | Deleting a question keeps its answers | published | done | `tests/runtime/journey.worker.test.ts` |
 | FIELD-001 | Hidden fields and URL parameters | target | partial | `src/core/shared/hiddenFields.ts`; `tests/runtime/hidden-fields.worker.test.ts`; `tests/e2e/hidden-fields.spec.ts`; `scripts/deployment-data-custody-replay.check.mjs` |
 | FIELD-002 | Matrix, Likert and scale grids | target | done | `tests/runtime/new-question-types.worker.test.ts`; `tests/runtime/matrix-scenario.ts`; `tests/e2e/new-question-types.spec.ts`; `tests/e2e/matrix-journey.ts` |
@@ -106,7 +106,7 @@ Acceptance journeys and remaining obligations are recorded in CONTRACT.md and AC
 | RESP-001 | One question at a time | published | done | `tests/e2e/public-flow.spec.ts` |
 | RESP-002 | Truthful progress | published | done | `tests/e2e/question-progress.spec.ts` |
 | RESP-003 | Answers | published | done | `tests/e2e/new-question-types.spec.ts`; `tests/e2e/question-accessibility-foundation.spec.ts`; `tests/e2e/question-progress.spec.ts` |
-| RESP-004 | Back navigation | published | done | `tests/e2e/journey.spec.ts`; `tests/e2e/question-progress.spec.ts`; `tests/runtime/journey.worker.test.ts` |
+| RESP-004 | Back navigation | published | done | `tests/e2e/journey.spec.ts`; `tests/e2e/question-progress.spec.ts`; `tests/runtime/journey.worker.test.ts`; `tests/restaurant-visit.emitted.test.ts` |
 | RESP-005 | Privacy disclosure | published | done | `tests/response-context.emitted.test.ts`; `tests/invitation-jobs.emitted.test.ts`; `src/core/features/responses/ui/RespondentPrivacyNote.tsx`; `src/core/features/responses/ui/SaveResponse.tsx`; `tests/e2e/distribution-foundation.spec.ts`; `tests/runtime/analysis-safety.worker.test.ts`; `tests/cancellation.emitted.test.ts` |
 | RESP-006 | Anonymous means anonymous | published | done | `tests/runtime/distribution.worker.test.ts`; `tests/runtime/foundation.worker.test.ts` |
 | RESP-007 | Final submission | published | done | `tests/e2e/journey.spec.ts`; `tests/runtime/distribution.worker.test.ts` |

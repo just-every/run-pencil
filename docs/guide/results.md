@@ -73,7 +73,7 @@ Bot checks run only when a response is submitted. A signed form-load timestamp m
 
 Use **View answers** to check the help text saved with that response’s revision. A person may have finished after you published a new price. The submission time alone cannot tell you which offer they answered. Results labels insertions such as an earlier answer or a hidden field in the help text. The saved wording cannot establish exactly what appeared on screen.
 
-Questions without an answer show **Not answered · skipped or optional**. Answers stay linked to the question and revision that asked them, even after you edit or delete the question.
+For responses collected in Pencil, **View answers** shows the submitted path. If someone goes Back and changes branches, the earlier follow-up drops out. An optional question left blank on the final path shows **Not answered · skipped or optional**. Imported history can include blank questions whose original path is unknown. Answers stay linked to the question and revision that asked them, even after you edit or delete the question.
 
 Choose **Filter** to narrow the list. These filters combine with **Published revision** and apply to the summary cards, answer summaries, device split, ledger and exports. Traffic, crosstabs and trends use separate controls.
 
@@ -104,7 +104,7 @@ A response export is a working copy of the answers, not a backup. For a product-
 
 1. Check the revision, filters and cutoff. Match `response_id` to **View answers → Response ID**. Count distinct IDs with `response_state` set to `released` and compare with the matching ledger total. A receipt retry repeats the same response. A person can make separate requests, so avoid grouping by name or email.
 2. For the **live** number, leave out `source` = `imported` and `is_test` = `1` (in JSON, `test` is true). For example, four released rows including one marked test and no imports give three live requests. If an older spreadsheet has no `is_test` column, start a fresh export before counting live requests.
-3. Check `revision_number` and `answers_json` before treating a blank as missing work. A question in `omitted_questions_json` existed on that revision but had no answer. It might have been optional or on a different path. A question absent from the revision could never have been answered there.
+3. Check `revision_number` and `answers_json` before treating a blank as missing work. A question in `omitted_questions_json` existed on that revision but had no answer. The export includes questions on other branches here too. Check **View answers** for the submitted path. A question absent from the revision could never have been answered there.
 
 ## Review suspicious submissions
 

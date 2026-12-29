@@ -2,7 +2,7 @@ import { inArray } from 'drizzle-orm'
 import { createDatabase } from '../../platform/db/repository'
 import { flowBranchRules, flowRevisions, flowSteps } from '../../platform/db/schema'
 import { publicRules, publicSteps } from '../flows'
-import { answerRecallFor, hasAnswerRecall, type FlowGraph } from '../../shared/answerRecall'
+import { answerPresentation, hasAnswerRecall, type FlowGraph } from '../../shared/answerRecall'
 import { revisionBranchSelection } from '../../shared/flowPolicies'
 import { history, type HistoryQuery } from './history'
 import { matrixRows } from '../../shared/matrix'
@@ -62,7 +62,7 @@ export class ReportingRepository {
       return { ...revision, hiddenFields: settings.hiddenFields.map(({ id, name, type }) => ({ id, name, type })), calculations: (settings.calculations ?? []).map(({ id, name, type }) => ({ id, name, type })) }
     })
   }
-  async ledger(workspaceId: string, flowId: string, filter: LedgerFilter, cutoff: string, state: ResponseSelection = 'released', limit = 50, continuation?: { total: number; after?: { time: string; id: string } }, signal?: AbortSignal, answerFormat: 'stored' | 'export' = 'stored') {
+  async ledger(workspaceId: string, flowId: string, filter: LedgerFilter, cutoff: string, state: ResponseSelection = 'released', limit = 50, continuation?: { total: number; after?: { time: string; id: string } }, signal?: AbortSignal, answerFormat: 'ledger' | 'stored' | 'export' = 'ledger') {
     signal?.throwIfAborted()
     const { where, bindings } = responseScope(workspaceId, flowId, filter, cutoff, state)
     const total = continuation ? { count: continuation.total } : await this.binding.prepare(`SELECT count(*) AS count FROM responses r WHERE ${where}`).bind(...bindings).first<{ count: number }>()
@@ -108,18 +108,29 @@ export class ReportingRepository {
     signal?.throwIfAborted()
     const questionRows = rows.length ? (await this.binding.prepare(`SELECT revision_id AS revisionId, stable_id AS stepId, prompt AS label, helper_text AS helperText, position, question_type AS questionType FROM flow_steps WHERE kind = 'question' AND revision_id IN (${[...new Set(rows.map(row => row.revisionId))].map(() => '?').join(',')}) ORDER BY position`).bind(...new Set(rows.map(row => row.revisionId))).all<{ revisionId: string; stepId: string; label: string; helperText: string | null; position: number; questionType: string }>()).results : []
     signal?.throwIfAborted()
-    // Only revisions with recalled wording need routing data. Share their definitions
-    // within this page, never the answers or rendered text of an individual response.
+    const entries = rows.map(row => ({
+      ...row,
+      recorded: answers.filter(answer => answer.responseId === row.id),
+      questions: questionRows.filter(question => question.revisionId === row.revisionId),
+    }))
+    // The ledger also needs the published path to distinguish blanks from other branches.
+    // Share revision definitions within this page, never an individual response's path.
     const graphs = new Map<string, FlowGraph>()
     const native = new Set(rows.filter(row => row.source !== 'imported').map(row => row.revisionId))
-    const recallIds = [...new Set([...questionRows, ...optionRows]
-      .filter(row => native.has(row.revisionId) && hasAnswerRecall(row.label)).map(row => row.revisionId))]
-    if (recallIds.length) {
+    const graphIds = new Set([...questionRows, ...optionRows]
+      .filter(row => native.has(row.revisionId) && hasAnswerRecall(row.label)).map(row => row.revisionId))
+    if (answerFormat === 'ledger') {
+      for (const { source, revisionId, recorded, questions } of entries) {
+        if (source !== 'imported' && recorded.length < questions.length) graphIds.add(revisionId)
+      }
+    }
+    if (graphIds.size) {
+      const ids = [...graphIds]
       const db = createDatabase(this.binding)
       const [policies, steps, rules] = await db.batch([
-        db.select({ id: flowRevisions.id, snapshot: flowRevisions.policySnapshotJson }).from(flowRevisions).where(inArray(flowRevisions.id, recallIds)),
-        db.select().from(flowSteps).where(inArray(flowSteps.revisionId, recallIds)),
-        db.select().from(flowBranchRules).where(inArray(flowBranchRules.revisionId, recallIds)),
+        db.select({ id: flowRevisions.id, snapshot: flowRevisions.policySnapshotJson }).from(flowRevisions).where(inArray(flowRevisions.id, ids)),
+        db.select().from(flowSteps).where(inArray(flowSteps.revisionId, ids)),
+        db.select().from(flowBranchRules).where(inArray(flowBranchRules.revisionId, ids)),
       ])
       signal?.throwIfAborted()
       for (const { id, snapshot } of policies) graphs.set(id, {
@@ -180,11 +191,11 @@ export class ReportingRepository {
     // PAY-001: the operator's response view shows each payment; export columns are PAY-002 and PAY-005's.
     const payments = rows.length ? (await this.binding.prepare(`SELECT response_id AS responseId, refunded_amount AS refundedAmount, method_type AS methodType, method_last4 AS methodLast4, subscription_status AS subscriptionStatus, json_extract(checkout_settings_json,'$.mode') AS mode, state, amount, provider_amount AS providerAmount, discount, tax, total, checkout_session_id AS checkoutSessionId, payment_intent_id AS paymentIntentId, state_changed_at AS stateChangedAt, attempt
       FROM response_payments WHERE response_id IN (${rows.map(() => '?').join(',')})`).bind(...rows.map(row => row.id)).all<LedgerPayment & { responseId: string }>()).results : []
-    const responses = rows.map(({ contextJson, settingsJson, participantId, test, ...row }) => {
+    const responses = entries.map(({ contextJson, settingsJson, participantId, test, recorded, questions, ...row }) => {
       const context = JSON.parse(contextJson) as ResponseContext
       const settings = formSettings(settingsJson)
       const metadata = retainedContext(context, settings, participantId)
-      const stored = answers.filter(answer => answer.responseId === row.id).map(answer => {
+      const stored = recorded.map(answer => {
         const value: unknown = JSON.parse(answer.valueJson)
         const questionSettings = JSON.parse(answer.settingsJson ?? '{}')
         retainedAnswer(answer.questionType, value, optionIds.get(`${row.revisionId}\0${answer.stepId}`) ?? [], questionSettings, Boolean(answer.required))
@@ -193,9 +204,12 @@ export class ReportingRepository {
       // Review follows stable choice IDs. Translate them to published export values only after recall.
       const graph = graphs.get(row.revisionId)
       const values = Object.fromEntries(stored.map(answer => [answer.stepId, answer.value]))
-      const recall = graph && row.source !== 'imported'
-        ? answerRecallFor({ ...graph, formSettings: settings, hiddenContext: { ...context, hidden: context.hidden ?? {} } }, values)
-        : (text: string) => text
+      const presentation = graph && row.source !== 'imported'
+        ? answerPresentation({ ...graph, formSettings: settings, hiddenContext: { ...context, hidden: context.hidden ?? {} } }, values)
+        : undefined
+      const recall = presentation?.recall ?? ((text: string) => text)
+      const submitted = answerFormat === 'ledger' && presentation?.path.at(-1)?.kind === 'completion'
+        ? new Set(presentation.path.map(step => step.id)) : undefined
       const collector = attribution.find(item => item.responseId === row.id)!
       const payment = payments.find(item => item.responseId === row.id)
       const participant = participants.find(item => item.responseId === row.id)
@@ -203,8 +217,11 @@ export class ReportingRepository {
         ...row, test: Boolean(test), ...metadata,
         ...(payment ? { payment: withoutResponseId(payment) } : {}),
         collector: withoutResponseId(collector),
-        omittedQuestions: questionRows.filter(question => question.revisionId === row.revisionId && !Object.hasOwn(values, question.stepId))
-          .map(({ stepId, label, helperText, position, questionType }) => ({ stepId, label: recall(label, stepId), helperText, position, questionType })),
+        omittedQuestions: questions.filter(question => !Object.hasOwn(values, question.stepId))
+          .map(({ stepId, label, helperText, position, questionType }) => ({
+            stepId, label: recall(label, stepId), helperText, position, questionType,
+            ...(submitted && !submitted.has(stepId) ? { offPath: true } : {}),
+          })),
         ...(participant ? { participant: withoutResponseId(participant) } : {}),
         // Keep the published helper template. A retained answer does not record the rendered screen.
         answers: stored.map(({ stepId, label, helperText, position, questionType, value, questionSettings }) => {

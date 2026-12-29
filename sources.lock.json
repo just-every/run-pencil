@@ -825,7 +825,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "80601df01a527f4e04c16e809ccac2d7e85bbc646c404ff96eff16cf107d32eb",
+      "sha256": "7eca3721a5d2793aeecc418e06ed371bbf6130bcafd8abb54995cd5db1cb9155",
       "executable": false
     },
     "agent-surface.json": {
@@ -869,7 +869,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "5998e23713e08dbcc139fd2d2a9871f47df2874721b8ec3037325d805811257c",
+      "sha256": "84a464983d57ce27ddaeed435b2b9cb839404fda8575a97be713932d179c9171",
       "executable": false
     },
     "DEMO.md": {
@@ -897,7 +897,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "7f6d9316f45ed000d9205e7894e9a8c6905d0837fbdcff5399daef4a85e3c3df",
+      "sha256": "6eb8fa5ff1dd35f70d79430c99374e263527e66564e79dc1d9f5911ede94a577",
       "executable": false
     },
     "docs/contract-changes-20261002.json": {
@@ -1085,7 +1085,7 @@
       "executable": false
     },
     "docs/guide/results.md": {
-      "sha256": "21dc3c4b0de5f7ccff3d2b26834335e5ce258cab144fca49fb3d5e1c3016e64b",
+      "sha256": "0537ed4849ead82852b66202f09487226c27fab2791d37025233dd21ffc77b76",
       "executable": false
     },
     "docs/HOSTING.md": {
@@ -7853,7 +7853,7 @@
       "executable": false
     },
     "src/core/features/reporting/repository.ts": {
-      "sha256": "c608b79daea77a2b3b4861c0c64486a511b7d80bf0eee1506cd168b90fef05a2",
+      "sha256": "b6188d8a319f4058bb7b106f03dbee6d2e76ef6738fd9b490e9b1e7f91729f6e",
       "executable": false
     },
     "src/core/features/reporting/response-context.ts": {
@@ -7865,7 +7865,7 @@
       "executable": false
     },
     "src/core/features/reporting/routes.ts": {
-      "sha256": "0583aa54d3563dd495529c0400a980a381e862c42de334d86ea44ebd48b29939",
+      "sha256": "c0af157209efcf08aab9db013b63a62701a46f2e2a7043683d89ed936a1a3ab5",
       "executable": false
     },
     "src/core/features/reporting/savDictionary.ts": {
@@ -8853,7 +8853,7 @@
       "executable": false
     },
     "src/core/shared/answerRecall.ts": {
-      "sha256": "c2c31ecafa0bbd58b3937bacb33b65f690fb7da1b02dd6dd4d64837b6bba4e30",
+      "sha256": "5c9cff4727394634f32ce6ae76cba982d3fb6e2141ce845aa16ecfa3c53ffc4c",
       "executable": false
     },
     "src/core/shared/answers.ts": {
@@ -10382,6 +10382,10 @@
     },
     "tests/response-search-scenario.ts": {
       "sha256": "2cb4f45e6ce69cdd71d0b4767afd1ff184d93dd751c400486dc41ac5d2b5608f",
+      "executable": false
+    },
+    "tests/restaurant-visit.emitted.test.ts": {
+      "sha256": "a879b9431af2fa5adaca3529733082ee50eac1baa479e238824991c0fd86f506",
       "executable": false
     },
     "tests/results-scenario.ts": {
