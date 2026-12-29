@@ -60,8 +60,8 @@
 .respondent-actions .primary-button:not(:disabled) { box-shadow: 0 3px 0 color-mix(in srgb, var(--brand-edge) 65%, black); }
 .respondent-actions .primary-button:focus-visible { outline-offset: 5px; }
 .respondent-actions .primary-button:active:not(:disabled) { box-shadow: inset 0 3px 0 color-mix(in srgb, currentColor 35%, transparent); transition-duration: 0s; }
-/* Keep the progress label legible while the native button is disabled. */
-.respondent-actions .primary-button:disabled { border-color: var(--line); color: var(--subtle); background: var(--paper-deep); opacity: 1; transition: none; }
+/* Keep the saved accent during loading. Give busy labels full contrast once the form is interactive. */
+.respondent-shell[data-hydrated='true'] .respondent-actions .primary-button:disabled { border-color: var(--line); color: var(--subtle); background: var(--paper-deep); opacity: 1; transition: none; }
 
 .respondent-shell[data-embedded='true'] { min-height: 0; }
 .respondent-shell[data-embedded='true'] .respondent-note-sheet { --sheet-tilt: 0deg; }

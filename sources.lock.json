@@ -8077,7 +8077,7 @@
       "executable": false
     },
     "src/core/features/responses/ui/respondent.css": {
-      "sha256": "5edb21164efcfa3c3bbd0a2d4abed4dabc2ec16818ac4df4ffe9c5b2968076dd",
+      "sha256": "421db6da82e38150195cc6a40572fb9835108d1698fa5d56f244e2806e1ea864",
       "executable": false
     },
     "src/core/features/responses/ui/RespondentFlowPage.tsx": {
