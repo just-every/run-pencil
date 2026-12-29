@@ -1,4 +1,4 @@
-import manifest from '../../../seed.json'
+import manifest from '../../../seed.json' with { type: 'json' }
 
 export const formLimits = manifest.limits
 export function choiceLimit(type: string | null) {
