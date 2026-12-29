@@ -2,7 +2,7 @@ import { ulid } from 'ulid'
 import { ConflictError, NotFoundError, PencilError, ValidationError } from '../../shared/errors'
 import { zonedInstant } from '../../shared/timeZone'
 import { collectorInput, collectorKey, collectorState, systemCollectorId, type CollectorInput, type CollectorRow, type CollectorSettings, type CollectorSource } from './model'
-import type { CollectorRepository } from './repository'
+import type { CollectorAgent, CollectorRepository } from './repository'
 
 export class CollectorClosedError extends PencilError {
   constructor(readonly flow?: { title: string; slug: string; collectionClosed?: boolean }) {
@@ -64,12 +64,14 @@ export class CollectorService {
     return { name: input.name, channel: input.channel, deadlineAt, deadlineTimeZone,
       responseLimit: input.responseLimit === undefined ? previous?.responseLimit ?? null : input.responseLimit }
   }
-  async create(identity: Identity, input: CollectorInput) {
+  async create(identity: Identity & { agent?: CollectorAgent }, input: CollectorInput) {
     await this.actor(identity)
     const settings = await this.settings(identity, input)
     const id = ulid(), now = new Date().toISOString()
     const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, '0')).join('')
-    if (!await this.repository.create({ ...identity, ...settings, id, publicKey: key, now })) throw new ConflictError('The collector limit for this flow has been reached.')
+    if (!await this.repository.create({ ...identity, ...settings, id, publicKey: key, now })) {
+      throw new ConflictError(identity.agent ? 'Check access, the current open publication and the collector limit for this form.' : 'The collector limit for this flow has been reached.')
+    }
     return this.get(identity.workspaceId, identity.flowId, id)
   }
   async update(identity: Identity, id: string, input: CollectorInput) {

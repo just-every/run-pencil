@@ -1,5 +1,23 @@
 # Release notes
 
+## 0.7.51 — 2026-12-29
+
+Two people chose **Studio review**. One started when the offer was one critique for $15 and finished after it changed to three for $45. Which did each request?
+
+In **Results**, choose **All published revisions**, then **View answers**. Read **Published help** beside the answer, or use **Compare revisions**. In the XLSX **Questions** sheet, match `revision_id` and `step_id`, plus `choice_id` for a choice, and read `helper_text`. Use the recorded revision even if someone finished much later. A request alone proves neither payment nor permission to contact anyone.
+
+**Compare links.** An agent can create named links with `pencil.flows.create_collector` and count views, starts and accepted submissions with `pencil.flows.traffic`. Match by source within a publication. Links follow later publications. A later untagged answer under Direct gives no credit to an earlier campaign. Check coverage before interpreting zero. Creating a link sends nothing.
+
+**Changed answers.** Results and exports use each response’s retained answers for labels. Shared headings use neutral names for insertions. A conditional question can count as reached even if someone changes paths and leaves no answer. Missing progress events can still undercount reach. Reopening a completed save keeps separate static instructions and acknowledges receipt without replaying personal answers.
+
+**On the form.** Continue and Submit have a raised edge and clearer pressed and busy states. New workspaces start with teal. Saved business and form colours stay in place. A short screen such as 320 × 640 can still require scrolling to reach Continue.
+
+**Limits.** Saved help is a template. It cannot prove the personalized text someone saw. Existing access rules and shared report limits apply. Traffic excludes tests, imports and unreleased submissions. It cannot identify unique visitors or buyers.
+
+**Update from v0.7.50 with an operator present.** No migration. Review existing form read and write grants for the new tools. Isolate delivery, drain work, reconcile approvals and notifications, back up and switch Worker and client together. Start fresh downloads and check any automation that reads headers. See OPERATIONS.md before reopening delivery.
+
+**Undo.** Restore the signed v0.7.50 Worker and client together on the current stores. Keep later responses, links, decisions and delivery history. The new agent tools and published help disappear from reports. Never rewind the database or replay uncertain work.
+
 ## 0.7.50 — 2026-12-27
 
 You can now try a template that branches before you create a draft from it. Pick answers, see which question each one leads to, go back and take the other path, then close it.

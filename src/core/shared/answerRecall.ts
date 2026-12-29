@@ -17,6 +17,10 @@ function references(text: string) {
   return [...text.matchAll(/\{\{([^{}]*)\}\}/g)].map(match => match[1].trim())
 }
 
+export function hasAnswerRecall(text: string | null) {
+  return !!text && /\{\{[^{}]*\}\}/.test(text)
+}
+
 /** Stored consent includes its statement; the respondent controls use a boolean. */
 function runtimeValue(step: FlowStep, value: unknown): unknown {
   if (step.questionType !== 'consent' || !value || typeof value !== 'object' || Array.isArray(value)) return value
@@ -48,6 +52,11 @@ export function formattedAnswer(step: FlowStep, choices: ChoiceOption[], value: 
  * Missing, invalid, skipped and off-path answers insert an empty string.
  */
 export function interpolateAnswerRecall(text: string, flow: FlowGraph, answers: Answers, currentStepId: string): string {
+  return hasAnswerRecall(text) ? answerRecallFor(flow, answers)(text, currentStepId) : text
+}
+
+/** Validate and walk one response once, even when several labels refer to each other. */
+export function answerRecallFor(flow: FlowGraph, answers: Answers) {
   const choicesByStep = new Map(flow.steps.map(step => [step.id, flow.choices.filter(choice => choice.stepId === step.id)]))
   const valid = Object.fromEntries(flow.steps.flatMap(step => {
     if (step.kind !== 'question' || !Object.hasOwn(answers, step.id)) return []
@@ -58,17 +67,20 @@ export function interpolateAnswerRecall(text: string, flow: FlowGraph, answers: 
   // visiblePath needs only the graph fields; keeping its traversal here shared
   // ensures changing an earlier branch immediately hides stale answers.
   const path = visiblePath(flow, valid)
-  const currentIndex = path.findIndex(step => step.id === currentStepId)
-  const earlier = new Map(path.slice(0, Math.max(0, currentIndex)).filter(step => step.kind === 'question').map(step => [step.id, step]))
-  return text.replace(/\{\{([^{}]*)\}\}/g, (_token, reference: string) => {
-    const id = reference.trim(), step = earlier.get(id)
-    if (id.startsWith('variable:') && flow.formSettings?.calculations?.some(value=>`variable:${value.id}`===id)) {
-      const accepted=Object.fromEntries([...earlier.keys()].filter(id=>Object.hasOwn(valid,id)).map(id=>[id,valid[id]]))
-      return String(evaluateCalculations(flow.formSettings.calculations,accepted,flow.hiddenContext?.hidden ?? {})[id.slice(9)] ?? '')
-    }
-    if (id.startsWith('hidden:') && flow.formSettings?.hiddenFields.some(field=>`hidden:${field.id}`===id)) return String(flow.hiddenContext?.hidden[id.slice(7)] ?? '')
-    return step && Object.hasOwn(valid, id) ? formattedAnswer(step, choicesByStep.get(id)!, valid[id], label => interpolateAnswerRecall(label, flow, answers, step.id)) : ''
-  })
+  return function recall(text: string, currentStepId: string): string {
+    if (!text.includes('{{')) return text
+    const currentIndex = path.findIndex(step => step.id === currentStepId)
+    const earlier = new Map(path.slice(0, Math.max(0, currentIndex)).filter(step => step.kind === 'question').map(step => [step.id, step]))
+    return text.replace(/\{\{([^{}]*)\}\}/g, (_token, reference: string) => {
+      const id = reference.trim(), step = earlier.get(id)
+      if (id.startsWith('variable:') && flow.formSettings?.calculations?.some(value => `variable:${value.id}` === id)) {
+        const accepted = Object.fromEntries([...earlier.keys()].filter(id => Object.hasOwn(valid, id)).map(id => [id, valid[id]]))
+        return String(evaluateCalculations(flow.formSettings.calculations, accepted, flow.hiddenContext?.hidden ?? {})[id.slice(9)] ?? '')
+      }
+      if (id.startsWith('hidden:') && flow.formSettings?.hiddenFields.some(field => `hidden:${field.id}` === id)) return String(flow.hiddenContext?.hidden[id.slice(7)] ?? '')
+      return step && Object.hasOwn(valid, id) ? formattedAnswer(step, choicesByStep.get(id)!, valid[id], label => recall(label, step.id)) : ''
+    })
+  }
 }
 
 /** Builder hints can use structural edges. Publication should pass the graph

@@ -11,7 +11,8 @@ export type WorkspaceBrand = {
   publicFlowSlug: string | null
 }
 export type BrandInput = Pick<WorkspaceBrand, 'name' | 'supportingLine' | 'accent' | 'publicFlowSlug'>
-export const neutralBrand: WorkspaceBrand = { name: 'Your business', configured: false, supportingLine: '', accent: '#d4d4d4', logoVersion: null, publicFlowSlug: null }
+// Apply the default when creating a workspace. An existing accent, even the former grey default, may be intentional.
+export const neutralBrand: WorkspaceBrand = { name: 'Your business', configured: false, supportingLine: '', accent: '#006b5b', logoVersion: null, publicFlowSlug: null }
 
 export function luminance(hex: string) {
   if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error('Use an accent in #rrggbb format.')
@@ -42,7 +43,7 @@ export function withFormBrand(config: PublicSeedConfig, brand: FormBrand | undef
 }
 export function brandStyle(config: PublicSeedConfig): CSSProperties {
   const colors = brandColors(config.publicFlowTheme.accent)
-  // A pale accent (the neutral #d4d4d4 among them) has no 3:1 edge on paper, so its buttons take an ink outline and read as active.
+  // Keep a pale business accent and give it an ink outline when the fill has no 3:1 edge on paper.
   const edge = contrastRatio(colors.accent, publicPaper) >= 3 ? colors.accent : '#1e2124'
   return { '--brand-accent': colors.accent, '--brand-accent-text': colors.accentText, '--brand-ink': colors.accentInk, '--brand-edge': edge, '--canvas': config.publicFlowTheme.background, '--surface': config.publicFlowTheme.surface, '--ink': config.publicFlowTheme.text } as CSSProperties
 }

@@ -8,10 +8,10 @@ import { RespondentPrivacyNote } from './RespondentPrivacyNote'
 import { AnswerFieldset } from '../../../shared/ui/AnswerFieldset'
 import { useRespondentFocus } from '../../../shared/ui/useRespondentFocus'
 import { normalizeHidden } from '../../../shared/hiddenFields'
-import { responseScreens } from '../../../shared/screenLayout'
+import { responseScreens, visibilityCondition } from '../../../shared/screenLayout'
 import { ScreenQuestions } from '../../../shared/ui/ScreenQuestions'
 import { useViewCounter } from './useViewCounter'
-import { interpolateAnswerRecall } from '../../../shared/answerRecall'
+import { hasAnswerRecall, interpolateAnswerRecall } from '../../../shared/answerRecall'
 import { SaveResponse } from './SaveResponse'
 import { BrandIdentity } from '../../brand'
 import { brandStyle } from '../../brand'
@@ -39,6 +39,11 @@ function deviceClass(): 'mobile' | 'tablet' | 'desktop' {
   return 'desktop'
 }
 
+// Retain standalone instructions, even when another sentence uses a missing answer.
+function staticInstructions(text: string | null) {
+  return text?.replace(/\{\{[^{}]*\}\}/g, '{{}}').split(/\r?\n|(?<=[.!?])\s+/).filter(part => !hasAnswerRecall(part)).join(' ').trim()
+}
+
 function filled(value: unknown) {
   return value !== undefined && value !== null && value !== '' && (!Array.isArray(value) || value.length > 0)
 }
@@ -54,7 +59,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   const [baseFlow, setFlow] = useState<PublicFlow>(initialFlow)
   const [removeIdentity,setRemoveIdentity]=useState(initialFlow.removeIdentity===true)
   const [hidden, setHidden] = useState<Record<string,unknown>>(() => Object.fromEntries((initialFlow.formSettings?.hiddenFields ?? []).flatMap(field => initialFlow.hiddenContext?.hidden[field.id] === undefined ? [] : [[field.name,initialFlow.hiddenContext.hidden[field.id]]])))
-  useEffect(() => { if (!resume && !restoredAnswers && !editToken) setHidden(Object.fromEntries([...new URLSearchParams(window.location.search)].filter(([name])=>!['identity','collector','resume','source','challenge','kiosk','payment-return','payment-key','__pencil_first'].includes(name) && !(initialFlow.identityLink && initialFlow.formSettings?.hiddenFields.some(field=>field.name===name&&field.category==='identifying'))).concat(initialFlow.identityLink ? (initialFlow.formSettings?.hiddenFields ?? []).filter(field=>field.category==='identifying'&&initialFlow.hiddenContext?.hidden[field.id]!==undefined).map(field=>[field.name,String(initialFlow.hiddenContext!.hidden[field.id])]) : []))) }, [])
+  useEffect(() => { if (!initialFlow.completedStepId && !resume && !restoredAnswers && !editToken) setHidden(Object.fromEntries([...new URLSearchParams(window.location.search)].filter(([name])=>!['identity','collector','resume','source','challenge','kiosk','payment-return','payment-key','__pencil_first'].includes(name) && !(initialFlow.identityLink && initialFlow.formSettings?.hiddenFields.some(field=>field.name===name&&field.category==='identifying'))).concat(initialFlow.identityLink ? (initialFlow.formSettings?.hiddenFields ?? []).filter(field=>field.category==='identifying'&&initialFlow.hiddenContext?.hidden[field.id]!==undefined).map(field=>[field.name,String(initialFlow.hiddenContext!.hidden[field.id])]) : []))) }, [])
   const hiddenContext = normalizeHidden(baseFlow.formSettings ?? {hiddenFields:[],identityMode:'anonymous'},hidden)
   const flow = {...baseFlow,hiddenContext}
   const emailSelection=invitationToken && !resume && !restoredAnswers && !initialFlow.completedStepId ? initialEmailAnswer : undefined
@@ -99,6 +104,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   const navigating = useRef(false)
   const [honeypot, setHoneypot] = useState('')
   const sessionStart = useRef<Promise<SessionCredentials> | undefined>(resume ? Promise.resolve({ sessionId: resume.sessionId, sessionToken: resume.sessionToken, revisionId: resume.revisionId }) : undefined)
+  const pageVisits = useRef({ seen: new Set<string>(), pending: Promise.resolve() })
   const restartCandidate = useRef<Awaited<ReturnType<typeof api.startSession>> | undefined>(undefined)
   const [left, setLeft] = useState(false)
   const [replaceCheckout, setReplaceCheckout] = useState(resume?.replaceCheckout)
@@ -169,6 +175,25 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
   const path = useMemo(() => flow ? visiblePath(flow, answers) : [], [flow, answers])
   const screens = responseScreens(flow.steps,path,flow.presentation)
   const screen = screens[Math.min(index,Math.max(0,screens.length-1))]
+  // A question can appear and disappear without a page transition. Report only the
+  // visible ID while we have a session, before a later advance or final submission.
+  useEffect(() => {
+    const session = sessionStart.current
+    if (!session || !screen?.layout || reviewing || completedStepId || editToken || resume?.replaceCheckout || closedFlow || sessionUnavailable || formChanged) return
+    const visits = pageVisits.current
+    for (const step of screen.steps) {
+      const { id } = step
+      if (!visibilityCondition(step) || visits.seen.has(id)) continue
+      visits.seen.add(id)
+      visits.pending = visits.pending.then(async () => {
+        const { sessionId, sessionToken, revisionId } = await session
+        if (session === sessionStart.current && revisionId === flow.revision.id) await api.advanceSession(slug, { sessionId, sessionToken, stepId: id })
+      }).catch(() => {
+        // Allow another visit to retry. A failed progress update must not lose a save.
+        visits.seen.delete(id)
+      })
+    }
+  }, [screen, reviewing, completedStepId, editToken, resume?.replaceCheckout, closedFlow, sessionUnavailable, formChanged, flow.revision.id, slug])
   useRespondentFocus(left ? 'left' : completedStepId ?? (reviewing ? 'review' : screen?.id),hydrated && !closedFlow)
   if (left) return <main className="pencil-canvas respondent-shell brand-surface" style={brandStyle(config)}>
     <article className="respondent-card respondent-note-sheet">
@@ -179,8 +204,23 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
     </article>
   </main>
   if (closedFlow) return <PublicClosedPage config={config} flow={closedFlow} landing={landing} embedded={embedded} endedCheckout={replaceCheckout ? { supportCode } : undefined} />
-  const current = completedStepId ? flow.steps.find((step) => step.id === completedStepId && step.kind === 'completion') : screen?.steps[0]
+  let current = completedStepId ? flow.steps.find((step) => step.id === completedStepId && step.kind === 'completion') : screen?.steps[0]
   if (!current) return <main className="pencil-canvas respondent-shell"><p className="status-note" data-tone="error">This published flow has no visible steps.</p></main>
+  // A completed save carries a receipt but no answers. Keep any static instructions intact.
+  if (initialFlow.completedStepId && !restoredAnswers) {
+    const replacePrompt = hasAnswerRecall(current.prompt)
+    const replaceHelper = hasAnswerRecall(current.helperText)
+    const instructions = [
+      replacePrompt ? staticInstructions(current.prompt) : null,
+      replaceHelper && !replacePrompt ? 'Your response has been received.' : null,
+      replaceHelper ? staticInstructions(current.helperText) : current.helperText,
+    ]
+    current = {
+      ...current,
+      prompt: replacePrompt ? 'Thank you. Your response has been received.' : current.prompt,
+      helperText: instructions.filter(Boolean).join(' ') || null,
+    }
+  }
   const questionSteps = path.filter((step) => step.kind === 'question')
   const questionPosition = questionSteps.findIndex((step) => step.id === current.id)
   const recall = (text: string) => interpolateAnswerRecall(text, flow, answers, current.id)
@@ -260,6 +300,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
       const changed = session.revisionId !== flow.revision.id
       if (changed && Object.values(answers).some(filled) && !window.confirm('The form has changed. Start a new response and clear your unsent answers?')) return
       sessionStart.current = Promise.resolve({ sessionId: session.sessionId, sessionToken: session.sessionToken, revisionId: session.revisionId })
+      pageVisits.current = { seen: new Set(), pending: Promise.resolve() }
       restartCandidate.current = undefined
       setFlow(session.flow); setIndex(0); setReviewing(false)
       if (changed) { setAnswers({}); setSkipped(new Set()); setHoneypot('') }
@@ -295,6 +336,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
     try {
       if (pendingFinal) { await confirmFinal(pendingFinal); return }
       const credentials = await ensureSession()
+      await pageVisits.current.pending
       if (context !== responseContext.current) return
       if (credentials.revisionId !== flow.revision.id) return
       if (nextCandidate!.kind === 'completion') {
@@ -311,7 +353,10 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
         await confirmFinal(attempt)
         return
       }
-      if(!editToken && !resume?.replaceCheckout)await api.advanceSession(slug, { ...credentials, stepId: nextCandidate!.id })
+      if (!editToken && !resume?.replaceCheckout) {
+        await api.advanceSession(slug, { ...credentials, stepId: nextCandidate!.id })
+        pageVisits.current.seen.add(nextCandidate!.id)
+      }
       setSkipped(previous=>new Set([...previous,...(screen?.steps??[current]).filter(step=>step.kind==='question'&&!step.required&&isUnanswered(answers[step.id])).map(step=>step.id)]))
       setIndex((currentIndex) => Math.min(currentIndex + 1, screens.length - 1))
     } catch (reason) {
@@ -331,6 +376,7 @@ export function RespondentFlowPage({ config, slug, embedded = false, landing = f
     navigating.current = true; setSubmitting(true)
     try {
       const credentials = await ensureSession()
+      await pageVisits.current.pending
       if (credentials.revisionId !== flow.revision.id) throw new Error('This form has changed. Choose the current form before saving.')
       const input = { ...credentials, hidden, identityLink:initialFlow.identityLink,removeIdentity, email, currentStepId: screen.id, answers: questionSteps.flatMap(step => filled(answers[step.id]) ? [{ stepId: step.id, value: answers[step.id] }] : []), ...(invitationToken ? { invitationToken } : {}) }
       const fingerprint = JSON.stringify(input)

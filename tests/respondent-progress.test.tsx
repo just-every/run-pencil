@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, vi } from 'vitest'
 import { contract } from '../src/test/contract'
 import { api, type SavedResponseState } from '../src/core/app/api'
@@ -7,6 +7,7 @@ import { neutralBrand, publicBrandConfig } from '../src/core/features/brand'
 import { linearTemplateStructure } from '../src/core/features/flows/templates'
 import { resumedPublicFlow, validateSavedAnswers } from '../src/core/features/resuming/answers'
 import { RespondentFlowPage } from '../src/core/features/responses/ui/RespondentFlowPage'
+import { ResumeFlowPage } from '../src/core/features/responses/ui/ResumeFlowPage'
 import { presentFlow } from '../src/core/shared/presentationOrder'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
@@ -110,4 +111,130 @@ contract(['RESP-002', 'RESP-003', 'PART-002'], 'returning to an older save on a 
   expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('33')
   expect(screen.getByText('2 remaining')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Save and finish later' })).toBeNull()
+})
+
+function printOrder() {
+  const revision = { id: 'original', number: 1, title: 'Print order', publishedAt: null, deadlineAt: null,
+    targetCompletedResponses: null, policySnapshotJson: null }
+  const graph = { ...linearTemplateStructure([
+    { questionType: 'short_text', prompt: 'Your name' },
+    { questionType: 'single_choice', prompt: 'Delivery method', labels: ['Deliver', 'Collect'] },
+    { questionType: 'short_text', prompt: 'Delivery address' },
+    { questionType: 'single_choice', prompt: 'Print', labels: ['Poster', 'Booklet'] },
+  ], revision.id, new Date().toISOString()), rules: [] }
+  const [name, method, address, print, done] = graph.steps.map(step => step.stableId)
+  const [deliver, collect, poster] = graph.choices
+  graph.steps[1].questionSettingsJson = JSON.stringify({ screen: { kind: 'page', title: 'Delivery', questionIds: [method, address] } })
+  graph.steps[2].questionSettingsJson = JSON.stringify({ showWhen: { kind: 'test', stepId: method, operator: 'equals', value: deliver.stableId } })
+  graph.steps[2].required = true
+  graph.steps[3].prompt = `Choose a print for {{${name}}}`
+  poster.label = `Poster for {{${name}}}`
+  graph.steps[4].prompt = `Thank you, {{${name}}}!`
+  graph.steps[4].helperText = `You chose {{${print}}}.`
+  const flow = { ...resumedPublicFlow({ id: 'order', slug: 'order' }, revision, graph, false), reviewBeforeSubmit: true }
+  const answers = validateSavedAnswers(graph, null, method, [{ stepId: name, value: 'Nell' }])
+  const resume: Extract<SavedResponseState, { state: 'open' }> = {
+    state: 'open', flow, answers, revisionId: revision.id, currentStepId: method,
+    sessionId: 'offline', sessionToken: 'offline', loadTime: 'offline',
+  }
+  return { graph, flow, resume, name, method, address, print, done, collect, poster }
+}
+
+contract(['FIELD-008', 'PART-002', 'RESP-004', 'RESP-024', 'RSLT-002'], 'a revealed question counts once even when changing the delivery method removes its answer before Review', async () => {
+  const { graph, flow, resume, name, method, address, print, done, collect, poster } = printOrder()
+  const saves = offlineSaves(graph)
+  const advance = vi.spyOn(api, 'advanceSession').mockResolvedValue(undefined)
+  const submit = vi.spyOn(api, 'submitResponse').mockResolvedValue({ responseId: 'order-1', completionStepId: done, idempotent: false, disposition: 'released' })
+  const page = render(<RespondentFlowPage config={config} slug="order" initialFlow={flow} resume={resume} />)
+  expect(screen.queryByRole('textbox', { name: 'Delivery address' })).toBeNull()
+  expect(advance).not.toHaveBeenCalled()
+  const choose = (label: string) => fireEvent.click(screen.getByRole('radio', { name: label }))
+  choose('Deliver')
+  fireEvent.change(screen.getByRole('textbox', { name: 'Delivery address' }), { target: { value: '12 Fern Lane' } })
+  choose('Collect')
+  expect(screen.queryByRole('textbox', { name: 'Delivery address' })).toBeNull()
+  choose('Deliver')
+  expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Delivery address' }).value).toBe('')
+  choose('Collect')
+  const { panel, save } = openSave()
+  save()
+  expect((await panel.findByRole('status')).textContent).toContain('Your answers are saved')
+  expect(saves[0]).toEqual([{ stepId: name, value: 'Nell' }, { stepId: method, value: collect.stableId }])
+  expect(advance.mock.calls.map(([, input]) => input.stepId)).toEqual([address])
+  page.unmount()
+  vi.spyOn(api, 'resumeResponse').mockResolvedValue({ ...resume, answers: saves[0] })
+  render(<ResumeFlowPage config={config} slug="order" token="offline" />)
+  expect(await screen.findByRole('radio', { name: 'Collect', checked: true })).toBeTruthy()
+  expect(screen.queryByRole('textbox', { name: 'Delivery address' })).toBeNull()
+  const next = screen.getByRole<HTMLButtonElement>('button', { name: 'Continue' })
+  await waitFor(() => expect(next.disabled).toBe(false))
+  fireEvent.click(next)
+  fireEvent.click(await screen.findByRole('radio', { name: 'Poster for Nell' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Review answers' }))
+  const review = within(await screen.findByRole('region', { name: 'Your answers' }))
+  expect(review.getByText('Poster for Nell')).toBeTruthy()
+  expect(review.queryByText(/Delivery address|Fern Lane/)).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Submit response' }))
+  expect(await screen.findByRole('heading', { name: 'Thank you, Nell!' })).toBeTruthy()
+  expect(screen.getByText('You chose Poster for Nell.')).toBeTruthy()
+  expect(submit.mock.calls[0][1].answers).toEqual([
+    { stepId: name, value: 'Nell' }, { stepId: method, value: collect.stableId }, { stepId: print, value: poster.stableId },
+  ])
+  expect(advance.mock.calls.map(([, input]) => input.stepId)).toEqual([address, print])
+  expect(advance.mock.calls[0][1]).toEqual({ sessionId: resume.sessionId, sessionToken: resume.sessionToken, stepId: address })
+  expect(JSON.stringify(advance.mock.calls)).not.toContain('Fern Lane')
+})
+
+contract(['FIELD-008', 'RSLT-002'], 'collecting a print without ever revealing the address records no visit to it', async () => {
+  const { flow, resume, print } = printOrder()
+  const advance = vi.spyOn(api, 'advanceSession').mockResolvedValue(undefined)
+  render(<RespondentFlowPage config={config} slug="order" initialFlow={flow} resume={resume} />)
+  fireEvent.click(screen.getByRole('radio', { name: 'Collect' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  expect(await screen.findByRole('radio', { name: 'Poster for Nell' })).toBeTruthy()
+  expect(advance.mock.calls.map(([, input]) => input.stepId)).toEqual([print])
+})
+
+contract(['PART-002', 'RESP-011', 'LOGIC-001'], 'reopening a completed save shows a whole receipt without attempting to fill missing answers', async () => {
+  const { flow, done } = printOrder()
+  vi.spyOn(api, 'resumeResponse').mockResolvedValue({ state: 'completed', flow, completionStepId: done })
+  render(<ResumeFlowPage config={config} slug="order" token="offline" />)
+  expect(await screen.findByRole('heading', { name: 'Thank you. Your response has been received.' })).toBeTruthy()
+  expect(screen.queryByText(/You chose|{{|Nell/)).toBeNull()
+  expect(screen.queryByRole('button')).toBeNull()
+})
+
+contract(['PART-002', 'RESP-011'], 'a completed save keeps the published receipt when it needs no answers', async () => {
+  const { flow, done } = printOrder()
+  const completion = flow.steps.at(-1)!
+  completion.prompt = 'Order received'
+  completion.helperText = 'Collect your print on Friday.'
+  vi.spyOn(api, 'resumeResponse').mockResolvedValue({ state: 'completed', flow, completionStepId: done })
+  render(<ResumeFlowPage config={config} slug="order" token="offline" />)
+  expect(await screen.findByRole('heading', { name: completion.prompt })).toBeTruthy()
+  expect(screen.getByText(completion.helperText)).toBeTruthy()
+})
+
+contract(['PART-002', 'RESP-011'], 'a completed save keeps static instructions and replaces only the lines that need missing answers', async () => {
+  const { flow, done } = printOrder()
+  const completion = flow.steps.at(-1)!
+  const resume = vi.spyOn(api, 'resumeResponse')
+  const open = async (prompt: string, helperText: string) => {
+    const steps = flow.steps.map(step => step.id === done ? { ...step, prompt, helperText } : step)
+    resume.mockResolvedValueOnce({ state: 'completed', flow: { ...flow, steps }, completionStepId: done })
+    const page = render(<ResumeFlowPage config={config} slug="order" token="offline" />)
+    await screen.findByRole('heading', { name: /Order received|Thank you/ })
+    return page
+  }
+  const first = await open(completion.prompt, 'Collect your print on Friday.')
+  expect(screen.getByRole('heading').textContent).toBe('Thank you. Your response has been received.')
+  expect(screen.getByText('Collect your print on Friday.')).toBeTruthy()
+  first.unmount()
+  const mixed = await open(completion.prompt, `${completion.helperText}\nCollect your print on Friday.`)
+  expect(screen.getByText('Collect your print on Friday.')).toBeTruthy()
+  expect(screen.queryByText(/You chose|\{\{|Nell/)).toBeNull()
+  mixed.unmount()
+  await open('Order received', completion.helperText!)
+  expect(screen.getByRole('heading').textContent).toBe('Order received')
+  expect(screen.getByText('Your response has been received.')).toBeTruthy()
 })

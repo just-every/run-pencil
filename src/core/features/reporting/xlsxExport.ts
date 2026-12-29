@@ -17,7 +17,7 @@ const sheetEnd = '</sheetData></worksheet>'
 const encoder = new TextEncoder()
 /** Excel refuses longer cells; such an export is refused, never truncated. */
 export const xlsxCellLimit = 32767
-export const metadataHeader = ['revision_id', 'revision_number', 'step_id', 'position', 'question_type', 'label', 'choice_id', 'choice_value', 'choice_label', 'sav_variable', 'sav_code']
+export const metadataHeader = ['revision_id', 'revision_number', 'step_id', 'position', 'question_type', 'label', 'choice_id', 'choice_value', 'choice_label', 'sav_variable', 'sav_code', 'helper_text']
 export type XlsxState = { crc: number; size: number }
 
 function layout() {

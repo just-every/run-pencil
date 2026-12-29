@@ -2,7 +2,10 @@ import { withFirstRun } from '@runeditrun/rer/modules/first-run'
 import { applyD1Migrations, env, type D1Migration } from 'cloudflare:test'
 import { beforeAll, expect } from 'vitest'
 import { applyFirstRun } from '../../src/core/app/first-run'
-import worker from '../../src/core/app/worker'
+import worker, { initializePencil } from '../../src/core/app/worker'
+import { contrastRatio, neutralBrand, publicBrandConfig, withFormBrand } from '../../src/core/features/brand/brand'
+import { createPencilPlatform } from '../../src/core/platform/runtime'
+import { publicSeedConfig } from '../../src/ext/config'
 import { contract } from '../../src/test/contract'
 
 declare const __PENCIL_CORE_MIGRATIONS__: D1Migration[]
@@ -28,8 +31,8 @@ contract(['HOME-001', 'WS-001', 'BRAND-001', 'DASH-001', 'FLOW-001'], 'company s
   expect(flow.choices).toHaveLength(5)
   const savedFlow = await env.DB.prepare("SELECT id, status, draft_version FROM flows WHERE slug = 'customer-feedback'").first()
   expect(savedFlow).toMatchObject({ status: 'open', draft_version: 1 })
-  expect(await env.DB.prepare('SELECT name, time_zone, public_flow_slug, first_run_completed_at FROM workspaces').first()).toMatchObject({
-    name: content.name, time_zone: 'America/Denver', public_flow_slug: 'customer-feedback', first_run_completed_at: expect.any(String),
+  expect(await env.DB.prepare('SELECT name, time_zone, brand_accent, public_flow_slug, first_run_completed_at FROM workspaces').first()).toMatchObject({
+    name: content.name, time_zone: 'America/Denver', brand_accent: neutralBrand.accent, public_flow_slug: 'customer-feedback', first_run_completed_at: expect.any(String),
   })
   expect(await count('flows')).toBe(1)
   expect(await count('flow_revisions')).toBe(2)
@@ -49,6 +52,25 @@ contract(['HOME-001', 'WS-001', 'BRAND-001', 'DASH-001', 'FLOW-001'], 'company s
   expect(await env.DB.prepare('SELECT id, status FROM flows').first()).toEqual({ id: savedFlow?.id, status: 'closed' })
   expect(await count('flow_revisions')).toBe(2)
   expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM audit_entries WHERE kind = 'first_run.applied'").first('n')).toBe(1)
+})
+
+contract('BRAND-001', 'manual setup gives the default action contrast on paper and keeps saved business and form colours', async () => {
+  const { workspace, brand } = await initializePencil(createPencilPlatform(origin, bindings))
+  const id = await workspace.ensurePrimaryWorkspace()
+  await workspace.completeSetup(id, content.name, content.timeZone)
+  const config = publicBrandConfig(await brand.get(id), publicSeedConfig)
+  const { accent, accentText, background } = config.publicFlowTheme
+  expect(accent).toBe(neutralBrand.accent)
+  expect(contrastRatio(accent, background)).toBeGreaterThanOrEqual(3)
+  expect(contrastRatio(accent, '#fbf4e6')).toBeGreaterThanOrEqual(3)
+  expect(contrastRatio(accent, accentText!)).toBeGreaterThanOrEqual(4.5)
+
+  await brand.save(id, { name: content.name, supportingLine: '', accent: '#d4d4d4', publicFlowSlug: null })
+  await workspace.ensurePrimaryWorkspace()
+  const saved = publicBrandConfig(await brand.get(id), publicSeedConfig)
+  expect(saved.publicFlowTheme).toMatchObject({ accent: '#d4d4d4', accentText: '#000000' })
+  const form = withFormBrand(saved, { name: 'Violet Loom', supportingLine: '', accent: '#7624b2' })
+  expect(form.publicFlowTheme).toMatchObject({ accent: '#7624b2', accentText: '#ffffff' })
 })
 
 contract('DASH-001', 'the demo bypasses the hook and an existing empty workspace keeps its manual setup', async () => {

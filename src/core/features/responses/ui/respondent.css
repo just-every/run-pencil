@@ -49,12 +49,19 @@
 .respondent-card .text-area, .respondent-card .text-input { margin-top: 16px; }
 
 .respondent-actions { display: flex; justify-content: space-between; gap: 12px; margin-top: 28px; }
-.respondent-actions .primary-button { position: relative; flex: 1 1 auto; min-height: 56px; margin-inline-start: auto; padding: 0 28px; font-size: 18px; }
+.respondent-actions .primary-button { position: relative; flex: 1 1 auto; min-height: 56px; margin-inline-start: auto; padding: 0 28px; font-size: 18px; font-weight: 600; transition-property: box-shadow; }
 .respondent-actions .secondary-button { min-height: 56px; padding: 0 24px; }
 .respondent-actions .primary-button svg { position: absolute; right: 28px; }
 .brand-surface .primary-button { border-color: var(--brand-edge, var(--brand-accent)); color: var(--brand-accent-text); background: var(--brand-accent); }
 .brand-surface .primary-button:hover:not(:disabled) { border-color: var(--brand-edge, var(--brand-accent)); background: var(--brand-accent); box-shadow: inset 0 -3px 0 rgba(30, 33, 36, 0.35); }
 .brand-surface .focus-ring:focus-visible { outline-color: var(--brand-ink); }
+
+/* Give even pale saved colours a raised edge. Press feedback also works without hover. */
+.respondent-actions .primary-button:not(:disabled) { box-shadow: 0 3px 0 color-mix(in srgb, var(--brand-edge) 65%, black); }
+.respondent-actions .primary-button:focus-visible { outline-offset: 5px; }
+.respondent-actions .primary-button:active:not(:disabled) { box-shadow: inset 0 3px 0 color-mix(in srgb, currentColor 35%, transparent); transition-duration: 0s; }
+/* Keep the progress label legible while the native button is disabled. */
+.respondent-actions .primary-button:disabled { border-color: var(--line); color: var(--subtle); background: var(--paper-deep); opacity: 1; transition: none; }
 
 .respondent-shell[data-embedded='true'] { min-height: 0; }
 .respondent-shell[data-embedded='true'] .respondent-note-sheet { --sheet-tilt: 0deg; }
@@ -77,6 +84,15 @@
   .respondent-actions { flex-direction: column-reverse; }
   .respondent-actions > * { width: 100%; }
   .respondent-actions .primary-button svg { position: static; }
+}
+
+/* The landing header takes space above the first action. Keep its raised edge in view on shorter screens. */
+@media (max-height: 940px) {
+  .respondent-shell[data-landing='true'] { padding-top: 16px; gap: 20px; }
+  .respondent-shell[data-landing='true'] .progress-track { margin-bottom: 24px; }
+  @media (min-width: 621px) {
+    .respondent-shell[data-landing='true'] .respondent-card h1 { font-size: clamp(46px, 6vh, 56px); }
+  }
 }
 
 .respondent-save { display: block; margin: 1rem auto 0; min-height: 44px; }

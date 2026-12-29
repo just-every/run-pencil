@@ -183,3 +183,96 @@ contract(['LEDG-004', 'LEDG-005'], 'a question named is_test cannot displace the
     expect(rows.filter(row => row[header.indexOf('is_test')] === '1')).toHaveLength(32)
   }
 }, 60_000)
+
+contract(['LOGIC-001', 'FIELD-008', 'RSLT-002', 'LEDG-001', 'LEDG-004', 'LEDG-005'],
+  'a returning print order keeps its own wording and published choice value across Results, JSON, CSV and XLSX', async () => {
+    const f = await foundationFixture('print-order-recall')
+    const { flows, responses, reporting } = f.services
+    const { workspaceId, flowId } = f.flow
+    await f.add({ kind: 'question', questionType: 'short_text', prompt: 'Name', required: true })
+    await f.add({ kind: 'question', questionType: 'number', prompt: 'Copies', required: true })
+    await f.add({ kind: 'question', questionType: 'yes_no', prompt: 'Deliver?', required: true })
+    await f.add({ kind: 'question', questionType: 'short_text', prompt: 'Delivery address', required: true })
+    const [name, copies, deliver, address] = (await f.draft()).steps
+    const version = async () => (await f.draft()).flow.draftVersion
+    await flows.updateScreen({ ...f.flow, expectedVersion: await version(), stepId: deliver.id,
+      layout: { kind: 'page', title: 'Delivery', questionIds: [deliver.id, address.id] } })
+    await flows.updateBuilderDraft({ ...f.flow, expectedVersion: await version(), stepId: address.id, prompt: address.prompt,
+      required: true, questionSettings: { showWhen: { kind: 'test', stepId: deliver.id, operator: 'equals', value: true } } })
+    await flows.updateFormSettings({ ...f.flow, expectedVersion: await version(), settings: {
+      identityMode: 'anonymous', hiddenFields: [{ id: 'desk', name: 'desk', type: 'text', category: 'plain' }],
+      calculations: [{ id: 'sheets', name: 'Sheets', type: 'number', expression: {
+        kind: 'multiply', left: { kind: 'answer', stepId: copies.id }, right: { kind: 'literal', value: 2 },
+      } }],
+    } })
+    const prompt = `Print for {{${name.id}}} at {{hidden:desk}}`
+    const choice = `Poster for {{${name.id}}}, {{variable:sheets}} sheets [{{${address.id}}}]`
+    await f.add({ kind: 'question', questionType: 'single_choice', prompt, required: true,
+      choices: [{ value: 'poster', label: choice }, { value: 'card', label: 'Card' }] })
+    const { steps: [, , , , item], choices: [poster, card] } = await f.draft()
+    await f.add({ kind: 'question', questionType: 'short_text', prompt: `Notes for {{${item.id}}}?`, required: false })
+    await f.add({ kind: 'completion', questionType: null, prompt: `Thanks, {{${name.id}}}!` })
+    const [notes, done] = (await f.draft()).steps.slice(-2)
+    // Only posters reach the optional notes. Skipping the answer still leaves the question on the path.
+    await flows.updateBuilderDraft({ ...f.flow, expectedVersion: await version(), stepId: item.id, required: true,
+      prompt, choices: [poster, card], nextStepId: done.id })
+    await flows.replaceDraftBranchRules({ ...f.flow, expectedVersion: await version(), rules: [
+      { sourceStepId: item.id, predicateKind: 'equals', expectedValue: poster.id, position: 0, destinationStepId: notes.id },
+    ] })
+    await f.publish()
+    const returning = await f.start()
+    const graph = await new FlowRepository(createDatabase(env.DB), env.DB).getRevisionGraph(returning.revisionId)
+    const saved = validateSavedAnswers(graph, null, deliver.id, [{ stepId: name.id, value: 'Nell' },
+      { stepId: copies.id, value: 3 }, { stepId: deliver.id, value: true }, { stepId: address.id, value: '12 Fern Lane' }])
+    const visit = { slug: f.slug, sessionId: returning.sessionId, sessionToken: returning.sessionToken, stepId: address.id }
+    await responses.advancePublicSession(visit)
+    await responses.advancePublicSession(visit)
+    expect((await reporting.ledger(workspaceId, flowId, {})).total).toBe(0)
+    const other = await f.start()
+    await flows.updateBuilderDraft({ ...f.flow, expectedVersion: await version(), stepId: item.id, required: true,
+      prompt: 'Print format', choices: [{ ...poster, value: 'large', label: `Large for {{${name.id}}}` }, card], nextStepId: done.id })
+    await f.publish()
+    const submit = async (session: typeof returning, prefix: typeof saved, desk: string) => {
+      await f.mature(session.sessionId)
+      return responses.submitPublicResponse({ slug: f.slug, sessionId: session.sessionId, sessionToken: session.sessionToken,
+        loadTime: await f.loadTime(session), idempotencyKey: crypto.randomUUID(), hidden: { desk },
+        answers: [...prefix, { stepId: item.id, value: poster.id }] })
+    }
+    const late = await submit(returning, [...saved.slice(0, 2), { stepId: deliver.id, value: false }], 'West')
+    const questions = () => reporting.questions(workspaceId, flowId, returning.revisionId)
+    expect((await questions()).find(q => q.id === address.id)).toMatchObject({ reached: 1, answered: 0, dropped: 0 })
+    const second = await submit(other, [{ stepId: name.id, value: 'Kit' }, { stepId: copies.id, value: 4 },
+      { stepId: deliver.id, value: true }, { stepId: address.id, value: '7 Birch Way' }], 'East')
+    const latest = await submit(await f.start(), [{ stepId: name.id, value: 'Lou' }, { stepId: copies.id, value: 1 },
+      { stepId: deliver.id, value: false }], 'North')
+    expect((await questions()).find(q => q.id === address.id)).toMatchObject({ reached: 2, answered: 1, dropped: 0 })
+    expect((await questions()).find(q => q.id === item.id)).toMatchObject({ prompt, answered: 2, choices: expect.arrayContaining([expect.objectContaining({ id: poster.id, label: choice })]) })
+
+    const ledger = await reporting.ledger(workspaceId, flowId, {})
+    const json = await fixtureExport(env.DB, workspaceId, flowId, {})
+    const [csv] = await spreadsheet(f.flow, 'csv')
+    const [xlsx, metadata] = await spreadsheet(f.flow, 'xlsx')
+    expect(JSON.stringify([ledger, json, csv, xlsx])).not.toContain('12 Fern Lane')
+    expect(JSON.stringify(metadata)).not.toMatch(/Nell|Kit|Lou/)
+    const shared = 'Print for [Name] at [hidden field]'
+    for (const [id, heading, label, displayValue, value, sheets] of [
+      [late.responseId, shared, 'Print for Nell at West', 'Poster for Nell, 6 sheets []', 'poster', 6],
+      [second.responseId, shared, 'Print for Kit at East', 'Poster for Kit, 8 sheets [7 Birch Way]', 'poster', 8],
+      [latest.responseId, 'Print format', 'Print format', 'Large for Lou', 'large', 2],
+    ] as const) {
+      const row = ledger.responses.find(row => row.id === id)!
+      expect(row.answers.find(answer => answer.stepId === item.id)).toMatchObject({ label, displayValue, value: poster.id })
+      expect(row.omittedQuestions.map(question => question.label)).toContain(`Notes for ${displayValue}?`)
+      expect(row.calculations).toMatchObject([{ id: 'sheets', value: sheets }])
+      const exported = json.responses.find(row => row.id === id)!
+      expect(exported.answers.find(answer => answer.stepId === item.id)).toMatchObject({ label, displayValue, value })
+      for (const [header, ...rows] of [csv, xlsx]) {
+        expect(header.join()).not.toMatch(/Nell|Kit|Lou|\{\{/)
+        expect(header).toContain(heading)
+        const cells = rows.find(cells => cells[0] === id)!
+        expect(cells[header.indexOf(heading)]).toBe(displayValue)
+        expect(cells[header.indexOf(heading === shared ? 'Print format' : shared)]).toBe('')
+        expect(JSON.parse(cells[header.indexOf('answers_json')])).toEqual(exported.answers)
+      }
+    }
+  }, 60_000)

@@ -1,5 +1,6 @@
 import type { FirstRunContent } from '@runeditrun/rer/modules/first-run'
 import { ulid } from 'ulid'
+import { neutralBrand } from '../features/brand/brand'
 import { validateRevisionGraph } from '../features/flows/graph'
 import { linearTemplateStructure, type TemplateQuestion } from '../features/flows/templates'
 import { primaryWorkspaceId, validateWorkspaceSetup } from '../features/workspace/service'
@@ -62,9 +63,9 @@ export async function applyFirstRun(db: D1Database, content: FirstRunContent) {
   // Creating the first workspace is the claim. D1 commits the guarded form,
   // its revisions and the installer audit together, even across isolates.
   await db.batch([
-    db.prepare(`INSERT INTO workspaces (id, name, time_zone, brand_configured, public_flow_slug, first_run_completed_at, created_at, updated_at)
-      SELECT ?, ?, ?, 1, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM workspaces)`)
-      .bind(primaryWorkspaceId, name, timeZone, waitlist ? null : slug, now, now, now),
+    db.prepare(`INSERT INTO workspaces (id, name, time_zone, brand_configured, brand_accent, public_flow_slug, first_run_completed_at, created_at, updated_at)
+      SELECT ?, ?, ?, 1, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM workspaces)`)
+      .bind(primaryWorkspaceId, name, timeZone, neutralBrand.accent, waitlist ? null : slug, now, now, now),
     db.prepare(`INSERT INTO flows (id, workspace_id, slug, title, status, draft_version, last_activity_at, created_at, updated_at)
       SELECT ?, ?, ?, ?, ?, 1, ?, ?, ? WHERE changes() = 1`)
       .bind(flowId, primaryWorkspaceId, slug, title, waitlist ? 'draft' : 'open', now, now, now),

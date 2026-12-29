@@ -1,3 +1,4 @@
+import { questionHeadings } from './questionHeadings'
 import { TestResponseForm } from './TestResponseForm'
 import { SavedReports, type ReportCrossSelection } from './SavedReports'
 import { ResultMetrics } from './ResultMetrics'
@@ -26,7 +27,8 @@ export function ResultsPage() {
   const [testing, setTesting] = useState(false)
   const [testSaved, setTestSaved] = useState(false)
   const [comparing, setComparing] = useState(false)
-  const [questions, setQuestions] = useState<QuestionReport[]>([])
+  const [published, setQuestions] = useState<QuestionReport[]>([])
+  const questions = useMemo(() => published.map(questionHeadings(published)), [published])
   const [responseFilter, setResponseFilter] = useState<LedgerFilter>({})
   const [devices, setDevices] = useState<DeviceReport>()
   const [selectedRevision, setSelectedRevision] = useState<string>()
@@ -37,6 +39,14 @@ export function ResultsPage() {
   const [error, setError] = useState<LoadFailure>()
   const [metadataLoaded, setMetadataLoaded] = useState(false)
   const [exportSlot, setExportSlot] = useState<HTMLDivElement | null>(null)
+
+  // Stop showing the previous questions before the new revision reaches their text filters.
+  function selectRevision(revisionId?: string) {
+    if (revisionId !== selectedRevision) setBusy(true)
+    setSelectedRevision(revisionId)
+    setTesting(false)
+    setTestSaved(false)
+  }
 
   const currentRevision = revisions.find(revision => revision.isCurrent)
   const privateHistory = results?.flow.status === 'draft'
@@ -98,7 +108,7 @@ export function ResultsPage() {
         <h1 id="results-title" className="display">{results?.flow.title ?? 'Results'}</h1>
         {privateHistory && <p>Private history · This draft has not been published.</p>}
         {unpublished || error?.notFound ? null : <div className="results-heading__tools">
-          <label className="inspector-field">{revisionLabel}<select aria-label={revisionLabel} className="text-input" value={selectedRevision ?? ''} onChange={(event) => { setSelectedRevision(event.target.value || undefined); setTesting(false); setTestSaved(false) }}><option value="">{privateHistory ? 'Imported history' : 'Current published revision'}</option><option value="all">{privateHistory ? 'All imported revisions' : 'All published revisions'}</option>{revisions.map((revision) => <option key={revision.id} value={revision.id}>Revision {revision.number}{revision.isCurrent ? ' · current' : ''}</option>)}</select></label>
+          <label className="inspector-field">{revisionLabel}<select aria-label={revisionLabel} className="text-input" value={selectedRevision ?? ''} onChange={(event) => selectRevision(event.target.value || undefined)}><option value="">{privateHistory ? 'Imported history' : 'Current published revision'}</option><option value="all">{privateHistory ? 'All imported revisions' : 'All published revisions'}</option>{revisions.map((revision) => <option key={revision.id} value={revision.id}>Revision {revision.number}{revision.isCurrent ? ' · current' : ''}</option>)}</select></label>
           <Link className="secondary-button focus-ring" to="/app/flows/$flowId/inbox" params={{ flowId }}>Submission inbox</Link>
           {canTest ? <button className="secondary-button focus-ring" type="button" aria-expanded={testing} aria-controls={testing ? 'test-response-form' : undefined} onClick={() => { setTesting(value => !value); setTestSaved(false) }}>Record test response</button> : null}
           <div className="results-heading__exports" ref={setExportSlot} />
@@ -112,7 +122,7 @@ export function ResultsPage() {
         setRefresh(value => value + 1)
       }} /> : null}
       {results && !comparing && results.heldResponses > 0 ? <p className="status-note">{results.heldResponses} {results.heldResponses === 1 ? 'response waits' : 'responses wait'} for your review and {results.heldResponses === 1 ? 'is' : 'are'} not in these results. <a className="quiet-button focus-ring" href="#quarantine-title">Go to the review</a></p> : null}
-      {selectedRevision === undefined && results && results.responsesOnOtherRevisions > 0 ? <p className="status-note">{results.responsesOnOtherRevisions} earlier {results.responsesOnOtherRevisions === 1 ? 'response is' : 'responses are'} kept with an earlier version of this form or its import. This page shows the current version only. <button className="quiet-button focus-ring" type="button" onClick={() => { setSelectedRevision('all'); setTesting(false); setTestSaved(false) }}>Show all responses</button></p> : null}
+      {selectedRevision === undefined && results && results.responsesOnOtherRevisions > 0 ? <p className="status-note">{results.responsesOnOtherRevisions} earlier {results.responsesOnOtherRevisions === 1 ? 'response is' : 'responses are'} kept with an earlier version of this form or its import. This page shows the current version only. <button className="quiet-button focus-ring" type="button" onClick={() => selectRevision('all')}>Show all responses</button></p> : null}
       {testSaved ? <p className="status-note" role="status">Test response recorded. It’s marked in Results.</p> : null}
       {comparing ? <RevisionComparison key={`${flowId}:${refresh}`} flowId={flowId} onClose={() => setComparing(false)} /> : null}
       {unpublished ? <section className="quiet-panel results-unpublished"><h2 className="display">Not published yet</h2><Link className="primary-button focus-ring" to="/app/flows/$flowId/builder" params={{ flowId }}>Open builder</Link></section> : null}
@@ -135,7 +145,7 @@ export function ResultsPage() {
       <TrendsPanel key={`trends:${results.revision.id}`} flowId={flowId} questions={questions.filter(question=>question.revisionId===results.revision.id)} timeZone={timeZone} revisionId={results.revision.id} />
       <ResponseLedger key={`${results.revision.id}:${refresh}`} flowId={flowId} timeZone={timeZone} questions={questions} filter={filter} onFilterChange={setResponseFilter} onChanged={() => setRefresh((value) => value + 1)} exportSlot={exportSlot} />
       <QuarantineReview key={`quarantine:${results.revision.id}`} revisionId={results.revision.id} timeZone={timeZone} questions={questions.filter(question=>question.revisionId===results.revision.id)}
-        elsewhere={results.heldOnOtherRevisions} onShow={revisionId => { setSelectedRevision(revisionId); setTesting(false); setTestSaved(false) }} onChanged={() => setRefresh((value) => value + 1)} />
+        elsewhere={results.heldOnOtherRevisions} onShow={selectRevision} onChanged={() => setRefresh((value) => value + 1)} />
       <div className="results-notifications"><NotificationsPanel flowId={flowId} timeZone={timeZone} decisions={refresh} /></div>
       </> : null}
     </section>

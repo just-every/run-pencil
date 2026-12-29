@@ -1,3 +1,4 @@
+import { PublishedHelp } from './PublishedHelp'
 import { MatrixEvidence, answerCount } from './MatrixEvidence'
 import { TextAnswers } from './TextAnswers'
 import type { LedgerFilter, QuestionReport } from '../../../app/api'
@@ -8,6 +9,7 @@ export function AnswerEvidence({ question, flowId, filter }: { question: Questio
   // Choice answers wear the landing's answer washes by position; scales and numbers stay on paper.
   const washed = question.questionType === 'single_choice' || question.questionType === 'multiple_choice' || question.questionType === 'dropdown'
   return <div className="answer-evidence">
+    <PublishedHelp text={question.helperText} />
     <p className="muted">{answerCount(question.answered)}</p>
     {question.importedAnswered ? <p className="muted">{answerCount(question.importedAnswered)} imported</p> : null}
     {question.testAnswered ? <p className="muted">{answerCount(question.testAnswered)} marked as test</p> : null}

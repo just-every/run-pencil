@@ -29,7 +29,7 @@ To act on what a question shows, choose **Turn this into an action** under it, o
 
 By default **Results** shows the current revision. A client who submits today may have started on an older revision. Use **Published revision → All published revisions** to find both. The selector combines with the response filters below and applies to the summary cards, answer summaries, device split, ledger and exports. Each published question version keeps its own answers and labels.
 
-**Compare revisions** shows each question side by side. Its answered fraction uses all released responses from revisions that contained the question. That includes people whose path went around it. A low fraction on a required branch question need not mean anyone left it blank. A question added later contributes nothing to the earlier revision.
+**Compare revisions** shows each question side by side. Check **Published help** under each version, even when the prompt and answer are identical. One version could offer one critique for $15 and another three for $45. A selection records a request. Check payment records separately. Its answered fraction uses all released responses from revisions that contained the question. That includes people whose path went around it. A low fraction on a required branch question need not mean anyone left it blank. A question added later contributes nothing to the earlier revision.
 
 ## Check a payment
 
@@ -71,6 +71,8 @@ Bot checks run only when a response is submitted. A signed form-load timestamp m
 
 **Response ledger** lists every completed, released response. When you look across revisions, each row names its revision. Choose **View answers** for the **Response ID**, start and submission times, any linked participant and each answer beside its question. This ID lets you match a submission to a file row while keeping an anonymous respondent anonymous. If you need a project reference or contact detail, ask for it on every relevant path.
 
+Use **View answers** to check the help text saved with that response’s revision. A person may have finished after you published a new price. The submission time alone cannot tell you which offer they answered. Results labels insertions such as an earlier answer or a hidden field in the help text. The saved wording cannot establish exactly what appeared on screen.
+
 Questions without an answer show **Not answered · skipped or optional**. Answers stay linked to the question and revision that asked them, even after you edit or delete the question.
 
 Choose **Filter** to narrow the list. These filters combine with **Published revision** and apply to the summary cards, answer summaries, device split, ledger and exports. Traffic, crosstabs and trends use separate controls.
@@ -89,9 +91,9 @@ Choose **Export JSON**, **Export CSV**, **Export XLSX** (for Excel and other spr
 - The file is named `pencil-responses-` followed by the cutoff time and `.json`, `.csv`, `.xlsx` or `.sav`.
 - **CSV** has one row per response. The first columns are `response_id`, `revision_id`, `revision_number`, `source`, `started_at`, `completed_at`, `released_at`, `participant_json`, `answers_json`, `cutoff`, `excluded_quarantined`, `omitted_questions_json`. Further columns include `response_state`, `exclusion_reason` and `is_test`, plus details about the link used, hidden fields, calculations and payments. Readable answer columns come last. A renamed question has separate headings for its old and new wording. Read columns by name as forms change. If a heading is already in use, a number such as `(2)` distinguishes the next one.
 - **Payments** are `payment_subtotal`, `payment_discount`, `payment_tax`, `payment_total` and `payment_refunded`, in cents. They are empty when nothing was paid.
-- **XLSX** has the same columns on **Responses**. Look up a question or choice on **Questions** using the revision and stable IDs together. The same choice ID can have a different label or value in a later revision.
+- **XLSX** has the same columns on **Responses**. Look up a question or choice on **Questions** using the revision and stable IDs together. Read `helper_text` on the row with the matching `revision_id`, `step_id` and, for a choice, `choice_id`. The same choice ID can have a different label or value in a later revision.
 - **JSON** has the cutoff, the filter you used, the number of quarantined responses excluded, and a `responses` list with the same information.
-- Answers are keyed by stable question IDs and include the question's label. Open-text answers are kept in full.
+- Answers are keyed by stable question IDs and include the question's label. Both `answers` and `omittedQuestions` include `helperText`, also available inside the corresponding spreadsheet JSON columns. It holds the saved template with any insertions left unexpanded. A null value means no help text was recorded. An older export without this field cannot tell you whether there was help text. Open-text answers are kept in full.
 - Default exports leave out quarantined responses. **Include automated exclusions in exports** also includes retained automatic exclusions with their state and reason. They stay outside the released count.
 
 Downloads stream through your browser's service worker, so they need a modern browser on HTTPS or on `localhost`. If a response changes while a download is running, the download stops with a message instead of giving you a mixed file. Refresh and start again.

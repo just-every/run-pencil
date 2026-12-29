@@ -9,7 +9,7 @@ export type Withheld = 'opted-out' | 'not-granted' | 'prefilled'
 type Row = { responseId: string; revisionId: string; submittedAt: string; changedAt: string; optedOut: number; refused: number; confirmation: string | null }
 /** What the owner needs to find the one that waits: never who it is. */
 type HeldOrder = { submittedAt: string; paidAt: string | null; paidCents: number; environment: 'live' | 'test'; reason: string | null }
-type Question = { revisionId: string; id: string; prompt: string; type: string; statement: string | null; prefilled: number }
+type Question = { revisionId: string; id: string; prompt: string; helperText: string | null; type: string; statement: string | null; prefilled: number }
 type Answer = { responseId: string; questionId: string; value: string }
 
 // Every email a person typed or was invited with, so a stop recorded for either counts.
@@ -47,7 +47,7 @@ export async function readSignUps(db: D1Database, workspaceId: string, query: Si
         ORDER BY r.completed_at,r.id LIMIT 20)) AS heldPaidOrders
       FROM flows f WHERE f.workspace_id=? AND f.id=?`).bind(workspaceId, flowId, workspaceId, flowId, workspaceId, flowId, workspaceId, flowId),
     db.prepare(`SELECT * FROM (${page}) WHERE changedAt>=? ORDER BY responseId LIMIT ?`).bind(...params, limit + 1),
-    db.prepare(`SELECT s.revision_id AS revisionId,s.stable_id AS id,s.prompt,s.question_type AS type,
+    db.prepare(`SELECT s.revision_id AS revisionId,s.stable_id AS id,s.prompt,s.helper_text AS helperText,s.question_type AS type,
         json_extract(s.question_settings_json,'$.statement') AS statement,
         EXISTS(SELECT 1 FROM json_each(v.form_settings_json,'$.prefill') m WHERE json_extract(m.value,'$.stepId')=s.stable_id) AS prefilled
       FROM flow_steps s JOIN flow_revisions v ON v.id=s.revision_id
@@ -66,14 +66,14 @@ export async function readSignUps(db: D1Database, workspaceId: string, query: Si
   const labels = new Map((choices.results as { id: string; label: string }[]).map(row => [row.id, row.label]))
   const items = (rows.results as Row[]).slice(0, limit).map(({ optedOut, refused, confirmation, ...row }) => ({
     ...row, optedOut: !!optedOut, confirmation: confirmation ? JSON.parse(confirmation) as Confirmation : null,
-    answers: (questions.results as Question[]).filter(question => question.revisionId === row.revisionId).map(({ id, prompt, type, statement, prefilled }) => {
+    answers: (questions.results as Question[]).filter(question => question.revisionId === row.revisionId).map(({ id, prompt, helperText, type, statement, prefilled }) => {
       const stored = (answers.results as Answer[]).find(item => item.responseId === row.responseId && item.questionId === id)
       const value = stored ? JSON.parse(stored.value) : null
       const withheld: Withheld | null = !stored || !['email', 'phone', 'postal_address'].includes(type) ? null
         : optedOut ? 'opted-out' : refused ? 'not-granted' : prefilled ? 'prefilled' : null
       // Labels are the company's own words. What a person wrote beside Other is theirs, and never passes for one.
       const otherText = !withheld && isOtherAnswer(value) ? value.otherText : null
-      const field = { questionId: id, prompt, type, withheld, otherText }
+      const field = { questionId: id, prompt, helperText, type, withheld, otherText }
       if (withheld || !stored) return { ...field, value: null, labels: [] }
       if (type === 'consent') return { ...field, value: value.accepted as boolean, labels: statement ? [statement] : [] }
       if (type === 'full_name') return { ...field, value: [value.given, value.family].filter(Boolean).join(' '), labels: [] }

@@ -1,4 +1,5 @@
 import type { WorkspaceRepository } from './repository'
+import { neutralBrand } from '../brand'
 import { NotFoundError, ValidationError } from '../../shared/errors'
 import { canonicalTimeZone } from '../../shared/ianaTimeZone'
 
@@ -51,6 +52,7 @@ export class WorkspaceService {
     await this.repository.ensureWorkspace({
       id: primaryWorkspaceId,
       name: 'Pencil workspace',
+      brandAccent: neutralBrand.accent,
       timeZone: 'UTC',
       sendingWindowStart: '09:00',
       sendingWindowEnd: '17:00',

@@ -12,7 +12,7 @@ import { savVariables } from './savDictionary'
  */
 export type InventoryChoice = { id: string; label: string; value: string; code: number; revisions: Map<string, { label: string; value: string }> }
 export type InventoryQuestion = { key: string; id: string; type: string; prompt: string; settings: Record<string, unknown>; name: string; choices: InventoryChoice[]; matrixRows?: Array<{ id: string; label: string; revisions: Set<string> }>; revisions: Set<string> }
-export type InventoryStep = { revisionId: string; revisionNumber: number; id: string; position: number; type: string; prompt: string; matrixRows?: Array<{id:string;label:string}>; question: InventoryQuestion }
+export type InventoryStep = { revisionId: string; revisionNumber: number; id: string; position: number; type: string; prompt: string; helperText: string | null; matrixRows?: Array<{id:string;label:string}>; question: InventoryQuestion }
 export type ExportInventory = { revisions: Array<{ id: string; number: number }>; questions: InventoryQuestion[]; steps: InventoryStep[]; hiddenFields: Array<Pick<HiddenField, 'id' | 'name' | 'type'>>; calculations: Array<Pick<Calculation, 'id' | 'name' | 'type'>>; revisionIds: string[] }
 
 export async function exportInventory(db: D1Database, workspaceId: string, flowId: string, filter: LedgerFilter, cutoff: string, state: ResponseSelection): Promise<ExportInventory> {
@@ -22,13 +22,13 @@ export async function exportInventory(db: D1Database, workspaceId: string, flowI
   if (!revisions.length) return empty
   const marks = revisions.map(() => '?').join(','), ids = revisions.map(revision => revision.id)
   const [steps, choices] = await db.batch([
-    db.prepare(`SELECT s.revision_id AS revisionId, s.stable_id AS id, s.prompt, s.question_type AS type, s.question_settings_json AS settingsJson, s.position FROM flow_steps s WHERE s.kind = 'question' AND s.revision_id IN (${marks}) ORDER BY s.position, s.stable_id`).bind(...ids),
+    db.prepare(`SELECT s.revision_id AS revisionId, s.stable_id AS id, s.prompt, s.helper_text AS helperText, s.question_type AS type, s.question_settings_json AS settingsJson, s.position FROM flow_steps s WHERE s.kind = 'question' AND s.revision_id IN (${marks}) ORDER BY s.position, s.stable_id`).bind(...ids),
     db.prepare(`SELECT s.revision_id AS revisionId, s.stable_id AS stepId, c.stable_id AS id, c.label, c.value FROM choice_options c JOIN flow_steps s ON s.id = c.step_id WHERE s.revision_id IN (${marks}) ORDER BY c.position, c.stable_id`).bind(...ids),
   ])
   const number = new Map(revisions.map(revision => [revision.id, revision.number]))
   const order = (a: { revisionId: string }, b: { revisionId: string }) => number.get(b.revisionId)! - number.get(a.revisionId)!
   const questions = new Map<string, InventoryQuestion>(), inventorySteps: InventoryStep[] = []
-  for (const step of (steps.results as Array<{ revisionId: string; id: string; prompt: string; type: string; settingsJson: string | null; position: number }>).sort(order)) {
+  for (const step of (steps.results as Array<{ revisionId: string; id: string; prompt: string; helperText: string | null; type: string; settingsJson: string | null; position: number }>).sort(order)) {
     const key = `${step.id}\0${step.type}`
     const question: InventoryQuestion = questions.get(key) ?? { key, id: step.id, type: step.type, prompt: step.prompt, settings: JSON.parse(step.settingsJson ?? '{}') as Record<string, unknown>, name: '', choices: [], revisions: new Set<string>() }
     if (step.type === 'matrix') {
@@ -40,7 +40,7 @@ export async function exportInventory(db: D1Database, workspaceId: string, flowI
       }
     }
     question.revisions.add(step.revisionId); questions.set(key, question)
-    inventorySteps.push({ revisionId: step.revisionId, revisionNumber: number.get(step.revisionId)!, id: step.id, position: step.position, type: step.type, prompt: step.prompt, ...(step.type === 'matrix' ? { matrixRows: matrixRows(JSON.parse(step.settingsJson ?? '{}')) } : {}), question })
+    inventorySteps.push({ revisionId: step.revisionId, revisionNumber: number.get(step.revisionId)!, id: step.id, position: step.position, type: step.type, prompt: step.prompt, helperText: step.helperText, ...(step.type === 'matrix' ? { matrixRows: matrixRows(JSON.parse(step.settingsJson ?? '{}')) } : {}), question })
   }
   const byStep = new Map<string, InventoryQuestion[]>()
   for (const question of questions.values()) byStep.set(question.id, [...byStep.get(question.id) ?? [], question])
@@ -75,16 +75,18 @@ export function* questionMetadata(inventory: ExportInventory): Generator<Array<s
       const published = choice.revisions.get(step.revisionId)
       return published ? [{ id: choice.id, code: choice.code, ...published }] : []
     })
+    // A question can keep its prompt and all its choices while the terms change.
+    const helper = step.helperText ?? ''
     const base = [step.revisionId, step.revisionNumber, step.id, step.position, step.type, step.prompt]
     if (step.type === 'matrix') {
       for (const row of step.matrixRows ?? []) {
         const savName = savNames.get(`matrix:${step.question.key}\0${row.id}`)
         if (savName === undefined) throw new Error('A matrix row is missing its SPSS variable mapping.')
-        for (const choice of offered) yield [step.revisionId, step.revisionNumber, `${step.id}.${row.id}`, step.position, step.type, `${step.prompt}: ${row.label}`, choice.id, choice.value, choice.label, savName, '']
+        for (const choice of offered) yield [step.revisionId, step.revisionNumber, `${step.id}.${row.id}`, step.position, step.type, `${step.prompt}: ${row.label}`, choice.id, choice.value, choice.label, savName, '', helper]
       }
       continue
     }
-    if (!offered.length) yield [...base, '', '', '', step.question.name, '']
-    for (const choice of offered) yield [...base, choice.id, choice.value, choice.label, step.question.name, choice.code]
+    if (!offered.length) yield [...base, '', '', '', step.question.name, '', helper]
+    for (const choice of offered) yield [...base, choice.id, choice.value, choice.label, step.question.name, choice.code, helper]
   }
 }

@@ -41,10 +41,10 @@ async function decisionFor(context, key) {
   ensure(found, 'A completed native write has no completed door audit.')
   return found
 }
-async function nativeAttribution(context, flowId, key, held) {
+async function nativeAttribution(context, flowId, key, held, kind) {
   const decision = await decisionFor(context, key)
   const native = await personJson(context, `/api/app/audit?flowId=${encodeURIComponent(flowId)}&limit=100`)
-  const row = native.rows.find(item => item.actor?.id === decision.sponsor.id && item.actor.name === decision.label)
+  const row = native.rows.find(item => (!kind || item.kind === kind) && item.actor?.id === decision.sponsor.id && item.actor.name === decision.label)
   ensure(row && decision.label === `${decision.agent.name} for ${decision.sponsor.name}`, 'Native and door attribution disagree.')
   if (held) ensure(typeof row.details.approvedBy === 'string' && row.details.approvedBy.length > 0, 'Native approval must name the real human approver separately from its agent preparer.')
 }
@@ -150,6 +150,22 @@ export async function afterStep(context) {
   if (verb === 'history') {
     ensure(result.publication?.revisionId === draft.flow.currentPublishedRevisionId && result.admission.state === 'open'
       && result.changes[0]?.reason === 'published', 'Publication and admission must match the open form.')
+    return
+  }
+  if (verb === 'create_collector') {
+    const collectors = await personJson(context, `/api/app/flows/${flowId}/collectors`)
+    const named = collectors.filter(item => item.systemSource === null)
+    ensure(named.length === 1 && named[0].id === result.collectorId && named[0].name === args.name
+      && result.source === 'collector:' + named[0].id && result.publicUrl === new URL(named[0].publicPath, context.origin).href
+      && draft.flow.currentPublishedRevisionId === args.revisionId, 'A named link must match its native collector and publication.')
+    await nativeAttribution(context, flowId, args.idempotency_key, phase === 'held', 'collector.created')
+    return
+  }
+  if (verb === 'traffic') {
+    const native = await personJson(context, `/api/app/flows/${flowId}/traffic?revisionId=${args.revisionId}`)
+    ensure(isDeepStrictEqual(result.rows, native.rows) && isDeepStrictEqual(result.totals, native.totals)
+      && result.sources.some(item => item.name === 'Workshop poster' && item.views === 0 && item.publicUrl),
+      'A quiet link must be recoverable beside the same traffic as Results.')
     return
   }
   if (verb === 'payment_outcomes') {

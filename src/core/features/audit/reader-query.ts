@@ -6,6 +6,7 @@ import { auditActorName } from './agent-attribution'
 // subject-less delivery and old orphan events deliberately have no form.
 const formJoin = `LEFT JOIN flows f ON f.workspace_id = a.workspace_id AND f.id = CASE a.subject_type
   WHEN 'flow' THEN a.subject_id
+  WHEN 'collector' THEN (SELECT c.flow_id FROM collectors c WHERE c.id = a.subject_id)
   WHEN 'flow-revision' THEN (SELECT r.flow_id FROM flow_revisions r JOIN flows own ON own.id = r.flow_id AND own.workspace_id = a.workspace_id WHERE r.id = a.subject_id)
   WHEN 'response' THEN (SELECT r.flow_id FROM responses r WHERE r.id = a.subject_id AND r.workspace_id = a.workspace_id)
   WHEN 'action' THEN (SELECT e.flow_id FROM action_evidence e JOIN actions own ON own.id = e.action_id AND own.workspace_id = a.workspace_id WHERE e.action_id = a.subject_id)

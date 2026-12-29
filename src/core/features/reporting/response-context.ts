@@ -16,7 +16,7 @@ type Access = { workspaceId: string; sessionId: string; workflow: boolean; audie
 // Pre-migration cursors cannot account for earlier payment transitions.
 // A distinct kind also prevents old Workers accepting these positions on undo.
 type Cursor = EvidenceScope & { kind: 'response-context-v2'; selection: string; last: string }
-type Question = { id: string; prompt: string; type: string; settings: string | null; required: number }
+type Question = { id: string; prompt: string; helperText: string | null; type: string; settings: string | null; required: number }
 type Choice = { questionId: string; id: string; label: string }
 type Row = {
   responseId: string; responseVersion: string; submittedAt: string; permission: string | null
@@ -38,7 +38,7 @@ const questions = `FROM flow_steps s JOIN flow_revisions v ON v.id=s.revision_id
 function answer(question: Question, choices: Choice[], stored?: Answer) {
   const { id: questionId, type, prompt } = question
   const settings = JSON.parse(question.settings ?? '{}')
-  const field = { questionId, type, prompt, purpose: type === 'consent' ? 'feedback_follow_up' : null }
+  const field = { questionId, type, prompt, helperText: question.helperText, purpose: type === 'consent' ? 'feedback_follow_up' : null }
   if (!stored) return { ...field, value: null, labels: [] }
   const value = JSON.parse(stored.valueJson)
   const options = choices.filter(item => item.questionId === questionId)
@@ -71,7 +71,7 @@ export async function responseContext(db: D1Database, secret: string, access: Ac
       AND r.id>? AND (? IS NULL OR r.id=?) ORDER BY r.id LIMIT ?`
   const params = [workspaceId, flowId, revisionId, cursor.cutoff, cursor.cutoff, ...(search ? [search, search] : []), cursor.last, responseId ?? null, responseId ?? null]
   const [steps, options, rows, values] = await db.batch([
-    db.prepare(`SELECT s.stable_id AS id,s.prompt,s.question_type AS type,s.question_settings_json AS settings,s.required
+    db.prepare(`SELECT s.stable_id AS id,s.prompt,s.helper_text AS helperText,s.question_type AS type,s.question_settings_json AS settings,s.required
       ${questions} ORDER BY s.position`).bind(...fields),
     db.prepare(`SELECT s.stable_id AS questionId,c.stable_id AS id,c.label FROM choice_options c
       JOIN flow_steps s ON c.step_id=s.id WHERE s.id IN (SELECT s.id ${questions})`).bind(...fields),

@@ -1,3 +1,4 @@
+import { questionHeadings } from './questionHeadings'
 import { AnswerEvidence } from './AnswerEvidence'
 import { useEffect, useRef, useState } from 'react'
 import { reportingApi, type RevisionComparison as Comparison } from '../../../app/api'
@@ -11,8 +12,11 @@ export function RevisionComparison({ flowId, onClose }: { flowId: string; onClos
   useEffect(() => {
     let active = true
     setReport(undefined); setError(undefined)
-    void (offset ? reportingApi.compareRevisions(flowId,offset) : reportingApi.compareRevisions(flowId)).then(value => { if (active) setReport(value) })
-      .catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : 'Revision comparison could not load.') })
+    void (offset ? reportingApi.compareRevisions(flowId,offset) : reportingApi.compareRevisions(flowId)).then(value => {
+      if (!active) return
+      const heading = questionHeadings(value.questions.flatMap(question => question.versions))
+      setReport({ ...value, questions: value.questions.map(question => ({ ...question, versions: question.versions.map(heading) })) })
+    }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : 'Revision comparison could not load.') })
     return () => { active = false }
   }, [flowId, retry, offset])
   return <section id="revision-comparison" className="panel results-card" aria-labelledby="comparison-title">

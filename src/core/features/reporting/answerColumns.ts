@@ -1,3 +1,4 @@
+import { sharedWording } from '../../shared/sharedWording'
 import { deflateRawSync, inflateRawSync } from 'node:zlib'
 import { Buffer } from 'node:buffer'
 import { ValidationError } from '../../shared/errors'
@@ -24,10 +25,13 @@ export async function answerColumnInventory(db: D1Database, workspaceId: string,
     prompts.set(prompt, numbers)
     versions.set(step.question, prompts)
   }
+  // Group by published template before formatting. Two templates can read alike.
+  const wording = sharedWording(steps)
   const headers = new Set(reserved)
   const columns: AnswerColumn[] = []
   for (const [question, prompts] of versions) {
-    for (const [prompt, numbers] of prompts) {
+    for (const [template, numbers] of prompts) {
+      const prompt = wording(template)
       let header = prompt
       for (let suffix = 2; headers.has(header); suffix++) header = `${prompt} (${suffix})`
       headers.add(header)

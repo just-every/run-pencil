@@ -1,11 +1,14 @@
 import { issueLoadTime } from './loadTime'
 import { trafficDay } from '../../shared/trafficDay'
 import { NotFoundError, ValidationError } from '../../shared/errors'
-import type { CollectorService } from '../collectors'
+import type { CollectorRow, CollectorService } from '../collectors'
 import type { ResponseService } from '../responses'
 import type { FlowService } from '../flows'
 
 export type TrafficRow={source:string;day:string;views:number;starts:number;submissions:number;label:string}
+export function trafficSource(collector: Pick<CollectorRow, 'id' | 'systemSource'>) {
+  return collector.systemSource ?? `collector:${collector.id}`
+}
 export class TrafficService {
   constructor(private readonly db:D1Database,private readonly flows:FlowService,private readonly responses:ResponseService,private readonly collectors:CollectorService,private readonly loadTimeSecret:string){}
   async view(input:{slug:string;revisionId:string;source:'direct'|'embed';collectorKey?:string;invitationToken?:string;accessToken?:string}) {
@@ -14,8 +17,7 @@ export class TrafficService {
     if(publicFlow.flow.slug!==input.slug || publicFlow.revision.id!==input.revisionId || invitation?.invitation.responseStatus==='completed')throw new ValidationError('This published form is no longer available for a new view.')
     if(input.invitationToken&&input.collectorKey)throw new ValidationError('An invitation uses its original collector.')
     const collector=invitation?.collector??await this.collectors.requireOpen(publicFlow.flow.id,input.source,input.collectorKey)
-    const source=collector.systemSource===null?'collector:'+collector.id:collector.systemSource
-    return this.count(publicFlow.flow.id,input.revisionId,source)
+    return this.count(publicFlow.flow.id,input.revisionId,trafficSource(collector))
   }
   /** Called only after the resume route has resolved and admitted the saved response. */
   async resumedView(sessionId:string,flowId:string,revisionId:string) {
@@ -32,14 +34,19 @@ export class TrafficService {
     return {loadTime:await issueLoadTime(this.loadTimeSecret,revisionId,at)}
   }
 
-  async report(workspaceId:string,flowId:string,revisionId:string,from?:string,to?:string) {
-    const flow=await this.db.prepare(`SELECT f.id,w.time_zone AS zone FROM flows f JOIN workspaces w ON w.id=f.workspace_id JOIN flow_revisions r ON r.flow_id=f.id WHERE f.id=? AND f.workspace_id=? AND r.id=? AND r.state='published'`).bind(flowId,workspaceId,revisionId).first<{id:string;zone:string}>()
+  async report(workspaceId:string,flowId:string,revisionId:string,from?:string,to?:string, options: { excludeImportHistory?: boolean } = {}) {
+    // Results can open private import history. A link report must select an actual publication.
+    const flow=await this.db.prepare(`SELECT f.id,w.time_zone AS zone FROM flows f JOIN workspaces w ON w.id=f.workspace_id
+      JOIN flow_revisions r ON r.flow_id=f.id WHERE f.id=? AND f.workspace_id=? AND r.id=? AND r.state='published'
+      AND (?=0 OR NOT EXISTS(SELECT 1 FROM form_import_revisions WHERE revision_id=r.id))`)
+      .bind(flowId,workspaceId,revisionId,options.excludeImportHistory ? 1 : 0).first<{id:string;zone:string}>()
     if(!flow)throw new NotFoundError('This published revision is not available in your workspace.')
     if(from&&to&&from>to)throw new ValidationError('The start date must be on or before the end date.')
     const rows=await this.db.prepare(`WITH counts AS (
       SELECT source,day,count AS views,0 AS starts,0 AS submissions FROM revision_view_counters WHERE revision_id=?
       UNION ALL SELECT source,day,0,count,0 FROM revision_start_counters WHERE revision_id=?
-      UNION ALL SELECT t.source,t.day,0,0,COUNT(*) FROM response_traffic t JOIN responses r ON r.id=t.response_id WHERE r.revision_id=? AND r.state='released' GROUP BY t.source,t.day
+      UNION ALL SELECT t.source,t.day,0,0,COUNT(*) FROM response_traffic t JOIN responses r ON r.id=t.response_id
+        WHERE r.revision_id=? AND r.state='released' AND r.is_test=0 AND r.source!='imported' GROUP BY t.source,t.day
     ) SELECT source,day,SUM(views) AS views,SUM(starts) AS starts,SUM(submissions) AS submissions FROM counts WHERE (? IS NULL OR day>=?) AND (? IS NULL OR day<=?) GROUP BY source,day ORDER BY day DESC,source LIMIT 1001`).bind(revisionId,revisionId,revisionId,from??null,from??null,to??null,to??null).all<Omit<TrafficRow,'label'>>()
     if(rows.results.length>1000)throw new ValidationError('Choose a shorter traffic date range (at most 1,000 source/day rows).')
     const collectors=(await this.db.prepare('SELECT id,name FROM collectors WHERE flow_id=?').bind(flowId).all<{id:string;name:string}>()).results
