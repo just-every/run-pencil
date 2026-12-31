@@ -4,6 +4,7 @@ import { Copy } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FocusEvent } from 'react'
 import { Link } from '@tanstack/react-router'
 import type { BuilderDraft } from '../../../app/api'
+import { isLoopbackRequest } from '../../../platform/config/runtime'
 import type { FormSettings } from '../../../shared/hiddenFields'
 import { FlowLinkPreview } from './FlowLinkPreview'
 
@@ -54,6 +55,9 @@ export function FlowSharePanel({ draft, disabled, onDirtyChange, onSave }: { dra
     <h2 id="flow-share-title">Share this flow</h2>
     {!available ? <p className="muted">{flow.status === 'archived' ? 'This flow is archived. Its public link is unavailable.' : 'Publish this flow before sharing it. An unpublished flow has no public form.'}</p> : <>
       <p className="muted">{flow.status === 'closed' ? 'This flow is closed. Visitors will see the closed page until the flow accepts responses again.' : 'These links open the current published form. Unpublished draft changes are not included.'}</p>
+      {links && isLoopbackRequest(links.publicUrl) ? <p className="muted">
+        The link, QR code and embed codes work only on this computer — <Link className="focus-ring" to="/docs/$slug" params={{ slug: 'hosting' }}>see how to host your flow</Link>.
+      </p> : null}
       {links ? <><CopyField key={links.publicUrl} label="Public link" value={links.publicUrl} /><IdentityLinkFields key={flow.draftVersion} flowId={flow.id} slug={flow.slug} onIssued={setIdentifyingPath}/>{identifyingPath ? <CopyField label="Identifying link" value={new URL(identifyingPath,origin).href}/> : null}<QrKioskControls flowId={flow.id} publicPath={new URL(links.publicUrl).pathname} label="Public link" /><CopyField key={links.scriptCode} label="Script embed" value={links.scriptCode} multiline /><CopyField key={links.embedCode} label="Embed code" value={links.embedCode} multiline /></> : <p className="muted" aria-busy="true">Loading sharing links…</p>}
       <p className="muted">Embedding works only on hosts allowed in <Link className="focus-ring" to="/app/settings">Settings</Link>. An empty host list blocks embedding.</p>
     </>}
