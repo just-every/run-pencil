@@ -1,43 +1,33 @@
 {
-  "version": "0.7.51",
-  "previousVersion": "0.7.50",
-  "date": "2026-12-29",
+  "version": "0.7.52",
+  "previousVersion": "0.7.51",
+  "date": "2026-12-31",
   "contractChanges": {},
   "proseChanges": [
     {
-      "document": "README.md",
-      "section": "Try two follow-ups in Pencil",
-      "date": "2026-12-29",
+      "document": "docs/guide/results.md",
+      "section": "The response ledger",
+      "date": "2026-12-31",
       "change": "changed",
-      "summary": "Try both paths of a restaurant visit before creating a form.",
-      "ownerAction": "None.",
-      "was": "The demo linked to the main JustEvery page.",
-      "now": "It links directly to the video and explains the local preview and optional plan request."
-    },
-    {
-      "document": "docs/guide/agents.md",
-      "section": "Which link brought the request?",
-      "date": "2026-12-29",
-      "change": "changed",
-      "summary": "Compare named links and inspect published help under existing grants.",
-      "ownerAction": "Review existing read and write grants.",
-      "was": "An operator could compare links in Results. Agent answer reads omitted question help.",
-      "now": "Agents can create links under live policy, read source counts and inspect saved help for permitted questions."
+      "summary": "Distinguish an optional blank from a question on another branch.",
+      "ownerAction": "Read the submitted answers before acting.",
+      "was": "Questions on other branches could appear unanswered.",
+      "now": "The ledger uses the submitted path on the published revision when available."
     },
     {
       "document": "docs/guide/results.md",
-      "section": "Read the answers",
-      "date": "2026-12-29",
+      "section": "Check a spreadsheet against Results",
+      "date": "2026-12-31",
       "change": "changed",
-      "summary": "Match an answer to the help saved with its publication.",
-      "ownerAction": "Use a fresh export and match revision and question IDs.",
-      "was": "The ledger and spreadsheet could show identical choices without the offer terms.",
-      "now": "The ledger, comparisons and exports include recorded question help."
+      "summary": "Match answers across published revisions.",
+      "ownerAction": "Join by response, revision and step ID and save version history separately.",
+      "was": "The guide explained how to count released rows and inspect omissions.",
+      "now": "It also covers duplicate headings, renamed collectors and retained versions."
     }
   ],
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "publicReleaseNotes": "Two people chose Studio review. One started when the offer was one critique for $15 and finished after it changed to three for $45. Which did each request?\n\nIn Results, choose All published revisions, then View answers. Read Published help beside the answer, or use Compare revisions. In the XLSX Questions sheet, match revision_id and step_id, plus choice_id for a choice, and read helper_text. Use the recorded revision even if someone finished much later. A request alone proves neither payment nor permission to contact anyone.\n\nCompare links. An agent can create named links with pencil.flows.create_collector and count views, starts and accepted submissions with pencil.flows.traffic. Match by source within a publication. Links follow later publications. A later untagged answer under Direct gives no credit to an earlier campaign. Check coverage before interpreting zero. Creating a link sends nothing.\n\nChanged answers. Results and exports use each response’s retained answers for labels. Shared headings use neutral names for insertions. A conditional question can count as reached even if someone changes paths and leaves no answer. Missing progress events can still undercount reach. Reopening a completed save keeps separate static instructions and acknowledges receipt without replaying personal answers.\n\nOn the form. Continue and Submit have a raised edge and clearer pressed and busy states. New workspaces start with teal. Saved business and form colours stay in place. A short screen such as 320 × 640 can still require scrolling to reach Continue.\n\nLimits. Saved help is a template. It cannot prove the personalized text someone saw. Existing access rules and shared report limits apply. Traffic excludes tests, imports and unreleased submissions. It cannot identify unique visitors or buyers.\n\nUpdate from v0.7.50 with an operator present. No migration. Review existing form read and write grants for the new tools. Isolate delivery, drain work, reconcile approvals and notifications, back up and switch Worker and client together. Start fresh downloads and check any automation that reads headers. See OPERATIONS.md before reopening delivery.\n\nUndo. Restore the signed v0.7.50 Worker and client together on the current stores. Keep later responses, links, decisions and delivery history. The new agent tools and published help disappear from reports. Never rewind the database or replay uncertain work.",
-  "agentUpdateInstructions": "Update from v0.7.50 with an operator present. Follow OPERATIONS.md. Drain agents, timers and writers, isolate delivery, check approvals, notifications and uncertain attempts, and back up. Review existing grants for traffic reads, live collector creation and the published wording returned by permitted answer reads. Switch Worker and client together on the same stores. No migration. Check saved colours, links, later submissions by their own revision and a fresh workbook before resuming. Use recorded consent and payment evidence separately. Undo with signed v0.7.50 code on the current stores after settling pending decisions. Keep later work and delivery history. Never rewind data or replay uncertain work."
+  "publicReleaseNotes": "A guest types “Cancel the terrace booking”, goes Back, chooses Positive and submits “Keep the rolls”. The discarded cancellation never became a request. Earlier versions could still show the abandoned follow-up as unanswered.\n\nIn Results → Response ledger → View answers and the submission inbox, Pencil now uses the path submitted on each response’s published revision. An optional follow-up left blank on that path still appears as unanswered. Imported records can lack path information. A reach count alone cannot establish a request.\n\nChecking a CSV. Combining revisions can move an answer under a heading ending in (2). Match response_id and revision_id with each answer’s stepId in answers_json. Check omitted_questions_json against View answers because exports still include omissions on other branches. Download version history separately for corrections. Export formats are unchanged.\n\nUpdate from v0.7.51 with an operator present. No migration. Follow OPERATIONS.md to isolate delivery, drain work, check approvals and back up. Switch Worker and client together. To undo, restore the signed v0.7.51 pair on the current stores. The earlier ledger can again show unasked questions as unanswered. Keep later work and never replay uncertain deliveries.",
+  "agentUpdateInstructions": "Update from v0.7.51 with an operator present. No migration. Follow OPERATIONS.md. Check the migration ledger and stop if you find 0096. Isolate delivery, drain work, reconcile approvals and attempts and verify backups. Switch Worker and client together. Check submitted paths against the recorded revision, preserve exclusions and retain correction history separately. Undo with signed v0.7.51 on the current stores. Recheck access and delivery before resuming. Never rewind data or replay uncertain work."
 }

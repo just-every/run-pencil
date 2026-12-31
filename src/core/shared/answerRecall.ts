@@ -52,11 +52,11 @@ export function formattedAnswer(step: FlowStep, choices: ChoiceOption[], value: 
  * Missing, invalid, skipped and off-path answers insert an empty string.
  */
 export function interpolateAnswerRecall(text: string, flow: FlowGraph, answers: Answers, currentStepId: string): string {
-  return hasAnswerRecall(text) ? answerRecallFor(flow, answers)(text, currentStepId) : text
+  return hasAnswerRecall(text) ? answerPresentation(flow, answers).recall(text, currentStepId) : text
 }
 
 /** Validate and walk one response once, even when several labels refer to each other. */
-export function answerRecallFor(flow: FlowGraph, answers: Answers) {
+export function answerPresentation(flow: FlowGraph, answers: Answers) {
   const choicesByStep = new Map(flow.steps.map(step => [step.id, flow.choices.filter(choice => choice.stepId === step.id)]))
   const valid = Object.fromEntries(flow.steps.flatMap(step => {
     if (step.kind !== 'question' || !Object.hasOwn(answers, step.id)) return []
@@ -67,7 +67,7 @@ export function answerRecallFor(flow: FlowGraph, answers: Answers) {
   // visiblePath needs only the graph fields; keeping its traversal here shared
   // ensures changing an earlier branch immediately hides stale answers.
   const path = visiblePath(flow, valid)
-  return function recall(text: string, currentStepId: string): string {
+  function recall(text: string, currentStepId: string): string {
     if (!text.includes('{{')) return text
     const currentIndex = path.findIndex(step => step.id === currentStepId)
     const earlier = new Map(path.slice(0, Math.max(0, currentIndex)).filter(step => step.kind === 'question').map(step => [step.id, step]))
@@ -81,6 +81,7 @@ export function answerRecallFor(flow: FlowGraph, answers: Answers) {
       return step && Object.hasOwn(valid, id) ? formattedAnswer(step, choicesByStep.get(id)!, valid[id], label => recall(label, step.id)) : ''
     })
   }
+  return { path, recall }
 }
 
 /** Builder hints can use structural edges. Publication should pass the graph

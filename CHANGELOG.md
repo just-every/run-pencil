@@ -1,5 +1,15 @@
 # Release notes
 
+## 0.7.52 — 2026-12-31
+
+A guest types “Cancel the terrace booking”, goes Back, chooses Positive and submits “Keep the rolls”. The discarded cancellation never became a request. Earlier versions could still show the abandoned follow-up as unanswered.
+
+In **Results → Response ledger → View answers** and the submission inbox, Pencil now uses the path submitted on each response’s published revision. An optional follow-up left blank on that path still appears as unanswered. Imported records can lack path information. A reach count alone cannot establish a request.
+
+**Checking a CSV.** Combining revisions can move an answer under a heading ending in `(2)`. Match `response_id` and `revision_id` with each answer’s `stepId` in `answers_json`. Check `omitted_questions_json` against View answers because exports still include omissions on other branches. Download version history separately for corrections. Export formats are unchanged.
+
+**Update from v0.7.51 with an operator present.** No migration. Follow OPERATIONS.md to isolate delivery, drain work, check approvals and back up. Switch Worker and client together. To undo, restore the signed v0.7.51 pair on the current stores. The earlier ledger can again show unasked questions as unanswered. Keep later work and never replay uncertain deliveries.
+
 ## 0.7.51 — 2026-12-29
 
 Two people chose **Studio review**. One started when the offer was one critique for $15 and finished after it changed to three for $45. Which did each request?

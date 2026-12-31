@@ -39,7 +39,10 @@ export function registerReportingRoutes(app: Hono<WorkerEnvironment>, services: 
     return context.json(await crosstab(context.get('platform').databaseBinding, { workspaceId: context.get('operatorSession').workspaceId, flowId: context.req.param('flowId'), revisionId, rows, columns, filter: selected }))
   })
   app.get('/api/app/flows/:flowId/ledger', zValidator('param', z.object({ flowId: resourceId })), zValidator('query', filter), async (context) => {
-    return context.json(await services(context).reporting.ledger(context.get('operatorSession').workspaceId, context.req.param('flowId'), context.req.valid('query')))
+    const ledger = await services(context).reporting.ledger(context.get('operatorSession').workspaceId, context.req.param('flowId'), context.req.valid('query'))
+    // Results and Inbox display each omission as unanswered. Exports keep the full revision inventory.
+    for (const row of ledger.responses) row.omittedQuestions = row.omittedQuestions.filter(question => !question.offPath)
+    return context.json(ledger)
   })
   app.get('/api/app/flows/:flowId/questions', zValidator('param', z.object({ flowId: resourceId })), zValidator('query', filter), async (context) => {
     const selected = context.req.valid('query')
